@@ -212,6 +212,7 @@ a { color: var(--teal); }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .site-footer a, .site-footer button { border: 0; padding: 2px 0; color: var(--muted); background: transparent; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .site-footer a:hover, .site-footer button:hover { color: var(--navy); text-decoration: underline; }
+.link-knopf { border: 0; padding: 0; background: transparent; color: var(--navy); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 @media (max-width: 480px) { .site-brand strong { font-size: .95rem; } .site-brand small { display: none; } }
 
