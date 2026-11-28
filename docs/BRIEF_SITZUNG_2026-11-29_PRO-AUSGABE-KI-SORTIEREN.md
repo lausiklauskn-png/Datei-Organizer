@@ -57,7 +57,8 @@ Klaus: „Das hat beim Datei-Organizer sehr gut funktioniert – gern auch in Fa
 Stellen, wo es benötigt wird.“ Überall, wo eine Mail oder ein Brief beantwortet oder geschrieben und mit KI weiterbearbeitet wird, gilt
 **derselbe Ablauf**: pseudonymisieren mit dem **Pseudo-Kern aus PseudoDoc** (`lib/pseudo/` bzw. `lib/pseudokern/`, byte-gleich mit Pin,
 Firmen lesbar) → Klick auf den Anbieter oder „Als Datei“ → „KI fragt erst nach“ → Antwort einfügen → **Rückweg-Prüfung** → echte Angaben
-zurück → Text steht wieder an der Stelle, von der er kam. „Wer ist wer?“ nur auf dem Gerät. Keine zweite Mechanik je App.
+zurück → Text steht wieder an der Stelle, von der er kam. Nebeneinander zwei Klappfenster wie im Organizer: **„Was sieht die KI?“**
+(genau der kopierte, pseudonymisierte Text zum Durchscrollen und Kopieren) und **„Wer ist wer?“** (nur auf dem Gerät). Keine zweite Mechanik je App.
 
 | App | Stelle | Stand 28.11. | Schritt |
 |---|---|---|---|

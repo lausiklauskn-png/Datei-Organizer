@@ -46,6 +46,10 @@ try {
   soll("„KI fragt erst nach“ ab Werk an: Auftrag bittet erst um Fragen", await page.locator("[data-ki-rueckfragen]").count() === 0 && /Erst nachfragen/.test(auftrag));
   soll("Auftrag ohne Dateinamen und Pfade", !/Eingang\/|\.pdf\b|Rechnung_2026/.test(auftrag));
   soll("Auftrag: Firmen bleiben lesbar", /Stadtwerke Beispielstadt/.test(auftrag), auftrag.split("\n").filter((l) => /Stadtwerke|GmbH/.test(l)).slice(0, 4).join(" | "));
+  await page.locator("[data-ki-sieht] summary").click();
+  const sieht = await page.locator("[data-ki-sieht-text]").inputValue();
+  soll("„Das sieht die KI“ zeigt genau den Auftrag, ohne Pfade", sieht === auftrag.replace(/\r\n?/g, "\n") && !/Eingang\//.test(sieht), `${sieht.length}/${auftrag.length} ${JSON.stringify([...sieht].findIndex((c, i) => c !== auftrag[i]))}`);
+  soll("„Was sieht die KI?“ und „Wer ist wer?“ stehen nebeneinander", await page.evaluate(() => { const a = document.querySelector("[data-ki-sieht] summary").getBoundingClientRect(), b = document.querySelector("[data-ki-wer] summary").getBoundingClientRect(); return Math.abs(a.top - b.top) < 4 && b.left > a.right; }));
   const ph = auftrag.match(/⟦NAME-\d+⟧/)?.[0] || "";
   await page.locator("[data-ki-wer] summary").click();
   const wer = await page.locator("[data-ki-wer]").innerText();
