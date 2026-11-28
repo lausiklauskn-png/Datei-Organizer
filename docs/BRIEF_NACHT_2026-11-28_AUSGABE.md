@@ -32,7 +32,9 @@ Veröffentlichen für diese Fassungen, sobald alle Proben grün sind. Aktualisie
    c) Private Brain Pro: „KI beim Schreiben“ auf den Ablauf des Organizers; danach Klon in der Privaten Akte nachziehen.
    **Kein festes Zeitlimit** (Klaus 28.11.: „auch bis 6 oder bis 10 – durcharbeiten, bis es fertig ist“). **Gegen 4 Uhr ein kurzer
    Zwischenstand** (`docs/BRIEF_ABSCHLUSS_2026-11-29_NACHT-AUSGABE.md` anlegen/fortschreiben: fertig, offen, nächster Schritt) – damit Klaus
-   ihn mit seinem verbleibenden Nutzungslimit vergleichen kann; danach weiterarbeiten. Was am Ende nicht fertig und grün ist, **nicht** in
+   ihn mit seinem verbleibenden Nutzungslimit vergleichen kann. **Um 4 Uhr nicht anhalten**, sondern weiterarbeiten. Selbst abschätzen: was
+   die Arbeit bisher verbraucht hat gegen das, was noch offen ist; reicht es nicht mehr für alles, zuerst fertig und sicher ausgeben, was
+   schon grün ist, und den Rest im Abschlussbrief übergeben. Was am Ende nicht fertig und grün ist, **nicht** in
    die Fassung nehmen (lieber kleiner und sicher) und im Abschlussbrief nennen.
 2. **Fassung erhöhen** (je Repo alle Stellen, wie in der jeweiligen CLAUDE.md beschrieben), Proben grün, zusammenführen.
 3. **Veröffentlichen**, je App **erst Android, dann Windows** (nie gleichzeitig: derselbe Server, sonst „Another instance of rrsync“).
