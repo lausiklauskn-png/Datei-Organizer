@@ -30,7 +30,10 @@ Veröffentlichen für diese Fassungen, sobald alle Proben grün sind. Aktualisie
       `fKiSort` mit „Was sieht die KI?“ / „Wer ist wer?“ / „KI fragt erst nach“.
    b) Familienakte: `sortierkern-nachziehen`, Eingang-Fenster wie a); Knopf ✦ auf den Pseudo-Kern (mit Diktat und Dateien).
    c) Private Brain Pro: „KI beim Schreiben“ auf den Ablauf des Organizers; danach Klon in der Privaten Akte nachziehen.
-   Was bis ca. 4 Uhr nicht fertig und grün ist, **nicht** in diese Fassung nehmen (lieber kleiner und sicher), im Abschlussbrief nennen.
+   **Kein festes Zeitlimit** (Klaus 28.11.: „auch bis 6 oder bis 10 – durcharbeiten, bis es fertig ist“). **Gegen 4 Uhr ein kurzer
+   Zwischenstand** (`docs/BRIEF_ABSCHLUSS_2026-11-29_NACHT-AUSGABE.md` anlegen/fortschreiben: fertig, offen, nächster Schritt) – damit Klaus
+   ihn mit seinem verbleibenden Nutzungslimit vergleichen kann; danach weiterarbeiten. Was am Ende nicht fertig und grün ist, **nicht** in
+   die Fassung nehmen (lieber kleiner und sicher) und im Abschlussbrief nennen.
 2. **Fassung erhöhen** (je Repo alle Stellen, wie in der jeweiligen CLAUDE.md beschrieben), Proben grün, zusammenführen.
 3. **Veröffentlichen**, je App **erst Android, dann Windows** (nie gleichzeitig: derselbe Server, sonst „Another instance of rrsync“).
    Android-Ausgabe erst starten, wenn der Prüflauf `android` auf dem main-Stand grün ist. Nur von `main`.
