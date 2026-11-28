@@ -43,6 +43,10 @@ Alles auf `main`, nichts als App ausgegeben, am Gerät nur die Web-App (Basic) d
      daneben. Ein Klick auf den Anbieter schickt nur das; die Antwort (Brief, Mail, Antwort auf eine Frage) kommt über die Rückweg-Prüfung
      mit den echten Angaben zurück. **Rückweg nicht vergessen.** Ein Feld, wählbar wofür: Sortieren, E-Mail, Brief, sonstige Dokumentation.
      Diktat: das vorhandene Mikrofon der Familienakte (`DictationButton`, Androids Sprachfenster in der App).
+     **Dateien dazu (Klaus 28.11.):** im selben Feld „Dateien hinzufügen“ (mehrere: Text, PDF, Foto/Scan, Word, .eml). Jede Datei wird gelesen
+     (Textebene, sonst Texterkennung auf dem Gerät – die vorhandenen Bausteine: `pdfText`/`ocrZeilen` in `app/ki-auftrag-dialog.tsx`,
+     im Organizer `src/pdf.ts`/`src/vendor.ts`), als Stück D01, D02 … pseudonymisiert und mit dem gesprochenen Auftrag zusammen in **einem**
+     Auftrag hinaus. Antwort zurück über die Rückweg-Prüfung wie oben. Kein neuer Leser: dieselben Bausteine, die schon da sind.
    - **Private Brain Pro, Mail › „KI beim Schreiben“ (Klaus 28.11.: „direkt als Auftrag, in der neuesten Fassung“).** Heute
      `native/native-mail-ai.js`: Modul 25 verdeckt, Mistral oder Abo, keine Rückweg-Prüfung. Umstellen auf den Ablauf des Organizers:
      Pseudo-Kern aus PseudoDoc mit Pin dazu (Modul 25 bleibt byte-1:1, Drift-Guard), **Klick auf den KI-Anbieter** (Claude/ChatGPT/Gemini:
