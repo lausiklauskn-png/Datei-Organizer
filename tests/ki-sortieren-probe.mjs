@@ -64,6 +64,10 @@ try {
   const lf = await page.evaluate(() => JSON.parse(localStorage.getItem("do-lehrfaelle") || "[]"));
   soll("Lehrfälle auf dem Gerät, einer davon geändert", lf.length === kennungen.length - 2 && lf.filter((x) => x.geaendert).length >= 1 && lf.every((x) => x.lehrer === "grosse-ki"), `${lf.length}`);
   soll("Lehrfälle ohne Platzhalter und ohne Pfade", !JSON.stringify(lf).includes("⟦") && !JSON.stringify(lf).includes("Eingang/"));
+  soll("Unten in der Karte: Zahl der Lehrfälle", new RegExp(`^${lf.length} Lehrfälle`).test(await page.locator("[data-ki-lehr]").innerText()));
+  const [lehrDl] = await Promise.all([page.waitForEvent("download"), page.locator("[data-ki-lehr-speichern]").click()]);
+  const dlText = await readFile(await lehrDl.path(), "utf8");
+  soll("„Als Datei speichern“ gibt genau die Lehrfälle", /^lehrfaelle-organizer-\d{4}-\d\d-\d\d\.json$/.test(lehrDl.suggestedFilename()) && JSON.parse(dlText).length === lf.length, lehrDl.suggestedFilename());
   const verlauf = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => ok(t.result); }; }));
   await page.waitForTimeout(700);
   soll("Bestand: Bereich übernommen", await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => ok((t.result?.dateien || []).filter((d) => d.felder?.kategorie?.wert === "Archiv" && d.bestaetigt?.kategorie).length >= 1); }; })), String(!!verlauf));

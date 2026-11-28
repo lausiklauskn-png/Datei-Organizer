@@ -10,6 +10,7 @@ import { lehrModell, type LehrModell } from "../lib/lehrmodell.ts";
 import { sortierAuftrag, planPruefen, lehrfall, firmenBleiben, firmenSchuetzen, type PlanEintrag, type Lehrfall } from "../lib/ki-sortieren.ts";
 import { auftragMaskieren, antwortenZurueck, kennung as kennungAus, type Stueck } from "../lib/pseudo/auftrag.ts";
 import { rueckwegPruefen } from "../lib/pseudo/rueckweg.ts";
+import { herunterladen, nativSpeichern } from "./quellen.ts";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { Info } from "./ui.tsx";
 import type { AppZustand } from "./app.tsx";
@@ -128,6 +129,18 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const n = z.planUebernehmen(gewaehlt.map((x) => ({ pfad: x.pfad, kategorie: x.wahl, frist: x.fristen[0]?.datum, schriftstueck: x.artKern, absender: x.absenderEcht, betrifft: x.betrifftEcht })));
     if (n && auftrag) lehrfaelleMerken(gewaehlt.map((x) => lehrfall(x, x.wahl, auftrag.fassung[x.kennung] || "", x.kern)));
     setZeilen(zeilen.filter((x) => !x.an));
+    setLehrN(lehrfaelleZahl());
+  }
+
+  // Lehrfälle als Datei (Klaus 28.11.: unten in der Karte, für scripts/fehlermuster.mjs). Die Datei bleibt bei Klaus, nie ins Repo.
+  const [lehrN, setLehrN] = useState(lehrfaelleZahl);
+  async function lehrSpeichern() {
+    const name = `lehrfaelle-organizer-${new Date().toISOString().slice(0, 10)}.json`, text = localStorage.getItem(LEHR) || "[]";
+    try {
+      const g = await nativSpeichern(name, text);
+      if (g === null) herunterladen(name, text);
+      setInfo({ text: g === false ? "Nicht gespeichert." : `${name} gespeichert.` });
+    } catch { setInfo({ text: "Nicht gespeichert.", halt: true }); }
   }
 
   const setze = (k: string, teil: Partial<Zeile>) => setZeilen((l) => l.map((x) => (x.kennung === k ? { ...x, ...teil } : x)));
@@ -175,5 +188,6 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         <select value={x.wahl} onChange={(e) => setze(x.kennung, { wahl: e.target.value })} aria-label="Fach" data-ki-fach>{KATEGORIEN.map((k) => <option key={k} value={k}>{k}</option>)}</select>
       </div></div>)}
     </div>}
+    {lehrN > 0 && <p className="leise" style={{ fontSize: 12, margin: "10px 0 0" }} data-ki-lehr>{lehrN} Lehrfälle · <button type="button" className="link-knopf" onClick={() => void lehrSpeichern()} data-ki-lehr-speichern>Als Datei speichern</button></p>}
   </section>;
 }
