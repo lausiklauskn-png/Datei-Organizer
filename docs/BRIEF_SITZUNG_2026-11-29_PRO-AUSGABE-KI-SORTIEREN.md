@@ -23,10 +23,17 @@ Alles auf `main`, nichts als App ausgegeben, am Gerät nur die Web-App (Basic) d
      „Wer ist wer?“ mit Fragen-Feld (aus `src/ki-sortieren.tsx` des Organizers abschauen), Auge an der Plan-Zeile (Vorschau der Unterlage).
    - Private Akte: Klon `datei-organizer` nachziehen (`tools/klon-nachziehen.mjs`, dann `npm run bau`), dieselben drei Teile im Fenster
      `fKiSort`/`T().kisort` (`src/tresor.ts`, `app.js`).
+   - **Organizer im Rahmen der Privaten Akte (Klaus 28.11.: „ganz wichtig“)** – die Private Akte hat ihren eigenen Datei-Organizer (Klon im
+     Rahmen, eigener Speicher `PrivateAkteOrganizer1`). Er muss am Ende alles haben, was der eigenständige Organizer heute hat: Karte „Mit großer
+     KI sortieren“ samt **Pseudo-Kern** (`lib/pseudo/`, Modul 25 unter `vendor/maske/`) und **KI-Kern** (`lib/ki-sortieren.ts`), Rückfragen,
+     „Wer ist wer?“, Lehrfälle (`pa_…`-Speicher durch die Brücke), Doppelte „Beide behalten“, Stift „Person (betrifft)“. Prüfen: (a) nach dem
+     Nachziehen läuft die Karte im Rahmen (lädt `vendor/maske/25_pseudonym.js` über `<base>` und den `~rahmen`-Pfad, `rahmen/organizer-bruecke.js`);
+     (b) `tools/native/web-paket.mjs` nimmt `vendor/maske/` mit in APK und Windows; (c) „Alles übernehmen“ im Rahmen und danach „An die Private
+     Akte übergeben“ bringt die Einordnung mit. Probe in `tests/probe.cjs` (KI-Karte im Rahmen: Auftrag ohne Klartext-Namen).
 2. **Pro-Fassungen bauen** (Klaus' Wort zum Ausgeben einholen, erst dann veröffentlichen):
    - Datei-Organizer **0.4.26** (Code 66): Android + Windows; in der App „Lehrfälle speichern“ über „Speichern unter …“ (`nativSpeichern`) prüfen.
    - Familienakte **2.28.80**, Private Akte **0.9.13** (Code 103). Reihenfolge je App: erst Android, dann Windows (nie gleichzeitig).
-3. **Ein Prüflauf mit echten Daten und echtem Tresor** (Klaus am Gerät, ein Durchgang, kein Proben-Marathon): ein echter Ordner im Organizer Pro
+3. **Ein Prüflauf mit echten Daten (auch durch den Organizer in der Privaten Akte) und echtem Tresor** (Klaus am Gerät, ein Durchgang, kein Proben-Marathon): ein echter Ordner im Organizer Pro
    → KI sortieren (mit Rückfragen) → übernehmen → an Familienakte/Private Akte übergeben → dort im Eingang ankommen und ablegen → im Tresor
    (SD/Gerät) wiederfinden. Was hakt, notieren und **nur Blocker** gleich beheben; alles andere in eine Liste für danach.
 4. **Abschluss:** Nachweise `docs/VEROEFFENTLICHUNG-<fassung>` je App, CLAUDE.md der drei Repos kurz nachführen, Abschlussbrief.
