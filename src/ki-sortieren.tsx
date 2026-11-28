@@ -11,6 +11,7 @@ import { sortierAuftrag, planPruefen, lehrfall, firmenBleiben, firmenSchuetzen, 
 import { auftragMaskieren, antwortenZurueck, kennung as kennungAus, type Stueck } from "../lib/pseudo/auftrag.ts";
 import { rueckwegPruefen } from "../lib/pseudo/rueckweg.ts";
 import { herunterladen, nativSpeichern } from "./quellen.ts";
+import { DateiAktionen, FeldAendern, Steckbrief } from "./seiten.tsx";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { Info } from "./ui.tsx";
 import type { AppZustand } from "./app.tsx";
@@ -57,7 +58,7 @@ export function lehrModellGeraet(): LehrModell | null {
 export function lehrfaelleZahl(): number { try { return (JSON.parse(localStorage.getItem(LEHR) || "[]") as unknown[]).length; } catch { return 0; } }
 
 type Auftrag = { id: string; text: string; map: Record<string, string>; pfad: Record<string, string>; fassung: Record<string, string>; p: Pseudonymisierer };
-type Zeile = PlanEintrag & { pfad: string; name: string; kern?: string; begruendungEcht: string; absenderEcht?: string; betrifftEcht?: string; vorgangEcht?: string; wahl: string; an: boolean };
+type Zeile = PlanEintrag & { pfad: string; name: string; kern?: string; begruendungEcht: string; absenderEcht?: string; betrifftEcht?: string; vorgangEcht?: string; wahl: string; an: boolean; auge?: boolean; stift?: boolean };
 
 const textVon = (d: Datei) => d.volltext || d.kopfText || "";
 
@@ -69,6 +70,9 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const [meldungen, setMeldungen] = useState<string[]>([]);
   const [info, setInfo] = useState<{ text: string; halt?: boolean } | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  // Klaus 28.11.: die KI soll erst nachfragen, bevor der Plan zurückkommt. Ab Werk an, gemerkt.
+  const [rueckfragen, setRueckfragen] = useState(() => { try { return localStorage.getItem("do-ki-rueckfragen") !== "aus"; } catch { return true; } });
+  const rueckfragenSetzen = (b: boolean) => { setRueckfragen(b); try { localStorage.setItem("do-ki-rueckfragen", b ? "an" : "aus"); } catch { /* nur für diese Sitzung */ } };
 
   async function erstellen() {
     setLaeuft(true); setInfo(null); setZeilen([]); setMeldungen([]);
@@ -83,7 +87,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const leck = m.stuecke.filter((s) => s.leck);
     const gehen = m.stuecke.filter((s) => !s.leck);
     const id = `S${Date.now().toString(36).toUpperCase()}`;
-    const text = sortierAuftrag(gehen.map((s) => ({ kennung: s.kennung, text: s.fassung })), { heute: new Date().toISOString().slice(0, 10), auftragId: id });
+    const text = sortierAuftrag(gehen.map((s) => ({ kennung: s.kennung, text: s.fassung })), { heute: new Date().toISOString().slice(0, 10), auftragId: id, rueckfragen });
     setAuftrag({ id, text, map: m.map, pfad, fassung: Object.fromEntries(gehen.map((s) => [s.kennung, s.fassung])), p });
     setLaeuft(false);
     setInfo({ text: `${gehen.length} Dateien pseudonymisiert${leck.length ? ` · ${leck.length} zurückgehalten (Prüfung fand noch echte Angaben)` : ""}. Firmen und Behörden bleiben lesbar.` });
@@ -143,6 +147,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     } catch { setInfo({ text: "Nicht gespeichert.", halt: true }); }
   }
 
+  const datei = (pfad: string) => z.dateien.find((d) => d.pfad === pfad);
   const setze = (k: string, teil: Partial<Zeile>) => setZeilen((l) => l.map((x) => (x.kennung === k ? { ...x, ...teil } : x)));
   const an = zeilen.filter((x) => x.an).length;
 
@@ -152,11 +157,13 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         "Die Texte gehen pseudonymisiert hinaus: Namen, Anschriften, Nummern werden Platzhalter. Firmen und Behörden bleiben lesbar.",
         "Mit dabei: die Fächerliste und die Fachregel des Organizers.",
         "Hinaus geht nur Text, nie die Datei. Die App selbst sendet nichts – du fügst den Auftrag bei der KI ein.",
-        "Zurück kommt ein Sortierplan. Er ist nur ein Vorschlag: erst „Bestätigen“ übernimmt ihn.",
+        "Zurück kommt ein Sortierplan. Er ist nur ein Vorschlag: erst „Alles übernehmen“ übernimmt ihn.",
+        "„KI fragt erst nach“: die KI stellt bei Unklarem erst Fragen. Antworte dort ohne echte Namen oder Nummern – nimm die Platzhalter (z. B. ⟦NAME-1⟧). Den fertigen Plan hier einfügen.",
         "Aus Bestätigungen und Änderungen lernt der Organizer – nur auf diesem Gerät.",
         "Pseudonymisiert ist nicht anonym: der Zusammenhang kann eine Person verraten.",
       ]}/></div>
     {!auftrag ? <div className="button-row">
+      <label className="alle-wahl" title="Die KI stellt bei Unklarem erst Fragen und schickt den Plan nach deinen Antworten."><input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/>KI fragt erst nach</label>
       <button type="button" className="button" disabled={!kandidaten.length || laeuft} onClick={() => void erstellen()} data-ki-erstellen><Bot size={17}/>{laeuft ? "Wird pseudonymisiert …" : `Auftrag erstellen (${kandidaten.length})`}</button>
     </div> : <>
       <div className="button-row" data-ki-wege>
@@ -186,7 +193,12 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
           </span>
         </div>
         <select value={x.wahl} onChange={(e) => setze(x.kennung, { wahl: e.target.value })} aria-label="Fach" data-ki-fach>{KATEGORIEN.map((k) => <option key={k} value={k}>{k}</option>)}</select>
-      </div></div>)}
+        {/* Auge, Stift, Papierkorb wie an jeder Datei (Klaus 28.11.: „auch wenn es direkt von der KI kommt“). */}
+        {datei(x.pfad) && <DateiAktionen z={{ ...z, entfernen: (p) => { z.entfernen(p); setZeilen((l) => l.filter((y) => y.kennung !== x.kennung)); } }} d={datei(x.pfad)!} auge={!!x.auge} setAuge={(b) => setze(x.kennung, { auge: b })} stift={!!x.stift} setStift={(b) => setze(x.kennung, { stift: b })}/>}
+      </div>
+      {x.stift && datei(x.pfad) && <div data-ki-stift><FeldAendern z={z} d={datei(x.pfad)!} fertig={() => setze(x.kennung, { stift: false })}/></div>}
+      {x.auge && datei(x.pfad) && <div data-ki-auge><Steckbrief z={z} d={datei(x.pfad)!}/></div>}
+      </div>)}
     </div>}
     {lehrN > 0 && <p className="leise" style={{ fontSize: 12, margin: "10px 0 0" }} data-ki-lehr>{lehrN} Lehrfälle · <button type="button" className="link-knopf" onClick={() => void lehrSpeichern()} data-ki-lehr-speichern>Als Datei speichern</button></p>}
   </section>;

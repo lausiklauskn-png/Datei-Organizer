@@ -423,7 +423,7 @@ export function SortierenSeite({ z, gehe }: P) {
 }
 
 // ---------------- Finden ----------------
-function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
+export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
   const [bild, setBild] = useState<string | null>(null);
   const [pdf, setPdf] = useState<{ bilder: string[]; seiten: number } | "laedt" | null>(null);
   const [stift, setStift] = useState(false);
