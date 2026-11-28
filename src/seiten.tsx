@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Camera, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp } from "lucide-react";
 import type { Datei, FeldName } from "../lib/typen.ts";
 import { STUFEN, offeneFelder, gesperrt, istUnsicher } from "../lib/siebe.ts";
+import { ALLE_BEHALTEN } from "../lib/einlesen.ts";
 import { SICHTEN, baum, dateienUnter, suche, type BaumKnoten } from "../lib/sichten.ts";
 import { KATEGORIEN, FOTOS, UNKLAR } from "../lib/kategorien.ts";
 import { SCHRIFTSTUECKE, dringlichkeit } from "../lib/erkennen.ts";
@@ -316,6 +317,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
 // Doppelte (gleicher Inhalt, Byte für Byte): je Paar die Dateien nebeneinander, Haken = behalten (Muster wie in der Familienakte
 // beim Einlesen einer Sicherung, Klaus 15.11.2026). Die Wahl merkt sich der Organizer.
 function DoppelteKarte({ z }: { z: AppZustand }) {
+  const [auge, setAuge] = useState<string | null>(null); // Klaus 28.11.: vergleichen können, bevor er entscheidet
   const gruppen = useMemo(() => {
     const m = new Map<string, Datei[]>();
     for (const d of z.dateien) if (d.sha256 && !d.auffaellig) { const l = m.get(d.sha256) || []; l.push(d); m.set(d.sha256, l); }
@@ -330,7 +332,7 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
   const sichtbar = alle ? gruppen : gruppen.slice(0, 10);
   return <section className="card" data-doppelte>
     <div className="card-heading"><h2>Doppelte: welche behalten? <span className="badge">{gruppen.length}</span></h2>
-      <Info titel="Doppelt" punkte={["Gleicher Inhalt, Byte für Byte.", "Vorgewählt ist die Datei ohne „Kopie“ im Namen, sonst die ältere – du entscheidest per Haken.", "Die andere wird nur nicht weitergegeben. Die Originale auf dem Gerät bleiben unberührt.", "Geänderte Fassungen sind nie „doppelt“, sondern „ähnlich“: beide bleiben."]}/></div>
+      <Info titel="Doppelt" punkte={["Gleicher Inhalt, Byte für Byte.", "Vorgewählt ist die Datei ohne „Kopie“ im Namen, sonst die ältere – du entscheidest per Haken.", "Die andere wird nur nicht weitergegeben. Die Originale auf dem Gerät bleiben unberührt.", "„Beide behalten“: z. B. Download und derselbe Befund als Mail-Anhang – keine gilt dann als Kopie.", "Geänderte Fassungen sind nie „doppelt“, sondern „ähnlich“: beide bleiben."]}/></div>
     <div className="doppelt-menue-ort"><button type="button" className="button klein" aria-expanded={menue} aria-label="Alle Paare auf einmal" title="Alle Paare auf einmal: ältere oder jüngere behalten, Kopien herausnehmen" onClick={() => setMenue(!menue)} data-doppelt-menue><Trash2 size={15}/></button>
       {menue && <div className="doppelt-menue" role="menu">
         <button type="button" role="menuitem" onClick={() => { setMenue(false); alleNach(false); }} data-doppelt-alle-aelter>Alle: ältere behalten</button>
@@ -338,11 +340,13 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
         <button type="button" role="menuitem" onClick={() => { setMenue(false); const k = kopien(gruppen.flatMap(([, l]) => l)); if (confirm(`${k.length} Kopien aus dem Organizer nehmen? Die Originale auf dem Gerät bleiben unverändert.`)) z.entfernen(k, `${k.length} Kopien`); }} data-doppelt-alle-raus>Alle Kopien aus dem Organizer nehmen</button>
       </div>}</div>
     {sichtbar.map(([sha, l]) => <div key={sha} className="doppelt-paar" data-doppelt-paar={sha}>
-      <div className="doppelt-name"><span>{(l.find((d) => !d.doppeltVon) || l[0]).name}</span><button type="button" className="button klein" aria-label="Kopie dieses Paars aus dem Organizer nehmen" title="Kopie aus dem Organizer nehmen (Original bleibt)" onClick={() => z.entfernen(kopien(l), "Kopie")} data-doppelt-paar-raus><Trash2 size={14}/></button></div>
+      <div className="doppelt-name"><span>{(l.find((d) => !d.doppeltVon) || l[0]).name}</span><span style={{ display: "flex", gap: 6 }}><button type="button" className="button klein" title="Beide behalten: keine gilt als Kopie (z. B. Download und Mail-Anhang)" onClick={() => z.behalten([{ sha, pfad: ALLE_BEHALTEN }], "Beide behalten – keine gilt mehr als Kopie. „Zurück“ auf der Seite Sortieren macht es rückgängig.")} data-doppelt-beide>Beide behalten</button><button type="button" className="button klein" aria-label="Kopie dieses Paars aus dem Organizer nehmen" title="Kopie aus dem Organizer nehmen (Original bleibt)" onClick={() => z.entfernen(kopien(l), "Kopie")} data-doppelt-paar-raus><Trash2 size={14}/></button></span></div>
       <div className="doppelt-seiten">{l.map((d) => <label key={d.pfad} className={`doppelt-seite${d.doppeltVon ? "" : " behalten"}`}>
         <input type="radio" name={`dp-${sha}`} checked={!d.doppeltVon} onChange={() => z.behalten([{ sha, pfad: d.pfad }])} data-doppelt-behalten={d.pfad}/>
         <span><strong className="leise" style={{ fontSize: 12 }}>{d.doppeltVon ? "Kopie" : "behalten"}</strong><br/><span className="doppelt-ort">{d.pfad}</span><br/><span className="leise" style={{ fontSize: 12 }}>geändert {datum(d.geaendert)}</span></span>
+        <button type="button" className="button klein nur-symbol" style={{ marginLeft: "auto", alignSelf: "flex-start" }} aria-pressed={auge === d.pfad} aria-label={`${d.name} ansehen`} title="Ansehen" onClick={(e) => { e.preventDefault(); setAuge(auge === d.pfad ? null : d.pfad); }} data-doppelt-auge={d.pfad}><Eye size={15}/></button>
       </label>)}</div>
+      {auge && l.some((d) => d.pfad === auge) && <div data-doppelt-ansicht><Steckbrief z={z} d={l.find((d) => d.pfad === auge)!}/></div>}
     </div>)}
     {gruppen.length > sichtbar.length && <button type="button" className="text-link" onClick={() => setAlle(true)}>Alle {gruppen.length} zeigen</button>}
   </section>;

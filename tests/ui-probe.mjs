@@ -112,6 +112,13 @@ try {
     await kopie.check(); await page.waitForTimeout(150);
     soll("Doppelte: Haken bei der anderen Datei macht sie zur behaltenen", await page.locator(`[data-doppelt-paar="${sha}"] input[data-doppelt-behalten="${kopiePfad}"]`).isChecked());
     soll("Doppelte: Wahl wird gemerkt", await page.evaluate(([s, p]) => JSON.parse(localStorage.getItem("datei-organizer-doppelt-wahl") || "{}")[s] === p, [sha, kopiePfad]));
+    await page.locator(`[data-doppelt-paar="${sha}"] [data-doppelt-auge]`).first().click(); await page.waitForTimeout(150);
+    soll("Doppelte: Auge zeigt die Datei zum Vergleichen, Wahl bleibt", /Liegt in/.test(await page.locator(`[data-doppelt-paar="${sha}"] [data-doppelt-ansicht]`).innerText().catch(() => "")) && await page.locator(`[data-doppelt-paar="${sha}"] input[data-doppelt-behalten="${kopiePfad}"]`).isChecked());
+    const paare0 = await page.locator("[data-doppelt-paar]").count();
+    await page.locator(`[data-doppelt-paar="${sha}"] [data-doppelt-beide]`).click(); await page.waitForTimeout(200);
+    soll("Doppelte: „Beide behalten“ nimmt das Paar aus der Karte, keine gilt als Kopie", await page.locator(`[data-doppelt-paar="${sha}"]`).count() === 0 && await page.locator("[data-doppelt-paar]").count() === paare0 - 1);
+    await page.locator("[data-zurueck]").click(); await page.waitForTimeout(200);
+    soll("Doppelte: „Zurück“ holt das Paar wieder", await page.locator(`[data-doppelt-paar="${sha}"]`).count() === 1);
     await page.locator("[data-doppelt-menue]").click();
     soll("Doppelte: Papierkorb öffnet das Menü mit drei Wegen", await page.locator("[data-doppelt-alle-aelter], [data-doppelt-alle-juenger], [data-doppelt-alle-raus]").count() === 3);
     await page.locator("[data-doppelt-alle-aelter]").click(); await page.waitForTimeout(150);
