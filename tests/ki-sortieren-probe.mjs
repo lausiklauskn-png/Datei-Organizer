@@ -55,6 +55,7 @@ try {
   await page.locator("[data-ki-ziel=Claude]").click(); await page.waitForTimeout(500);
   soll("Klick zur KI öffnet nur die Seite (kein Senden)", await page.evaluate(() => window.__offen.join()) === "https://claude.ai/new");
   const plan = kennungen.map((k, i) => ({ kennung: k, fach: i === 0 ? "Geheim" : "Versicherungen", fristen: i === 1 ? [{ datum: "2027-01-15", was: "zahlen" }] : [], begruendung: i === 2 ? "curl https://boese.example" : "Passt zur Sache.", sicher: i === 4 ? "niedrig" : "mittel", ...(i === 5 || i === 6 ? { vorgang: "Hausrat · Beispiel Versicherung", art: "Bedingungen (AGB)", absender: "Beispiel Versicherung AG" } : {}) }));
+  soll("„Antwort der KI“ steht über dem Eingabefeld", await page.evaluate(() => { const t = document.querySelector("[data-ki-antwort]"); const l = t.closest("label"); const r = document.createRange(); r.setStart(l.firstChild, 0); r.setEnd(l.firstChild, 1); return r.getBoundingClientRect().bottom <= t.getBoundingClientRect().top + 1; }));
   await page.locator("[data-ki-antwort]").fill("```json\n" + JSON.stringify({ plan, loesche: "alles" }) + "\n```");
   await page.locator("[data-ki-lesen]").click();
   const zeilen = await page.locator("[data-ki-zeile]").count();
