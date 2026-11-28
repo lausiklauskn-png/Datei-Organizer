@@ -45,6 +45,23 @@ Alles auf `main`, nichts als App ausgegeben, am Gerät nur die Web-App (Basic) d
    (SD/Gerät) wiederfinden. Was hakt, notieren und **nur Blocker** gleich beheben; alles andere in eine Liste für danach.
 4. **Abschluss:** Nachweise `docs/VEROEFFENTLICHUNG-<fassung>` je App, CLAUDE.md der drei Repos kurz nachführen, Abschlussbrief.
 
+## Grundsatz: ein Weg zur KI, überall wo geschrieben wird (Klaus 28.11.)
+
+Klaus: „Das hat beim Datei-Organizer sehr gut funktioniert – gern auch in Familienakte, Private Akte und Private Brain Pro, genau an den
+Stellen, wo es benötigt wird.“ Überall, wo eine Mail oder ein Brief beantwortet oder geschrieben und mit KI weiterbearbeitet wird, gilt
+**derselbe Ablauf**: pseudonymisieren mit dem **Pseudo-Kern aus PseudoDoc** (`lib/pseudo/` bzw. `lib/pseudokern/`, byte-gleich mit Pin,
+Firmen lesbar) → Klick auf den Anbieter oder „Als Datei“ → „KI fragt erst nach“ → Antwort einfügen → **Rückweg-Prüfung** → echte Angaben
+zurück → Text steht wieder an der Stelle, von der er kam. „Wer ist wer?“ nur auf dem Gerät. Keine zweite Mechanik je App.
+
+| App | Stelle | Stand 28.11. | Schritt |
+|---|---|---|---|
+| Familienakte | Knopf ✦ „Mit KI arbeiten“ (`app/ki-auftrag-dialog.tsx`) | alter Weg `lib/ki-auftrag.ts` | oben in 1 (diese Sitzung) |
+| Familienakte | Pseudo-Fenster / Briefweg „Antwortbrief“ (`app/pseudo-knopf.tsx`), Mail-Versand (`app/mail-versand.tsx`) | Pseudo-Kern drin, ohne Rückfragen/„Wer ist wer?“ | in 1 mitziehen |
+| Private Akte | Eingang „Mit großer KI sortieren“, Organizer im Rahmen; Mail über Private Brain Pro im Rahmen | KI-Sortieren drin | in 1; Mail kommt mit dem Klon von Private Brain Pro |
+| Private Brain Pro | Mail › „KI beim Schreiben“ (`native/native-mail-ai.js`, Gegenlesen/Entwurf, Mistral oder Abo) | **alter Stand:** nur Modul 25, keine Rückweg-Prüfung, kein „Wer ist wer?“, keine Rückfragen | **eigene Sitzung im Repo Privat-Brain-Pro** (eigener Brief dort anlegen); danach Klon in der Privaten Akte nachziehen |
+
+Private Brain Pro: Modul 25 bleibt byte-1:1 (Drift-Guard); der Pseudo-Kern kommt zusätzlich mit Pin dazu, nicht als Abwandlung.
+
 ## Danach (nicht in dieser Sitzung)
 
 Nachlernen aus Lehrfällen (Brief `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`, Schritte 2–3), sobald genug echte Korrekturen da sind;
