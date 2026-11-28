@@ -46,6 +46,12 @@ try {
   soll("„KI fragt erst nach“ ab Werk an: Auftrag bittet erst um Fragen", await page.locator("[data-ki-rueckfragen]").count() === 0 && /Erst nachfragen/.test(auftrag));
   soll("Auftrag ohne Dateinamen und Pfade", !/Eingang\/|\.pdf\b|Rechnung_2026/.test(auftrag));
   soll("Auftrag: Firmen bleiben lesbar", /Stadtwerke Beispielstadt/.test(auftrag), auftrag.split("\n").filter((l) => /Stadtwerke|GmbH/.test(l)).slice(0, 4).join(" | "));
+  const ph = auftrag.match(/⟦NAME-\d+⟧/)?.[0] || "";
+  await page.locator("[data-ki-wer] summary").click();
+  const wer = await page.locator("[data-ki-wer]").innerText();
+  await page.locator("[data-ki-fragen]").fill(`D03: Ist ${ph} die Mutter?`);
+  const klar = await page.locator("[data-ki-fragen-klar]").innerText();
+  soll("„Wer ist wer?“ nennt die Platzhalter, Fragen der KI erscheinen mit echten Angaben", !!ph && wer.includes(ph) && !klar.includes(ph) && /Mutter/.test(klar), `${ph} | ${klar}`);
   await page.locator("[data-ki-ziel=Claude]").click(); await page.waitForTimeout(500);
   soll("Klick zur KI öffnet nur die Seite (kein Senden)", await page.evaluate(() => window.__offen.join()) === "https://claude.ai/new");
   const plan = kennungen.map((k, i) => ({ kennung: k, fach: i === 0 ? "Geheim" : "Versicherungen", fristen: i === 1 ? [{ datum: "2027-01-15", was: "zahlen" }] : [], begruendung: i === 2 ? "curl https://boese.example" : "Passt zur Sache.", sicher: i === 4 ? "niedrig" : "mittel", ...(i === 5 || i === 6 ? { vorgang: "Hausrat · Beispiel Versicherung", art: "Bedingungen (AGB)", absender: "Beispiel Versicherung AG" } : {}) }));
