@@ -23,7 +23,7 @@ import { ARBEIT, arbeitAnzeige, arbeitFrei, arbeitMoeglich, leistungText, mbText
 
 export type P = { z: AppZustand; gehe: (s: SeitenId) => void; oeffne?: (sicht: string, knoten?: string) => void; ziel?: FindenZiel };
 
-export const FELD_NAMEN: Record<FeldName, string> = { schriftstueck: "Art", kategorie: "Bereich", absender: "Absender", betrifft: "Betrifft", datum: "Datum", frist: "Frist" };
+export const FELD_NAMEN: Record<FeldName, string> = { schriftstueck: "Art", kategorie: "Bereich", absender: "Absender", betrifft: "Person (betrifft)", datum: "Datum", frist: "Frist" };
 export const AUSWAHL: Partial<Record<FeldName, string[]>> = { kategorie: [...KATEGORIEN, FOTOS, UNKLAR], schriftstueck: [...SCHRIFTSTUECKE] };
 
 // Eigene Kategorien (Klaus 16.11.): überall, wo ein Bereich gewählt wird, steht am Ende „Neue Kategorie erstellen“. Der Name wird
@@ -47,11 +47,18 @@ function uebernimm(z: AppZustand, pfad: string, feld: FeldName, wert: string) {
   z.aendern(pfad, feld, w);
 }
 /** Auswahl eines Werts: Liste (Bereich, Art) oder freies Feld; beim Bereich als letzter Eintrag „Neue Kategorie erstellen“. */
-function WertWahl({ feld, wert, setWert }: { feld: FeldName; wert: string; setWert: (w: string) => void }) {
+/** Personen, die im Bestand schon vorkommen (Vorschläge beim Feld „Person“, Klaus 28.11.). */
+function personen(z: AppZustand): string[] {
+  return [...new Set(z.dateien.flatMap((d) => (d.felder.betrifft?.wert || "").split(/\s*[,;]\s*/)).map((n) => n.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
+}
+function WertWahl({ feld, wert, setWert, namen }: { feld: FeldName; wert: string; setWert: (w: string) => void; namen?: string[] }) {
   const fest = AUSWAHL[feld];
   const [neu, setNeu] = useState(false);
   useEffect(() => setNeu(false), [feld]);
-  if (!fest) return <input value={wert} onChange={(e) => setWert(e.target.value)} aria-label={FELD_NAMEN[feld]} type={feld === "datum" || feld === "frist" ? "date" : "text"} data-wert className="wert-feld"/>;
+  if (!fest) return <>
+    <input value={wert} onChange={(e) => setWert(e.target.value)} aria-label={FELD_NAMEN[feld]} type={feld === "datum" || feld === "frist" ? "date" : "text"} placeholder={feld === "betrifft" ? "Name der Person" : undefined} list={namen?.length ? "personen-liste" : undefined} data-wert className="wert-feld"/>
+    {namen?.length ? <datalist id="personen-liste">{namen.map((n) => <option key={n} value={n}/>)}</datalist> : null}
+  </>;
   const liste = feld === "kategorie" ? [...fest, ...eigeneKategorien().filter((k) => !fest.includes(k))] : fest;
   if (neu) return <span className="neue-kategorie">
     <input autoFocus value={wert} maxLength={60} onChange={(e) => setWert(e.target.value)} aria-label="Name der neuen Kategorie" placeholder="Name der neuen Kategorie" data-neue-kategorie className="wert-feld"/>
@@ -259,7 +266,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
 export function DateiAktionen({ z, d, auge, setAuge, stift, setStift }: { z: AppZustand; d: Datei; auge: boolean; setAuge: (b: boolean) => void; stift: boolean; setStift: (b: boolean) => void }) {
   return <div className="pruef-aktionen">
     <button type="button" className="button klein nur-symbol" aria-pressed={auge} aria-label={`${d.name} ansehen`} title="Ansehen" onClick={() => setAuge(!auge)} data-auge><Eye size={15}/></button>
-    <button type="button" className="button klein nur-symbol" aria-pressed={stift} aria-label={`${d.name} ändern`} title="Von Hand ändern: Art, Bereich, Absender, Betrifft, Datum, Frist" onClick={() => setStift(!stift)} data-stift><Pencil size={15}/></button>
+    <button type="button" className="button klein nur-symbol" aria-pressed={stift} aria-label={`${d.name} ändern`} title="Von Hand ändern: Art, Bereich, Absender, Person, Datum, Frist" onClick={() => setStift(!stift)} data-stift><Pencil size={15}/></button>
     <button type="button" className="button klein nur-symbol" aria-label={`${d.name} entfernen`} title="Aus dem Organizer nehmen (Original bleibt)" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} data-papierkorb><Trash2 size={15}/></button>
   </div>;
 }
@@ -272,8 +279,9 @@ export function FeldAendern({ z, d, fertig }: { z: AppZustand; d: Datei; fertig:
   const [wert, setWert] = useState(d.felder.kategorie?.wert || "");
   const waehle = (f: FeldName) => { setFeld(f); setWert(d.felder[f]?.wert || ""); };
   return <div className="feld-aendern" data-feld-aendern={d.pfad}>
+    <span className="leise" style={{ fontWeight: 600 }}>Was ändern?</span>
     <select value={feld} onChange={(e) => waehle(e.target.value as FeldName)} aria-label="Welches Feld" data-feld-wahl>{FELDER.map((f) => <option key={f} value={f}>{FELD_NAMEN[f]}{d.felder[f]?.wert ? `: ${d.felder[f]!.wert}` : ""}</option>)}</select>
-    <WertWahl feld={feld} wert={wert} setWert={setWert}/>
+    <WertWahl feld={feld} wert={wert} setWert={setWert} namen={feld === "betrifft" ? personen(z) : undefined}/>
     <button type="button" className="button klein primary" disabled={!wert.trim() || wert.trim() === (d.felder[feld]?.wert || "")} onClick={() => { uebernimm(z, d.pfad, feld, wert); fertig(); }} data-uebernehmen>Übernehmen</button>
     <button type="button" className="button klein" onClick={fertig}>Abbrechen</button>
   </div>;
@@ -300,7 +308,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
       <button type="button" className="button klein nur-symbol" aria-pressed={auge} aria-label={`${d.name} ansehen`} title="Ansehen, teilen oder entfernen" onClick={() => setAuge(!auge)} data-auge><Eye size={15}/></button>
       {!aendern ? <>
         {w?.wert && <button type="button" className="button klein" onClick={() => z.aendern(d.pfad, feld, w.wert)} aria-label="Stimmt" title="Stimmt – Vorschlag übernehmen" data-stimmt><Check size={15}/><span className="stimmt-wort">Stimmt</span></button>}
-        <button type="button" className="button klein nur-symbol" onClick={() => { setWas(feld); setWert(w?.wert || ""); setAendern(true); }} aria-label="Ändern" title="Von Hand ändern: Art, Bereich, Absender, Betrifft, Datum, Frist" data-korrigieren><Pencil size={15}/></button>
+        <button type="button" className="button klein nur-symbol" onClick={() => { setWas(feld); setWert(w?.wert || ""); setAendern(true); }} aria-label="Ändern" title="Von Hand ändern: Art, Bereich, Absender, Person, Datum, Frist" data-korrigieren><Pencil size={15}/></button>
         <button type="button" className="button klein nur-symbol" aria-label={`${d.name} entfernen`} title="Aus dem Organizer nehmen (Original bleibt)" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} data-pruef-papierkorb><Trash2 size={15}/></button>
       </> : <>
         <select value={was} onChange={(e) => { const f = e.target.value as FeldName; setWas(f); setWert(d.felder[f]?.wert || ""); }} aria-label="Welches Feld" data-feld-wahl>{ALLE_FELDER.map((f) => <option key={f} value={f}>{FELD_NAMEN[f]}</option>)}</select>
@@ -476,7 +484,7 @@ export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
       {d.doppeltVon && <><dt>Doppelt von</dt><dd>{d.doppeltVon}</dd></>}
       {d.aehnlich && <><dt>Ähnlich</dt><dd className="grund" data-aehnlich-grund>{d.aehnlich.grund}</dd></>}
       {d.innen && innenKurz(d.innen) && <><dt>Aus der Datei</dt><dd data-innen>{innenKurz(d.innen)}</dd></>}
-      {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Betrifft", f.betrifft)}
+      {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Person", f.betrifft)}
       {zeile("Datum", f.datum, f.datum && deutsch(f.datum.wert))}{zeile("Frist", f.frist, f.frist && `${deutsch(f.frist.wert)} · ${dringlichkeit(f.frist.wert, heute())}`)}{zeile("Betrag", f.betrag)}
       {f.nummern?.length ? <><dt>Nummern</dt><dd>{f.nummern.map((n) => <span key={n.art + n.wert} className="chip" style={{ marginRight: 4 }}>{n.art}: {n.wert}</span>)}</dd></> : null}
       {d.bild && <><dt>Foto</dt><dd>{[d.bild.aufnahme && deutsch(d.bild.aufnahme), [d.bild.hersteller, d.bild.modell].filter(Boolean).join(" "), d.bild.breite && `${d.bild.breite}×${d.bild.hoehe}`, d.bild.gps && "mit Ort"].filter(Boolean).join(" · ")}</dd></>}

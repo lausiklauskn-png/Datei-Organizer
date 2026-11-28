@@ -905,7 +905,8 @@ try {
     for (let i = 0; i < 2 && await sp.locator("[data-pruef] [data-stimmt]").count(); i++) { await sp.locator("[data-pruef] [data-stimmt]").first().click(); await sp.waitForTimeout(100); }
     await sp.evaluate(() => { location.hash = "finden"; }); await sp.waitForSelector("[data-datei]");
     const dz = sp.locator("[data-datei]").first(); await dz.locator("xpath=..").locator("[data-stift]").click();
-    const fa = sp.locator("[data-feld-aendern]").first(); await fa.locator("[data-feld-wahl]").selectOption("betrifft"); await fa.locator("[data-wert]").fill("Zweite Person"); await fa.locator("[data-uebernehmen]").click();
+    const fa = sp.locator("[data-feld-aendern]").first(); await fa.locator("[data-feld-wahl]").selectOption("betrifft");
+    soll("Stift: „Was ändern?“ steht sichtbar da, „Person (betrifft)“ ist wählbar", /Was ändern\?/.test(await fa.innerText()) && (await fa.locator("[data-feld-wahl] option").allInnerTexts()).some((t) => t.startsWith("Person (betrifft)"))); await fa.locator("[data-wert]").fill("Zweite Person"); await fa.locator("[data-uebernehmen]").click();
     await fa.waitFor({ state: "detached" }).catch(() => {});
     await dz.locator("xpath=..").locator("[data-stift]").click(); const fb = sp.locator("[data-feld-aendern]").first(); await fb.locator("[data-feld-wahl]").selectOption("absender"); await fb.locator("[data-wert]").fill("Probe-Absender GmbH"); await fb.locator("[data-uebernehmen]").click();
     await sp.evaluate(() => { location.hash = "verlauf"; }); await sp.waitForSelector("[data-verlauf-eintrag]");
