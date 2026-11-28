@@ -37,6 +37,12 @@ Alles auf `main`, nichts als App ausgegeben, am Gerät nur die Web-App (Basic) d
      **Rückweg-Prüfung** (`rueckwegPruefen`) → echte Angaben wieder drin → der Text steht **genau dort, wo er bearbeitet werden sollte**
      (Entwurf/Feld, aus dem der Auftrag kam). Dazu „KI fragt erst nach“ und „Wer ist wer?“ wie im Organizer. Nichts neu erfinden: das
      Pseudo-Fenster (`app/pseudo-knopf.tsx`, Briefweg „Antwortbrief“) nutzt den Kern schon – ✦ soll dieselbe Mechanik nehmen, keine zweite.
+     **Highlight (Klaus 28.11.): Sprechen statt Tippen.** Im Feld von ✦ diktiert man den Auftrag frei, z. B. „Schreib bitte an die Firma X
+     einen Brief wegen meiner Versicherung, Kundennummer …, Rechnungsnummer …, Wohnort …“. Was gesprochen ist, wird **gleich im Feld
+     pseudonymisiert** angezeigt (Namen, Nummern, Anschrift als Platzhalter, Firmen lesbar) – mit „Was sieht die KI?“ und „Wer ist wer?“
+     daneben. Ein Klick auf den Anbieter schickt nur das; die Antwort (Brief, Mail, Antwort auf eine Frage) kommt über die Rückweg-Prüfung
+     mit den echten Angaben zurück. **Rückweg nicht vergessen.** Ein Feld, wählbar wofür: Sortieren, E-Mail, Brief, sonstige Dokumentation.
+     Diktat: das vorhandene Mikrofon der Familienakte (`DictationButton`, Androids Sprachfenster in der App).
    - **Private Brain Pro, Mail › „KI beim Schreiben“ (Klaus 28.11.: „direkt als Auftrag, in der neuesten Fassung“).** Heute
      `native/native-mail-ai.js`: Modul 25 verdeckt, Mistral oder Abo, keine Rückweg-Prüfung. Umstellen auf den Ablauf des Organizers:
      Pseudo-Kern aus PseudoDoc mit Pin dazu (Modul 25 bleibt byte-1:1, Drift-Guard), **Klick auf den KI-Anbieter** (Claude/ChatGPT/Gemini:
