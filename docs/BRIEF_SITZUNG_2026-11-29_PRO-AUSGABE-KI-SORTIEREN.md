@@ -37,9 +37,15 @@ Alles auf `main`, nichts als App ausgegeben, am Gerät nur die Web-App (Basic) d
      **Rückweg-Prüfung** (`rueckwegPruefen`) → echte Angaben wieder drin → der Text steht **genau dort, wo er bearbeitet werden sollte**
      (Entwurf/Feld, aus dem der Auftrag kam). Dazu „KI fragt erst nach“ und „Wer ist wer?“ wie im Organizer. Nichts neu erfinden: das
      Pseudo-Fenster (`app/pseudo-knopf.tsx`, Briefweg „Antwortbrief“) nutzt den Kern schon – ✦ soll dieselbe Mechanik nehmen, keine zweite.
+   - **Private Brain Pro, Mail › „KI beim Schreiben“ (Klaus 28.11.: „direkt als Auftrag, in der neuesten Fassung“).** Heute
+     `native/native-mail-ai.js`: Modul 25 verdeckt, Mistral oder Abo, keine Rückweg-Prüfung. Umstellen auf den Ablauf des Organizers:
+     Pseudo-Kern aus PseudoDoc mit Pin dazu (Modul 25 bleibt byte-1:1, Drift-Guard), **Klick auf den KI-Anbieter** (Claude/ChatGPT/Gemini:
+     kopieren + Seite öffnen) oder „Als Datei“, „KI fragt erst nach“, Antwort einfügen, Rückweg-Prüfung, echte Angaben zurück, Text steht im
+     Schreiben-Fenster der Mail. „Wer ist wer?“ nur auf dem Gerät. Mistral mit eigenem Schlüssel darf bleiben (dann ebenfalls über Kern und
+     Rückweg-Prüfung). Gilt für Antworten und neue Mails. Danach Klon `privat-brain-pro` in der Privaten Akte nachziehen. Fassung 1.0.61.
 2. **Pro-Fassungen bauen** (Klaus' Wort zum Ausgeben einholen, erst dann veröffentlichen):
    - Datei-Organizer **0.4.26** (Code 66): Android + Windows; in der App „Lehrfälle speichern“ über „Speichern unter …“ (`nativSpeichern`) prüfen.
-   - Familienakte **2.28.80**, Private Akte **0.9.13** (Code 103). Reihenfolge je App: erst Android, dann Windows (nie gleichzeitig).
+   - Familienakte **2.28.80**, Private Akte **0.9.13** (Code 103), Private Brain Pro **1.0.61**. Reihenfolge je App: erst Android, dann Windows (nie gleichzeitig).
 3. **Ein Prüflauf mit echten Daten (auch durch den Organizer in der Privaten Akte) und echtem Tresor** (Klaus am Gerät, ein Durchgang, kein Proben-Marathon): ein echter Ordner im Organizer Pro
    → KI sortieren (mit Rückfragen) → übernehmen → an Familienakte/Private Akte übergeben → dort im Eingang ankommen und ablegen → im Tresor
    (SD/Gerät) wiederfinden. Was hakt, notieren und **nur Blocker** gleich beheben; alles andere in eine Liste für danach.
@@ -58,7 +64,7 @@ zurück → Text steht wieder an der Stelle, von der er kam. „Wer ist wer?“ 
 | Familienakte | Knopf ✦ „Mit KI arbeiten“ (`app/ki-auftrag-dialog.tsx`) | alter Weg `lib/ki-auftrag.ts` | oben in 1 (diese Sitzung) |
 | Familienakte | Pseudo-Fenster / Briefweg „Antwortbrief“ (`app/pseudo-knopf.tsx`), Mail-Versand (`app/mail-versand.tsx`) | Pseudo-Kern drin, ohne Rückfragen/„Wer ist wer?“ | in 1 mitziehen |
 | Private Akte | Eingang „Mit großer KI sortieren“, Organizer im Rahmen; Mail über Private Brain Pro im Rahmen | KI-Sortieren drin | in 1; Mail kommt mit dem Klon von Private Brain Pro |
-| Private Brain Pro | Mail › „KI beim Schreiben“ (`native/native-mail-ai.js`, Gegenlesen/Entwurf, Mistral oder Abo) | **alter Stand:** nur Modul 25, keine Rückweg-Prüfung, kein „Wer ist wer?“, keine Rückfragen | **eigene Sitzung im Repo Privat-Brain-Pro** (eigener Brief dort anlegen); danach Klon in der Privaten Akte nachziehen |
+| Private Brain Pro | Mail › „KI beim Schreiben“ (`native/native-mail-ai.js`, Gegenlesen/Entwurf, Mistral oder Abo) | **alter Stand:** nur Modul 25, keine Rückweg-Prüfung, kein „Wer ist wer?“, keine Rückfragen | oben in 1 (diese Sitzung); danach Klon in der Privaten Akte nachziehen |
 
 Private Brain Pro: Modul 25 bleibt byte-1:1 (Drift-Guard); der Pseudo-Kern kommt zusätzlich mit Pin dazu, nicht als Abwandlung.
 
