@@ -173,14 +173,21 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         <button type="button" className="button klein" onClick={alsDatei} data-ki-datei><Download size={15}/>Als Datei</button>
         <button type="button" className="button klein" onClick={() => { setAuftrag(null); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }} aria-label="Verwerfen" title="Auftrag verwerfen" data-ki-verwerfen><X size={15}/></button>
       </div>
+      {/* Klaus 28.11.: sehen können, was die KI bekommt (Sicherheit), zum Durchscrollen und Kopieren. Genau der Text, der kopiert wird. */}
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start", marginTop: 10 }}>
+      <details className="leise" style={{ flex: "1 1 260px", minWidth: 0 }} data-ki-sieht>
+        <summary>Was sieht die KI?</summary>
+        <textarea readOnly rows={10} value={auftrag.text} onFocus={(e) => e.currentTarget.select()} aria-label="Das sieht die KI" style={{ width: "100%", boxSizing: "border-box", fontFamily: "ui-monospace, monospace", fontSize: 12, marginTop: 6 }} data-ki-sieht-text/>
+      </details>
       {/* Klaus 28.11.: wissen, wer hinter ⟦NAME-1⟧ steht, um Rückfragen der KI zu beantworten. Nur hier auf dem Gerät, geht nie hinaus. */}
-      {Object.keys(auftrag.map).length > 0 && <details className="leise" style={{ marginTop: 10 }} data-ki-wer>
-        <summary>Wer ist wer? ({Object.keys(auftrag.map).length}) – nur auf diesem Gerät</summary>
+      {Object.keys(auftrag.map).length > 0 && <details className="leise" style={{ flex: "1 1 260px", minWidth: 0 }} data-ki-wer>
+        <summary>Wer ist wer? ({Object.keys(auftrag.map).length})</summary>
         <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{Object.entries(auftrag.map).sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).map(([t, w]) => <li key={t}><code>{t}</code> = {w}</li>)}</ul>
         <label className="feld">Fragen der KI hier einfügen – sie erscheinen mit den echten Angaben<textarea rows={3} value={fragen} onChange={(e) => setFragen(e.target.value)} data-ki-fragen/></label>
         {fragen.trim() && <p style={{ whiteSpace: "pre-wrap" }} data-ki-fragen-klar>{antwortenZurueck(auftrag.p, [{ name: "f", text: fragen }], auftrag.map)[0].text.replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "")}</p>}
         <p>Bei der KI antwortest du mit den Platzhaltern, nicht mit den Namen.</p>
       </details>}
+      </div>
       <label className="feld" style={{ marginTop: 10 }}>Antwort der KI<textarea rows={4} value={antwort} onChange={(e) => setAntwort(e.target.value)} placeholder="Antwort hier einfügen …" data-ki-antwort/></label>
       <div className="button-row"><button type="button" className="button primary" disabled={!antwort.trim()} onClick={lesen} data-ki-lesen>Plan lesen</button></div>
     </>}
