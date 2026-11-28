@@ -1,0 +1,45 @@
+# Brief: „Mit großer KI sortieren“ in die Pro-Apps bringen, mit echten Daten prüfen, abschließen
+
+Klaus ist kein Programmierer: Deutsch, kurz, wenig Ausgabetext. **Weiterbauen, nicht in Tests verheddern** (Klaus 28.11.: „damit wir zum
+Ende kommen“). Kleine Verbesserungen danach.
+
+## Stand (28.11.2026 abends)
+
+Alles auf `main`, nichts als App ausgegeben, am Gerät nur die Web-App (Basic) des Organizers gesehen.
+
+- **Datei-Organizer** (#94, #95; Basic über Pages): „Mit großer KI sortieren“ mit Auge/Stift/Papierkorb an jeder Plan-Zeile,
+  „KI fragt erst nach“ (Haken, ab Werk an; `rueckfragen` in `lib/ki-sortieren.ts`), „Wer ist wer?“ (Platzhalter → echte Angaben, nur auf dem
+  Gerät; Fragen der KI einfügen = lesbar mit echten Namen), „Antwort der KI“ über dem Feld, Lehrfälle als Datei speichern.
+  Doppelte: Auge an jeder Seite, „Beide behalten“ (`ALLE_BEHALTEN` in `lib/einlesen.ts`). Stift: „Was ändern?“, Feld „Person (betrifft)“
+  mit Namensvorschlägen. Klaus' Gerätetest am Tablet (Basic): „ganz gut, Workflow einfach“.
+- **Familienakte** (#243, #244): KI-Sortieren im Eingang, Lehrfälle speichern. **Kern noch alt:** ohne `rueckfragen`, ohne „Wer ist wer?“.
+- **Private Akte** (#108, #109): KI-Sortieren im Eingang, Lehrfälle speichern. Ebenso ohne Rückfragen und „Wer ist wer?“.
+- Lehrfälle vom Gerät: 15, kein Fehlermuster (`node scripts/fehlermuster.mjs`). Nachlernen erst ab 10 gleichen Fehlern – **nicht jetzt**.
+
+## Zu tun (der Reihe nach, je Schritt frisch von origin/main, Proben grün, selbst mergen)
+
+1. **Gleichziehen in Familienakte und Private Akte** (nur übernehmen, nicht neu erfinden):
+   - Familienakte: `node tools/sortierkern-nachziehen.mjs` (bringt `rueckfragen`), im Eingang-Fenster Haken „KI fragt erst nach“ (ab Werk an),
+     „Wer ist wer?“ mit Fragen-Feld (aus `src/ki-sortieren.tsx` des Organizers abschauen), Auge an der Plan-Zeile (Vorschau der Unterlage).
+   - Private Akte: Klon `datei-organizer` nachziehen (`tools/klon-nachziehen.mjs`, dann `npm run bau`), dieselben drei Teile im Fenster
+     `fKiSort`/`T().kisort` (`src/tresor.ts`, `app.js`).
+2. **Pro-Fassungen bauen** (Klaus' Wort zum Ausgeben einholen, erst dann veröffentlichen):
+   - Datei-Organizer **0.4.26** (Code 66): Android + Windows; in der App „Lehrfälle speichern“ über „Speichern unter …“ (`nativSpeichern`) prüfen.
+   - Familienakte **2.28.80**, Private Akte **0.9.13** (Code 103). Reihenfolge je App: erst Android, dann Windows (nie gleichzeitig).
+3. **Ein Prüflauf mit echten Daten und echtem Tresor** (Klaus am Gerät, ein Durchgang, kein Proben-Marathon): ein echter Ordner im Organizer Pro
+   → KI sortieren (mit Rückfragen) → übernehmen → an Familienakte/Private Akte übergeben → dort im Eingang ankommen und ablegen → im Tresor
+   (SD/Gerät) wiederfinden. Was hakt, notieren und **nur Blocker** gleich beheben; alles andere in eine Liste für danach.
+4. **Abschluss:** Nachweise `docs/VEROEFFENTLICHUNG-<fassung>` je App, CLAUDE.md der drei Repos kurz nachführen, Abschlussbrief.
+
+## Danach (nicht in dieser Sitzung)
+
+Nachlernen aus Lehrfällen (Brief `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`, Schritte 2–3), sobald genug echte Korrekturen da sind;
+weitere kleine Wünsche aus dem Gerätetest.
+
+## Startauftrag
+
+```
+Lies im Datei-Organizer docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md und arbeite „Zu tun“ der Reihe nach ab.
+Weiterbauen, keine zusätzlichen Testrunden. Freibrief für Entscheidungen, tokensparend, kurze Antworten.
+Je Schritt frisch von origin/main, Proben grün, selbst mergen. Veröffentlichen erst nach meinem Wort.
+```
