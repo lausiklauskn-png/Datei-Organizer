@@ -30,6 +30,13 @@ Alles auf `main`, nichts als App ausgegeben, am Gerät nur die Web-App (Basic) d
      Nachziehen läuft die Karte im Rahmen (lädt `vendor/maske/25_pseudonym.js` über `<base>` und den `~rahmen`-Pfad, `rahmen/organizer-bruecke.js`);
      (b) `tools/native/web-paket.mjs` nimmt `vendor/maske/` mit in APK und Windows; (c) „Alles übernehmen“ im Rahmen und danach „An die Private
      Akte übergeben“ bringt die Einordnung mit. Probe in `tests/probe.cjs` (KI-Karte im Rahmen: Auftrag ohne Klartext-Namen).
+   - **Familienakte, Knopf ✦ unten rechts „Mit KI arbeiten“ (Klaus 28.11.: „da muss dieser Kern auch mit rein“).** Heute öffnet er
+     `app/ki-auftrag-dialog.tsx` (`openChatGPTEdit` in `app/health-portal.tsx`) auf dem älteren Weg `lib/ki-auftrag.ts`. Umstellen auf denselben
+     Ablauf wie beim Sortieren: Brief oder Dokument hinein → **pseudonymisiert mit dem Pseudo-Kern** (`lib/pseudokern/`, Pin aus PseudoDoc;
+     Firmen lesbar) → Klick auf den Anbieter (Claude/ChatGPT/Gemini, kopieren + Seite öffnen) oder „Als Datei“ → Antwort einfügen →
+     **Rückweg-Prüfung** (`rueckwegPruefen`) → echte Angaben wieder drin → der Text steht **genau dort, wo er bearbeitet werden sollte**
+     (Entwurf/Feld, aus dem der Auftrag kam). Dazu „KI fragt erst nach“ und „Wer ist wer?“ wie im Organizer. Nichts neu erfinden: das
+     Pseudo-Fenster (`app/pseudo-knopf.tsx`, Briefweg „Antwortbrief“) nutzt den Kern schon – ✦ soll dieselbe Mechanik nehmen, keine zweite.
 2. **Pro-Fassungen bauen** (Klaus' Wort zum Ausgeben einholen, erst dann veröffentlichen):
    - Datei-Organizer **0.4.26** (Code 66): Android + Windows; in der App „Lehrfälle speichern“ über „Speichern unter …“ (`nativSpeichern`) prüfen.
    - Familienakte **2.28.80**, Private Akte **0.9.13** (Code 103). Reihenfolge je App: erst Android, dann Windows (nie gleichzeitig).
