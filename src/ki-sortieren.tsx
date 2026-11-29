@@ -117,7 +117,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     setGelesen(new Set());
     setAuftrag({ id, text, map: m.map, pfad, fassung: Object.fromEntries(gehen.map((s) => [s.kennung, s.fassung])), p });
     setLaeuft(false);
-    setInfo({ text: `${gehen.length} Dateien pseudonymisiert${leck.length ? ` · ${leck.length} nicht an die KI gegangen (noch echte Angaben darin, Liste unten)` : ""}. Firmen und Behörden bleiben lesbar.${ohneText ? ` ${ohneText} ohne lesbaren Text gehen nicht mit – die bitte selbst prüfen.` : ""}` });
+    setInfo({ text: `${gehen.length} Dateien pseudonymisiert${leck.length ? ` · ${leck.length} nicht an die KI gegangen (noch echte Angaben darin, Liste unten)${extra.length ? " – auch nach dem Verdecken; die bitte selbst prüfen" : ""}` : ""}. Firmen und Behörden bleiben lesbar.${ohneText ? ` ${ohneText} ohne lesbaren Text gehen nicht mit – die bitte selbst prüfen.` : ""}` });
   }
 
   async function zurKi(url?: string) {
