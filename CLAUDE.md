@@ -16,6 +16,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## Stand (29.11.2026): 0.4.26 (Code 66, Vorrat v47) – **veröffentlicht 29.11.** Android und Windows (auch am Release `v0.4.26`), Nachweis `docs/VEROEFFENTLICHUNG-0.4.26.json`, nicht erneut ausgeben; nächste 0.4.27 (Code 67). Abschluss Nachtauftrag (alle vier Pro-Apps): `docs/BRIEF_ABSCHLUSS_2026-11-29_NACHT-AUSGABE.md`
 
+## Stand (29.11.2026): Spracheingabe unter „Finden“ (nicht ausgegeben, Fassung nicht erhöht)
+
+- **Klaus 29.11.:** Mikrofon rechts im Suchfeld (`[data-diktat]`, Strichsymbol, „Sprechen“), Tipp = sprechen (de-DE), Text kommt ins Feld, noch ein Tipp
+  beendet (`src/diktat.ts`). Wege: im Rahmen der Akten die Spracherkennung des Fensters darüber, wenn dort `FamilienakteDiktat` steht (wie die
+  Workflow-PDF-Brücken der Akten); Android `DoSpeechPlugin.java` = Plugin `ProSpeech` (aus Familienakte `FamilienakteSpeechPlugin` @ 3fb4276, nur Paket,
+  Klassenname und ohne `EXTRA_PREFER_OFFLINE` geändert; kein Mikrofon-Recht, Manifest-Abfrage `RECOGNIZE_SPEECH`); Basic die Spracherkennung des Browsers.
+  **Windows: kein Knopf** (die Java-Engine hat keine Spracherkennung; Private Brain Pro löst es dort in Rust mit eigenem Dialog – nicht übertragen).
+  UI-Probe mit gestellter Erkennung, Native 70. Gradle hier nicht gelaufen, am Gerät ungeprüft.
+
 ## Stand (28.11.2026): „Mit großer KI sortieren“ (nicht ausgegeben, Fassung nicht erhöht)
 
 - **KI übernimmt ganz (Klaus 29.11.):** „Alles übernehmen“ lässt vorher alle Siebe durchlaufen, setzt die übernommenen Felder auf Quelle `ki` (Marke „von KI“, im Index weiter „von dir“ für die Familienakte) und bestätigt, was die KI nicht genannt hat, mit dem Vorschlag des Kerns – danach „fertig“, nicht „bitte prüfen“. Dateien ohne lesbaren Text gehen nicht mit (Meldung). Probe KI-Oberfläche 30, UI 229, Kern 162.
