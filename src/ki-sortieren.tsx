@@ -64,6 +64,7 @@ const textVon = (d: Datei) => d.volltext || d.kopfText || "";
 
 export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const kandidaten = useMemo(() => z.dateien.filter((d) => !gesperrt(d) && !d.doppeltVon && textVon(d).trim().length > 20), [z.dateien]);
+  const ohneText = z.dateien.filter((d) => !gesperrt(d) && !d.doppeltVon).length - kandidaten.length;
   const [auftrag, setAuftrag] = useState<Auftrag | null>(null);
   const [antwort, setAntwort] = useState("");
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
@@ -95,7 +96,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     setGelesen(new Set());
     setAuftrag({ id, text, map: m.map, pfad, fassung: Object.fromEntries(gehen.map((s) => [s.kennung, s.fassung])), p });
     setLaeuft(false);
-    setInfo({ text: `${gehen.length} Dateien pseudonymisiert${leck.length ? ` · ${leck.length} zurückgehalten (Prüfung fand noch echte Angaben)` : ""}. Firmen und Behörden bleiben lesbar.` });
+    setInfo({ text: `${gehen.length} Dateien pseudonymisiert${leck.length ? ` · ${leck.length} zurückgehalten (Prüfung fand noch echte Angaben)` : ""}. Firmen und Behörden bleiben lesbar.${ohneText ? ` ${ohneText} ohne lesbaren Text gehen nicht mit – die bitte selbst prüfen.` : ""}` });
   }
 
   async function zurKi(url?: string) {
@@ -151,7 +152,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     if (n && auftrag) lehrfaelleMerken(gewaehlt.map((x) => lehrfall(x, x.wahl, auftrag.fassung[x.kennung] || "", x.kern)));
     setZeilen(zeilen.filter((x) => !x.an));
     setLehrN(lehrfaelleZahl());
-    if (n) setInfo({ text: `${n} ${n === 1 ? "Datei" : "Dateien"} übernommen – oben bei „Bitte prüfen“ ${n === 1 ? "ist sie" : "sind sie"} weg.${fehlend.length ? ` Noch ohne Plan: ${fehlend.length} – „Fehlende nachfordern“.` : ""}` });
+    if (n) setInfo({ text: `${n} ${n === 1 ? "Datei" : "Dateien"} fertig sortiert.${fehlend.length ? ` Noch ohne Plan: ${fehlend.length} – „Fehlende nachfordern“.` : ""}` });
   }
 
   // Lehrfälle als Datei (Klaus 28.11.: unten in der Karte, für scripts/fehlermuster.mjs). Die Datei bleibt bei Klaus, nie ins Repo.

@@ -18,6 +18,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## Stand (28.11.2026): „Mit großer KI sortieren“ (nicht ausgegeben, Fassung nicht erhöht)
 
+- **KI übernimmt ganz (Klaus 29.11.):** „Alles übernehmen“ lässt vorher alle Siebe durchlaufen, setzt die übernommenen Felder auf Quelle `ki` (Marke „von KI“, im Index weiter „von dir“ für die Familienakte) und bestätigt, was die KI nicht genannt hat, mit dem Vorschlag des Kerns – danach „fertig“, nicht „bitte prüfen“. Dateien ohne lesbaren Text gehen nicht mit (Meldung). Probe KI-Oberfläche 30, UI 229, Kern 162.
 - **Gerätetest Klaus 29.11. (Teil-Plan):** die KI schickte nach den Rückfragen nur 2 von vielen Plänen, der Rest blieb gelb ohne Hinweis. Jetzt verlangt der Auftrag ausdrücklich alle Kennungen, die Karte merkt gelesene Kennungen, Knopf „Fehlende nachfordern (n)“ kopiert die Nachfrage, ein Nachtrag kommt zu den Zeilen dazu; nach „Alles übernehmen“ sagt die Meldung, dass die Dateien oben bei „Bitte prüfen“ weg sind. Probe KI-Oberfläche 29, UI 229. Fassung nicht erhöht.
 - **Gerätetest Klaus 28.11. abends (Basic, Tablet; #94, #95):** Lehrfälle als Datei speichern (unten in der KI-Karte), Auge/Stift/Papierkorb an jeder Plan-Zeile, „KI fragt erst nach“ (`rueckfragen`), „Wer ist wer?“ (nur auf dem Gerät), Doppelte mit Auge und „Beide behalten“ (`ALLE_BEHALTEN`), Stift mit „Was ändern?“ und „Person (betrifft)“. Erste Lehrfälle vom Gerät: 15, kein Fehlermuster. Probe UI 229, KI-Oberfläche 24.
 
