@@ -83,7 +83,36 @@ function jsonAus(text) {
     } catch {
     }
   }
-  return void 0;
+  const teile = ganzeEintraege(block ?? t);
+  return teile.length ? { plan: teile, [ABGESCHNITTEN]: true } : void 0;
+}
+const ABGESCHNITTEN = "\0abgeschnitten";
+function ganzeEintraege(t) {
+  const aus = [];
+  for (let i = t.indexOf("{"); i >= 0; i = t.indexOf("{", i + 1)) {
+    if (!/^\{\s*"kennung"/.test(t.slice(i, i + 30))) continue;
+    let tiefe = 0, inStr = false, esc = false;
+    for (let j = i; j < t.length; j++) {
+      const c = t[j];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === "\\") esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') inStr = true;
+      else if (c === "{") tiefe++;
+      else if (c === "}" && --tiefe === 0) {
+        try {
+          aus.push(JSON.parse(t.slice(i, j + 1)));
+        } catch {
+        }
+        i = j;
+        break;
+      }
+    }
+  }
+  return aus;
 }
 function datumIso(s) {
   if (typeof s !== "string") return null;
@@ -124,11 +153,12 @@ function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
   const liste = Array.isArray(roh) ? roh : roh && typeof roh === "object" ? roh.plan : void 0;
   if (!Array.isArray(liste)) return { eintraege: [], meldungen: ["Kein Sortierplan gefunden (erwartet: JSON mit \u201Eplan\u201C)."], fehlen: [...offen] };
   if (roh && typeof roh === "object" && !Array.isArray(roh)) {
+    if (roh[ABGESCHNITTEN]) meldungen.push("Die Antwort war abgeschnitten \u2013 gelesen ist, was vollst\xE4ndig ankam. Den Rest mit \u201EFehlende nachfordern\u201C holen.");
     const nr = roh.auftrag;
     if (auftragId && typeof nr === "string" && nr.trim() && nr.trim() !== auftragId) {
       return { eintraege: [], meldungen: [`Diese Antwort geh\xF6rt zu einem anderen Auftrag (${kurz(nr, 20)}). Bitte den aktuellen Auftrag an die KI geben und deren neue Antwort einf\xFCgen.`], fehlen: [...offen] };
     }
-    const fremd = Object.keys(roh).filter((k) => k !== "plan" && k !== "auftrag");
+    const fremd = Object.keys(roh).filter((k) => k !== "plan" && k !== "auftrag" && k !== ABGESCHNITTEN);
     if (fremd.length) meldungen.push(`Fremde Felder verworfen: ${fremd.slice(0, 5).join(", ")}.`);
   }
   const eintraege = [];

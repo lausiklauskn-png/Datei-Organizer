@@ -91,7 +91,15 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const firmen = firmenBleiben(kandidaten.map((d) => d.felder.absender?.wert));
     const fs = firmenSchuetzen(firmen);
     const roh: Stueck[] = kandidaten.map((d, i) => { const k = kennungAus(i); pfad[k] = d.pfad; return { kennung: k, pfad: d.pfad, art: "text", text: fs.schuetzen(textVon(d)), fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck; });
-    const m0 = auftragMaskieren(p, roh, { verdecken: extra, bleibt: firmen });
+    // Klaus 29.11.: 10 von 12 Dateien blieben zurück, weil nach dem Verdecken noch eine echte Angabe darin stand. Was die Prüfung so findet,
+    // wird jetzt gleich mit verdeckt und neu gerechnet (höchstens dreimal); zurück bleibt nur, was danach noch durchscheint.
+    let verdecken = [...extra], m0 = auftragMaskieren(p, roh, { verdecken, bleibt: firmen });
+    for (let runde = 0; runde < 3; runde++) {
+      const neu = [...new Set(m0.stuecke.map((s) => s.leck).filter((x): x is string => !!x && !verdecken.includes(x)))];
+      if (!neu.length) break;
+      verdecken = [...verdecken, ...neu];
+      m0 = auftragMaskieren(p, roh, { verdecken, bleibt: firmen.filter((f) => !neu.some((n) => f.includes(n))) });
+    }
     const m = { ...m0, stuecke: m0.stuecke.map((s) => ({ ...s, fassung: fs.zurueck(s.fassung) })) };
     const leck = m.stuecke.filter((s) => s.leck);
     const gehen = m.stuecke.filter((s) => !s.leck);
