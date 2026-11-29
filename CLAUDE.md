@@ -18,6 +18,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## Stand (29.11.2026): 0.4.26 (Code 66, Vorrat v47) – **veröffentlicht 29.11.** Android und Windows (auch am Release `v0.4.26`), Nachweis `docs/VEROEFFENTLICHUNG-0.4.26.json`, nicht erneut ausgeben; nächste 0.4.27 (Code 67). Abschluss Nachtauftrag (alle vier Pro-Apps): `docs/BRIEF_ABSCHLUSS_2026-11-29_NACHT-AUSGABE.md`
 
+## Stand (29.11.2026): Maske korrigiert (nicht ausgegeben, kommt mit 0.4.29)
+
+- **Klaus 29.11. (Gerätetest mit echten Unterlagen, „Mit großer KI sortieren“):** Vorname allein, „M ä rchenweg14“ und Kfz-Kennzeichen standen im Auftrag im Klartext. Behoben in der Maske der Familienakte (`lib/maske.ts` dort, PR #252), hier über `node scripts/maske-nachziehen.mjs` (`lib/maske/`, Pin): Namensteile einzeln (keine Allerweltswörter, nichts, was im Text kleingeschrieben steht), Umlaute der Texterkennung zusammengezogen, Straße mit Hausnummer auch ohne Leerzeichen, ⟦KENNZEICHEN-n⟧ (mit Feldwort auch „XY AB 1234 XY C 1932“), Leck-Prüfung nur als Wort (auch gebeugt). Probe `run-pseudo-tests` (Maske-Selbsttests + 2 über `auftragMaskieren`). Fassung nicht erhöht.
+
 ## Stand (29.11.2026): Spracheingabe unter „Finden“ (nicht ausgegeben, Fassung nicht erhöht)
 
 - **Klaus 29.11.:** Mikrofon rechts im Suchfeld (`[data-diktat]`, Strichsymbol, „Sprechen“), Tipp = sprechen (de-DE), Text kommt ins Feld, noch ein Tipp
