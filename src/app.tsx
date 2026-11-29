@@ -435,7 +435,7 @@ function useOrganizer() {
     const fertig = regelnAufAlle(alle, r);
     const offen = fertig.filter((d) => !gesperrt(d) && offeneFelder(d).length > 0).length;
     setRegeln(r); setVerlauf((v) => [...v, ...neuV]); setDateien(fertig); setStufe(5);
-    setMeldung(offen ? { text: `Sortierplan übernommen bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}. Noch ${offen} bei „Bitte prüfen“ – die KI hatte keinen Plan dafür.`, art: "halt" }
+    setMeldung(offen ? { text: `Sortierplan übernommen bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}. Noch ${offen} bei „Bitte prüfen“ – dafür hat die KI keinen Plan geschickt. Unten bei „Mit großer KI sortieren“ auf „Fehlende nachfordern“ tippen.`, art: "halt" }
       : { text: `Sortierplan übernommen bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}. Alles fertig sortiert. Zurücknehmen geht unter „Verlauf“.` });
     return stueck;
   }, [dateien, regeln, stufe]);
