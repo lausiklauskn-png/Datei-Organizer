@@ -53,7 +53,7 @@ function sortierAuftrag(stuecke, o = {}) {
     "Der Plan enth\xE4lt jedes Schriftst\xFCck genau einmal \u2013 alle Kennungen, auch die ohne Frage oder ohne Zweifel.",
     o.rueckfragen ? "Antwort: nur ein JSON-Block mit dem ganzen Plan, sonst nichts:" : "Antwort: nur ein JSON-Block, sonst nichts:",
     "```json",
-    `{"plan":[{"kennung":"D01","${feld}":"\u2026","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"\u2026","fristen":[{"datum":"JJJJ-MM-TT","was":"\u2026"}],"art":"\u2026","absender":"\u2026","vorgang":"\u2026","betrifft":["\u27E6NAME-1\u27E7"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`,
+    `{${o.auftragId ? `"auftrag":"${o.auftragId}",` : ""}"plan":[{"kennung":"D01","${feld}":"\u2026","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"\u2026","fristen":[{"datum":"JJJJ-MM-TT","was":"\u2026"}],"art":"\u2026","absender":"\u2026","vorgang":"\u2026","betrifft":["\u27E6NAME-1\u27E7"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`,
     "```",
     "",
     "Schriftst\xFCcke:"
@@ -115,7 +115,7 @@ function betragAus(v) {
   return `${String(+ganz)},${(m[2] || "00").padEnd(2, "0")}`;
 }
 const VERDAECHTIG = /(?:^|\s)(?:\/|[A-Za-z]:\\|\.\.\/)|\b(?:rm|del|mv|cp|curl|wget|powershell|bash|sudo)\s|<script|javascript:|https?:\/\//i;
-function planPruefen(antwort, kennungen, faecher = KATEGORIEN) {
+function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
   const meldungen = [];
   const raus = new Map(faecher.map((f) => [kern(f), f]));
   const fachAus = (s) => typeof s === "string" ? raus.get(kern(s)) ?? null : null;
@@ -124,7 +124,11 @@ function planPruefen(antwort, kennungen, faecher = KATEGORIEN) {
   const liste = Array.isArray(roh) ? roh : roh && typeof roh === "object" ? roh.plan : void 0;
   if (!Array.isArray(liste)) return { eintraege: [], meldungen: ["Kein Sortierplan gefunden (erwartet: JSON mit \u201Eplan\u201C)."], fehlen: [...offen] };
   if (roh && typeof roh === "object" && !Array.isArray(roh)) {
-    const fremd = Object.keys(roh).filter((k) => k !== "plan");
+    const nr = roh.auftrag;
+    if (auftragId && typeof nr === "string" && nr.trim() && nr.trim() !== auftragId) {
+      return { eintraege: [], meldungen: [`Diese Antwort geh\xF6rt zu einem anderen Auftrag (${kurz(nr, 20)}). Bitte den aktuellen Auftrag an die KI geben und deren neue Antwort einf\xFCgen.`], fehlen: [...offen] };
+    }
+    const fremd = Object.keys(roh).filter((k) => k !== "plan" && k !== "auftrag");
     if (fremd.length) meldungen.push(`Fremde Felder verworfen: ${fremd.slice(0, 5).join(", ")}.`);
   }
   const eintraege = [];

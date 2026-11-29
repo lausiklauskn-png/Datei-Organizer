@@ -72,7 +72,7 @@ export function sortierAuftrag(stuecke: SortierStueck[], o: AuftragOptionen = {}
     "", "Arten (nur diese):", ...KI_ARTEN.map((a) => `- ${a}`),
     ...(o.rueckfragen ? ["", "Erst nachfragen: Ist dir bei einzelnen Schriftstücken etwas unklar (Fach, Art, Frist, Vorgang, ob doppelt), stelle zuerst höchstens 8 kurze, nummerierte Fragen, jeweils mit der Kennung (z. B. „D07: …“), und warte auf meine Antworten. Platzhalter bleiben Platzhalter. Ist nichts unklar, gleich den Plan.", "Nach meinen Antworten (oder wenn nichts unklar ist):"] : []),
     "", "Der Plan enthält jedes Schriftstück genau einmal – alle Kennungen, auch die ohne Frage oder ohne Zweifel.", o.rueckfragen ? "Antwort: nur ein JSON-Block mit dem ganzen Plan, sonst nichts:" : "Antwort: nur ein JSON-Block, sonst nichts:", "```json",
-    `{"plan":[{"kennung":"D01","${feld}":"…","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"…","fristen":[{"datum":"JJJJ-MM-TT","was":"…"}],"art":"…","absender":"…","vorgang":"…","betrifft":["⟦NAME-1⟧"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`, "```",
+    `{${o.auftragId ? `"auftrag":"${o.auftragId}",` : ""}"plan":[{"kennung":"D01","${feld}":"…","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"…","fristen":[{"datum":"JJJJ-MM-TT","was":"…"}],"art":"…","absender":"…","vorgang":"…","betrifft":["⟦NAME-1⟧"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`, "```",
     "", "Schriftstücke:");
   for (const s of stuecke) {
     const t = rein(s.text).trim();
@@ -125,7 +125,7 @@ const VERDAECHTIG = /(?:^|\s)(?:\/|[A-Za-z]:\\|\.\.\/)|\b(?:rm|del|mv|cp|curl|wg
  * Sortierplan prüfen. `kennungen` = was hinausging (nur diese werden angenommen), `faecher` = feste Liste.
  * Ergebnis: angenommene Einträge, Meldungen (was verworfen wurde und warum), Kennungen ohne Plan.
  */
-export function planPruefen(antwort: string, kennungen: readonly string[], faecher: readonly string[] = KATEGORIEN): PlanErgebnis {
+export function planPruefen(antwort: string, kennungen: readonly string[], faecher: readonly string[] = KATEGORIEN, auftragId?: string): PlanErgebnis {
   const meldungen: string[] = [];
   const raus = new Map(faecher.map((f) => [kern(f), f]));
   const fachAus = (s: unknown): string | null => (typeof s === "string" ? raus.get(kern(s)) ?? null : null);
@@ -134,7 +134,12 @@ export function planPruefen(antwort: string, kennungen: readonly string[], faech
   const liste: unknown = Array.isArray(roh) ? roh : roh && typeof roh === "object" ? (roh as Record<string, unknown>).plan : undefined;
   if (!Array.isArray(liste)) return { eintraege: [], meldungen: ["Kein Sortierplan gefunden (erwartet: JSON mit „plan“)."], fehlen: [...offen] };
   if (roh && typeof roh === "object" && !Array.isArray(roh)) {
-    const fremd = Object.keys(roh).filter((k) => k !== "plan");
+    // Klaus 29.11.: eine alte Antwort (anderer Auftrag) verteilt sonst ihre Kennungen auf die falschen Dateien.
+    const nr = (roh as Record<string, unknown>).auftrag;
+    if (auftragId && typeof nr === "string" && nr.trim() && nr.trim() !== auftragId) {
+      return { eintraege: [], meldungen: [`Diese Antwort gehört zu einem anderen Auftrag (${kurz(nr, 20)}). Bitte den aktuellen Auftrag an die KI geben und deren neue Antwort einfügen.`], fehlen: [...offen] };
+    }
+    const fremd = Object.keys(roh).filter((k) => k !== "plan" && k !== "auftrag");
     if (fremd.length) meldungen.push(`Fremde Felder verworfen: ${fremd.slice(0, 5).join(", ")}.`);
   }
   const eintraege: PlanEintrag[] = [];
