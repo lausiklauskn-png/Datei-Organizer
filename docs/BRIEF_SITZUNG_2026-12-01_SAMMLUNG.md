@@ -74,6 +74,10 @@ Vorarbeit: Privat-Brain-Pro `BRIEF_SITZUNG_2026-11-29_LOKALER-ASSISTENT.md`, `do
   Familienakte `docs/VEROEFFENTLICHUNG-2.28.83.json` (Android 46339052226, Windows 46339723360, Marktplatz 46341561883,
   main 2abd8b4). SHA-256 (Anfang): DO apk 29033d30d9e9, exe d6e8f038599e; PA apk cabc356cd3e9, exe 29f659f0eff4;
   FA apk ab50af516e90, exe e520f74641b3.
+- Private Brain Pro, noch offen (siehe `CLAUDE.md` dort):
+  - Werkzeug „Auskunft nach Art. 15“ (Privat-Brain-Pro `BRIEF_SITZUNG_2026-11-29_AUSKUNFT-ART15.md`, erst Vorschau).
+  - Lokaler Assistent L0–L5 (`BRIEF_SITZUNG_2026-11-29_LOKALER-ASSISTENT.md`, gehört zu Punkt 4).
+  - Nach jeder neuen Fassung den Klon `klone/privat-brain-pro` in der Privaten Akte nachziehen (zuletzt @ f4057d0, 1.0.61).
 - Private Brain Pro „KI beim Schreiben“ auf die verbesserte Maske bringen (Vorname allein, OCR-Straßen, Kennzeichen;
   Firmen/Berufe kein Leck).
 - Am Gerät prüfen: große KI in Teilen zu 20 (Absturz ab 33 Dateien am Tab S6 weg?), Eingang ohne schon sortierte
