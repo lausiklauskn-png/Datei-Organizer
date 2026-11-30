@@ -16,7 +16,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## Stand (30.11.2026 abends): 0.4.31 (Code 71, Vorrat v52) – direkter Weg über den Pro-Tresor
+## Stand (30.11.2026 abends): 0.4.31 (Code 71, Vorrat v52) – direkter Weg über den Pro-Tresor – **veröffentlicht 30.11.** Android und Windows, Nachweis `docs/VEROEFFENTLICHUNG-0.4.31.json`, nicht erneut ausgeben; nächste 0.4.32 (Code 72)
 
 - **Brief Sammlung Punkt 1 (Klaus 30.11.):** Android-App mit Tresor: Seite „Familienakte“ hat „An die Familienakte“ und „An die Private Akte“
   (`src/pro-tresor.ts`, Plugin `DoTresorPlugin`): jede freie Datei als Übergabe (eindeutige Namen ohne Ordner, Kennung aus Name/Größe/Datum),
