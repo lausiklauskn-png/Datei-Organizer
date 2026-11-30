@@ -53,6 +53,10 @@ Erst prüfen, was geht (kurzer Befund an Klaus), dann Vorschau, dann bauen.
   (Korrespondenz `app/mail-versand.tsx`, E-Mail-Wege-Karte, Briefweg der Assistenz). Vorher prüfen: doppelte Wege (vorhandene
   Microsoft-Mail, Mail-App-Teilen) zusammenlegen statt verdoppeln; Größe von APK/Windows; Gmail-Anmeldung braucht einen
   OAuth-Client für die Kennung der Familienakte.
+- **Entscheidung Klaus 30.11.:** die Sitzung entscheidet selbst, was davon in der Familienakte sinnvoll ist. Fest: die
+  Familienakte bleibt der **einzige Speicher** (Tresor/Register der Akte); von Private Brain Pro kommt **nur die E-Mail-Technik**
+  (Konten, Abruf, Senden, Anhänge, Texterkennung der Anhänge, KI beim Schreiben mit Maske) – kein eigener Katalog, keine eigene
+  Suche, keine eigene Ablage, kein Tresor/Speicherort von Private Brain Pro. Mails und Anhänge landen im Eingang der Akte.
 - **Auskunft nach Art. 15** (Plan Privat-Brain-Pro `BRIEF_SITZUNG_2026-11-29_AUSKUNFT-ART15.md`): in Private Brain Pro bauen
   und über den Klon in der Privaten Akte (Kommunikation über Private Brain) und mit dem Mail-Kern in der Familienakte nutzen.
 - **Lokaler Assistent** (L0–L5): ein Sprachmodell auf dem Gerät, dem man Aufträge gibt (lesen, Entwurf schreiben, ordnen;
