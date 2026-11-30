@@ -9,6 +9,8 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).**
+
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
