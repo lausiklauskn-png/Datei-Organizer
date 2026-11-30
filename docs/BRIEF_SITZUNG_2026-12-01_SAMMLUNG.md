@@ -43,6 +43,21 @@ Fenster ✦ „Mit KI arbeiten“ › „App ändern“ (`app/ki-auftrag-dialog.
 - Beim Teilen Namen und andere persönliche Angaben verdecken (Maske `lib/maske.ts`, wie beim Weg zur KI) – nur verdecken,
   kein Rückweg nötig.
 
+## 2b. Private Brain Pro als Mail-Kern in Familienakte und Privater Akte (Klaus 30.11.)
+
+Erst prüfen, was geht (kurzer Befund an Klaus), dann Vorschau, dann bauen.
+- **Familienakte:** Mail-Teil von Private Brain Pro unsichtbar mit hinein – so wie Workflow PDF schon als Klon im Rahmen läuft
+  (`public/apps/`, Brücke, eigener Speicher; Muster Private Akte `klone/privat-brain-pro`, App-Seite in der APK). Ganzes Paket:
+  Postfach/Konten, Schreiben, Anhänge, Texterkennung, „KI beim Schreiben“ mit demselben Pseudonymisierungs-Kern (Maske, Firmen
+  lesbar, Rückweg-Prüfung). Einbinden in der Kommunikationszentrale und überall, wo E-Mails entstehen oder verschickt werden
+  (Korrespondenz `app/mail-versand.tsx`, E-Mail-Wege-Karte, Briefweg der Assistenz). Vorher prüfen: doppelte Wege (vorhandene
+  Microsoft-Mail, Mail-App-Teilen) zusammenlegen statt verdoppeln; Größe von APK/Windows; Gmail-Anmeldung braucht einen
+  OAuth-Client für die Kennung der Familienakte.
+- **Auskunft nach Art. 15** (Plan Privat-Brain-Pro `BRIEF_SITZUNG_2026-11-29_AUSKUNFT-ART15.md`): in Private Brain Pro bauen
+  und über den Klon in der Privaten Akte (Kommunikation über Private Brain) und mit dem Mail-Kern in der Familienakte nutzen.
+- **Lokaler Assistent** (L0–L5): ein Sprachmodell auf dem Gerät, dem man Aufträge gibt (lesen, Entwurf schreiben, ordnen;
+  Aussortieren nur mit Bestätigung) – gehört zu Punkt 4, ebenfalls über Private Brain Pro in beide Akten.
+
 ## 3. Eigene Spracherkennung auf dem Gerät (alle Pro-Apps, Android und Windows)
 
 - Google bleibt wählbar; eigene Erkennung ohne Netz daneben. Einstellung „Spracherkennung fürs Mikrofon: Google · Auf dem
