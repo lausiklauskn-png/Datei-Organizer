@@ -3,6 +3,8 @@ import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Camera, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic } from "lucide-react";
 import { diktatWeg } from "./diktat";
+import { SpracherkennungGruppe, SrZahnrad } from "./spracherkennung.tsx";
+import { srHier, srWeiter } from "./sr-zustand.ts";
 import type { Datei, FeldName } from "../lib/typen.ts";
 import { STUFEN, offeneFelder, gesperrt, istUnsicher } from "../lib/siebe.ts";
 import { ALLE_BEHALTEN } from "../lib/einlesen.ts";
@@ -522,6 +524,10 @@ export function FindenSeite({ z, gehe, ziel }: P) {
   const diktat = useMemo(() => diktatWeg(), []);
   const [hoert, setHoert] = useState(false);
   const diktatStop = useRef<(() => void) | null>(null);
+  // Einstellungen › Spracherkennung (Nachtsitzung 01.12.2026): Zahnrad an der Suchleiste, nicht im Rahmen und nicht unter Windows.
+  const [srOffen, setSrOffen] = useState(!!srWeiter);
+  const srDa = useMemo(() => srHier(), []);
+  const srTeil = srDa && srOffen ? <section className="card" data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></section> : null;
   useEffect(() => () => diktatStop.current?.(), []);
   const sprechen = () => {
     if (!diktat) return;
@@ -585,14 +591,16 @@ export function FindenSeite({ z, gehe, ziel }: P) {
     const suchen = (k: BaumKnoten): BaumKnoten | null => { for (const c of k.kinder) if (c.titel === ziel.knoten) return c; for (const c of k.kinder) { const t = suchen(c); if (t) return t; } return null; };
     setKnoten(suchen(wurzel));
   }, [ziel, sicht.id, wurzel]);
-  if (!z.dateien.length) return <><Seitentitel symbol={<FolderTree size={24}/>} titel="Finden"/><section className="card"><p>Noch kein Ordner gelesen.</p><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Ordner wählen</button></section></>;
+  if (!z.dateien.length) return <><Seitentitel symbol={<FolderTree size={24}/>} titel="Finden" info={srDa ? <SrZahnrad offen={srOffen} umschalten={() => setSrOffen(!srOffen)}/> : undefined}/><section className="card"><p>Noch kein Ordner gelesen.</p><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Ordner wählen</button></section>{srTeil}</>;
   return <>
     <Seitentitel symbol={<FolderTree size={24}/>} titel="Finden" info={<Info titel="Sortieren" punkte={["Ein Ordner, viele Bäume: sortiert nach Bereich, Absender, Person, Datum, Frist, Nummer …", "Die Dateien liegen dabei nicht doppelt – der Baum ist nur eine Ansicht.", "Weitere Arten zu sortieren erscheinen, sobald das passende Sieb gelaufen ist."]}/>}/>
     <div className="werkzeug-leiste">
-      <label className="suchfeld"><Search size={17}/><input type="search" placeholder="Suchen: Name, Absender, Nummer, Text …" value={frage} onChange={(e) => setFrage(e.target.value)} aria-label="Suchen" data-suche/>{diktat && <button type="button" className="diktat-knopf" onClick={sprechen} aria-label="Sprechen" aria-pressed={hoert} title={hoert ? "Zuhören beenden" : "Sprechen"} data-diktat><Mic size={17}/></button>}</label>
+      <label className="suchfeld" data-suchfeld><Search size={17}/><input type="search" placeholder="Suchen: Name, Absender, Nummer, Text …" value={frage} onChange={(e) => setFrage(e.target.value)} aria-label="Suchen" data-suche/>{diktat && <button type="button" className="diktat-knopf" onClick={sprechen} aria-label="Sprechen" aria-pressed={hoert} title={hoert ? "Zuhören beenden" : "Sprechen"} data-diktat><Mic size={17}/></button>}</label>
+      {srDa && <SrZahnrad offen={srOffen} umschalten={() => setSrOffen(!srOffen)}/>}
       <label className="sicht-wahl"><span className="leise" data-sicht-wort>Sortieren</span><select value={sicht.id} onChange={(e) => setSichtId(e.target.value)} data-sicht>{moeglich.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <button type="button" className="text-link nur-symbol" onClick={richtung} aria-label={neuZuerst ? "Neueste zuerst – antippen: älteste zuerst" : "Älteste zuerst – antippen: neueste zuerst"} title={neuZuerst ? "Neueste zuerst" : "Älteste zuerst"} data-sicht-richtung={neuZuerst ? "neu" : "alt"}>{neuZuerst ? <ArrowDown size={18}/> : <ArrowUp size={18}/>}</button>
     </div>
+    {srTeil}
     <div className="explorer" ref={explorer} style={{ marginTop: 14 }} data-explorer>
       <section className="card baum-karte" data-baum-karte><OrdnerBaum wurzel={wurzel} gewaehlt={knoten?.id || "alle"} waehlen={(k) => { setKnoten(k); setFrage(""); }} label={`Baum: ${sicht.name}`} wurzelTitel={WURZEL_TITEL[sicht.id] || "Alle Dateien"}/></section>
       <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
