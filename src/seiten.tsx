@@ -685,6 +685,7 @@ export function AkteSeite({ z, gehe }: P) {
         "Gesperrte und doppelte Dateien gibt der Organizer nicht weiter.",
         "Die Originale bleiben, wo sie sind.",
       ]}/></div>
+      <label className="titel-zeile"><input type="checkbox" checked={mitText} onChange={(e) => setMitText(e.target.checked)} data-mit-text/>Erkannten Text mitgeben</label>
       <div className="button-row" style={{ marginTop: 12 }}>
         <button type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => z.uebergeben(mitText)} data-uebergeben><Share2 size={18}/>An die {rahmen()!.name} übergeben</button>
       </div>
@@ -727,7 +728,8 @@ export function AkteSeite({ z, gehe }: P) {
         {wartet.length > 0 && <button type="button" className="text-link" onClick={() => gehe("sortieren")}>Zuerst sortieren ›</button>}
       </div>
     </section>
-    <section className="card" data-index>
+    {/* Klaus 30.11.2026: im Rahmen der Privaten Akte genügt die direkte Übergabe – kein „Speichern unter …“ der Sortierung. */}
+    {!rahmen() && <section className="card" data-index>
       <div className="card-heading"><h2>Sortierung speichern</h2><Info titel={INDEX_DATEI} punkte={[
         "Steckbrief je Datei: Art, Bereich, Absender, Betrifft, Datum, Frist, Nummern, Archivnummer.",
         "Mit Text: der erkannte Text in Abschnitten – für Suche und KI.",
@@ -738,8 +740,8 @@ export function AkteSeite({ z, gehe }: P) {
       <div className="button-row" style={{ marginTop: 12 }}>
         <button type="button" className="button primary" disabled={!z.dateien.length} onClick={() => z.indexSichern(mitText)} data-index-sichern><Download size={18}/>{z.quelle?.schreiben ? "In den Ordner schreiben" : nativSpeichernMoeglich() ? "Speichern unter …" : "Herunterladen"}</button>
       </div>
-      {!rahmen() && <Meldung z={z} gehe={gehe}/>}
-    </section>
+      <Meldung z={z} gehe={gehe}/>
+    </section>}
     <LeerenKarte z={z} gehe={gehe}/>
   </>;
 }

@@ -792,6 +792,7 @@ try {
     await rp.evaluate(() => { location.hash = "akte"; });
     await rp.waitForSelector("[data-uebergeben]", { timeout: 5000 }).catch(() => {});
     soll("Rahmen: Knopf „An die Private Akte übergeben“", ((await rp.locator("[data-uebergeben]").innerText().catch(() => "")) || "").includes("Private Akte"));
+    soll("Rahmen: kein „Sortierung speichern“ (Klaus 30.11.: die direkte Übergabe genügt), Haken „Erkannten Text“ an der Übergabe", (await rp.locator("[data-index], [data-index-sichern]").count()) === 0 && (await rp.locator("[data-uebergabe] [data-mit-text]").count()) === 1);
     await rp.locator("[data-uebergeben]").click().catch(() => {});
     await rp.waitForFunction(() => window.__paket, null, { timeout: 30000 }).catch(() => {});
     const pk = await rp.evaluate(() => window.__paket);
