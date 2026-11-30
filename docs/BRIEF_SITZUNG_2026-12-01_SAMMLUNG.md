@@ -43,6 +43,8 @@ Fenster ✦ „Mit KI arbeiten“ › „App ändern“ (`app/ki-auftrag-dialog.
 - Beim Teilen Namen und andere persönliche Angaben verdecken (Maske `lib/maske.ts`, wie beim Weg zur KI) – nur verdecken,
   kein Rückweg nötig.
 
+Eigener Brief dazu: [MAILKERN-UND-VORSCHLAEGE](BRIEF_SITZUNG_2026-12-01_MAILKERN-UND-VORSCHLAEGE.md).
+
 ## 2b. Private Brain Pro als Mail-Kern in Familienakte und Privater Akte (Klaus 30.11.)
 
 Erst prüfen, was geht (kurzer Befund an Klaus), dann Vorschau, dann bauen.
