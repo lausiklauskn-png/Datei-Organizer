@@ -31,6 +31,18 @@ sparsam mit Tokens; Klone und byte-gleiche Bausteine nie von Hand ändern.
 Nach Neustart steht wieder „1 Speicherort wählen“, obwohl längst gewählt (darunter „Datentresor erneut verbinden“).
 Schritte, die schon einmal erledigt waren, nicht wieder anbieten; dann nur „Tresor öffnen“ bzw. „erneut verbinden“.
 
+## 2a. Familienakte: „App ändern“ – Vorschläge einzeln merken, bündeln, teilen (Klaus' Ja 30.11.)
+
+Vorschau: Meine-Familienakte `docs/vorschau/app-aendern-vorschlaege.html` (PR #257, Klaus: „genau so“). Nur Familienakte,
+Fenster ✦ „Mit KI arbeiten“ › „App ändern“ (`app/ki-auftrag-dialog.tsx`, `lib/ki-weg.ts`):
+- Einsprechen/tippen → „＋ Als Vorschlag merken“ speichert einzeln (Zeit, Seite), Feld wird leer. Liste „Meine Vorschläge“ mit
+  Haken, Stift (nacharbeiten), Papierkorb. Gespeichert im Speicher der App auf dem Gerät, nicht im Tresor.
+- „Bündeln (n)“ → nummerierter Block (Kopf „Verbesserungsvorschläge Familienakte <Fassung> – <Datum>“), vor dem Senden änderbar;
+  „Teilen …“ (Teilen-Fenster des Geräts, `app/teilen.ts`), Kopieren, Als Datei, An KI. Kein Erklärsatz zum Teilen.
+- Nach dem Teilen bleiben die Vorschläge grau mit „geteilt am …“ stehen, löschbar.
+- Beim Teilen Namen und andere persönliche Angaben verdecken (Maske `lib/maske.ts`, wie beim Weg zur KI) – nur verdecken,
+  kein Rückweg nötig.
+
 ## 3. Eigene Spracherkennung auf dem Gerät (alle Pro-Apps, Android und Windows)
 
 - Google bleibt wählbar; eigene Erkennung ohne Netz daneben. Einstellung „Spracherkennung fürs Mikrofon: Google · Auf dem
