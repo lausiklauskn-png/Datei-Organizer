@@ -16,6 +16,18 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Stand (30.11.2026 abends): 0.4.31 (Code 71, Vorrat v52) – direkter Weg über den Pro-Tresor
+
+- **Brief Sammlung Punkt 1 (Klaus 30.11.):** Android-App mit Tresor: Seite „Familienakte“ hat „An die Familienakte“ und „An die Private Akte“
+  (`src/pro-tresor.ts`, Plugin `DoTresorPlugin`): jede freie Datei als Übergabe (eindeutige Namen ohne Ordner, Kennung aus Name/Größe/Datum),
+  zuletzt die Sortierung mit denselben Namen. Tresor-Paket byte-gleich aus Workflow PDF Pro (`tools/tresor-nachziehen.mjs`, `--pruefen` im Bau;
+  App `datei-organizer` schreibt nur in Übergabefächer). Ohne Tresor (Windows, ältere Hülle) der bisherige Weg. UI-Probe 243, Gradle nur in der CI.
+
+## Stand (30.11.2026 abends): im Rahmen kein „Sortierung speichern“ (nicht ausgegeben, Fassung nicht erhöht)
+
+- **Brief Sammlung Punkt 1 (Klaus 30.11.):** im Rahmen der Privaten Akte steht die Karte „Sortierung speichern“ nicht mehr, der Haken
+  „Erkannten Text mitgeben“ sitzt an der Übergabe-Karte. Eigenständig unverändert, bis der direkte Weg über den Pro-Tresor steht. UI-Probe 238.
+
 ## Stand (30.11.2026): 0.4.30 (Code 70, Vorrat v51) – Ausgabe auf Klaus' Wort 30.11. („wenn alle Proben grün sind … zur Veröffentlichung freigeben“). Inhalt: KI-Sortieren in Teilen zu 20, je Datei 3000 Zeichen, Leck-Prüfung in einem Durchgang (Absturz ab 33 Dateien am Tab S6, #113); im Rahmen heißt die Seite wie die Hülle (#112). Nächste 0.4.31 (Code 71)
 
 ## Stand (29.11.2026): 0.4.29 (Code 69, Vorrat v50) – **veröffentlicht 29.11. abends** Android und Windows (auch am Release `v0.4.29`), Nachweis `docs/VEROEFFENTLICHUNG-0.4.29.json`, nicht erneut ausgeben. Ausgabe auf Klaus' Wort 29.11. abends („wenn fertig, bitte mergen und zum Download bereitstellen“). Inhalt: Maske korrigiert (Vorname allein, OCR-Straßen, Kennzeichen; #107), Firmen und Berufe halten keine Datei mehr zurück, ehrliche Meldungen nach dem Übernehmen (#109). Nächste 0.4.30 (Code 70)

@@ -17,6 +17,7 @@ import { Ablaufbild, FesterBaum, Info, OrdnerBaum, Seitentitel, type Schritt } f
 import { ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
+import { tresorPlugin, tresorZiel, TRESOR_ZIELE } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { KiSortierenKarte } from "./ki-sortieren.tsx";
 import { fotoAufbereiten, scanDatei, scanFreigeben, scanSpeichern, type ScanSeite } from "./scan.ts";
@@ -685,6 +686,7 @@ export function AkteSeite({ z, gehe }: P) {
         "Gesperrte und doppelte Dateien gibt der Organizer nicht weiter.",
         "Die Originale bleiben, wo sie sind.",
       ]}/></div>
+      <label className="titel-zeile"><input type="checkbox" checked={mitText} onChange={(e) => setMitText(e.target.checked)} data-mit-text/>Erkannten Text mitgeben</label>
       <div className="button-row" style={{ marginTop: 12 }}>
         <button type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => z.uebergeben(mitText)} data-uebergeben><Share2 size={18}/>An die {rahmen()!.name} übergeben</button>
       </div>
@@ -703,7 +705,19 @@ export function AkteSeite({ z, gehe }: P) {
       {z.fortschritt?.phase === "uebergeben" && <Ladebalken f={z.fortschritt}/>}
       <Meldung z={z} gehe={gehe}/>
     </section>}
-    {!rahmen() && !!nativPlattform() && nativPlattform() !== "web" && <section className="card" data-uebergabe-familienakte>
+    {!rahmen() && !!tresorPlugin() && <section className="card" data-uebergabe-tresor>
+      <div className="card-heading"><h2>An die Akte übergeben</h2><Info titel="Über den Pro-Tresor" punkte={[
+        "Dateien und Sortierung gehen in den gemeinsamen Pro-Tresor. Die Akte holt sie beim nächsten Öffnen von selbst ab.",
+        "Was hier bestätigt ist, legt sie gleich ab. Unsicheres wartet dort im Eingang.",
+        "Gesperrte und doppelte Dateien gibt der Organizer nicht weiter. Die Originale bleiben, wo sie sind.",
+      ]}/></div>
+      <div className="button-row" style={{ marginTop: 12 }}>
+        {(["familienakte", "private-akte"] as const).map((ziel) => <button key={ziel} type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => void z.uebergeben(mitText, tresorZiel(ziel))} data-uebergeben-tresor={ziel}><Share2 size={18}/>An die {TRESOR_ZIELE[ziel]}</button>)}
+      </div>
+      {z.fortschritt?.phase === "uebergeben" && <Ladebalken f={z.fortschritt}/>}
+      <Meldung z={z} gehe={gehe}/>
+    </section>}
+    {!rahmen() && !tresorPlugin() && !!nativPlattform() && nativPlattform() !== "web" && <section className="card" data-uebergabe-familienakte>
       <div className="card-heading"><h2>An die Familienakte übergeben</h2><Info titel="So kommt es in die Familienakte" punkte={[
         `Der Knopf legt die Sortierung (${INDEX_DATEI}) in den Ordner zu den Dateien.`,
         "In der Familienakte diesen Ordner als Eingangsordner wählen – sie übernimmt Bereich, Art, Absender und Datum als Vorschlag.",
@@ -727,7 +741,8 @@ export function AkteSeite({ z, gehe }: P) {
         {wartet.length > 0 && <button type="button" className="text-link" onClick={() => gehe("sortieren")}>Zuerst sortieren ›</button>}
       </div>
     </section>
-    <section className="card" data-index>
+    {/* Klaus 30.11.2026: im Rahmen der Privaten Akte genügt die direkte Übergabe – kein „Speichern unter …“ der Sortierung. */}
+    {!rahmen() && <section className="card" data-index>
       <div className="card-heading"><h2>Sortierung speichern</h2><Info titel={INDEX_DATEI} punkte={[
         "Steckbrief je Datei: Art, Bereich, Absender, Betrifft, Datum, Frist, Nummern, Archivnummer.",
         "Mit Text: der erkannte Text in Abschnitten – für Suche und KI.",
@@ -738,8 +753,8 @@ export function AkteSeite({ z, gehe }: P) {
       <div className="button-row" style={{ marginTop: 12 }}>
         <button type="button" className="button primary" disabled={!z.dateien.length} onClick={() => z.indexSichern(mitText)} data-index-sichern><Download size={18}/>{z.quelle?.schreiben ? "In den Ordner schreiben" : nativSpeichernMoeglich() ? "Speichern unter …" : "Herunterladen"}</button>
       </div>
-      {!rahmen() && <Meldung z={z} gehe={gehe}/>}
-    </section>
+      <Meldung z={z} gehe={gehe}/>
+    </section>}
     <LeerenKarte z={z} gehe={gehe}/>
   </>;
 }
