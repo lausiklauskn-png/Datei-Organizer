@@ -568,6 +568,35 @@ try {
     soll("Android-App: keine Fehler in der Seite", afehler.length === 0, afehler.slice(0, 3).join(" | "));
     await actx.close();
   }
+  { // Klaus 30.11.2026: direkter Weg über den Pro-Tresor (Android, Plugin DoTresor gestellt) an Familienakte und Private Akte
+    console.log("Android-App: an die Akte über den Pro-Tresor");
+    const tctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+    await tctx.addInitScript(() => {
+      window.__tresor = []; window.__tz = "getrennt";
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: {
+        DoTresor: { zustand: async () => ({ status: window.__tz }), verbinden: async () => { window.__tz = "offen"; return { status: "offen", ort: "SD/USB/Family-Projekt" }; }, entsperren: async () => ({ status: "offen" }),
+          senden: async (a) => { window.__tresor.push({ ziel: a.ziel, id: a.id, name: a.name, mime: a.mime, laenge: a.data.length, text: a.name === "organizer-index.json" ? new TextDecoder().decode(Uint8Array.from(atob(a.data), (c) => c.charCodeAt(0))) : "" }); return { entryId: "e" + window.__tresor.length }; } },
+      } };
+    });
+    const tp = await tctx.newPage(); const tf = []; tp.on("pageerror", (e) => tf.push(String(e)));
+    await tp.goto(basis); await tp.locator("[data-testordner]").click();
+    await tp.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladebalken]"), null, { timeout: 60000 }).catch(() => {});
+    await tp.waitForTimeout(800); await tp.evaluate(() => { location.hash = "akte"; });
+    await tp.waitForSelector("[data-uebergeben-tresor]", { timeout: 5000 }).catch(() => {});
+    soll("Pro-Tresor: Knöpfe „An die Familienakte“ und „An die Private Akte“, kein Weg über den Eingangsordner", (await tp.locator("[data-uebergeben-tresor]").count()) === 2 && (await tp.locator("[data-uebergeben-familienakte]").count()) === 0);
+    await tp.locator('[data-uebergeben-tresor="familienakte"]').click();
+    await tp.waitForFunction(() => /Pro-Tresor für die Familienakte/.test(document.querySelector("[data-uebergabe-tresor] [data-meldung]")?.innerText || ""), null, { timeout: 60000 }).catch(() => {});
+    const t = await tp.evaluate(() => window.__tresor);
+    const idx = t.length ? JSON.parse(t[t.length - 1].text || "{}") : {}, namen = new Set(t.slice(0, -1).map((x) => x.name));
+    soll("Pro-Tresor: jede freie Datei als Übergabe an die Familienakte, zuletzt die Sortierung", t.length > 50 && t.every((x) => x.ziel === "familienakte") && t[t.length - 1].name === "organizer-index.json" && namen.size === t.length - 1 && ![...namen].some((n) => /[\\/]/.test(n)), `${t.length} Übergaben`);
+    soll("Pro-Tresor: die Sortierung nennt genau die übergebenen Namen ohne Ordner", idx.format === "datei-organizer-index" && idx.dateien.every((e) => !/[\\/]/.test(e.pfad)) && idx.dateien.filter((e) => namen.has(e.pfad)).length === namen.size, idx.dateien?.length);
+    const vorher = t.length; await tp.locator('[data-uebergeben-tresor="familienakte"]').click();
+    await tp.waitForFunction((n) => window.__tresor.length >= n, 2 * vorher, { timeout: 60000 }).catch(() => {});
+    const t2 = await tp.evaluate(() => window.__tresor);
+    soll("Pro-Tresor: noch einmal übergeben nimmt für jede Datei dieselbe Kennung (Tresor legt nichts doppelt ab); die Sortierung kommt neu", t2.length === 2 * vorher && t2.slice(vorher, -1).every((x, i) => x.id === t2[i].id) && t2[t2.length - 1].name === "organizer-index.json");
+    soll("Pro-Tresor: keine Fehler in der Seite", tf.length === 0, tf.slice(0, 2).join(" | "));
+    await tctx.close();
+  }
   // Große Mengen in Blöcken (0.4.2): Absturz mitten im Einlesen, Weitermachen, Anhalten. Der Testordner (101 Dateien) ist größer als ein Block (50).
   {
     console.log("Einlesen in Blöcken, Weitermachen nach Abbruch");

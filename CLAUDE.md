@@ -16,6 +16,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Stand (30.11.2026 abends): direkter Weg über den Pro-Tresor (nicht ausgegeben, Fassung nicht erhöht)
+
+- **Brief Sammlung Punkt 1 (Klaus 30.11.):** Android-App mit Tresor: Seite „Familienakte“ hat „An die Familienakte“ und „An die Private Akte“
+  (`src/pro-tresor.ts`, Plugin `DoTresorPlugin`): jede freie Datei als Übergabe (eindeutige Namen ohne Ordner, Kennung aus Name/Größe/Datum),
+  zuletzt die Sortierung mit denselben Namen. Tresor-Paket byte-gleich aus Workflow PDF Pro (`tools/tresor-nachziehen.mjs`, `--pruefen` im Bau;
+  App `datei-organizer` schreibt nur in Übergabefächer). Ohne Tresor (Windows, ältere Hülle) der bisherige Weg. UI-Probe 243, Gradle nur in der CI.
+
 ## Stand (30.11.2026 abends): im Rahmen kein „Sortierung speichern“ (nicht ausgegeben, Fassung nicht erhöht)
 
 - **Brief Sammlung Punkt 1 (Klaus 30.11.):** im Rahmen der Privaten Akte steht die Karte „Sortierung speichern“ nicht mehr, der Haken
