@@ -9,14 +9,14 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung nach 0.4.32: 0.4.33 (Code 73).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.33 (Code 73); 0.4.32 ist veröffentlicht (01.12.).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026): 0.4.32 (Code 72, Vorrat v53) – nicht veröffentlicht, signiert nur als Lauf-Anhang
+## Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026): 0.4.32 (Code 72, Vorrat v53) – **veröffentlicht 01.12.** Android und Windows (auch am Release `v0.4.32`), Nachweis `docs/VEROEFFENTLICHUNG-0.4.32.json`, nicht erneut auslösen; nächste 0.4.33 (Code 73)
 
 - **Sprachkern byte-gleich mit Pin:** `lib/sprachkern/{sprache,spracherkennung,modellablage}.mjs` aus Mein-Rezeptbuch @ `43f935b` (Kern 0.36.0),
   `HERKUNFT.json`, nur über `node tools/sprachkern-nachziehen.mjs [--quelle ../Mein-Rezeptbuch] [--commit …]` (liest per `git show` am Commit);
