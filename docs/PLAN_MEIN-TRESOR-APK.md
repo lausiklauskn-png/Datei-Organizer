@@ -66,5 +66,20 @@ die Private Akte liest ihre Kopie über „Importieren › Backup einlesen“. D
    still überschreiben – „nur ergänzen“ wie bei der Familienakte).
 5. **Geheimnisse nur lesend zeigen:** ein geöffneter Schlüssel wird angezeigt oder als Datei ausgegeben, nie an ein Netz geschickt.
 
-**Offen bei Klaus:** soll die Tresor-APK die `.age`-Inhalte dauerhaft (verschlüsselt) aufnehmen oder nur bei Bedarf vom Laufwerk lesen?
+**Entschieden (Klaus 01.12.: „beantworte die Frage gleich selber“): dauerhaft aufnehmen, verschlüsselt – UND die Festplatte bleibt.**
+Durchgespielt („was wäre, wenn …“):
+
+| Fall | nur auf der Festplatte | dauerhaft im Tresor (+ Festplatte) |
+|---|---|---|
+| Festplatte kaputt oder verloren | Schlüssel weg | Tresor auf Handy und Tablet hat sie noch |
+| Handy oder Tablet weg | egal | das andere Gerät und die Festplatte haben sie |
+| SD-Karte kaputt | egal | Festplatte und das andere Gerät |
+| Schlüssel schnell gebraucht (Update ausgeben) | Festplatte suchen, anschließen | sofort da |
+| Gerät gestohlen | – | nur verschlüsselt; ohne Tresor-Passwort nutzlos |
+
+Daraus: drei Orte (Handy, Tablet, Festplatte), jeder verschlüsselt, keiner allein. Bedingungen dafür:
+1. Der Tresor sperrt sich von selbst (nach kurzer Zeit und im Hintergrund); Schlüssel nur nach Entsperren sichtbar.
+2. Das Tresor-Passwort ist ein anderes als die Passphrase der `.age`-Dateien und liegt nie nur im Gerät (Papier).
+3. Kein Netz für Geheimnisse: keine Cloud-Abgleiche, kein Teilen-Knopf an einem Schlüssel; Abgleich nur über das Laufwerk.
+4. Die Festplatte wird bei jeder Änderung (neuer Schlüssel) neu beschrieben – der Tresor erinnert daran.
 Zuerst ansehen: das Repo „Mein-Tresor“ (in dieser Sitzung nicht verbunden).
