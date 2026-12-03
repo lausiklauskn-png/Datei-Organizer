@@ -1131,19 +1131,17 @@ try {
     const stellen = () => {
       window.__gespeichert = [];
       window.showSaveFilePicker = async (o) => ({ createWritable: async () => { let t = ""; return { write: async (d) => { t += d; }, close: async () => { window.__gespeichert.push({ name: o.suggestedName, text: t }); } }; } });
-      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Backup-Stick", { create: true });
+      // Ordner im privaten Browser-Speicher, als Hülle: das Handle selbst in IndexedDB abzulegen ließ in der CI den ganzen Browser abstürzen
+      // (Lauf 47173824411, letzter Aufruf IDBObjectStore.put). Die Hülle lässt sich nicht ablegen – die App merkt den Ordner dann nur für die Sitzung.
+      window.showDirectoryPicker = async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Backup-Stick", { create: true });
+        return { name: d.name, kind: "directory", values: () => d.values(), getFileHandle: (n, o) => d.getFileHandle(n, o), removeEntry: (n) => d.removeEntry(n), queryPermission: async () => "granted" }; };
     };
     const zustandZahl = (pg) => pg.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => { r.result.close(); const z = t.result || {}; ok({ d: (z.dateien || []).length, v: (z.verlauf || []).length, r: (z.regeln || []).length }); }; }; r.onerror = () => ok({ d: -1, v: -1, r: -1 }); }));
     const meldungTeil = (pg, re) => pg.waitForFunction((q) => new RegExp(q).test(document.querySelector("[data-meldung]")?.textContent || ""), re, { timeout: 30000 }).then(() => true).catch(() => false);
     const pille = (pg, id) => pg.locator(`[data-einrichten-pille=${id}]`).getAttribute("data-stand").catch(() => null);
     const bc = await browser.newContext({ viewport: { width: 1100, height: 900 } }); bc.setDefaultTimeout(20000); await bc.addInitScript(stellen);
-    await bc.addInitScript(() => { // Spur der Datei-Aufrufe (CI: der Browser ging nach „Ort wählen“ verloren)
-      const spur = (o, n) => { const f = o.prototype[n]; if (!f) return; o.prototype[n] = function (...a) { console.info(`spur ${n} ${typeof a[0] === "string" ? a[0] : ""}`); return f.apply(this, a); }; };
-      for (const n of ["getFileHandle", "removeEntry", "values"]) spur(FileSystemDirectoryHandle, n);
-      for (const n of ["createWritable", "getFile"]) spur(FileSystemFileHandle, n);
-      spur(IDBObjectStore, "put"); });
     const bp = await bc.newPage(); const bf = []; bp.on("pageerror", (e) => bf.push(String(e))); bp.on("dialog", (d) => d.accept());
-    bp.on("crash", () => { bf.push("Seite abgestürzt"); console.log("  · Backup-Seite abgestürzt"); }); bp.on("console", (m) => { if (m.type() === "error" || m.text().startsWith("spur ")) console.log("  · Konsole: " + m.text().slice(0, 200)); }); bp.on("close", () => console.log("  · Backup-Seite geschlossen"));
+    bp.on("crash", () => { bf.push("Seite abgestürzt"); console.log("  · Backup-Seite abgestürzt"); }); bp.on("console", (m) => { if (m.type() === "error") console.log("  · Konsole: " + m.text().slice(0, 200)); }); bp.on("close", () => console.log("  · Backup-Seite geschlossen"));
     browser.on("disconnected", () => console.log("  · Browser getrennt"));
     await bp.goto(basis); await bp.waitForSelector("[data-einrichten]", { timeout: 10000 }).catch(() => {});
     const ids = await bp.locator("[data-einrichten-pille]").evaluateAll((l) => l.map((e) => e.getAttribute("data-einrichten-pille")));

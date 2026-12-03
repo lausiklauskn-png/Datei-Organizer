@@ -90,6 +90,8 @@ const hex = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.dige
 const zuB64 = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 const ausB64 = (s: string) => { const bin = atob(s); const o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; };
 
+/** Der gewählte Ordner im Browser, auch im Speicher der Sitzung (lässt der Browser das Handle nicht in IndexedDB, gilt es bis zum Schließen). */
+let ortHandle: DirHandle | null = null;
 async function zugriff(ort: Ort, fragen: boolean): Promise<OrtZugriff> {
   if (ort.art === "nativ") {
     const p = nativerOrdner();
@@ -108,7 +110,7 @@ async function zugriff(ort: Ort, fragen: boolean): Promise<OrtZugriff> {
       loeschen: p.sicherungLoeschen ? async (name) => { await p.sicherungLoeschen!({ token, name }); } : null,
     };
   }
-  const h = await wertHolen<DirHandle>(ORT_HANDLE);
+  const h = ortHandle ?? await wertHolen<DirHandle>(ORT_HANDLE);
   if (!h) throw new Error("Der Ordner für das Auto-Backup ist in diesem Browser nicht mehr gemerkt. Bitte neu wählen.");
   let recht = (await h.queryPermission?.({ mode: "readwrite" })) ?? "granted";
   if (recht !== "granted" && fragen) recht = (await h.requestPermission?.({ mode: "readwrite" })) ?? "denied";
@@ -156,7 +158,7 @@ async function ortWaehlen(): Promise<Ort | null> {
     return { art: "nativ", id, name: r.name || "Ordner" };
   }
   const w = window as Window & { showDirectoryPicker?: (o: { mode: string; id: string }) => Promise<DirHandle> };
-  try { const h = await w.showDirectoryPicker!({ mode: "readwrite", id: "do-backup" }); await wertMerken(ORT_HANDLE, h); return { art: "browser", name: h.name }; }
+  try { const h = await w.showDirectoryPicker!({ mode: "readwrite", id: "do-backup" }); ortHandle = h; await wertMerken(ORT_HANDLE, h); return { art: "browser", name: h.name }; }
   catch (e) { if ((e as Error).name === "AbortError") return null; throw e; }
 }
 
@@ -341,7 +343,7 @@ export function BackupKarte({ z }: { z: AppZustand }) {
             melde(r?.ok ? `Auto-Backup eingerichtet: „${o.name}“. Ab jetzt höchstens einmal am Tag nach einer Änderung.` : `„${o.name}“ gewählt, das erste Backup dort ging nicht: ${r?.grund}`, r?.ok ? undefined : "fehler");
           })}><FolderOpen size={18}/>{m.ort ? "Anderen Ort wählen" : "Ort wählen"}</button>
           {m.ort && m.zugang && <button type="button" className="button" disabled={laeuft} data-auto-jetzt onClick={() => los(async () => { const r = await autoSichern(standAus(z), true); melde(r?.ok ? `Gesichert in „${m.ort!.name}“.` : `Nicht gelungen: ${r?.grund}`, r?.ok ? undefined : "fehler"); })}><DatabaseBackup size={18}/>Jetzt sichern</button>}
-          {m.ort && <button type="button" className="text-link" data-auto-aus onClick={() => { merkerAendern((x) => ({ ...x, ort: undefined, autoLetzte: null, autoGelungen: null })); if (m.ort?.art === "browser") void wertMerken(ORT_HANDLE, undefined); }}>Nicht mehr</button>}
+          {m.ort && <button type="button" className="text-link" data-auto-aus onClick={() => { merkerAendern((x) => ({ ...x, ort: undefined, autoLetzte: null, autoGelungen: null })); if (m.ort?.art === "browser") { ortHandle = null; void wertMerken(ORT_HANDLE, undefined); } }}>Nicht mehr</button>}
         </div>
       </>}
     </div>
