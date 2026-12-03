@@ -752,11 +752,14 @@ export function AkteSeite({ z, gehe }: P) {
         "Gesperrte und doppelte Dateien gibt der Organizer nicht weiter. Die Originale bleiben, wo sie sind.",
       ]}/></div>
       <TresorVerbindung neuLesen={z.fortschritt?.phase || ""}/>
+      <label className="titel-zeile" style={{ marginTop: 10 }}><input type="checkbox" checked={mitText} onChange={(e) => setMitText(e.target.checked)} data-mit-text/>Erkannten Text mitgeben</label>
       <div className="button-row" style={{ marginTop: 12 }}>
         {(["familienakte", "private-akte"] as const).map((ziel) => <button key={ziel} type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => void z.uebergeben(mitText, tresorZiel(ziel))} data-uebergeben-tresor={ziel}><Share2 size={18}/>An die {TRESOR_ZIELE[ziel]}</button>)}
       </div>
       {z.fortschritt?.phase === "uebergeben" && <Ladebalken f={z.fortschritt}/>}
       <Meldung z={z} gehe={gehe}/>
+      {/* Klaus 30.11./03.12.: mit dem direkten Weg braucht es „Sortierung speichern“ nicht mehr als eigene Karte – nur noch klein, für Sonderfälle. */}
+      <button type="button" className="text-link" style={{ marginTop: 8 }} disabled={!z.dateien.length} onClick={() => z.indexSichern(mitText)} data-index-datei>Sortierung zusätzlich als Datei speichern …</button>
     </section>}
     {!rahmen() && !tresorPlugin() && !!nativPlattform() && nativPlattform() !== "web" && <section className="card" data-uebergabe-familienakte>
       <div className="card-heading"><h2>An die Familienakte übergeben</h2><Info titel="So kommt es in die Familienakte" punkte={[
@@ -783,7 +786,7 @@ export function AkteSeite({ z, gehe }: P) {
       </div>
     </section>
     {/* Klaus 30.11.2026: im Rahmen der Privaten Akte genügt die direkte Übergabe – kein „Speichern unter …“ der Sortierung. */}
-    {!rahmen() && <section className="card" data-index>
+    {!rahmen() && !tresorPlugin() && <section className="card" data-index>
       <div className="card-heading"><h2>Sortierung speichern</h2><Info titel={INDEX_DATEI} punkte={[
         "Steckbrief je Datei: Art, Bereich, Absender, Betrifft, Datum, Frist, Nummern, Archivnummer.",
         "Mit Text: der erkannte Text in Abschnitten – für Suche und KI.",
@@ -803,7 +806,7 @@ export function AkteSeite({ z, gehe }: P) {
 // Nach dem Weitergeben: den Organizer leeren. Die Originale bleiben, wo sie sind.
 const LEEREN_FRAGE_GRUND = "Organizer leeren? Die Liste der Dateien und der Verlauf in diesem Browser werden entfernt. Die Originale und der Ordner bleiben unverändert, nichts wird gelöscht.";
 /** Im Rahmen einer Akte (Klaus 02.12.2026) gibt es „Sortierung speichern“ nicht – dort entfällt der Satz dazu. */
-const leerenFrage = () => rahmen() ? LEEREN_FRAGE_GRUND : `${LEEREN_FRAGE_GRUND} Vorher „Sortierung speichern“, falls die Familienakte sie noch braucht.`;
+const leerenFrage = () => rahmen() || tresorPlugin() ? LEEREN_FRAGE_GRUND : `${LEEREN_FRAGE_GRUND} Vorher „Sortierung speichern“, falls die Familienakte sie noch braucht.`;
 function LeerenKarte({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId) => void }) {
   if (!z.dateien.length) return null;
   return <section className="card" data-leeren>
@@ -811,7 +814,7 @@ function LeerenKarte({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId) => void }
       "Nimmt alle Dateien aus der Liste dieses Organizers – für den nächsten Ordner.",
       "Die Originale werden nicht verändert und nicht gelöscht. Auch der Ordner und die gespeicherte Sortierung darin bleiben.",
       "Was der Organizer aus deinen Korrekturen gelernt hat, bleibt.",
-      ...(rahmen() ? [] : ["Vorher die Sortierung speichern, wenn die Familienakte sie noch braucht."]),
+      ...(rahmen() || tresorPlugin() ? [] : ["Vorher die Sortierung speichern, wenn die Familienakte sie noch braucht."]),
     ]}/></div>
     <p className="leise">Fertig sortiert und weitergegeben? Dann kann die Liste hier weg. Die Originale bleiben, wo sie sind.</p>
     <div className="button-row" style={{ marginTop: 12 }}>
