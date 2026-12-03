@@ -49,7 +49,7 @@ const SEITEN: Array<{ id: SeitenId; name: string; symbol: typeof FolderOpen }> =
 ];
 const seiteAusHash = (): SeitenId => { const h = location.hash.replace("#", ""); return (SEITEN.some((s) => s.id === h) || h === "landkarte" || (h === "einstellungen" && EINSTELLUNGEN_DA) ? h : "ordner") as SeitenId; };
 /** Seite „Einstellungen“ (Klaus 03.12.2026: Spracherkennung unter „Finden“ „nicht gerade intelligent“): Spracherkennung und Pro-Tresor an einer Stelle. */
-const EINSTELLUNGEN_DA = (() => { try { return srHier() || (!rahmen() && !!tresorPlugin()); } catch { return false; } })();
+const EINSTELLUNGEN_DA = (() => { try { return srHier() || (!rahmen() && !!tresorPlugin()) || arbeitMoeglich(); } catch { return false; } })();
 
 export type AppZustand = ReturnType<typeof useOrganizer>;
 
@@ -103,7 +103,7 @@ function useOrganizer() {
         setAngefangen(await arbeitRef.current.laufLaden<Lauf>());
       } catch (e) {
         // Nicht erreichbar: nichts überschreiben, bis er wieder da ist.
-        setArbeitFehlt(arbeitFehler(e)); setMeldung({ text: arbeitFehler(e), art: "fehler" });
+        setArbeitFehlt(arbeitFehler(e)); // steht als eine Zeile über der Seite (Klaus 03.12.: nicht in jeder Karte)
       }
     } else {
       setAngefangen(await laufLaden());
@@ -759,7 +759,7 @@ export function App() {
           {!istNativ() && <button type="button" className="info-knopf" aria-label={offenZumDruck ? `Drucken: ${offenZumDruck.name}` : "Drucken"} title={offenZumDruck ? `Drucken: ${offenZumDruck.name}` : "Drucken"} data-drucken disabled={drucktGerade}
             onClick={() => { const zi = offenZumDruck; if (!zi) { window.print(); return; } /* ohne offene Datei: die Seite, wie sie ist (Klaus 17.11.) */ setDrucktGerade(true); void drucken(zi).then((f) => { if (f) z.setMeldung({ text: f, art: "halt" }); }).finally(() => setDrucktGerade(false)); }}><Printer size={18}/></button>}
           <button type="button" className="info-knopf" aria-label="Aktualisieren" title="Aktualisieren: App neu laden (neueste Fassung). Die Sortierung bleibt gemerkt." data-aktualisieren onClick={() => void aktualisieren(!!z.fortschritt && z.fortschritt.phase !== "stand")}><RefreshCw size={18}/></button>
-          {EINSTELLUNGEN_DA && <button type="button" className={`info-knopf ${seite === "einstellungen" ? "aktiv" : ""}`} aria-label="Einstellungen" title="Einstellungen: Spracherkennung, Mikrofon, Pro-Tresor" onClick={() => gehe("einstellungen")} data-einstellungen-knopf><Settings size={18}/></button>}
+          {EINSTELLUNGEN_DA && <button type="button" className={`info-knopf ${seite === "einstellungen" ? "aktiv" : ""}`} aria-label="Einstellungen" title="Einstellungen: Spracherkennung, Mikrofon, Pro-Tresor, Arbeitsordner" onClick={() => gehe("einstellungen")} data-einstellungen-knopf><Settings size={18}/></button>}
           <button type="button" className={`info-knopf ${seite === "landkarte" ? "aktiv" : ""}`} aria-label="Landkarte und Dashboard" title="Landkarte und Dashboard: was sortiert wurde, wohin es geht, wie die App arbeitet" onClick={() => gehe("landkarte")} data-landkarte-knopf><KarteSymbol size={18}/></button>
           <a className="info-knopf" href="discovery.html" aria-label="Discovery" title="Discovery: so wurde der Sortier-Kern trainiert – Test-Welten, Kugeln, Filme mit Ton" data-discovery-knopf><Telescope size={18}/></a>
           <button type="button" className="info-knopf" aria-label="Suchen" onClick={() => gehe("finden")}><Search size={18}/></button>
@@ -776,6 +776,7 @@ export function App() {
     </header>
     {upd.hinweis && <div className="update-meldung" role="status" data-update-meldung>{upd.hinweis}</div>}
     <main className="site-main" id="inhalt">
+      {z.arbeitFehlt && seite !== "einstellungen" && <p className="meldung fehler arbeit-fehlt" role="alert" data-arbeit-fehlt-leiste>{z.arbeitFehlt} <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>Arbeitsordner wählen ›</button></p>}
       {seite === "ordner" && <OrdnerSeite {...props}/>}
       {seite === "sortieren" && <SortierenSeite {...props}/>}
       {seite === "finden" && <FindenSeite {...props}/>}

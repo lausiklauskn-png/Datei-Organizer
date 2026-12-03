@@ -118,11 +118,12 @@ function ArbeitKarte({ z, laeuft, los }: { z: AppZustand; laeuft: boolean; los: 
   useEffect(() => { let weg = false; if (z.arbeit && !z.arbeitFehlt) void arbeitFrei(z.arbeit).then((f) => { if (!weg) setFrei(f); }); else setFrei(null); return () => { weg = true; }; }, [z.arbeit, z.arbeitFehlt, z.dateien.length]);
   const amPc = nativPlattform() === "windows";
   return <section className="einstellungen" data-arbeitsordner>
-    <div className="card-heading"><h3>Einstellungen · Arbeitsordner</h3>
+    <div className="card-heading"><h3>Arbeitsordner</h3>
       <Info titel="Wofür der Arbeitsordner?" punkte={[
         `Für große Ordner: Liste, Texte und Sortierung liegen dann auf ${amPc ? "der Festplatte" : "der SD-Karte"} statt im App-Speicher.`,
-        `Du wählst nur das Laufwerk – der Ordner „${ARBEIT}“ entsteht darin von selbst. So landet nichts aus Versehen im falschen Ordner.`,
-        "Nie im Pro-Tresor: der ist verschlüsselt, dort schreibt der Organizer nichts hinein.",
+        amPc ? `Du wählst nur das Laufwerk – der Ordner „${ARBEIT}“ entsteht darin von selbst. So landet nichts aus Versehen im falschen Ordner.`
+          : `Am Handy und Tablet lässt Android die oberste Ebene der SD-Karte nicht wählen: lege dort einen eigenen Ordner an (z. B. „Datei Organizer“) und wähle ihn. Der Ordner „${ARBEIT}“ entsteht darin von selbst.`,
+        "Nicht der Ordner des Pro-Tresors (z. B. „Family_Projekt_de“): der Tresor ist eine eigene Sache, dort schreibt der Organizer nur über „An die Akte übergeben“.",
         "Deinstallieren oder neu installieren verliert nichts: Laufwerk wieder wählen, der Stand ist da.",
         `Schlank: im Speicher nur die ersten ${TEXT_IM_SPEICHER.toLocaleString("de-DE")} Zeichen langer Texte, der ganze Text liegt im Arbeitsordner.`,
       ]}/></div>
@@ -147,8 +148,6 @@ export function OrdnerSeite({ z, gehe }: P) {
   const [gemerkt, setGemerkt] = useState<GemerkterOrdner[]>([]);
   useEffect(() => { if (nativ) void nativGemerkt().then(setGemerkt); }, [nativ, z.ordnerName]);
   const [ziehtDrueber, setZiehtDrueber] = useState(false);
-  // Einstellungen der Seite (Zahnrad): der Arbeitsordner (Klaus 16.11.). Fehlt er, klappt die Karte von selbst auf.
-  const [einst, setEinst] = useState(false);
   // Foto / Scan (Klaus 17.11.: zuerst nur in der Web-App „Basic“, nicht in der Android- und Windows-App): die Kamera des Geräts
   // macht das Bild, die Seiten sammeln sich im Scan-Kasten, „Fertig“ übernimmt sie als ein Dokument.
   const kamera = useRef<HTMLInputElement>(null);
@@ -177,7 +176,6 @@ export function OrdnerSeite({ z, gehe }: P) {
     ]} mehr={<FesterBaum wurzel={SD_BAUM} label="Wo der Ordner auf der SD-Karte liegt"/>}/>}/>
     <section className="card" data-ordner-wahl>
       <div className="card-heading mit-knoepfen"><h2 data-ordner-pfad>{z.ordnerName ? `Ordner: ${z.ordnerName}` : "Ordner oder Dateien einfügen"}</h2>
-        {arbeitMoeglich() && <button type="button" className={`info-knopf ${einst ? "aktiv" : ""}`} data-einstellungen aria-expanded={einst} aria-label="Einstellungen: Arbeitsordner" title="Einstellungen: Arbeitsordner" onClick={() => setEinst(!einst)}><Settings size={18}/></button>}
         <Info titel="So kommen Dateien hinein" punkte={[
           "Antippen: einen Ordner auf dem Gerät wählen – auch SD-Karte. Am PC mit Chrome oder Edge: „Ordner am PC“.",
           "Oder Dateien und ganze Ordner auf die Fläche ziehen. Sie kommen zu dem dazu, was schon da ist; gleicher Inhalt wird als doppelt angezeigt.",
@@ -185,7 +183,7 @@ export function OrdnerSeite({ z, gehe }: P) {
           "Datei-Organizer Pro merkt sich den Ordner: beim nächsten Mal reicht ein Tipp unter „Zuletzt“.",
           "Die Originale bleiben, wo sie sind. Der Organizer liest nur.",
         ]}/></div>
-      {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)}</p>}
+      {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)} · <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>ändern</button></p>}
       <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
         onClick={() => { if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); }); else if (pc) void los(async () => { const q = await ordnerWaehlen(); if (q) await z.einlesenAus(q); }); else dateiWahl.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setZiehtDrueber(true); }} onDragLeave={() => setZiehtDrueber(false)}
@@ -234,7 +232,6 @@ export function OrdnerSeite({ z, gehe }: P) {
         </div>
       </div>}
       <Meldung z={z} gehe={gehe}/>
-      {arbeitMoeglich() && (einst || !!z.arbeitFehlt) && <ArbeitKarte z={z} laeuft={laeuft} los={los}/>}
     </section>
     {zahlen.gesamt > 0 && <section className="card" data-ueberblick>
       <div className="card-heading"><h2>Überblick</h2><button type="button" className="text-link" onClick={() => { if (confirm("Sortierung in diesem Browser vergessen? Die Originale im Ordner bleiben.")) void z.neuBeginnen(); }}><RotateCcw size={15}/>Neu beginnen</button><button type="button" className="text-link" onClick={() => { if (confirm(leerenFrage())) void z.leeren(); }} data-leeren-ordner><Trash2 size={15}/>Leeren</button></div>
@@ -824,10 +821,12 @@ function LeerenKarte({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId) => void }
 }
 
 // ---------------- Hilfe ----------------
-/** Einstellungen (Klaus 03.12.2026): Spracherkennung und Mikrofon (nicht im Rahmen, nicht unter Windows) und der Pro-Tresor (Android). */
+/** Einstellungen (Klaus 03.12.2026): Spracherkennung und Mikrofon (nicht im Rahmen, nicht unter Windows), der Pro-Tresor (Android) und der Arbeitsordner (Pro). */
 export function EinstellungenSeite({ z, gehe }: P) {
   const srDa = useMemo(() => srHier(), []);
   const tresor = !rahmen() && !!tresorPlugin();
+  const [laeuft, setLaeuft] = useState(false);
+  const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
   return <>
     <Seitentitel symbol={<Settings size={24}/>} titel="Einstellungen"/>
     {srDa && <section className="card" data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></section>}
@@ -839,9 +838,7 @@ export function EinstellungenSeite({ z, gehe }: P) {
       ]}/></div>
       <TresorVerbindung neuLesen=""/>
     </section>}
-    {arbeitMoeglich() && <section className="card" data-einst-arbeit><div className="card-heading"><h3>Arbeitsordner</h3></div>
-      <p className="leise" style={{ margin: "4px 0 8px" }}>Wird auf der Seite „Ordner“ hinter dem Zahnrad gewählt.</p>
-      <button type="button" className="text-link" onClick={() => gehe("ordner")}>Zur Seite Ordner ›</button></section>}
+    {arbeitMoeglich() && <section className="card" data-einst-arbeit><ArbeitKarte z={z} laeuft={laeuft} los={los}/><Meldung z={z} gehe={gehe}/></section>}
   </>;
 }
 

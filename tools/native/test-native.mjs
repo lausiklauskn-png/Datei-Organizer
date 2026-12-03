@@ -61,6 +61,7 @@ soll('FileProvider gibt nur update/ frei', [...pfade.matchAll(/<(\w+-path)/g)].l
 console.log('Plugins');
 const main = await lies(JAVA + 'MainActivity.java'), ordner = await lies(JAVA + 'DoOrdnerPlugin.java'), upd = await lies(JAVA + 'DoUpdatesPlugin.java'), feed = await lies(JAVA + 'UpdateFeed.java');
 soll('MainActivity meldet Ordner- und Update-Plugin an', main.includes('registerPlugin(DoOrdnerPlugin.class)') && main.includes('registerPlugin(DoUpdatesPlugin.class)'));
+soll('Merkliste gibt die Freigabe des Arbeitsordners und des Tresor-Orts nie zurück (Klaus 03.12.2026: „Arbeitsordner nicht erreichbar“)', /freigeben\(String uri\) \{\s*if \(uri == null \|\| geschuetzt\(uri\)\) return;/.test(ordner) && ordner.includes('"fest_uri"') && ordner.includes('"datei-organizer-pro-tresor"') && /geschuetzt\(u\)\) continue;/.test(ordner) && (await lies('src/arbeit.ts')).includes('fest: true'));
 soll('Ordner-Plugin heißt „FamilyFolders“ wie in src/quellen.ts', ordner.includes('@CapacitorPlugin(name = "FamilyFolders")') && (await lies('src/quellen.ts')).includes('?.FamilyFolders'));
 for (const m of ['ordnerWaehlen', 'ordnerListe', 'dateiLesen', 'dateiBeginn', 'dateiAnhaengen', 'dateiFertig'])
   soll('Ordner-Plugin kann ' + m + ' (Aufruf in src/quellen.ts)', ordner.includes('public void ' + m + '(PluginCall call)'));

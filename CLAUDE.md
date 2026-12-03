@@ -28,6 +28,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   `[data-einstellungen-knopf]`, `EinstellungenSeite` in `src/seiten.tsx`): Spracherkennung + Mikrofon, Pro-Tresor, Hinweis Arbeitsordner; das
   Zahnrad an der Suchleiste unter „Finden“ ist weg. Testfeld ohne eigenen Knopf „Android“ (nicht gebaut). sr-Probe 31 (Gegenprobe 2 ROT),
   UI 256, Native 89. Am Gerät ungeprüft.
+- **Arbeitsordner (Klaus 03.12., Gerätetest 0.4.34):** „Arbeitsordner nicht erreichbar“ stand rot in jeder Karte der Seite Familienakte.
+  Jetzt eine Zeile über der Seite (`[data-arbeit-fehlt-leiste]`, Knopf „Arbeitsordner wählen ›“), die Wahl steht auf „Einstellungen“ (`ArbeitKarte`),
+  das Zahnrad der Ordner-Seite ist weg. Ursache am Gerät vermutlich: die Merkliste (5 Ordner) gab ältere Freigaben an Android zurück – auch
+  die des Arbeitsordners und des Tresor-Orts. `DoOrdnerPlugin` schützt jetzt beide (`fest_uri`, Tresor-`uri`; `arbeitWaehlen` sendet `fest: true`).
+  Android lässt die oberste Ebene der SD-Karte nicht wählen: Hinweis „eigenen Ordner anlegen (z. B. „Datei Organizer“)“. UI 260, Native 90.
 - **Co-Pilot (offen, Klaus' Entscheidungen nötig):** Kern mit Pin aus der Familienakte `lib/claudekern/` wie Private Brain Pro
   (`tools/claudekern-nachziehen.mjs` dort) – Bestandsaufnahme im Chat 03.12.; nichts gebaut.
 
