@@ -9,14 +9,14 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Fassung in den Quellen: 0.4.36 (Code 76, Backup und „Erste Schritte“, Abschnitt unten); 0.4.35 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.35.json`).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.37 (Code 77); 0.4.36 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.36.json`).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## Backup und „Erste Schritte“ (03.12.2026): 0.4.36 (Code 76, Vorrat v57) – auf main, Ausgabe siehe Nachweis `docs/VEROEFFENTLICHUNG-0.4.36.json` (fehlt er, ist 0.4.36 noch nicht ausgegeben)
+## Backup und „Erste Schritte“ (03.12.2026): 0.4.36 (Code 76, Vorrat v57) – **veröffentlicht 03.12.** Android, Windows (Release `v0.4.36`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.36.json`, nicht erneut ausgeben
 
 - **Klaus 03.12.:** „der Arbeitstresor von Datei-Organizer, sodass, wenn ich den Organizer zumache, ich den nächsten Tag weiterarbeiten kann, wenn
   ich da Backup mache … im Prinzip derselbe Weg“ wie Familienakte/Private Akte, dazu der Startstreifen „Erste Schritte“.
