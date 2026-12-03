@@ -35,7 +35,8 @@ import java.util.UUID;
  * der Ordnerweg der Familienakte Pro („FamilyFolders“), damit src/quellen.ts (nativWaehlen) unverändert in beiden Apps läuft.
  * Androids Speicherzugriff (ACTION_OPEN_DOCUMENT_TREE); die Seite bekommt nur eine Kennung, nie eine Adresse. Eine Ordnerliste ist
  * EINE Abfrage je Ordner (Name, Art, Größe, Änderungsdatum zusammen); Dateien werden in Stücken bis 1 MiB gelesen. Geschrieben wird
- * nur eine .json-Datei direkt im gewählten Ordner (organizer-index.json) oder direkt im Arbeitsordner „Datei-Organizer-Arbeit“ (0.4.3). Originale werden nie verändert, nichts wird gelöscht.
+ * nur eine .json-Datei direkt im gewählten Ordner (organizer-index.json, Backup) oder direkt im Arbeitsordner „Datei-Organizer-Arbeit“ (0.4.3). Originale werden nie verändert;
+ * gelöscht werden nur ältere eigene Backups am zweiten Ort (sicherungLoeschen, 0.4.36).
  * Dauerhafte Freigabe (0.4.1, Klaus' Liste „Ordnerfreigabe merken“): die App nimmt Androids dauerhafte Freigabe
  * (takePersistableUriPermission) und merkt sich die zuletzt gewählten Ordner (höchstens 5, OrdnerMerkliste) mit Namen; „gemerkt“
  * zeigt sie, „wiederOeffnen“ öffnet ohne Auswahl-Fenster, „vergessen“ gibt die Freigabe an Android zurück.
@@ -88,6 +89,8 @@ public final class DoOrdnerPlugin extends Plugin {
         Uri uri = data.getData();
         // Arbeitsordner (fest): seine Freigabe gibt die Merkliste nie zurück, auch wenn danach viele andere Ordner gewählt werden.
         if (Boolean.TRUE.equals(call.getBoolean("fest", false))) prefs().edit().putString("fest_uri", uri.toString()).apply();
+        // Ort des Auto-Backups (0.4.36): ebenso geschützt – das Backup läuft von selbst und braucht die Freigabe noch nach Monaten.
+        if (Boolean.TRUE.equals(call.getBoolean("sicherung", false))) prefs().edit().putString("sicherung_uri", uri.toString()).apply();
         arbeit(call, () -> {
             JSObject aus = oeffnen(uri);
             // Dauerhaft merken (übersteht Neustart); geht es nicht (Anbieter ohne dauerhafte Freigabe), gilt sie nur bis zum Schließen.
@@ -133,9 +136,9 @@ public final class DoOrdnerPlugin extends Plugin {
         try { cr().releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); }
         catch (SecurityException schonWeg) { /* nichts zu tun */ }
     }
-    /** Freigaben, die nicht der Merkliste gehören: der Arbeitsordner und der Ort des Pro-Tresors (Android hält je Adresse nur eine Freigabe). */
+    /** Freigaben, die nicht der Merkliste gehören: der Arbeitsordner, der Ort des Auto-Backups und der Ort des Pro-Tresors (Android hält je Adresse nur eine Freigabe). */
     private boolean geschuetzt(String uri) {
-        return uri.equals(prefs().getString("fest_uri", null))
+        return uri.equals(prefs().getString("fest_uri", null)) || uri.equals(prefs().getString("sicherung_uri", null))
             || uri.equals(getContext().getSharedPreferences("datei-organizer-pro-tresor", 0).getString("uri", null));
     }
     private boolean freigabeDa(String uri) {
@@ -268,6 +271,24 @@ public final class DoOrdnerPlugin extends Plugin {
             if (s.out == null) throw new IOException("DO_SCHREIBEN_FEHLT");
             String sid = UUID.randomUUID().toString(); offen.put(sid, s);
             return new JSObject().put("id", sid);
+        });
+    }
+
+    /** Auto-Backup (0.4.36): ein älteres eigenes Backup am zweiten Ort löschen. Nur „Datei-Organizer_Sicherung_….json“ direkt im
+     *  gewählten Ordner (NativeUtil.sicherungsName); welche eigene sind (Marke mit Kennung), entscheidet die Seite vorher. Sonst nichts. */
+    @PluginMethod public void sicherungLoeschen(PluginCall call) {
+        arbeit(call, () -> {
+            Baum b = baum(call); String name = call.getString("name", "");
+            if (!NativeUtil.sicherungsName(name)) throw new IOException("DO_NICHT_ERLAUBT");
+            liste(b, "");
+            String id = b.ids.get(name);
+            if (id == null) return new JSObject().put("geloescht", false);
+            if (Boolean.TRUE.equals(b.istOrdner.get(name))) throw new IOException("DO_NICHT_ERLAUBT");
+            boolean weg;
+            try { weg = DocumentsContract.deleteDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(b.baum, id)); }
+            catch (SecurityException e) { throw new IOException("DO_FREIGABE_FEHLT"); }
+            b.ids.remove(name); b.istOrdner.remove(name);
+            return new JSObject().put("geloescht", weg);
         });
     }
 

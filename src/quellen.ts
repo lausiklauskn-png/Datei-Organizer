@@ -99,7 +99,7 @@ export async function erlaubnisPruefen(h: DirHandle): Promise<boolean> {
 type Eintrag = { name: string; art: "datei" | "ordner"; groesse: number; geaendert?: number };
 export type GemerkterOrdner = { id: string; name: string; da: boolean };
 type OrdnerPlugin = {
-  ordnerWaehlen(a: { titel?: string; fest?: boolean }): Promise<{ token?: string; name?: string; id?: string; cancelled?: boolean }>;
+  ordnerWaehlen(a: { titel?: string; fest?: boolean; sicherung?: boolean }): Promise<{ token?: string; name?: string; id?: string; cancelled?: boolean }>;
   ordnerListe(a: { token: string; pfad: string }): Promise<{ eintraege: Eintrag[] }>;
   dateiLesen(a: { token: string; pfad: string; offset: number; laenge: number }): Promise<{ data: string }>;
   dateiBeginn(a: { token: string; pfad: string }): Promise<{ id: string }>;
@@ -109,6 +109,8 @@ type OrdnerPlugin = {
   pruefsumme?(a: { token: string; pfad: string }): Promise<{ sha256: string; groesse: number }>;
   speicherFrei?(a: { token: string }): Promise<{ frei: number }>;
   arbeitsordner?(a: { token: string }): Promise<{ pfad: string; neu: boolean }>;
+  /** Auto-Backup (0.4.36): ein älteres eigenes Backup „Datei-Organizer_Sicherung_….json“ löschen (ältere Hüllen: fehlt → nicht aufräumen). */
+  sicherungLoeschen?(a: { token: string; name: string }): Promise<{ geloescht: boolean }>;
   /** Dauerhafte Freigabe (Datei-Organizer Pro 0.4.1; die Familienakte kennt sie noch nicht → fehlt dort). */
   gemerkt?(): Promise<{ ordner: GemerkterOrdner[] }>;
   wiederOeffnen?(a: { id: string }): Promise<{ token: string; name: string }>;

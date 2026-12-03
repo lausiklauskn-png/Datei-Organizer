@@ -911,6 +911,8 @@ try {
     soll("Rahmen: Übergabe trägt Index und die freien Originale als Dateien", !!pk && pk.datei && pk.groesse > 0 && pk.index.format === "datei-organizer-index" && pk.n + pk.fehlen === frei && pk.n > 50, pk ? `n=${pk.n} frei=${frei} fehlen=${pk.fehlen}` : "kein Paket");
     soll("Rahmen: Meldung nach der Übergabe", ((await rp.locator("[data-uebergabe] [data-meldung]").innerText().catch(() => "")) || "").includes("übergeben"));
     soll("Rahmen: kein eigener Service Worker", (await rp.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)) === 0);
+    await rp.evaluate(() => { location.hash = "ordner"; }); await rp.waitForTimeout(300);
+    soll("Rahmen: keine Leiste „Erste Schritte“, keine Backup-Frage (die Hülle hat ihren eigenen Streifen)", (await rp.locator("[data-einrichten], [data-einst-backup]").count()) === 0 && await rp.evaluate(() => typeof window.__doAmAnfang) === "undefined");
     { // Klaus 02.12.2026 (Plan Private Akte P13): im Rahmen heißt der Knopf nach dem Sortieren wie die Akte
       rp.on("dialog", (d) => d.accept().catch(() => {}));
       await rp.evaluate(() => { location.hash = "sortieren"; });
@@ -1051,7 +1053,7 @@ try {
     await griff.click();
     const worte = await sp.locator(".seitenleiste-knoepfe [data-leiste]").allInnerTexts();
     soll("Seitenleiste: Knöpfe mit Symbol und Wort – nach oben, nach unten, zurück und die sechs Seiten", ["Nach oben", "Nach unten", "Zurück", "Ordner", "Sortieren", "Finden", "Verlauf", "Familienakte", "Hilfe"].every((w) => worte.map((x) => x.trim()).includes(w)) && await sp.locator(".seitenleiste-knoepfe [data-leiste] svg").count() === worte.length, worte.join(","));
-    soll("Seitenleiste: nennt die Fassung", (await sp.locator("[data-leiste-fassung]").innerText()).trim() === "V 0.4.35");
+    soll("Seitenleiste: nennt die Fassung", (await sp.locator("[data-leiste-fassung]").innerText()).trim() === `V ${FASSUNG}`);
     await sp.locator("[data-leiste=oben]").click(); await sp.waitForFunction(() => scrollY === 0, null, { timeout: 6000 }).catch(() => {});
     soll("Seitenleiste: „Nach oben“ rollt an den Anfang und klappt zu", await sp.evaluate(() => scrollY) === 0 && await sp.locator("[data-seitenleiste=zu]").count() === 1);
     await griff.click(); await sp.locator("[data-leiste=unten]").click(); await sp.waitForFunction(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2, null, { timeout: 6000 }).catch(() => {});
@@ -1084,7 +1086,7 @@ try {
       const auf = await kp.locator("[data-kopf-knoepfe] [data-aktualisieren]").isVisible() && await kp.locator("[data-kopf-knoepfe] [data-drucken]").isVisible();
       await kp.locator("[data-kopf-knoepfe] [data-landkarte-knopf]").click(); await kp.waitForTimeout(100);
       soll(`Im Rahmen (${breit} px): Kopf eine Zeile – Leiste der Seiten, rechts der Pfeil mit den runden Knöpfen; kein Name`, m.hoch <= 52 && m.eineZeile && !m.marke && await kp.locator(".main-navigation [data-nav]").count() === 6 && auf && await kp.evaluate(() => location.hash) === "#landkarte" && !(await kp.locator("[data-kopf-knoepfe]").isVisible()), JSON.stringify(m) + ` auf=${auf}`);
-      if (breit === 390) { await kp.locator("[data-leiste-griff]").click(); soll("Im Rahmen schmal: die Fassung steht in der Seitenleiste", (await kp.locator("[data-leiste-fassung]").innerText()).includes("0.4.35")); }
+      if (breit === 390) { await kp.locator("[data-leiste-griff]").click(); soll("Im Rahmen schmal: die Fassung steht in der Seitenleiste", (await kp.locator("[data-leiste-fassung]").innerText()).includes(FASSUNG)); }
       if (breit === 820) { await kp.keyboard.press("Escape"); await kp.locator("[data-nav-klapp]").click(); soll("Im Rahmen breit: Pfeil hoch klappt die Leiste ein, die Wahl wird gemerkt", !(await kp.locator(".main-navigation").isVisible()) && await kp.evaluate(() => localStorage.getItem("do-nav-zu") === "1"));
         await kp.reload(); await kp.waitForSelector("[data-nav-auf]"); soll("Eingeklappt bleibt es nach dem Neuladen", !(await kp.locator(".main-navigation").isVisible())); }
       await kctx.close();
@@ -1122,6 +1124,89 @@ try {
       const fr = pg.frameLocator("#r"); await fr.locator("[data-suche]").waitFor(); await fr.locator("[data-diktat]").click(); await pg.waitForTimeout(250);
       soll("Im Rahmen: Spracherkennung des Fensters darüber (Marke FamilienakteDiktat) füllt das Suchfeld", await fr.locator("[data-suche]").inputValue() === "Mahnung"); await pg.close(); }
     await dctx.close();
+  }
+
+  { // Backup und „Erste Schritte“ (0.4.36, Klaus 03.12.2026: „den nächsten Tag weiterarbeiten, wenn ich da Backup mache“)
+    console.log("Backup und Erste Schritte");
+    const stellen = () => {
+      window.__gespeichert = [];
+      window.showSaveFilePicker = async (o) => ({ createWritable: async () => { let t = ""; return { write: async (d) => { t += d; }, close: async () => { window.__gespeichert.push({ name: o.suggestedName, text: t }); } }; } });
+      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Backup-Stick", { create: true });
+    };
+    const zustandZahl = (pg) => pg.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => { r.result.close(); const z = t.result || {}; ok({ d: (z.dateien || []).length, v: (z.verlauf || []).length, r: (z.regeln || []).length }); }; }; r.onerror = () => ok({ d: -1, v: -1, r: -1 }); }));
+    const meldungTeil = (pg, re) => pg.waitForFunction((q) => new RegExp(q).test(document.querySelector("[data-meldung]")?.textContent || ""), re, { timeout: 30000 }).then(() => true).catch(() => false);
+    const pille = (pg, id) => pg.locator(`[data-einrichten-pille=${id}]`).getAttribute("data-stand").catch(() => null);
+    const bc = await browser.newContext({ viewport: { width: 1100, height: 900 } }); bc.setDefaultTimeout(20000); await bc.addInitScript(stellen);
+    const bp = await bc.newPage(); const bf = []; bp.on("pageerror", (e) => bf.push(String(e))); bp.on("dialog", (d) => d.accept());
+    await bp.goto(basis); await bp.waitForSelector("[data-einrichten]", { timeout: 10000 }).catch(() => {});
+    const ids = await bp.locator("[data-einrichten-pille]").evaluateAll((l) => l.map((e) => e.getAttribute("data-einrichten-pille")));
+    soll("Erste Schritte oben auf der Startseite (Basic): Backup, Auto-Backup, Spracherkennung – kein Arbeitsordner, kein Pro-Tresor", ids.join() === "backup,auto,sprache", ids.join());
+    soll("Frisch ohne Daten: Backup grün, Auto-Backup rot", await pille(bp, "backup") === "gruen" && await pille(bp, "auto") === "rot");
+    await bp.locator("[data-testordner]").click();
+    await bp.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
+    await bp.waitForFunction(() => document.querySelector("[data-einrichten-pille=backup]")?.getAttribute("data-stand") === "rot", null, { timeout: 5000 }).catch(() => {});
+    soll("Nach dem Einlesen ist Backup rot (geändert, nie gesichert)", await pille(bp, "backup") === "rot");
+    soll("Zurück am Anfang (Android): fragt nach dem Backup", await bp.evaluate(() => window.__doAmAnfang?.()) === true && await bp.locator("[data-schliessen-frage]").isVisible());
+    await bp.locator("[data-schliessen-nein]").click();
+    soll("„Nein, heute nicht“: keine Frage mehr, Backup-Pille für heute weg", await bp.evaluate(() => window.__doAmAnfang?.()) === false && await bp.locator("[data-schliessen-frage]").count() === 0 && await bp.locator("[data-einrichten-pille=backup]").count() === 0);
+    await bp.waitForTimeout(900); /* die App speichert 400 ms nach der letzten Änderung – vorher neu laden verliert den Stand */
+    await bp.evaluate(() => sessionStorage.removeItem("do-backup-nein")); await bp.reload(); await bp.waitForSelector("[data-einrichten-pille=backup]", { timeout: 10000 }).catch(() => {});
+    await bp.locator("[data-einrichten-pille=backup]").click(); await bp.waitForSelector("[data-backup-einrichten]", { timeout: 5000 }).catch(() => {});
+    soll("Tipp auf „Backup“ führt zu Einstellungen › Backup", await bp.evaluate(() => location.hash) === "#einstellungen" && await bp.locator("[data-einst-backup] [data-backup-einrichten]").isVisible());
+    await bp.locator("[data-backup-pw]").fill("kurz"); await bp.locator("[data-backup-pw2]").fill("kurz"); await bp.locator("[data-backup-pw-ok]").click();
+    soll("Passwort unter 10 Zeichen wird abgelehnt", await meldungTeil(bp, "mindestens 10"));
+    await bp.locator("[data-backup-pw]").fill("Probe-Passwort-123"); await bp.locator("[data-backup-pw2]").fill("Probe-Passwort-123"); await bp.locator("[data-backup-pw-ok]").click();
+    await bp.waitForSelector("[data-notfall]", { timeout: 20000 }).catch(() => {});
+    const notfall = (await bp.locator("[data-notfall]").innerText().catch(() => "")).trim();
+    soll("Notfallschlüssel wird einmal gezeigt (52 Zeichen in Gruppen)", /^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$/.test(notfall), notfall);
+    await bp.locator("[data-notfall-speichern]").click(); await bp.waitForTimeout(200);
+    const blatt = await bp.evaluate(() => window.__gespeichert.find((g) => g.name.endsWith(".txt")));
+    soll("Notfallblatt als Datei: nennt den Organizer und den Schlüssel, nicht das Passwort", !!blatt && blatt.text.includes(notfall) && blatt.text.includes("DATEI-ORGANIZER") && !blatt.text.includes("Probe-Passwort-123"));
+    await bp.locator("[data-notfall-ok]").click();
+    const vorher = await zustandZahl(bp);
+    await bp.locator("[data-backup-jetzt]").click(); await bp.waitForFunction(() => window.__gespeichert.some((g) => g.name.endsWith(".json")), null, { timeout: 30000 }).catch(() => {});
+    const gesichert = await bp.evaluate(() => window.__gespeichert.find((g) => g.name.endsWith(".json")));
+    const einName = await bp.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => { r.result.close(); ok(t.result?.dateien?.[0]?.name || "?"); }; }; r.onerror = () => ok("?"); }));
+    soll("Backup jetzt: verschlüsselte Datei „Datei-Organizer_Sicherung_….json“ ohne Klartext", !!gesichert && /^Datei-Organizer_Sicherung_[0-9TZ-]+\.json$/.test(gesichert.name) && JSON.parse(gesichert.text).format === "datei-organizer-sicherung" && !gesichert.text.includes(einName) && vorher.d > 50, gesichert?.name);
+    await bp.waitForTimeout(300);
+    soll("Nach dem Backup: Pille grün, „Letztes Backup: heute“", (await bp.locator("[data-backup-stand]").innerText()).includes("heute") && await bp.locator("[data-backup-noetig]").count() === 0);
+    // Stand wegwerfen, dann einspielen (gleiches Gerät: gemerkter Schlüssel, kein Passwort nötig)
+    await bp.locator("[data-nav=ordner]").click(); await bp.locator("[data-ueberblick] .text-link", { hasText: "Neu beginnen" }).click(); await bp.waitForTimeout(800);
+    const leer = await zustandZahl(bp);
+    await bp.locator("[data-einstellungen-knopf]").click();
+    await bp.locator("[data-backup-datei]").setInputFiles({ name: gesichert.name, mimeType: "application/json", buffer: Buffer.from(gesichert.text) });
+    await meldungTeil(bp, "Backup eingespielt"); await bp.waitForTimeout(900);
+    const danach = await zustandZahl(bp);
+    soll("Backup → einspielen → gleicher Stand (Liste, Verlauf, Gelerntes)", leer.d === 0 && leer.r === 0 && danach.d === vorher.d && danach.v === vorher.v && danach.r === vorher.r, `${JSON.stringify(vorher)} → ${JSON.stringify(leer)} → ${JSON.stringify(danach)}`);
+    // Auto-Backup: Ort wählen (Ordner im privaten Browser-Speicher), fremde Dateien liegen dort schon
+    await bp.evaluate(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Backup-Stick", { create: true });
+      for (const [n, t] of [["Steuer 2025.pdf", "%PDF fremd"], ["Datei-Organizer_Sicherung_2020-01-01T00-00-00Z.json", '{"format":"datei-organizer-sicherung","version":1,"marke":{"format":"familienakte-zweiter-ort","kennung":"fremdes-geraet-01","ziel":"zweit","erstellt":"2020-01-01T00:00:00Z"},"kopf":{},"daten":""}']]) { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); } });
+    await bp.locator("[data-auto-ort]").click(); await meldungTeil(bp, "Auto-Backup eingerichtet");
+    for (let i = 0; i < 4; i++) { await bp.waitForTimeout(1100); await bp.locator("[data-auto-jetzt]").click(); await bp.waitForTimeout(100); await bp.waitForFunction(() => !document.querySelector("[data-auto-jetzt]")?.disabled, null, { timeout: 20000 }).catch(() => {}); }
+    const stick = await bp.evaluate(async () => { const a = []; for await (const e of (await (await navigator.storage.getDirectory()).getDirectoryHandle("Backup-Stick")).values()) a.push(e.name); return a.sort(); });
+    const eigene = stick.filter((n) => /^Datei-Organizer_Sicherung_/.test(n) && !n.includes("2020-01-01"));
+    soll("Auto-Backup räumt auf: drei eigene bleiben, fremde Dateien und fremdes Backup unberührt", eigene.length === 3 && stick.includes("Steuer 2025.pdf") && stick.includes("Datei-Organizer_Sicherung_2020-01-01T00-00-00Z.json"), stick.join(", "));
+    soll("Auto-Backup: Satz „zuletzt gesichert heute“", /zuletzt gesichert heute/.test(await bp.locator("[data-auto-satz]").innerText()));
+    await bp.locator("[data-nav=ordner]").click(); await bp.waitForTimeout(300);
+    soll("Alles eingerichtet: Leiste sagt „Alles bereit“ und geht dann weg", await bp.locator("[data-einrichten-bereit]").isVisible().catch(() => false) || (await bp.locator("[data-einrichten]").count()) === 0);
+    soll("Auto-Backup eingerichtet: keine Frage beim Schließen", await bp.evaluate(() => window.__doAmAnfang?.()) === false);
+    // Anderes Gerät: Passwort falsch, Notfallschlüssel, beschädigte Datei
+    const ac = await browser.newContext({ viewport: { width: 1100, height: 900 } }); ac.setDefaultTimeout(20000); await ac.addInitScript(stellen);
+    const ap2 = await ac.newPage(); ap2.on("pageerror", (e) => bf.push(String(e))); ap2.on("dialog", (d) => d.accept());
+    await ap2.goto(basis + "#einstellungen"); await ap2.waitForSelector("[data-backup-datei]", { state: "attached" });
+    await ap2.locator("[data-backup-datei]").setInputFiles({ name: gesichert.name, mimeType: "application/json", buffer: Buffer.from(gesichert.text) });
+    await ap2.locator("[data-einspielen-passwort]").fill("Falsches-Passwort-1"); await ap2.locator("[data-einspielen-oeffnen]").click();
+    soll("Anderes Gerät: falsches Passwort scheitert, nichts eingespielt", await meldungTeil(ap2, "Passwort passt nicht") && (await zustandZahl(ap2)).d === 0);
+    await ap2.locator("[data-einspielen-notfall]").click(); await ap2.locator("[data-einspielen-passwort]").fill(notfall.toLowerCase()); await ap2.locator("[data-einspielen-oeffnen]").click();
+    await meldungTeil(ap2, "Backup eingespielt"); await ap2.waitForTimeout(900);
+    soll("Anderes Gerät: Notfallschlüssel öffnet, gleicher Stand, Passwort fürs nächste Backup übernommen", (await zustandZahl(ap2)).d === vorher.d && await ap2.locator("[data-backup-jetzt]").count() === 1);
+    const kaputt = gesichert.text.replace(/("daten":"[A-Za-z0-9_-]{40})([A-Za-z0-9_-])/, (m, a, b) => a + (b === "A" ? "B" : "A"));
+    await ap2.locator("[data-backup-datei]").setInputFiles({ name: "kaputt.json", mimeType: "application/json", buffer: Buffer.from(kaputt) });
+    await ap2.waitForSelector("[data-einspielen-passwort]", { timeout: 10000 }).catch(() => {});
+    await ap2.locator("[data-einspielen-passwort]").fill("Probe-Passwort-123"); await ap2.locator("[data-einspielen-oeffnen]").click();
+    soll("Gegenprobe: ein verändertes Byte im Backup wird nicht eingespielt („beschädigt“), der Stand bleibt", await meldungTeil(ap2, "beschädigt") && (await zustandZahl(ap2)).d === vorher.d);
+    soll("Backup: keine Fehler in der Seite", bf.length === 0, bf.slice(0, 2).join(" | "));
+    await ac.close(); await bc.close();
   }
   soll("Keine Fehler in der Konsole", fehler.length === 0, fehler.slice(0, 3).join(" | "));
 } finally {

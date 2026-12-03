@@ -22,6 +22,7 @@ import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { KiSortierenKarte } from "./ki-sortieren.tsx";
+import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { fotoAufbereiten, scanDatei, scanFreigeben, scanSpeichern, type ScanSeite } from "./scan.ts";
 import { ARBEIT, arbeitAnzeige, arbeitFrei, arbeitMoeglich, leistungText, mbText, TEXT_IM_SPEICHER } from "./arbeit.ts";
 
@@ -832,6 +833,8 @@ export function EinstellungenSeite({ z, gehe }: P) {
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
   return <>
     <Seitentitel symbol={<Settings size={24}/>} titel="Einstellungen"/>
+    <Meldung z={z} gehe={gehe}/>
+    {sicherungDa() && <section className="card" data-einst-backup><BackupKarte z={z}/></section>}
     {srDa && <section className="card" data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></section>}
     {tresor && <section className="card" data-einst-tresor>
       <div className="card-heading"><h3>Pro-Tresor</h3><Info titel="Pro-Tresor" punkte={[
@@ -841,7 +844,7 @@ export function EinstellungenSeite({ z, gehe }: P) {
       ]}/></div>
       <TresorVerbindung neuLesen=""/>
     </section>}
-    {arbeitMoeglich() && <section className="card" data-einst-arbeit><ArbeitKarte z={z} laeuft={laeuft} los={los}/><Meldung z={z} gehe={gehe}/></section>}
+    {arbeitMoeglich() && <section className="card" data-einst-arbeit><ArbeitKarte z={z} laeuft={laeuft} los={los}/></section>}
   </>;
 }
 
@@ -863,6 +866,7 @@ export function HilfeSeite({ gehe }: P) {
     <section className="card">
       <h2>Häufige Fragen</h2>
       <details><summary>Werden meine Dateien verändert?</summary><p className="leise">Nein. Der Organizer liest nur. Er schreibt höchstens {INDEX_DATEI} dazu.</p></details>
+      <details><summary>Kann ich morgen weitermachen – auch auf einem anderen Gerät?</summary><p className="leise">Ja. Einstellungen › Backup: einmal ein Backup-Passwort festlegen, dann „Backup jetzt“ – oder ein Auto-Backup an einen zweiten Ort (USB-Stick, SD-Karte). Im Backup stehen Liste, Sortierung, Verlauf und Gelerntes, verschlüsselt; die Originale bleiben in deinem Ordner. „Backup einspielen“ holt den Stand zurück.</p></details>
       <details><summary>Geht etwas ins Internet?</summary><p className="leise">Nein. Alles läuft in diesem Gerät. Die Sortierung merkt sich nur dieser Browser.</p></details>
       <details><summary>Was heißt „gesperrt“?</summary><p className="leise">Die Datei sieht anders aus, als ihr Name sagt (z. B. ein Programm mit „.pdf“). Nicht öffnen, löschen.</p></details>
       <details><summary>Was heißt „doppelt“?</summary><p className="leise">Gleicher Inhalt, Byte für Byte, wie eine andere Datei. Vorgewählt bleibt die ohne „Kopie“ im Namen, sonst die ältere – unter Sortieren › „Doppelte: welche behalten?“ entscheidest du per Haken, auch für alle auf einmal. Geänderte Fassungen sind nie „doppelt“, sondern „ähnlich“: beide bleiben.</p></details>

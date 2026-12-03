@@ -113,6 +113,14 @@ public final class EngineTests {
         Path tres=tmp.resolve("Family-Projekt");Files.createDirectories(tres);Files.writeString(tres.resolve("tresorordner.json"),"{}");
         host.folder=tres;String tt=call(s,"FamilyFolders","ordnerWaehlen",o()).getString("token");
         check("Arbeit: nie im Pro-Tresor (Ordner mit tresorordner.json)",fehler(()->call(s,"FamilyFolders","arbeitsordner",o("token",tt))).equals("DO_TRESOR_ORDNER")&&!Files.exists(tres.resolve("Datei-Organizer-Arbeit")));
+        // Backup (0.4.36): nur eigene Backup-Dateien direkt im Ordner dürfen weg
+        Files.writeString(eingang.resolve("Datei-Organizer_Sicherung_2026-12-01T09-00-00Z.json"),"{}");
+        check("Backup: eigenes älteres Backup wird gelöscht",call(s,"FamilyFolders","sicherungLoeschen",o("token",token,"name","Datei-Organizer_Sicherung_2026-12-01T09-00-00Z.json")).getBoolean("geloescht")&&!Files.exists(eingang.resolve("Datei-Organizer_Sicherung_2026-12-01T09-00-00Z.json")));
+        check("Backup: andere Dateien, Unterordner und Wege nach oben bleiben",fehler(()->call(s,"FamilyFolders","sicherungLoeschen",o("token",token,"name","brief.txt"))).equals("DO_NICHT_ERLAUBT")
+            &&fehler(()->call(s,"FamilyFolders","sicherungLoeschen",o("token",token,"name","organizer-index.json"))).equals("DO_NICHT_ERLAUBT")
+            &&fehler(()->call(s,"FamilyFolders","sicherungLoeschen",o("token",token,"name","2026/Datei-Organizer_Sicherung_2026-12-01T09-00-00Z.json"))).equals("DO_NICHT_ERLAUBT")
+            &&Files.readString(eingang.resolve("brief.txt")).equals("Hallo")&&Files.exists(eingang.resolve("organizer-index.json")));
+        check("Backup: fehlt die Datei, wird nichts gelöscht",!call(s,"FamilyFolders","sicherungLoeschen",o("token",token,"name","Datei-Organizer_Sicherung_2026-12-02T09-00-00Z.json")).getBoolean("geloescht"));
         call(s,"FamilyFolders","vergessen",o("id",call(s,"FamilyFolders","gemerkt",o()).getJSONArray("ordner").getJSONObject(0).getString("id")));
         host.folder=eingang;
 

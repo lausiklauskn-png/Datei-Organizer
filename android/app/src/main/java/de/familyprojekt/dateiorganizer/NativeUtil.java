@@ -52,6 +52,12 @@ final class NativeUtil {
         return pfad != null && pfad.startsWith(ARBEIT + "/") && schreibNameGueltig(pfad.substring(ARBEIT.length() + 1));
     }
 
+    /** Backup des Organizers (0.4.36): „Datei-Organizer_Sicherung_<Zeit>[_n].json“ direkt im gewählten Ordner. Nur solche Dateien darf die
+     *  App am zweiten Ort wieder löschen (ältere eigene Backups aufräumen). Gleich in DesktopOrdner und lib/organizer-sicherung.ts. */
+    static boolean sicherungsName(String name) {
+        return name != null && name.matches("Datei-Organizer_Sicherung_[0-9TZ_-]{10,40}(_[0-9]{1,3})?\\.json");
+    }
+
     /** Klaus' eigene Apps unter lausiklauskn-png.github.io dürfen auch ohne Tipp im Browser geöffnet werden. */
     static boolean eigeneAdresse(String scheme, String host) {
         return "https".equals(scheme) && "lausiklauskn-png.github.io".equals(host);

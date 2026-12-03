@@ -46,6 +46,7 @@ final class DesktopOrdner {
             case "pruefsumme" -> pruefsumme(o);
             case "speicherFrei" -> new JSONObject().put("frei",frei(wurzel(o)));
             case "arbeitsordner" -> arbeitsordner(o);
+            case "sicherungLoeschen" -> sicherungLoeschen(o);
             default -> throw new IOException("INVALID_INPUT");
         };
     }
@@ -226,6 +227,19 @@ final class DesktopOrdner {
         }
         try{Files.createDirectory(a);}catch(IOException nein){throw new IOException("DO_SCHREIBEN_FEHLT");}
         return new JSONObject().put("pfad",ARBEIT).put("neu",true);
+    }
+
+    /** Backup des Organizers (0.4.36): gleich wie NativeUtil.sicherungsName unter Android und lib/organizer-sicherung.ts. */
+    static boolean sicherungsName(String n){return n!=null&&n.matches("Datei-Organizer_Sicherung_[0-9TZ_-]{10,40}(_[0-9]{1,3})?\\.json");}
+    /** Auto-Backup: ein älteres eigenes Backup direkt im gewählten Ordner löschen – nur dieses Namensmuster, nie Ordner, nie Verweise. */
+    private JSONObject sicherungLoeschen(JSONObject o)throws IOException {
+        Path w=wurzel(o);String name=o.optString("name","");
+        if(!sicherungsName(name))throw new IOException("DO_NICHT_ERLAUBT");
+        Path f=w.resolve(name).normalize();
+        if(!w.equals(f.getParent()))throw new IOException("DO_NICHT_ERLAUBT");
+        if(Files.isSymbolicLink(f)||Files.isDirectory(f,LinkOption.NOFOLLOW_LINKS))throw new IOException("DO_NICHT_ERLAUBT");
+        try{return new JSONObject().put("geloescht",Files.deleteIfExists(f));}
+        catch(AccessDeniedException nein){throw new IOException("DO_FREIGABE_FEHLT");}
     }
 
     private void abbrechen(String id){
