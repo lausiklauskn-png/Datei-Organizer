@@ -103,6 +103,20 @@ const schluessel = (/static final String SCHLUESSEL = "([^"]*)"/.exec(feed) || [
 soll('Update-Schlüssel: Platzhalter leer oder gültiger Ed25519-Schlüssel', schluessel === '' || /^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$/.test(schluessel));
 if (schluessel === '') console.log('  · Hinweis: öffentlicher Update-Schlüssel fehlt noch (Klaus, docs/ANDROID.md Schritt b) – Updates melden „nicht eingerichtet“.');
 
+console.log('Backup (0.4.36)');
+{
+  const nu = await lies(JAVA + 'NativeUtil.java'), win = await lies('windows/engine/src/DesktopOrdner.java');
+  const muster = 'Datei-Organizer_Sicherung_[0-9TZ_-]{10,40}(_[0-9]{1,3})?\\\\.json';
+  soll('Löschen nur für eigene Backup-Namen, gleiches Muster Android/Windows/Seite', nu.includes(muster) && win.includes(muster) && (await lies('lib/organizer-sicherung.ts')).includes('[0-9TZ_-]{10,40}(_[0-9]{1,3})?\\.json'));
+  const loe = ordner.slice(ordner.indexOf('public void sicherungLoeschen'), ordner.indexOf('// ---------- Große Ordner'));
+  soll('sicherungLoeschen prüft den Namen vor allem anderen und nur direkt im Ordner', loe.indexOf('NativeUtil.sicherungsName(name)') > 0 && loe.indexOf('NativeUtil.sicherungsName(name)') < loe.indexOf('deleteDocument') && loe.includes('liste(b, "")') && loe.includes('istOrdner'));
+  soll('sonst löscht das Ordner-Plugin nichts', (ordner.match(/deleteDocument/g) || []).length === 1);
+  soll('Ort des Auto-Backups ist vor der Merkliste geschützt', ordner.includes('putString("sicherung_uri"') && /geschuetzt\(String uri\)[\s\S]{0,200}sicherung_uri/.test(ordner));
+  soll('Zurück am Anfang fragt die Seite (Backup), sonst Hintergrund wie bisher', main.includes('window.__doAmAnfang') && main.includes('moveTaskToBack(true)'));
+  const wl = win.slice(win.indexOf('private JSONObject sicherungLoeschen'));
+  soll('Windows: nur Name nach Muster, nur direkt im Ordner, keine Verweise', wl.indexOf('sicherungsName(name)') < wl.indexOf('deleteIfExists') && wl.includes('w.equals(f.getParent())') && wl.includes('isSymbolicLink'));
+}
+
 console.log('Windows (gleiche Verträge wie Android)');
 {
   const vertr = JSON.parse(await lies('windows/bridge/contracts.json'));

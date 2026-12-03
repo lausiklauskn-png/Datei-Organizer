@@ -9,12 +9,45 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.36 (Code 76); 0.4.35 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.35.json`).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Fassung in den Quellen: 0.4.36 (Code 76, Backup und „Erste Schritte“, Abschnitt unten); 0.4.35 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.35.json`).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
+
+## Backup und „Erste Schritte“ (03.12.2026): 0.4.36 (Code 76, Vorrat v57) – auf main, Ausgabe siehe Nachweis `docs/VEROEFFENTLICHUNG-0.4.36.json` (fehlt er, ist 0.4.36 noch nicht ausgegeben)
+
+- **Klaus 03.12.:** „der Arbeitstresor von Datei-Organizer, sodass, wenn ich den Organizer zumache, ich den nächsten Tag weiterarbeiten kann, wenn
+  ich da Backup mache … im Prinzip derselbe Weg“ wie Familienakte/Private Akte, dazu der Startstreifen „Erste Schritte“.
+- **Bausteine byte-gleich mit Pin** aus der Familienakte @ `e64dba1`: `lib/sicherung/{einrichten,sicherung-krypto,zweiter-ort}.ts`, `HERKUNFT.json`,
+  nur über `node tools/sicherung-nachziehen.mjs [--quelle …] [--commit …]` (liest per `git show`), `--pruefen` im Bau. **Nie von Hand ändern.**
+  App-Eigenes in der Hülle `lib/organizer-sicherung.ts` (nicht in `kern-js/`, `NICHT_KERN` in `scripts/kern-js.mjs`): eine Datei
+  `Datei-Organizer_Sicherung_<Zeit>.json` (`daten` zuletzt, damit das Aufräumen nur die ersten 16 KB liest), Inhalt = gemerkter Stand (Liste,
+  Felder, Verlauf, Gelerntes) + Merker `do-eigene-kategorien`, `do-lehrfaelle`, Doppelt-Wahl, „beide behalten“ – **keine Originale**.
+  Einspielen ersetzt Liste/Verlauf (Rückfrage), Gelerntes nur ergänzt (`regelnZusammen`), Listen vereinigt. Was die Familienakte noch fest
+  verdrahtet hat (Namensmuster in `aufraeumen`, Hinweise, Notfallblatt, `Schritt`-Typ), überbrückt die Hülle; Bitte um Parameter:
+  `docs/BRIEF_AN_FAMILIENAKTE_2026-12-03_SICHERUNG-PARAMETER.md`.
+- **Oberfläche** (`src/sicherung.tsx`, nur ohne Rahmen): Leiste „Erste Schritte“ oben auf der Startseite (`[data-einrichten]`, Pillen
+  Arbeitsordner [nur Pro], Backup [Pflicht], Auto-Backup, Pro-Tresor [nur mit Tresor-Plugin, Tipp → Karte auf „Familienakte“], Spracherkennung;
+  rot/grün/grau, lange drücken = grau, „heute nicht“, „✓ Alles bereit“ und weg; Merker `do-einrichten-v1`). Seite „Einstellungen“ ist ohne
+  Rahmen immer da und hat oben die Karte „Backup“ (`[data-einst-backup]`): Backup-Passwort einrichten (≥ 10, Notfallschlüssel einmal gezeigt,
+  Notfallblatt als .txt), „Backup jetzt“ (App: Speichern unter; Browser: Speichern-Dialog bzw. Herunterladen), „Backup einspielen“ (gemerkter
+  Schlüssel, sonst Passwort oder Notfallschlüssel; neues Gerät übernimmt den Zugang), Auto-Backup (Ort wählen, „Jetzt sichern“, Satz „zuletzt
+  gesichert …“; höchstens einmal am Tag nach Änderung, `jetztFaellig`; schreiben → zurücklesen → eigene ältere aufräumen, `BEHALTEN = 3`).
+  Zugang (Schlüsselkopf + Datenschlüssel) und Stand in `localStorage` `do-sicherung-v1`, „geändert“ in `do-geaendert`, Ordner im Browser als
+  Handle in IndexedDB (`sicherung-ort`). Frage beim Schließen (`beimSchliessenFragen`): Android Zurück am Anfang (`window.__doAmAnfang`).
+- **Native:** `DoOrdnerPlugin` schützt den Ort des Auto-Backups (`ordnerWaehlen({ sicherung: true })` → `sicherung_uri` in `geschuetzt`) und
+  kann `sicherungLoeschen` (nur `Datei-Organizer_Sicherung_….json` direkt im Ordner, `NativeUtil.sicherungsName`); gleich in Windows
+  (`DesktopOrdner`, `contracts.json`). `MainActivity`: Zurück am Anfang fragt erst die Seite.
+- **Proben:** Kern `scripts/run-sicherung-tests.mjs` 26 (Gegenprobe 3 ROT) im Bau; UI-Probe neu u. a. Leiste, Backup → einspielen = gleicher Stand,
+  falsches Passwort, Notfallschlüssel, verändertes Byte („beschädigt“), Auto-Backup räumt auf (fremde Dateien bleiben), im Rahmen keine Leiste;
+  Native (Backup-Abschnitt), Windows-Engine 67, `NativeUtilTest` (Gradle nur in der CI).
+- **Benannte Grenzen / am Gerät ungeprüft:** alles am Gerät ungeprüft (Android-Ordnerwahl mit `sicherung`, `deleteDocument` auf SD-Karte, Zurück-Frage).
+  Windows fragt beim Schließen nicht (Hülle ohne `__TAURI__`-Fenster-Hook), Basic auch nicht (der Browser erlaubt keine eigene Frage). Basic-Auto-Backup nur,
+  wo der Browser Ordner schreiben lässt (Chrome/Edge am PC); nach einem Neustart braucht der Browser dort einmal einen Tipp für die Erlaubnis.
+  Lange Texte im Arbeitsordner (über 20.000 Zeichen) sind im Backup nur gekürzt dabei; die Originale werden neu gelesen. Der Backup-Zugang liegt im
+  Speicher der App (wie Stufe C der Familienakte) – wer das Gerät offen hat, kann Backups machen, aber ohne Passwort keine fremden einspielen.
 
 ## Spracherkennung wie Familienakte, Seite „Einstellungen“ (03.12.2026): 0.4.35 (Code 75, Vorrat v56) – **veröffentlicht 03.12.** Android, Windows (Release `v0.4.35`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.35.json`, nicht erneut ausgeben
 
