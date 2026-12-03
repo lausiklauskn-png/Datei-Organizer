@@ -160,6 +160,9 @@ console.log('Fingerabdruck-Liste der Familienakte (Plan Private Akte 03.12.2026,
 {
   const t = await lies(JAVA + 'DoTresorPlugin.java');
   const m = t.slice(t.indexOf('public void fingerabdruecke'), t.indexOf('@PluginMethod public void sperren'));
+  { const v = t.slice(t.indexOf('public void verbinden'), t.indexOf('@ActivityCallback'));
+    soll('DoTresor: vor der Ordnerwahl ein Hinweis, welcher Ordner (Tresorordner, „Diesen Ordner verwenden“, SD-Karte genügt)', t.includes('VERBINDEN_TEXT') && /Tresorordner/.test(t) && t.includes('Diesen Ordner verwenden') && v.indexOf('AlertDialog') >= 0 && v.indexOf('AlertDialog') < v.indexOf('ACTION_OPEN_DOCUMENT_TREE'));
+    soll('DoTresor: Ordner im Tresor und mehrere Tresore mit eigenem Code', t.includes('"DO_TRESOR_UNTERORDNER"') && t.includes('"DO_TRESOR_MEHRERE"') && t.includes('Hauptordner.suchen(ablage(uri, ""), ordnerName(')); }
   soll('DoTresor liest nur „fingerabdruecke-familienakte.json“ im Fach familienakte, von der Familienakte geschrieben', t.includes('LISTE = "fingerabdruecke-familienakte.json"') && m.includes('offen.verzeichnis(Fach.FAMILIENAKTE.slug)') && m.includes('LISTE.equals(e.name)') && m.includes('Fach.FAMILIENAKTE_APP.equals(e.schreiber)'));
   soll('Lesen der Liste schreibt nichts, öffnet keinen Dialog und hat eine Grenze', !/ablegen|senden|dialog\(|verzeichnisSchreiben|markeSetzen/.test(m) && m.includes('LISTE_MAX') && m.includes('offen == null'));
 }

@@ -576,7 +576,7 @@ try {
     await tctx.addInitScript(() => {
       window.__tresor = []; window.__tz = "getrennt";
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: {
-        DoTresor: { zustand: async () => ({ status: window.__tz }), verbinden: async () => { window.__tz = "offen"; return { status: "offen", ort: "SD/USB/Family-Projekt" }; }, entsperren: async () => ({ status: "offen" }),
+        DoTresor: { zustand: async () => ({ status: window.__tz, ...(window.__tz === "getrennt" ? {} : { ort: "SD/USB/Family-Projekt" }) }), verbinden: async () => { if (window.__falsch) { window.__falsch = false; throw Object.assign(new Error("Hier liegt kein Pro-Tresor."), { code: "DO_TRESOR_UNTERORDNER" }); } window.__tz = "offen"; return { status: "offen", ort: "SD/USB/Family-Projekt" }; }, entsperren: async () => ({ status: "offen" }),
           senden: async (a) => { window.__tresor.push({ ziel: a.ziel, id: a.id, name: a.name, mime: a.mime, laenge: a.data.length, text: a.name === "organizer-index.json" ? new TextDecoder().decode(Uint8Array.from(atob(a.data), (c) => c.charCodeAt(0))) : "" }); return { entryId: "e" + window.__tresor.length }; } },
       } };
     });
@@ -585,6 +585,8 @@ try {
     await tp.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladebalken]"), null, { timeout: 60000 }).catch(() => {});
     await tp.waitForTimeout(800); await tp.evaluate(() => { location.hash = "akte"; });
     await tp.waitForSelector("[data-uebergeben-tresor]", { timeout: 5000 }).catch(() => {});
+    await tp.waitForSelector("[data-tresor-verbindung=getrennt]", { timeout: 5000 }).catch(() => {});
+    soll("Pro-Tresor verbinden sichtbar: Stand „noch nicht verbunden“, drei Schritte (Tresorordner, „Diesen Ordner verwenden“), Knopf", (await tp.locator("[data-tresor-stand]").innerText().catch(() => "")).includes("noch nicht verbunden") && (await tp.locator("[data-tresor-schritte] li").count()) === 3 && /Tresorordner/.test(await tp.locator("[data-tresor-schritte]").innerText()) && /Diesen Ordner verwenden/.test(await tp.locator("[data-tresor-schritte]").innerText()) && (await tp.locator("[data-tresor-verbinden]").count()) === 1);
     soll("Pro-Tresor: Knöpfe „An die Familienakte“ und „An die Private Akte“, kein Weg über den Eingangsordner", (await tp.locator("[data-uebergeben-tresor]").count()) === 2 && (await tp.locator("[data-uebergeben-familienakte]").count()) === 0);
     await tp.locator('[data-uebergeben-tresor="familienakte"]').click();
     await tp.waitForFunction(() => /Pro-Tresor für die Familienakte/.test(document.querySelector("[data-uebergabe-tresor] [data-meldung]")?.innerText || ""), null, { timeout: 60000 }).catch(() => {});
@@ -592,10 +594,18 @@ try {
     const idx = t.length ? JSON.parse(t[t.length - 1].text || "{}") : {}, namen = new Set(t.slice(0, -1).map((x) => x.name));
     soll("Pro-Tresor: jede freie Datei als Übergabe an die Familienakte, zuletzt die Sortierung", t.length > 50 && t.every((x) => x.ziel === "familienakte") && t[t.length - 1].name === "organizer-index.json" && namen.size === t.length - 1 && ![...namen].some((n) => /[\\/]/.test(n)), `${t.length} Übergaben`);
     soll("Pro-Tresor: die Sortierung nennt genau die übergebenen Namen ohne Ordner", idx.format === "datei-organizer-index" && idx.dateien.every((e) => !/[\\/]/.test(e.pfad)) && idx.dateien.filter((e) => namen.has(e.pfad)).length === namen.size, idx.dateien?.length);
+    await tp.waitForSelector("[data-tresor-verbindung=offen]", { timeout: 5000 }).catch(() => {});
+    soll("Pro-Tresor: nach dem Verbinden steht „verbunden und offen“ mit Ort, keine Schritte mehr", (await tp.locator("[data-tresor-stand]").innerText().catch(() => "")).includes("verbunden und offen · SD/USB/Family-Projekt") && (await tp.locator("[data-tresor-schritte]").count()) === 0);
     const vorher = t.length; await tp.locator('[data-uebergeben-tresor="familienakte"]').click();
     await tp.waitForFunction((n) => window.__tresor.length >= n, 2 * vorher, { timeout: 60000 }).catch(() => {});
     const t2 = await tp.evaluate(() => window.__tresor);
     soll("Pro-Tresor: noch einmal übergeben nimmt für jede Datei dieselbe Kennung (Tresor legt nichts doppelt ab); die Sortierung kommt neu", t2.length === 2 * vorher && t2.slice(vorher, -1).every((x, i) => x.id === t2[i].id) && t2[t2.length - 1].name === "organizer-index.json");
+    // Klaus 03.12.2026: beim Verbinden einen Ordner im Tresor gewählt → klare Meldung, wohin statt „Übergabe nicht möglich: …“
+    const vor3 = t2.length; await tp.evaluate(() => { window.__tz = "getrennt"; window.__falsch = true; });
+    await tp.locator('[data-uebergeben-tresor="familienakte"]').click();
+    await tp.waitForFunction(() => /Ebene höher/.test(document.querySelector("[data-uebergabe-tresor] [data-meldung]")?.innerText || ""), null, { timeout: 10000 }).catch(() => {});
+    const m3 = await tp.locator("[data-uebergabe-tresor] [data-meldung]").innerText().catch(() => "");
+    soll("Pro-Tresor: falscher Ordner beim Verbinden → Meldung nennt den richtigen („Tresorordner“, eine Ebene höher), nichts gesendet", /Ebene höher/.test(m3) && /Tresorordner/.test(m3) && (await tp.evaluate(() => window.__tresor.length)) === vor3, m3);
     await tp.evaluate(() => { location.hash = "sortieren"; }); await tp.waitForTimeout(300);
     soll("Pro-Tresor ohne Methode für die Liste (ältere Hülle): Seite Sortieren wie heute, keine Karte „In der Familienakte“", (await tp.locator("[data-akte-abgleich]").count()) === 0 && (await tp.locator("[data-in-akte]").count()) === 0);
     soll("Pro-Tresor: keine Fehler in der Seite", tf.length === 0, tf.slice(0, 2).join(" | "));
@@ -1027,7 +1037,7 @@ try {
     await griff.click();
     const worte = await sp.locator(".seitenleiste-knoepfe [data-leiste]").allInnerTexts();
     soll("Seitenleiste: Knöpfe mit Symbol und Wort – nach oben, nach unten, zurück und die sechs Seiten", ["Nach oben", "Nach unten", "Zurück", "Ordner", "Sortieren", "Finden", "Verlauf", "Familienakte", "Hilfe"].every((w) => worte.map((x) => x.trim()).includes(w)) && await sp.locator(".seitenleiste-knoepfe [data-leiste] svg").count() === worte.length, worte.join(","));
-    soll("Seitenleiste: nennt die Fassung", (await sp.locator("[data-leiste-fassung]").innerText()).trim() === "V 0.4.33");
+    soll("Seitenleiste: nennt die Fassung", (await sp.locator("[data-leiste-fassung]").innerText()).trim() === "V 0.4.34");
     await sp.locator("[data-leiste=oben]").click(); await sp.waitForFunction(() => scrollY === 0, null, { timeout: 6000 }).catch(() => {});
     soll("Seitenleiste: „Nach oben“ rollt an den Anfang und klappt zu", await sp.evaluate(() => scrollY) === 0 && await sp.locator("[data-seitenleiste=zu]").count() === 1);
     await griff.click(); await sp.locator("[data-leiste=unten]").click(); await sp.waitForFunction(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2, null, { timeout: 6000 }).catch(() => {});
@@ -1060,7 +1070,7 @@ try {
       const auf = await kp.locator("[data-kopf-knoepfe] [data-aktualisieren]").isVisible() && await kp.locator("[data-kopf-knoepfe] [data-drucken]").isVisible();
       await kp.locator("[data-kopf-knoepfe] [data-landkarte-knopf]").click(); await kp.waitForTimeout(100);
       soll(`Im Rahmen (${breit} px): Kopf eine Zeile – Leiste der Seiten, rechts der Pfeil mit den runden Knöpfen; kein Name`, m.hoch <= 52 && m.eineZeile && !m.marke && await kp.locator(".main-navigation [data-nav]").count() === 6 && auf && await kp.evaluate(() => location.hash) === "#landkarte" && !(await kp.locator("[data-kopf-knoepfe]").isVisible()), JSON.stringify(m) + ` auf=${auf}`);
-      if (breit === 390) { await kp.locator("[data-leiste-griff]").click(); soll("Im Rahmen schmal: die Fassung steht in der Seitenleiste", (await kp.locator("[data-leiste-fassung]").innerText()).includes("0.4.33")); }
+      if (breit === 390) { await kp.locator("[data-leiste-griff]").click(); soll("Im Rahmen schmal: die Fassung steht in der Seitenleiste", (await kp.locator("[data-leiste-fassung]").innerText()).includes("0.4.34")); }
       if (breit === 820) { await kp.keyboard.press("Escape"); await kp.locator("[data-nav-klapp]").click(); soll("Im Rahmen breit: Pfeil hoch klappt die Leiste ein, die Wahl wird gemerkt", !(await kp.locator(".main-navigation").isVisible()) && await kp.evaluate(() => localStorage.getItem("do-nav-zu") === "1"));
         await kp.reload(); await kp.waitForSelector("[data-nav-auf]"); soll("Eingeklappt bleibt es nach dem Neuladen", !(await kp.locator(".main-navigation").isVisible())); }
       await kctx.close();

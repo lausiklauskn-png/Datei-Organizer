@@ -9,12 +9,22 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.34 (Code 74); 0.4.33 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.33.json`).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.35 (Code 75); 0.4.34 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.34.json`).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
+
+## Pro-Tresor verbinden sichtbar (03.12.2026): 0.4.34 (Code 74, Vorrat v55)
+
+- **Klaus 03.12. (Gerätetest 0.4.33):** „An die Familienakte“ öffnete beim ersten Mal ohne Erklärung die Ordnerwahl von Android (am zuletzt
+  benutzten Ordner); „im Datei-Organizer noch gar kein Pro-Tresor verbinden gesehen – so wie in der Privaten Akte“. Jetzt: in der Karte „An die Akte
+  übergeben“ die Zeile „Pro-Tresor“ (`TresorVerbindung` in `src/seiten.tsx`, `[data-tresor-verbindung]`): Stand (noch nicht verbunden / verbunden,
+  gesperrt / offen mit Ort), drei Schritte (Ordner, in dem „Tresorordner“ liegt – die ganze SD-Karte geht auch – „Diesen Ordner verwenden“,
+  Passwort), Knöpfe „Pro-Tresor verbinden“, „Entsperren“, „Anderen Ort wählen“. Vor der Ordnerwahl sagt ein Android-Dialog dasselbe
+  (`VERBINDEN_TEXT` in `DoTresorPlugin`). Falscher Ordner: eigene Codes `DO_TRESOR_UNTERORDNER`/`_MEHRERE`, Meldungen in `TRESOR_TEXTE`
+  (`src/pro-tresor.ts`) statt „Übergabe nicht möglich: …“. UI-Probe 256 (Gegenprobe 3 ROT), Native 88. Am Gerät ungeprüft.
 
 ## Fingerabdruck-Liste der Familienakte (03.12.2026): 0.4.33 (Code 73, Vorrat v54) – **veröffentlicht 03.12.** Android, Windows (Release `v0.4.33`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.33.json`, nicht erneut ausgeben – Plan Private Akte `docs/PLAN_2026-12-03_VERTEILUNG.md` S2
 

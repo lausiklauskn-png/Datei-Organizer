@@ -52,6 +52,11 @@ public final class DoTresorPlugin extends Plugin {
         } catch (Exception ignored) { }
         return "gewählter Ordner";
     }
+    /** Letzter Teil des gewählten Ordners („Tresorordner“, „Familienakte“ …), damit ein Ordner im Tresor erkannt wird. */
+    private static String ordnerName(Uri baum) {
+        try { String t = DocumentsContract.getTreeDocumentId(baum); String p = t.contains(":") ? t.split(":", 2)[1] : t; return p.substring(p.lastIndexOf('/') + 1); }
+        catch (Exception e) { return ""; }
+    }
     private Ablage ablage(String uri, String pfad) throws IOException {
         if (uri == null || uri.isEmpty()) throw new IOException("DO_TRESOR_NICHT_VERBUNDEN");
         Uri baum = Uri.parse(uri);
@@ -76,9 +81,21 @@ public final class DoTresorPlugin extends Plugin {
         });
     }
 
+    /** Hinweis vor der Ordnerwahl (Klaus 03.12.2026: „weiß jetzt wirklich nicht, wo soll ich das reinspeichern“). */
+    static final String VERBINDEN_TITEL = "Pro-Tresor verbinden (nur einmal)";
+    static final String VERBINDEN_TEXT = "Gleich öffnet sich die Ordnerwahl von Android.\n\n"
+        + "Wähle den Ordner deines Pro-Tresors – den Ordner, in dem „Tresorordner“ und die Ordner der Apps liegen (meist „Family-Projekt…“ auf der SD-Karte) – "
+        + "und tippe unten „Diesen Ordner verwenden“.\n\n"
+        + "Du kannst auch die ganze SD-Karte wählen: der Organizer sucht den Tresor darin selbst. "
+        + "Danach geht jede Übergabe ohne diese Wahl, nur mit dem Passwort des Tresors.";
     @PluginMethod public void verbinden(PluginCall call) {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(call, i, "gewaehlt");
+        getActivity().runOnUiThread(() -> new AlertDialog.Builder(getActivity()).setTitle(VERBINDEN_TITEL).setMessage(VERBINDEN_TEXT)
+            .setNegativeButton("Abbrechen", (d, w) -> call.reject("Abgebrochen", "DO_TRESOR_ABGEBROCHEN"))
+            .setOnCancelListener(d -> call.reject("Abgebrochen", "DO_TRESOR_ABGEBROCHEN"))
+            .setPositiveButton("Ordner wählen", (d, w) -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(call, i, "gewaehlt");
+            }).show());
     }
     @ActivityCallback private void gewaehlt(PluginCall call, ActivityResult result) {
         if (call == null) return;
@@ -90,7 +107,9 @@ public final class DoTresorPlugin extends Plugin {
         worker.execute(() -> {
             try {
                 // Den gemeinsamen Tresor am Inhalt finden (der Ordner selbst oder ein Ordner darin); nie einen neuen anlegen.
-                Hauptordner.Ergebnis e = Hauptordner.suchen(ablage(uri, ""), "");
+                Hauptordner.Ergebnis e = Hauptordner.suchen(ablage(uri, ""), ordnerName(data.getData()));
+                if (Hauptordner.UNTERORDNER.equals(e.art)) throw new IOException("DO_TRESOR_UNTERORDNER");
+                if (Hauptordner.MEHRERE.equals(e.art)) throw new IOException("DO_TRESOR_MEHRERE");
                 if (!e.gefunden()) throw new IOException("DO_TRESOR_KEINER_GEFUNDEN");
                 dialog(call, uri, e.pfad);
             } catch (Exception e) { call.reject("Hier liegt kein Pro-Tresor.", code(e)); }

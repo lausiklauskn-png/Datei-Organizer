@@ -19,7 +19,7 @@ import { Ablaufbild, FesterBaum, Info, OrdnerBaum, Seitentitel, type Schritt } f
 import { ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
-import { tresorPlugin, tresorZiel, TRESOR_ZIELE } from "./pro-tresor.ts";
+import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { KiSortierenKarte } from "./ki-sortieren.tsx";
 import { fotoAufbereiten, scanDatei, scanFreigeben, scanSpeichern, type ScanSeite } from "./scan.ts";
@@ -760,6 +760,7 @@ export function AkteSeite({ z, gehe }: P) {
         "Was hier bestätigt ist, legt sie gleich ab. Unsicheres wartet dort im Eingang.",
         "Gesperrte und doppelte Dateien gibt der Organizer nicht weiter. Die Originale bleiben, wo sie sind.",
       ]}/></div>
+      <TresorVerbindung neuLesen={z.fortschritt?.phase || ""}/>
       <div className="button-row" style={{ marginTop: 12 }}>
         {(["familienakte", "private-akte"] as const).map((ziel) => <button key={ziel} type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => void z.uebergeben(mitText, tresorZiel(ziel))} data-uebergeben-tresor={ziel}><Share2 size={18}/>An die {TRESOR_ZIELE[ziel]}</button>)}
       </div>
@@ -853,4 +854,31 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary>Werden Fotos gelesen?</summary><p className="leise">Ja. Aufnahmedatum, Gerät und Ort aus den Foto-Daten, dazu der Text im Bild über die Texterkennung auf dem Gerät – nichts geht ins Internet. Fotos ohne Text kannst du selbst zuordnen oder unter Sortieren gesammelt aus dem Organizer nehmen; gelöscht wird nichts.</p></details>
     </section>
   </>;
+}
+
+/**
+ * Pro-Tresor verbinden (Klaus 03.12.2026: „im Datei-Organizer noch gar kein Pro-Tresor verbinden gesehen – so wie in der Privaten Akte,
+ * die ersten Schritte“). Zeigt den Stand und führt in drei Schritten durch die einmalige Ordnerwahl; danach nur noch das Passwort.
+ */
+function TresorVerbindung({ neuLesen }: { neuLesen: string }) {
+  const [z, setZ] = useState<TresorZustand | null>(null);
+  const [text, setText] = useState(""); const [laeuft, setLaeuft] = useState(false);
+  useEffect(() => { let weg = false; void tresorStand().then((s) => { if (!weg) setZ(s); }); return () => { weg = true; }; }, [neuLesen]);
+  const los = async (neu: boolean) => { setLaeuft(true); setText(""); const r = await tresorVerbinden(neu); setZ(r.z); setText(r.text || ""); setLaeuft(false); };
+  const verbunden = z && (z.status === "offen" || z.status === "gesperrt");
+  return <div className="tresor-verbindung" data-tresor-verbindung={z?.status || "unbekannt"}>
+    <p style={{ margin: "8px 0 4px" }}><strong>Pro-Tresor: </strong>
+      <span data-tresor-stand>{!z ? "…" : z.status === "offen" ? `verbunden und offen${z.ort ? ` · ${z.ort}` : ""}` : z.status === "gesperrt" ? `verbunden, gesperrt${z.ort ? ` · ${z.ort}` : ""}` : z.status === "nicht_erreichbar" ? "der gemerkte Ort ist nicht erreichbar" : "noch nicht verbunden"}</span></p>
+    {!verbunden && <ol className="tresor-schritte" data-tresor-schritte style={{ margin: "4px 0 8px", paddingLeft: 22 }}>
+      <li>„Pro-Tresor verbinden“ tippen – die Ordnerwahl von Android öffnet sich.</li>
+      <li>Den Ordner deines Pro-Tresors öffnen: den, in dem „Tresorordner“ und die Ordner der Apps liegen (meist „Family-Projekt…“ auf der SD-Karte). Die ganze SD-Karte geht auch.</li>
+      <li>Unten „Diesen Ordner verwenden“ tippen, dann „Zulassen“ und das Passwort des Tresors eingeben. Das ist nur einmal nötig.</li>
+    </ol>}
+    <div className="button-row">
+      {!verbunden && <button type="button" className="button" disabled={laeuft} onClick={() => void los(true)} data-tresor-verbinden>Pro-Tresor verbinden</button>}
+      {z?.status === "gesperrt" && <button type="button" className="button" disabled={laeuft} onClick={() => void los(false)} data-tresor-entsperren>Entsperren</button>}
+      {verbunden && <button type="button" className="text-link" disabled={laeuft} onClick={() => void los(true)} data-tresor-neu>Anderen Ort wählen</button>}
+    </div>
+    {text && <p className="hinweis" role="status" data-tresor-meldung style={{ margin: "6px 0 0" }}>{text}</p>}
+  </div>;
 }
