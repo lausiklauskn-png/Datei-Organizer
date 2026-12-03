@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { drucken, druckZiel, druckZielHoeren } from "./drucken.ts";
-import { Archive, ChevronDown, ChevronUp, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Download, Map as KarteSymbol, Printer, RefreshCw, Search, Telescope } from "lucide-react";
+import { Archive, ChevronDown, ChevronUp, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Download, Map as KarteSymbol, Printer, RefreshCw, Search, Settings, Telescope } from "lucide-react";
 import type { Datei, FeldName, Korrektur, Lernregel } from "../lib/typen.ts";
 import { einlesen, doppelteMarkieren } from "../lib/einlesen.ts";
 import { aehnlicheFinden } from "../lib/aehnlich.ts";
 import { akteAbgleichen, behaltenSchluessel, haeltAkteZurueck, listeLesen, listenZusammen, type AkteListe } from "../lib/akte-abgleich.ts";
-import { akteListeHolen } from "./pro-tresor.ts";
+import { akteListeHolen, tresorPlugin } from "./pro-tresor.ts";
+import { srHier } from "./sr-zustand.ts";
 import { bildLeser, kernLeser, ocrGleichzeitig } from "./vendor.ts";
 import { leseEml } from "../lib/eml.ts";
 import { gesperrt, siebe, istUnsicher, offeneFelder } from "../lib/siebe.ts";
@@ -23,7 +24,7 @@ import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loesche
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt } from "../lib/dateiart.ts";
 import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitMoeglich, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
-import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite } from "./seiten.tsx";
+import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
 import { rahmen, type Rahmen } from "./rahmen.ts";
@@ -31,11 +32,11 @@ import { verlernen } from "./verlauf.ts";
 import { Seitenleiste } from "./seitenleiste.tsx";
 import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPruefen } from "./nativ.ts";
 
-export const FASSUNG = "0.4.34";
+export const FASSUNG = "0.4.35";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string };
 const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben
-export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | "hilfe" | "landkarte";
+export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | "hilfe" | "landkarte" | "einstellungen";
 /** Sprungziel für „Finden“: eine Sicht und darin ein Ordner (Titel im Baum). Kommt vom Dashboard. */
 export type FindenZiel = { sicht: string; knoten?: string; nr: number } | null;
 export type Meldung = { text: string; art?: "halt" | "fehler" } | null;
@@ -46,7 +47,9 @@ const SEITEN: Array<{ id: SeitenId; name: string; symbol: typeof FolderOpen }> =
   { id: "finden", name: "Finden", symbol: FolderTree }, { id: "verlauf", name: "Verlauf", symbol: History },
   { id: "akte", name: rahmen()?.name || "Familienakte", symbol: Archive }, { id: "hilfe", name: "Hilfe", symbol: HelpCircle },
 ];
-const seiteAusHash = (): SeitenId => { const h = location.hash.replace("#", ""); return (SEITEN.some((s) => s.id === h) || h === "landkarte" ? h : "ordner") as SeitenId; };
+const seiteAusHash = (): SeitenId => { const h = location.hash.replace("#", ""); return (SEITEN.some((s) => s.id === h) || h === "landkarte" || (h === "einstellungen" && EINSTELLUNGEN_DA) ? h : "ordner") as SeitenId; };
+/** Seite „Einstellungen“ (Klaus 03.12.2026: Spracherkennung unter „Finden“ „nicht gerade intelligent“): Spracherkennung und Pro-Tresor an einer Stelle. */
+const EINSTELLUNGEN_DA = (() => { try { return srHier() || (!rahmen() && !!tresorPlugin()); } catch { return false; } })();
 
 export type AppZustand = ReturnType<typeof useOrganizer>;
 
@@ -756,6 +759,7 @@ export function App() {
           {!istNativ() && <button type="button" className="info-knopf" aria-label={offenZumDruck ? `Drucken: ${offenZumDruck.name}` : "Drucken"} title={offenZumDruck ? `Drucken: ${offenZumDruck.name}` : "Drucken"} data-drucken disabled={drucktGerade}
             onClick={() => { const zi = offenZumDruck; if (!zi) { window.print(); return; } /* ohne offene Datei: die Seite, wie sie ist (Klaus 17.11.) */ setDrucktGerade(true); void drucken(zi).then((f) => { if (f) z.setMeldung({ text: f, art: "halt" }); }).finally(() => setDrucktGerade(false)); }}><Printer size={18}/></button>}
           <button type="button" className="info-knopf" aria-label="Aktualisieren" title="Aktualisieren: App neu laden (neueste Fassung). Die Sortierung bleibt gemerkt." data-aktualisieren onClick={() => void aktualisieren(!!z.fortschritt && z.fortschritt.phase !== "stand")}><RefreshCw size={18}/></button>
+          {EINSTELLUNGEN_DA && <button type="button" className={`info-knopf ${seite === "einstellungen" ? "aktiv" : ""}`} aria-label="Einstellungen" title="Einstellungen: Spracherkennung, Mikrofon, Pro-Tresor" onClick={() => gehe("einstellungen")} data-einstellungen-knopf><Settings size={18}/></button>}
           <button type="button" className={`info-knopf ${seite === "landkarte" ? "aktiv" : ""}`} aria-label="Landkarte und Dashboard" title="Landkarte und Dashboard: was sortiert wurde, wohin es geht, wie die App arbeitet" onClick={() => gehe("landkarte")} data-landkarte-knopf><KarteSymbol size={18}/></button>
           <a className="info-knopf" href="discovery.html" aria-label="Discovery" title="Discovery: so wurde der Sortier-Kern trainiert – Test-Welten, Kugeln, Filme mit Ton" data-discovery-knopf><Telescope size={18}/></a>
           <button type="button" className="info-knopf" aria-label="Suchen" onClick={() => gehe("finden")}><Search size={18}/></button>
@@ -779,6 +783,7 @@ export function App() {
       {seite === "akte" && <AkteSeite {...props}/>}
       {seite === "hilfe" && <HilfeSeite {...props}/>}
       {seite === "landkarte" && <LandkarteSeite {...props}/>}
+      {seite === "einstellungen" && <EinstellungenSeite {...props}/>}
     </main>
     <Seitenleiste seite={seite} seiten={SEITEN} gehe={gehe} fassung={FASSUNG} zurueck={schritte > 0 ? () => history.back() : undefined}/>
     {/* Fuß (Klaus 18.11.2026): nur eine schmale Zeile – Family-Projekt, Name und Fassung, die rechtlichen Seiten und die Hilfe.

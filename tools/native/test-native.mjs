@@ -81,6 +81,7 @@ soll('nie call.getLong (kleine Zahlen kommen als Integer)', ![ordner, upd, eing,
   // Tafel-Evolution, benannt (01.12.2026): bis 0.4.31 hieß es „kein RECORD_AUDIO im Manifest“. Seit Whisper auf dem Gerät nimmt die
   // WebView auf (RECORD_AUDIO im Manifest, Erlaubnis über ModellAblage); das Sprachfenster-Plugin selbst nimmt weiter nichts auf.
   soll('Sprach-Plugin nimmt nichts auf (kein AudioRecord, kein RECORD_AUDIO im Plugin)', !/AudioRecord|MediaRecorder|RECORD_AUDIO/.test(sp));
+  soll('Spracheingabe „Android“: Plugin AndroidDiktat angemeldet, ohne Fenster, Manifest fragt nach RecognitionService (Klaus 03.12.2026)', (await lies(JAVA + 'MainActivity.java')).includes('registerPlugin(AndroidDiktatPlugin.class)') && (await lies(JAVA + 'AndroidDiktatPlugin.java')).includes('@CapacitorPlugin(name = "AndroidDiktat"') && !(await lies(JAVA + 'AndroidDiktatPlugin.java')).includes('startActivityForResult') && /<queries>[\s\S]*android\.speech\.RecognitionService[\s\S]*<\/queries>/.test(manifest));
   soll('Manifest fragt nach dem Sprachfenster (queries RECOGNIZE_SPEECH)', /<queries>[\s\S]*android\.speech\.action\.RECOGNIZE_SPEECH[\s\S]*<\/queries>/.test(manifest));
 }
 {
