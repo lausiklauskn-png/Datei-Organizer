@@ -156,5 +156,12 @@ console.log('App-Paket im Browser (Wurzel wie https://localhost/, Capacitor gest
     } finally { await browser.close(); srv.close(); }
   }
 }
+console.log('Fingerabdruck-Liste der Familienakte (Plan Private Akte 03.12.2026, S2)');
+{
+  const t = await lies(JAVA + 'DoTresorPlugin.java');
+  const m = t.slice(t.indexOf('public void fingerabdruecke'), t.indexOf('@PluginMethod public void sperren'));
+  soll('DoTresor liest nur „fingerabdruecke-familienakte.json“ im Fach familienakte, von der Familienakte geschrieben', t.includes('LISTE = "fingerabdruecke-familienakte.json"') && m.includes('offen.verzeichnis(Fach.FAMILIENAKTE.slug)') && m.includes('LISTE.equals(e.name)') && m.includes('Fach.FAMILIENAKTE_APP.equals(e.schreiber)'));
+  soll('Lesen der Liste schreibt nichts, öffnet keinen Dialog und hat eine Grenze', !/ablegen|senden|dialog\(|verzeichnisSchreiben|markeSetzen/.test(m) && m.includes('LISTE_MAX') && m.includes('offen == null'));
+}
 console.log(`Native: ${gruen} grün · ${rot} ROT`);
 process.exit(rot ? 1 : 0);

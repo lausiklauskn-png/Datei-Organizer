@@ -9,12 +9,21 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.33 (Code 73); 0.4.32 ist veröffentlicht (01.12.).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.34 (Code 74); 0.4.33 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.33.json`).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
+
+## Fingerabdruck-Liste der Familienakte (03.12.2026): 0.4.33 (Code 73, Vorrat v54) – Plan Private Akte `docs/PLAN_2026-12-03_VERTEILUNG.md` S2
+
+- **Pro (Android) liest beim Einlesen** `fingerabdruecke-familienakte.json` im Tresor-Fach `familienakte` (`DoTresorPlugin.fingerabdruecke`, nur
+  lesen, nur wenn der Tresor offen ist; sonst Knopf „Mit der Familienakte abgleichen“ in der Karte „In der Familienakte“ auf Sortieren). Kern
+  `lib/akte-abgleich.ts` (Format Fassung 1): gleiche Prüfsumme = „schon in der Akte“ (geht nicht an die Familienakte), gleiche PDF-Kennung oder
+  Absender + Datum + ähnlicher Titel = „ähnlich wie … in der Akte“ (Auge / Beide behalten / Weglassen). Ohne Tresor oder Liste wie bisher; Basic und
+  Windows unverändert. `lib/pdfkennung.ts` unverändert. Proben: Akte-Abgleich 20 + Gegenprobe im Bau, UI 253, Native 86. Brief
+  `docs/BRIEF_ABSCHLUSS_2026-12-03_FINGERABDRUCK-LISTE.md`. Am Gerät und mit echter Liste ungeprüft.
 
 ## Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026): 0.4.32 (Code 72, Vorrat v53) – **veröffentlicht 01.12.** Android und Windows (auch am Release `v0.4.32`), Nachweis `docs/VEROEFFENTLICHUNG-0.4.32.json`, nicht erneut auslösen; nächste 0.4.33 (Code 73)
 

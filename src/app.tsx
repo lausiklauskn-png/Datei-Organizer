@@ -4,11 +4,14 @@ import { Archive, ChevronDown, ChevronUp, FolderOpen, FolderTree, HelpCircle, Hi
 import type { Datei, FeldName, Korrektur, Lernregel } from "../lib/typen.ts";
 import { einlesen, doppelteMarkieren } from "../lib/einlesen.ts";
 import { aehnlicheFinden } from "../lib/aehnlich.ts";
+import { akteAbgleichen, behaltenSchluessel, haeltAkteZurueck, listeLesen, listenZusammen, type AkteListe } from "../lib/akte-abgleich.ts";
+import { akteListeHolen } from "./pro-tresor.ts";
 import { bildLeser, kernLeser, ocrGleichzeitig } from "./vendor.ts";
 import { leseEml } from "../lib/eml.ts";
 import { gesperrt, siebe, istUnsicher, offeneFelder } from "../lib/siebe.ts";
 import { absenderVereinheitlichen } from "../lib/abgleich.ts";
 const DOPPELT_SCHLUESSEL = "datei-organizer-doppelt-wahl";
+const AKTE_BEHALTEN_SCHLUESSEL = "datei-organizer-akte-behalten";
 import { korrigieren as korrigiereDatei, lernen, regelnAufAlle } from "../lib/lernen.ts";
 import { lehrAnwenden } from "../lib/lehrmodell.ts";
 import { lehrModellGeraet } from "./ki-sortieren.tsx";
@@ -28,7 +31,7 @@ import { verlernen } from "./verlauf.ts";
 import { Seitenleiste } from "./seitenleiste.tsx";
 import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPruefen } from "./nativ.ts";
 
-export const FASSUNG = "0.4.32";
+export const FASSUNG = "0.4.33";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string };
 const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben
@@ -77,6 +80,12 @@ function useOrganizer() {
   const stapel = useRef<Array<Datei[] & { stufe?: number }>>([]);
   const doppeltWahl = useRef<Record<string, string>>((() => { try { return JSON.parse(localStorage.getItem(DOPPELT_SCHLUESSEL) || "{}"); } catch { return {}; } })());
   const originale = useRef(new Map<string, QuellDatei | { blob: Uint8Array }>());
+  // Fingerabdruck-Liste der Familienakte (nur Pro mit Tresor, Plan Private Akte 03.12. S2): nur im Speicher, beim Einlesen neu gelesen.
+  const akteListe = useRef<AkteListe | null>(null);
+  const [akte, setAkte] = useState<{ status: "kein" | "gesperrt" | "offen" | "fehler"; eintraege?: number; hinweis?: string }>({ status: "kein" });
+  const akteBehalten = useRef<Set<string>>((() => { try { return new Set<string>(JSON.parse(localStorage.getItem(AKTE_BEHALTEN_SCHLUESSEL) || "[]")); } catch { return new Set<string>(); } })());
+  /** Doppelte, Ähnliche und den Abgleich mit der Akte in einem Zug markieren. */
+  const markieren = useCallback((l: Datei[]) => akteAbgleichen(doppelteMarkieren(l, doppeltWahl.current), akteListe.current, akteBehalten.current), []);
 
   // gemerkten Stand holen
   useEffect(() => { (async () => {
@@ -211,7 +220,7 @@ function useOrganizer() {
       let frisch = neu;
       for (let s = 2; s <= stufe; s++) frisch = frisch.map((x) => lehrAnwenden(siebe(x, s, regeln), lehrModellGeraet()));
       const pfade = new Set(frisch.map((d) => d.pfad));
-      let alle = doppelteMarkieren([...dateien.filter((d) => !pfade.has(d.pfad)).map((d) => ({ ...d, doppeltVon: undefined })), ...frisch], doppeltWahl.current);
+      let alle = markieren([...dateien.filter((d) => !pfade.has(d.pfad)).map((d) => ({ ...d, doppeltVon: undefined })), ...frisch]);
       if (stufe >= 4) alle = absenderVereinheitlichen(alle);
       stapel.current = [];
       setDateien(alle); setFortschritt(null); if (!ordnerName) { setOrdnerName(q.name); setQuelleArt(q.art); if (!stufe) setStufe(1); }
@@ -219,7 +228,7 @@ function useOrganizer() {
       setMeldung({ text: `${frisch.length} Dateien hinzugefügt – jetzt ${alle.length} im Eingang${dopp ? ` · ${dopp} davon doppelt (gleicher Inhalt liegt schon da)` : ""}${weiter}.`, art: dopp ? "halt" : undefined });
       return;
     }
-    let fertig = doppelteMarkieren(neu, doppeltWahl.current);
+    let fertig = markieren(neu);
     // Vorhandenen Index übernehmen: Archivnummern, Bestätigtes, Regeln, Verlauf (Nummern ändern sich nie)
     let ausIndex = 0;
     const roh = await q.indexLesen?.().catch(() => null);
@@ -520,18 +529,21 @@ function useOrganizer() {
     const r = ziel || rahmen(); if (!r) return;
     try {
       // Ladeanzeige (0.4.18, Klaus 18.11.: „hat lange gedauert, kein Ladebalken zu sehen“): Datei für Datei, dann das Übergeben selbst.
-      const paket: Array<{ pfad: string; datei: File }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon);
+      // Abgleich mit der Familienakte (S2): „schon in der Akte“ und noch nicht entschiedenes „ähnlich“ gehen nicht an die Familienakte.
+      const nachFa = r.name === "Familienakte", akteZurueck = nachFa ? dateien.filter((d) => !d.auffaellig && !d.doppeltVon && haeltAkteZurueck(d)).length : 0;
+      const paket: Array<{ pfad: string; datei: File }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)));
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: mit.length });
       for (const [i, d] of mit.entries()) {
         if (i % 5 === 0) { setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); await luft(); }
         const b = await original(d.pfad).catch(() => null);
         if (b) paket.push({ pfad: d.pfad, datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }) }); else fehlen.push(d.pfad);
       }
-      if (!paket.length) { setMeldung({ text: fehlen.length ? "Die Originale sind nicht mehr erreichbar. Bitte den Ordner noch einmal wählen." : "Nichts zum Übergeben.", art: "fehler" }); return; }
+      if (!paket.length) { setMeldung({ text: akteZurueck && !fehlen.length ? `Nichts Neues für die Familienakte: ${akteZurueck} ${akteZurueck === 1 ? "Datei liegt" : "Dateien liegen"} schon dort oder ähnlich – siehe „In der Familienakte“ auf der Seite Sortieren.` : fehlen.length ? "Die Originale sind nicht mehr erreichbar. Bitte den Ordner noch einmal wählen." : "Nichts zum Übergeben.", art: "fehler" }); return; }
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: 0, name: r.name }); await luft();
       const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexText(mitText), dateien: paket, fehlen });
       setFortschritt(null);
-      setMeldung(a.ok ? { text: a.text || `${paket.length} ${paket.length === 1 ? "Datei" : "Dateien"} an die ${r.name} übergeben.${fehlen.length ? ` ${fehlen.length} nicht erreichbar.` : ""}` } : { text: a.text || "Die Übergabe wurde nicht angenommen.", art: "fehler" });
+      const zurueckText = akteZurueck ? ` ${akteZurueck} schon in der Familienakte oder ähnlich wie dort – nicht mitgegeben.` : "";
+      setMeldung(a.ok ? { text: (a.text || `${paket.length} ${paket.length === 1 ? "Datei" : "Dateien"} an die ${r.name} übergeben.${fehlen.length ? ` ${fehlen.length} nicht erreichbar.` : ""}`) + zurueckText } : { text: a.text || "Die Übergabe wurde nicht angenommen.", art: "fehler" });
     } catch (e) { setMeldung({ text: `Übergabe nicht möglich: ${(e as Error).message}`, art: "fehler" }); } finally { setFortschritt((f) => (f?.phase === "uebergeben" ? null : f)); }
   }, [dateien, indexText, original, ordnerName]);
 
@@ -554,7 +566,7 @@ function useOrganizer() {
     for (const a of auswahl) doppeltWahl.current[a.sha] = a.pfad;
     try { localStorage.setItem(DOPPELT_SCHLUESSEL, JSON.stringify(doppeltWahl.current)); } catch { /* ohne Speicher gilt die Wahl bis zum Schließen */ }
     stapel.current.push(Object.assign([...dateien], { stufe }));
-    let d = doppelteMarkieren(dateien.map((x) => ({ ...x, doppeltVon: undefined })), doppeltWahl.current);
+    let d = markieren(dateien.map((x) => ({ ...x, doppeltVon: undefined })));
     // die jetzt behaltene Datei war gesperrt und hat die Siebe noch nicht gesehen: bis zum heutigen Stand nachholen
     d = d.map((x) => !x.doppeltVon && x.stufe < stufe ? lehrAnwenden(siebe(x, stufe, regeln), lehrModellGeraet()) : x);
     if (stufe >= 4) d = absenderVereinheitlichen(d);
@@ -569,11 +581,45 @@ function useOrganizer() {
     const n = dateien.length - bleibt.length;
     if (!n) return;
     stapel.current.push(Object.assign([...dateien], { stufe }));
-    setDateien(doppelteMarkieren(bleibt.map((d) => ({ ...d, doppeltVon: undefined })), doppeltWahl.current));
+    setDateien(markieren(bleibt.map((d) => ({ ...d, doppeltVon: undefined }))));
     setMeldung({ text: `${was || (n === 1 ? "1 Datei" : `${n} Dateien`)} aus dem Organizer genommen. ${n === 1 ? "Das Original ist" : "Die Originale sind"} unverändert. „Zurück“ auf der Seite Sortieren holt sie wieder.` });
   }, [dateien, stufe]);
 
-  return { dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  /**
+   * Liste der Familienakte lesen und alle Dateien neu abgleichen. `fragen`: Knopf (darf entsperren); sonst still beim Einlesen.
+   * Ohne Tresor oder ohne Liste bleibt alles wie heute (alte Marken fallen weg).
+   */
+  const akteZahl = useRef(0);
+  const akteAbgleich = useCallback(async (fragen: boolean) => {
+    const r = await akteListeHolen(fragen);
+    if (r.status === "kein") { if (akteListe.current) { akteListe.current = null; setDateien((l) => akteAbgleichen(l, null)); } setAkte({ status: "kein" }); return; }
+    if (r.status === "gesperrt" || r.status === "fehler") { setAkte({ status: r.status, hinweis: r.status === "fehler" ? r.text : undefined }); if (fragen && r.status === "fehler") setMeldung({ text: `Abgleich mit der Familienakte nicht möglich: ${r.text}`, art: "fehler" }); return; }
+    const gelesen = r.listen.map(listeLesen), gut = gelesen.flatMap((g) => (g.ok ? [g.liste] : [])), hinweis = gelesen.find((g) => !g.ok);
+    const liste = hinweis ? null : listenZusammen(gut);
+    akteListe.current = liste;
+    let zahl = { gleich: 0, aehnlich: 0 };
+    const vorher = akteZahl.current;
+    setDateien((l) => { const n = akteAbgleichen(l, liste, akteBehalten.current); zahl = { gleich: n.filter((d) => d.inAkte?.art === "gleich").length, aehnlich: n.filter((d) => d.inAkte?.art === "aehnlich").length }; return n; });
+    setAkte({ status: "offen", eintraege: liste?.eintraege.length ?? 0, hinweis: hinweis && !hinweis.ok ? hinweis.hinweis : r.listen.length ? undefined : "Die Familienakte hat noch keine Liste in den Tresor gelegt." });
+    await luft();
+    akteZahl.current = zahl.gleich + zahl.aehnlich;
+    if (hinweis && !hinweis.ok) setMeldung({ text: hinweis.hinweis, art: "halt" });
+    else if (fragen || zahl.gleich + zahl.aehnlich > vorher) setMeldung({ text: liste ? `Mit der Familienakte abgeglichen (${liste.eintraege.length} Dateien dort): ${zahl.gleich} schon in der Akte, ${zahl.aehnlich} ähnlich wie dort.` : "Die Familienakte hat noch keine Liste in den Tresor gelegt – nichts abgeglichen.", art: zahl.gleich || zahl.aehnlich ? "halt" : undefined });
+  }, []);
+  // Beim Start und nach jedem Einlesen still nachsehen (nur, wenn der Tresor schon offen ist – kein Passwort-Dialog mitten im Einlesen).
+  const anzahlAkte = dateien.length;
+  useEffect(() => { if (geladen && anzahlAkte) void akteAbgleich(false); }, [geladen, anzahlAkte, ordnerName, akteAbgleich]);
+  /** „Ähnlich wie … in der Akte“: beide behalten – die Datei geht mit. */
+  const akteBeideBehalten = useCallback((pfade: string[]) => {
+    const weg = new Set(pfade);
+    for (const d of dateien) if (weg.has(d.pfad)) akteBehalten.current.add(behaltenSchluessel(d));
+    try { localStorage.setItem(AKTE_BEHALTEN_SCHLUESSEL, JSON.stringify([...akteBehalten.current].slice(-2000))); } catch { /* gilt bis zum Schließen */ }
+    stapel.current.push(Object.assign([...dateien], { stufe }));
+    setDateien(akteAbgleichen(dateien, akteListe.current, akteBehalten.current));
+    setMeldung({ text: `${pfade.length === 1 ? "Beide behalten – die Datei geht" : `Bei ${pfade.length} Dateien beide behalten – sie gehen`} mit an die Akte.` });
+  }, [dateien, stufe]);
+
+  return { akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {

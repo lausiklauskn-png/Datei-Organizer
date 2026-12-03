@@ -9,6 +9,8 @@ type TresorZustand = { status: "getrennt" | "gesperrt" | "offen" | "nicht_erreic
 type TresorPlugin = {
   zustand(): Promise<TresorZustand>; verbinden(): Promise<TresorZustand>; entsperren(): Promise<TresorZustand>;
   senden(a: { ziel: TresorZiel; id: string; dokumentId: string; name: string; mime: string; data: string }): Promise<{ entryId: string }>;
+  /** Fingerabdruck-Liste der Familienakte (nur lesen, Fach „familienakte“); ältere Hüllen haben die Methode nicht. */
+  fingerabdruecke?(): Promise<{ status: "offen" | "gesperrt"; listen: string[] }>;
 };
 type CapFenster = Window & { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { DoTresor?: TresorPlugin } } };
 export function tresorPlugin(): TresorPlugin | null {
@@ -59,4 +61,23 @@ export function tresorZiel(ziel: TresorZiel): Rahmen {
       return { ok: gesendet > 0, text: `${gesendet} Dateien und die Sortierung liegen im Pro-Tresor für die ${TRESOR_ZIELE[ziel]}. Sie holt sie beim nächsten Öffnen von selbst ab.${rest ? ` ${rest}.` : ""}` };
     },
   };
+}
+
+/**
+ * Fingerabdruck-Liste der Familienakte holen (Plan Private Akte 03.12.2026, S2). `fragen` = false: nur, wenn der Tresor schon offen ist
+ * (beim Einlesen, ohne Passwort-Dialog). `fragen` = true (Knopf „Mit der Familienakte abgleichen“): verbinden oder entsperren wie beim Übergeben.
+ * Ergebnis „kein“ = kein Tresor (Basic, Windows, ältere Hülle, nicht verbunden): dann bleibt alles wie heute.
+ */
+export type AkteHolen = { status: "kein" } | { status: "gesperrt" } | { status: "offen"; listen: string[] } | { status: "fehler"; text: string };
+export async function akteListeHolen(fragen: boolean): Promise<AkteHolen> {
+  const t = tresorPlugin(); if (!t || typeof t.fingerabdruecke !== "function") return { status: "kein" };
+  try {
+    let z = await t.zustand();
+    if (fragen && z.status === "getrennt") z = await t.verbinden();
+    else if (fragen && z.status === "gesperrt") z = await t.entsperren();
+    if (z.status === "getrennt") return { status: "kein" };
+    if (z.status !== "offen") return z.status === "gesperrt" ? { status: "gesperrt" } : { status: "fehler", text: "Der Pro-Tresor ist nicht erreichbar." };
+    const r = await t.fingerabdruecke();
+    return r.status === "offen" ? { status: "offen", listen: Array.isArray(r.listen) ? r.listen : [] } : { status: "gesperrt" };
+  } catch (e) { return { status: "fehler", text: (e as Error).message || "Die Liste der Akte ist nicht lesbar." }; }
 }
