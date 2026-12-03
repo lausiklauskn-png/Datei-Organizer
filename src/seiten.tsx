@@ -95,6 +95,7 @@ const AEHNLICH_WORT: Record<NonNullable<Datei["aehnlich"]>["art"], string> = { f
 function Zustand({ d }: { d: Datei }) {
   if (d.auffaellig) return <span className="badge warn">gesperrt</span>;
   if (d.doppeltVon) return <span className="badge">doppelt</span>;
+  if (d.inAkte) return <span className={`badge${d.inAkte.art === "aehnlich" ? " pruefen" : ""}`} title={d.inAkte.grund} data-in-akte={d.inAkte.art}>{d.inAkte.art === "gleich" ? "schon in der Akte" : "ähnlich wie in der Akte"}</span>;
   if (d.aehnlich) return <span className="badge pruefen" title={d.aehnlich.grund} data-aehnlich={d.aehnlich.art}>{AEHNLICH_WORT[d.aehnlich.art]}</span>;
   if (d.archivnummer) return <span className="badge gut">{d.archivnummer}</span>;
   if (offenBei(d)) return <span className="badge pruefen">bitte prüfen</span>;
@@ -164,7 +165,7 @@ export function OrdnerSeite({ z, gehe }: P) {
     await z.einlesenAus(ausAuswahl([f], "Scans"), z.dateien.length > 0);
   });
   const zahlen = useMemo(() => ({
-    gesamt: z.dateien.length, auff: z.dateien.filter((d) => d.auffaellig).length, dopp: z.dateien.filter((d) => d.doppeltVon).length, aehnl: z.dateien.filter((d) => d.aehnlich).length,
+    gesamt: z.dateien.length, auff: z.dateien.filter((d) => d.auffaellig).length, dopp: z.dateien.filter((d) => d.doppeltVon).length, aehnl: z.dateien.filter((d) => d.aehnlich).length, akte: z.dateien.filter((d) => d.inAkte).length,
     offen: z.dateien.filter(offenBei).length, fertig: z.dateien.filter((d) => d.stufe >= 5 && !offenBei(d) && !gesperrt(d)).length,
   }), [z.dateien]);
   return <>
@@ -244,6 +245,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         {zahlen.offen > 0 && <span className="chip" data-zahl="offen">{zahlen.offen} bitte prüfen</span>}
         {zahlen.auff > 0 && <span className="chip" data-zahl="auffaellig">{zahlen.auff} gesperrt</span>}
         {zahlen.dopp > 0 && <span className="chip" data-zahl="doppelt">{zahlen.dopp} doppelt</span>}
+        {zahlen.akte > 0 && <span className="chip" data-zahl="in-akte" title="schon in der Familienakte oder ähnlich wie dort">{zahlen.akte} in der Akte</span>}
         {zahlen.aehnl > 0 && <span className="chip" data-zahl="aehnlich" title="ältere Fassungen, gleicher Text, gleicher Beleg, gleiches Foto oder gleicher Name – markiert, nicht entfernt">{zahlen.aehnl} ähnlich</span>}
       </div>
       <div className="button-row" style={{ marginTop: 12 }}>
@@ -364,6 +366,43 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
   </section>;
 }
 
+// Abgleich mit der Fingerabdruck-Liste der Familienakte (nur Pro mit Pro-Tresor, Plan Private Akte 03.12.2026 S2): Bedienung wie bei den
+// eigenen Doppelten. „Schon in der Akte“ geht nicht mit; „ähnlich wie … in der Akte“: Auge, Beide behalten, Weglassen.
+function AkteKarte({ z }: { z: AppZustand }) {
+  const [auge, setAuge] = useState<string | null>(null);
+  const [alle, setAlle] = useState(false);
+  const gleich = useMemo(() => z.dateien.filter((d) => d.inAkte?.art === "gleich"), [z.dateien]);
+  const aehnlich = useMemo(() => z.dateien.filter((d) => d.inAkte?.art === "aehnlich"), [z.dateien]);
+  if (z.akte.status === "kein" && !gleich.length && !aehnlich.length) return null;
+  const sichtbar = alle ? aehnlich : aehnlich.slice(0, 10);
+  const knopf = z.akte.status === "offen" ? "Neu abgleichen" : "Mit der Familienakte abgleichen";
+  return <section className="card" data-akte-abgleich={z.akte.status}>
+    <div className="card-heading"><h2>In der Familienakte {(gleich.length + aehnlich.length) > 0 && <span className="badge">{gleich.length + aehnlich.length}</span>}</h2>
+      <Info titel="Abgleich mit der Akte" punkte={["Die Familienakte legt eine Liste in den Pro-Tresor: je Datei nur Prüfsumme, PDF-Kennung, Absender, Datum, Titel und Größe – kein Text.", "„Schon in der Akte“: gleicher Inhalt, Byte für Byte. Geht nicht noch einmal mit.", "„Ähnlich wie … in der Akte“: gleiche PDF-Kennung oder gleicher Absender, gleiches Datum und ähnlicher Titel. Erst entscheiden: beide behalten oder weglassen.", "Weglassen nimmt die Datei nur aus dem Organizer. Das Original bleibt."]}/></div>
+    <div className="button-row">
+      <button type="button" className="button klein" onClick={() => void z.akteAbgleich(true)} data-akte-abgleichen>{knopf}</button>
+      {z.akte.status === "offen" && <span className="leise" data-akte-stand>{z.akte.hinweis || `${z.akte.eintraege ?? 0} Dateien in der Liste der Akte`}</span>}
+      {z.akte.status === "gesperrt" && <span className="leise">Der Pro-Tresor ist gesperrt.</span>}
+      {z.akte.status === "fehler" && <span className="leise">{z.akte.hinweis}</span>}
+    </div>
+    {gleich.length > 0 && <div style={{ marginTop: 12 }} data-akte-gleich>
+      <div className="doppelt-name"><span><strong>{gleich.length}</strong> schon in der Akte – gehen nicht mit</span>
+        <button type="button" className="button klein" title="Aus dem Organizer nehmen (Originale bleiben)" onClick={() => { if (confirm(`${gleich.length} Dateien, die schon in der Familienakte liegen, aus dem Organizer nehmen? Die Originale bleiben unverändert.`)) z.entfernen(gleich.map((d) => d.pfad), `${gleich.length} schon in der Akte`); }} data-akte-gleich-raus><Trash2 size={14}/>Aus dem Organizer</button></div>
+      <ul className="leise" style={{ margin: "6px 0 0", paddingLeft: 18 }}>{gleich.slice(0, 5).map((d) => <li key={d.pfad} title={d.inAkte!.grund}>{d.name}</li>)}{gleich.length > 5 && <li>…</li>}</ul>
+    </div>}
+    {sichtbar.map((d) => <div key={d.pfad} className="doppelt-paar" data-akte-aehnlich={d.pfad}>
+      <div className="doppelt-name"><span>{d.name}</span><span style={{ display: "flex", gap: 6 }}>
+        <button type="button" className="button klein nur-symbol" aria-pressed={auge === d.pfad} aria-label={`${d.name} ansehen`} title="Ansehen" onClick={() => setAuge(auge === d.pfad ? null : d.pfad)} data-akte-auge={d.pfad}><Eye size={15}/></button>
+        <button type="button" className="button klein" title="Beide behalten: die Datei geht mit an die Akte" onClick={() => z.akteBeideBehalten([d.pfad])} data-akte-beide={d.pfad}>Beide behalten</button>
+        <button type="button" className="button klein" title="Weglassen: aus dem Organizer nehmen (Original bleibt)" onClick={() => z.entfernen([d.pfad], "Weggelassen: 1 Datei")} data-akte-weglassen={d.pfad}><Trash2 size={14}/>Weglassen</button>
+      </span></div>
+      <p className="leise" style={{ margin: "4px 0 0" }}>ähnlich wie „{d.inAkte!.titel}“ in der Akte – {d.inAkte!.grund.replace(/ wie „.*?“ in der Familienakte/, "")}</p>
+      {auge === d.pfad && <div data-akte-ansicht><Steckbrief z={z} d={d}/></div>}
+    </div>)}
+    {aehnlich.length > sichtbar.length && <button type="button" className="text-link" onClick={() => setAlle(true)}>Alle {aehnlich.length} zeigen</button>}
+  </section>;
+}
+
 // Fotos ohne lesbaren Text: selbst zuordnen oder gesammelt aus dem Organizer nehmen (Klaus 15.11.2026). Gelöscht wird nichts.
 function FotosOhneTextKarte({ z }: { z: AppZustand }) {
   const fotos = useMemo(() => z.dateien.filter((d) => d.art === "bild" && !d.volltext && !d.doppeltVon && !d.auffaellig), [z.dateien]);
@@ -433,6 +472,7 @@ export function SortierenSeite({ z, gehe }: P) {
     </section>
     <KiSortierenKarte z={z}/>
     <DoppelteKarte z={z}/>
+    <AkteKarte z={z}/>
     <FotosOhneTextKarte z={z}/>
     {z.stufe >= 5 && offen.length === 0 && <section className="card"><div className="button-row"><button type="button" className="button primary" onClick={() => gehe("akte")}><Archive size={18}/>Weiter zur {(rahmen()?.name || "Familienakte").replace(/^Private /, "Privaten ")}</button><button type="button" className="button" onClick={() => gehe("finden")}><FolderTree size={18}/>Ansehen</button></div></section>}
   </>;
@@ -486,6 +526,7 @@ export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
       <dt>Datei</dt><dd>{d.artText || "–"} · {Math.max(1, Math.round(d.groesse / 1024))} KB</dd>
       {d.auffaellig && <><dt>Gesperrt</dt><dd className="grund" style={{ color: "var(--red)" }}>{d.auffaellig}</dd></>}
       {d.doppeltVon && <><dt>Doppelt von</dt><dd>{d.doppeltVon}</dd></>}
+      {d.inAkte && <><dt>{d.inAkte.art === "gleich" ? "Schon in der Akte" : "Ähnlich wie in der Akte"}</dt><dd className="grund" data-in-akte-grund>{d.inAkte.grund}</dd></>}
       {d.aehnlich && <><dt>Ähnlich</dt><dd className="grund" data-aehnlich-grund>{d.aehnlich.grund}</dd></>}
       {d.innen && innenKurz(d.innen) && <><dt>Aus der Datei</dt><dd data-innen>{innenKurz(d.innen)}</dd></>}
       {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Person", f.betrifft)}

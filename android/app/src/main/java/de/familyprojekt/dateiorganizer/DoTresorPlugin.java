@@ -26,6 +26,9 @@ import de.familyprojekt.tresor.Uebergaben;
 import de.familyprojekt.tresor.UnterAblage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import com.getcapacitor.JSArray;
 import java.nio.CharBuffer;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
@@ -132,6 +135,29 @@ public final class DoTresorPlugin extends Plugin {
                 Eintrag e = new Uebergaben(offen).senden(ziel, id, dok, null, name, mime, new ByteArrayInputStream(bytes));
                 call.resolve(new JSObject().put("entryId", e.id));
             } catch (Exception e) { call.reject("Übergabe nicht abgelegt.", code(e)); }
+        });
+    }
+    /**
+     * Fingerabdruck-Liste der Familienakte lesen (Plan Private Akte 03.12.2026, S2): nur Einträge namens LISTE im Fach „familienakte“,
+     * von der Familienakte geschrieben (eine je Gerät), nie die Akte selbst. Gesperrt oder kein Fach: leere Liste mit Zustand, kein Dialog.
+     */
+    static final String LISTE = "fingerabdruecke-familienakte.json";
+    static final long LISTE_MAX = 16L * 1024 * 1024;
+    @PluginMethod public void fingerabdruecke(PluginCall call) {
+        worker.execute(() -> {
+            JSArray texte = new JSArray();
+            if (offen == null) { call.resolve(new JSObject().put("status", "gesperrt").put("listen", texte)); return; }
+            try {
+                for (Eintrag e : offen.verzeichnis(Fach.FAMILIENAKTE.slug)) {
+                    if (!LISTE.equals(e.name) || !Fach.FAMILIENAKTE_APP.equals(e.schreiber) || e.groesse > LISTE_MAX || texte.length() >= 8) continue;
+                    try (InputStream in = offen.oeffnen(Fach.FAMILIENAKTE.slug, e)) {
+                        byte[] b = new byte[(int) LISTE_MAX + 1]; int n = 0, r;
+                        while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+                        if (n <= LISTE_MAX) texte.put(new String(b, 0, n, StandardCharsets.UTF_8));
+                    } catch (IOException kaputt) { /* ein unlesbarer Eintrag (andere Verschlüsselung, beschädigt) – die übrigen Geräte zählen */ }
+                }
+                call.resolve(new JSObject().put("status", "offen").put("listen", texte));
+            } catch (Exception e) { call.reject("Liste der Akte nicht lesbar.", code(e)); }
         });
     }
     @PluginMethod public void sperren(PluginCall call) { worker.execute(() -> { schliessen(); call.resolve(); }); }
