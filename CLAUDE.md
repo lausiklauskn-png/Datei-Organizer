@@ -16,7 +16,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## Fingerabdruck-Liste der Familienakte (03.12.2026): 0.4.33 (Code 73, Vorrat v54) – Plan Private Akte `docs/PLAN_2026-12-03_VERTEILUNG.md` S2
+## Fingerabdruck-Liste der Familienakte (03.12.2026): 0.4.33 (Code 73, Vorrat v54) – **veröffentlicht 03.12.** Android, Windows (Release `v0.4.33`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.33.json`, nicht erneut ausgeben – Plan Private Akte `docs/PLAN_2026-12-03_VERTEILUNG.md` S2
 
 - **Pro (Android) liest beim Einlesen** `fingerabdruecke-familienakte.json` im Tresor-Fach `familienakte` (`DoTresorPlugin.fingerabdruecke`, nur
   lesen, nur wenn der Tresor offen ist; sonst Knopf „Mit der Familienakte abgleichen“ in der Karte „In der Familienakte“ auf Sortieren). Kern

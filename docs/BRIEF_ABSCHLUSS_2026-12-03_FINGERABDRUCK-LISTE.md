@@ -50,3 +50,14 @@ neues optionales Feld `inAkte` (der Sortier-Kern der Familienakte nutzt es nicht
 - Die Liste wird nur gelesen, solange der Tresor in dieser Sitzung offen ist; sonst über den Knopf.
 - „Beide behalten“ lässt sich über „Zurück“ nicht ganz zurücknehmen (die Wahl bleibt gemerkt); „Weglassen“ schon.
 - Fassung 0.4.33 (Code 73, Vorrat v54).
+
+## Veröffentlicht (03.12.2026)
+
+`main` @ `2941b71` (#127). Android `Datei-Organizer-Pro-0.4.33.apk` (Lauf 47110579456, SHA-256 `b7c9f504…caa8b`), Windows
+`Datei-Organizer-Pro-Windows-0.4.33-x64-setup.exe` (Lauf 47111665992, SHA-256 `722153ea…807c`), beide am Release `v0.4.33` und auf dem
+Update-Server; Basic über Pages. Nachweis `docs/VEROEFFENTLICHUNG-0.4.33.json`. Nächste Fassung 0.4.34 (Code 74).
+
+## Für die Familienakte (S1)
+
+Pin von `lib/pdfkennung.ts` bleibt gültig (unverändert). Die Liste bitte genau nach Format Fassung 1 schreiben; `pdfKennung` = `herkunft`
+aus `pdfKennung()`. Erst mit einer echten Liste vom Gerät ist der Weg ganz geprüft.
