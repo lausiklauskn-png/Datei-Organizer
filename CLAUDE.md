@@ -16,7 +16,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## Pro-Tresor verbinden sichtbar (03.12.2026): 0.4.34 (Code 74, Vorrat v55)
+## Pro-Tresor verbinden sichtbar (03.12.2026): 0.4.34 (Code 74, Vorrat v55) – **veröffentlicht 03.12.** Android, Windows (Release `v0.4.34`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.34.json`, nicht erneut ausgeben
 
 - **Klaus 03.12. (Gerätetest 0.4.33):** „An die Familienakte“ öffnete beim ersten Mal ohne Erklärung die Ordnerwahl von Android (am zuletzt
   benutzten Ordner); „im Datei-Organizer noch gar kein Pro-Tresor verbinden gesehen – so wie in der Privaten Akte“. Jetzt: in der Karte „An die Akte
