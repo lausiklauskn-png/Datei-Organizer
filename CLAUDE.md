@@ -9,12 +9,32 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.35 (Code 75); 0.4.34 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.34.json`).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** Nächste Fassung: 0.4.36 (Code 76); 0.4.35 ist veröffentlicht (03.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.35.json`).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
+
+## Spracherkennung wie Familienakte, Seite „Einstellungen“ (03.12.2026): 0.4.35 (Code 75, Vorrat v56)
+
+- **Klaus 03.12.:** „Spracherkennung nicht auf dem aktuellen Stand (Familienakte/Private Akte haben Android neben Google und Auf dem Gerät)“,
+  „unter Finden die Einstellungen … nicht gerade intelligent“. Jetzt: **Erkennung „Android“** ohne Fenster (hört bis zum zweiten Tipp, Pausen
+  erlaubt, gewähltes Mikrofon auch Bluetooth; ab Werk in der Android-App) und **Mikrofon-Wahl** – Bausteine byte-gleich aus dem Familienbüro mit
+  demselben Pin wie die Familienakte (`lib/sprache/{android-diktat,mikrofon}.ts`, `AndroidDiktatPlugin.java` aus der Vorlage, `HERKUNFT.json`,
+  nur über `node tools/spracheingabe-nachziehen.mjs`, `--pruefen` im Bau; Bauanleitung Familienbuero-Pro `docs/BAUANLEITUNG_SPRACHEINGABE.md`).
+  Wahl „Android“ in `do-android-diktat` (`src/sr-zustand.ts`), Weiche in `src/diktat.ts` (`androidWeg`; auch Rückfall für Whisper; kein stiller
+  Rückfall aufs Sprachfenster). Manifest: `RecognitionService` in `<queries>`. **Seite „Einstellungen“** (`#einstellungen`, Zahnrad oben
+  `[data-einstellungen-knopf]`, `EinstellungenSeite` in `src/seiten.tsx`): Spracherkennung + Mikrofon, Pro-Tresor, Hinweis Arbeitsordner; das
+  Zahnrad an der Suchleiste unter „Finden“ ist weg. Testfeld ohne eigenen Knopf „Android“ (nicht gebaut). sr-Probe 31 (Gegenprobe 2 ROT),
+  UI 256, Native 89. Am Gerät ungeprüft.
+- **Arbeitsordner (Klaus 03.12., Gerätetest 0.4.34):** „Arbeitsordner nicht erreichbar“ stand rot in jeder Karte der Seite Familienakte.
+  Jetzt eine Zeile über der Seite (`[data-arbeit-fehlt-leiste]`, Knopf „Arbeitsordner wählen ›“), die Wahl steht auf „Einstellungen“ (`ArbeitKarte`),
+  das Zahnrad der Ordner-Seite ist weg. Ursache am Gerät vermutlich: die Merkliste (5 Ordner) gab ältere Freigaben an Android zurück – auch
+  die des Arbeitsordners und des Tresor-Orts. `DoOrdnerPlugin` schützt jetzt beide (`fest_uri`, Tresor-`uri`; `arbeitWaehlen` sendet `fest: true`).
+  Android lässt die oberste Ebene der SD-Karte nicht wählen: Hinweis „eigenen Ordner anlegen (z. B. „Datei Organizer“)“. UI 260, Native 90.
+- **Co-Pilot (offen, Klaus' Entscheidungen nötig):** Kern mit Pin aus der Familienakte `lib/claudekern/` wie Private Brain Pro
+  (`tools/claudekern-nachziehen.mjs` dort) – Bestandsaufnahme im Chat 03.12.; nichts gebaut.
 
 ## Pro-Tresor verbinden sichtbar (03.12.2026): 0.4.34 (Code 74, Vorrat v55) – **veröffentlicht 03.12.** Android, Windows (Release `v0.4.34`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.34.json`, nicht erneut ausgeben
 

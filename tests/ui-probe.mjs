@@ -14,7 +14,9 @@ const regelnAnzahl = async (pg) => JSON.parse(await regelnText(pg)).length;
 const { chromium } = createRequire(import.meta.url)("playwright");
 import { indexLesen } from "../lib/index-format.ts";
 // Der Arbeitsordner liegt seit 16.11. hinter dem Zahnrad der Ordner-Seite: erst aufklappen, wenn die Karte zu ist.
-const zahnrad = async (pg) => { if (!(await pg.locator("[data-arbeit-waehlen]").count())) await pg.locator("[data-einstellungen]").click(); };
+// Arbeitsordner steht seit 03.12.2026 auf der Seite „Einstellungen“ (Zahnrad oben), nicht mehr hinter dem Zahnrad der Ordner-Seite.
+const zahnrad = async (pg) => { if (!(await pg.locator("[data-arbeit-waehlen]").count())) { await pg.locator("[data-einstellungen-knopf]").click(); await pg.waitForSelector("[data-arbeit-waehlen]", { timeout: 5000 }).catch(() => {}); } };
+const zumOrdner = async (pg) => { await pg.locator("[data-nav=ordner]").click(); await pg.waitForSelector("[data-nativ-ordner]", { timeout: 5000 }).catch(() => {}); };
 
 const WURZEL = fileURLToPath(new URL("..", import.meta.url));
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".pdf": "application/pdf", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json" };
@@ -741,7 +743,7 @@ try {
         FamilyFolders: {
           ordnerWaehlen: async () => { const z = (o.wahlen || [])[wahl++] || "e"; return { token: z, name: z === "e" ? "Eingang" : z === "t" ? "Family-Projekt" : "SD-Karte", id: "id-" + z }; },
           gemerkt: async () => ({ ordner: [{ id: "id-l", name: "SD-Karte", da: true }, { id: "id-e", name: "Eingang", da: true }] }),
-          wiederOeffnen: async ({ id }) => { const z = id.slice(3); return { token: z, name: z === "e" ? "Eingang" : "SD-Karte" }; },
+          wiederOeffnen: async ({ id }) => { const z = id.slice(3); if (o.freigabeWeg && z === "l") throw Object.assign(new Error("DO_FREIGABE_FEHLT"), { code: "DO_FREIGABE_FEHLT" }); return { token: z, name: z === "e" ? "Eingang" : "SD-Karte" }; },
           ordnerListe: async ({ token, pfad }) => ({ eintraege: kinder(token, pfad) }),
           dateiLesen: async ({ token, pfad, offset, laenge }) => { const p = voll(token, pfad); log.gelesen += laenge;
             if (p === "Eingang/Gross.pdf") { log.grossGelesen += Math.min(laenge, GROSS - offset); return { data: b64(gross(offset, Math.max(0, Math.min(laenge, GROSS - offset)))) }; }
@@ -772,6 +774,9 @@ try {
       await zahnrad(pg); await pg.locator("[data-arbeit-waehlen]").click();
       await pg.waitForSelector("[data-arbeit-pfad]", { timeout: 5000 }).catch(() => {});
       soll("B: Laufwerk gewählt → Arbeitsordner SD-Karte/Datei-Organizer-Arbeit, freier Speicher genannt", /SD-Karte\/Datei-Organizer-Arbeit/.test(await pg.locator("[data-arbeit-pfad]").innerText().catch(() => "")) && /frei 8 GB/.test(await pg.locator("[data-arbeit-pfad]").innerText().catch(() => "")));
+      soll("B: Arbeitsordner auf der Seite „Einstellungen“, nicht hinter einem Zahnrad der Ordner-Seite", await pg.locator("[data-einst-arbeit] [data-arbeit-pfad]").count() === 1);
+      await zumOrdner(pg);
+      soll("B: Ordner-Seite nennt den Arbeitsordner in einer Zeile, ohne eigenes Zahnrad", /SD-Karte\/Datei-Organizer-Arbeit/.test(await pg.locator("[data-arbeit-zeile]").innerText().catch(() => "")) && await pg.locator("[data-einstellungen]").count() === 0);
       soll("B: das Laufwerk erscheint nicht unter „Zuletzt“ als Quelle", !((await pg.locator("[data-gemerkt]").innerText().catch(() => "")) || "").includes("SD-Karte"));
       await pg.locator("[data-nativ-ordner]").click();
       const m = await meldungNach(pg, /Dateien im Eingang/);
@@ -789,12 +794,20 @@ try {
       // „Neuinstallation“: App-Speicher weg, Laufwerk bleibt → nach Wahl des Laufwerks ist der Stand wieder da.
       await pg.evaluate(() => new Promise((ok) => { localStorage.clear(); const r = indexedDB.deleteDatabase("DateiOrganizer1"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
       await pg.evaluate(() => { const o = JSON.parse(sessionStorage.getItem("opt")); o.wahlen = ["l"]; sessionStorage.setItem("opt", JSON.stringify(o)); });
-      await pg.reload(); await pg.waitForSelector("[data-einstellungen]", { timeout: 8000 }).catch(() => {});
+      await pg.reload(); await pg.waitForSelector("[data-einstellungen-knopf]", { timeout: 8000 }).catch(() => {});
       soll("B: nach „Neuinstallation“ ohne Arbeitsordner und leer", await pg.locator("[data-arbeit-pfad]").count() === 0 && await pg.locator("[data-ordner-pill]").count() === 0);
       await zahnrad(pg); await pg.locator("[data-arbeit-waehlen]").click();
-      soll("B: Laufwerk wieder gewählt → Stand aus dem Arbeitsordner übernommen (3 Dateien)", /3 Dateien aus dem gespeicherten Stand übernommen/.test(await meldungNach(pg, /übernommen/, 8000)) && (await pg.locator('[data-zahl="gesamt"]').innerText().catch(() => "")).startsWith("3 "));
+      soll("B: Laufwerk wieder gewählt → Stand aus dem Arbeitsordner übernommen (3 Dateien)", /3 Dateien aus dem gespeicherten Stand übernommen/.test(await meldungNach(pg, /übernommen/, 8000)) && (await zumOrdner(pg), true) && (await pg.locator('[data-zahl="gesamt"]').innerText().catch(() => "")).startsWith("3 "));
+      await zumOrdner(pg);
       await pg.reload(); await pg.waitForFunction(() => /^3 /.test(document.querySelector('[data-zahl="gesamt"]')?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
       soll("B: beim nächsten Start kommt die Liste ohne Auswahl vom Laufwerk", (await pg.locator('[data-zahl="gesamt"]').innerText().catch(() => "")).startsWith("3 "));
+      // Freigabe weg (Klaus 03.12.2026: „Arbeitsordner nicht erreichbar“ stand in jeder Karte der Seite Familienakte): eine Zeile über der Seite.
+      await pg.evaluate(() => { const o = JSON.parse(sessionStorage.getItem("opt")); o.freigabeWeg = true; sessionStorage.setItem("opt", JSON.stringify(o)); });
+      await pg.goto(basis + "#akte"); await pg.reload(); await pg.waitForSelector("[data-arbeit-fehlt-leiste]", { timeout: 8000 }).catch(() => {});
+      soll("B: Arbeitsordner nicht erreichbar → eine Zeile über der Seite, nicht in den Karten", await pg.locator("[data-arbeit-fehlt-leiste]").count() === 1 && !/nicht erreichbar/.test((await pg.locator("[data-meldung]").allInnerTexts()).join(" ")));
+      await pg.locator("[data-arbeit-fehlt-leiste] button").click();
+      soll("B: … ihr Knopf führt zu „Einstellungen“ mit der Wahl des Arbeitsordners", /#einstellungen$/.test(pg.url()) && await pg.locator("[data-einst-arbeit] [data-arbeit-waehlen]").count() === 1 && await pg.locator("[data-arbeit-fehlt-leiste]").count() === 0);
+      await pg.evaluate(() => { const o = JSON.parse(sessionStorage.getItem("opt")); o.freigabeWeg = false; sessionStorage.setItem("opt", JSON.stringify(o)); });
       soll("Große Ordner: keine Fehler in der Seite", f.length === 0, f.slice(0, 3).join(" | "));
       await c.close(); }
 
@@ -807,13 +820,13 @@ try {
       await c.close(); }
     { const { c, pg } = await neueSeite({ mem: 16, kerne: 12, gross: GROSS, frei: -1 });
       await zahnrad(pg); soll("A: starkes Gerät (16 GB, 12 Kerne) lädt bis 256 MB ganz", /Starkes Gerät: Blöcke zu 100, Dateien bis 256 MB/.test(await pg.locator("[data-leistung]").innerText().catch(() => "")));
-      await pg.locator("[data-nativ-ordner]").click(); const m = await meldungNach(pg, /Dateien im Eingang/);
+      await zumOrdner(pg); await pg.locator("[data-nativ-ordner]").click(); const m = await meldungNach(pg, /Dateien im Eingang/);
       soll("A: starkes Gerät – die große Datei wird ganz geladen (kein Stück-für-Stück-Weg)", !/Stück für Stück/.test(m) && (await pg.evaluate(() => window.__log.pruef)) === 0, m);
       await c.close(); }
     // D: zu wenig frei im Arbeitsordner → anhalten mit Meldung, Stand bleibt, nichts gelesen.
     { const { c, pg } = await neueSeite({ mem: 4, kerne: 6, gross: 0, frei: 10 * 1024 * 1024, wahlen: ["l", "e"] });
       await zahnrad(pg); await pg.locator("[data-arbeit-waehlen]").click(); await pg.waitForSelector("[data-arbeit-pfad]", { timeout: 5000 }).catch(() => {});
-      await pg.locator("[data-nativ-ordner]").click();
+      await zumOrdner(pg); await pg.locator("[data-nativ-ordner]").click();
       const m = await meldungNach(pg, /Zu wenig Speicher/, 20000);
       soll("D: zu wenig frei im Arbeitsordner → hält vor dem Block an, nennt frei und gebraucht", /Zu wenig Speicher im Arbeitsordner \(SD-Karte\/Datei-Organizer-Arbeit\): frei 10 MB, für den nächsten Block gebraucht 50 MB\. 0 von 2/.test(m), m);
       await c.close(); }
@@ -1037,7 +1050,7 @@ try {
     await griff.click();
     const worte = await sp.locator(".seitenleiste-knoepfe [data-leiste]").allInnerTexts();
     soll("Seitenleiste: Knöpfe mit Symbol und Wort – nach oben, nach unten, zurück und die sechs Seiten", ["Nach oben", "Nach unten", "Zurück", "Ordner", "Sortieren", "Finden", "Verlauf", "Familienakte", "Hilfe"].every((w) => worte.map((x) => x.trim()).includes(w)) && await sp.locator(".seitenleiste-knoepfe [data-leiste] svg").count() === worte.length, worte.join(","));
-    soll("Seitenleiste: nennt die Fassung", (await sp.locator("[data-leiste-fassung]").innerText()).trim() === "V 0.4.34");
+    soll("Seitenleiste: nennt die Fassung", (await sp.locator("[data-leiste-fassung]").innerText()).trim() === "V 0.4.35");
     await sp.locator("[data-leiste=oben]").click(); await sp.waitForFunction(() => scrollY === 0, null, { timeout: 6000 }).catch(() => {});
     soll("Seitenleiste: „Nach oben“ rollt an den Anfang und klappt zu", await sp.evaluate(() => scrollY) === 0 && await sp.locator("[data-seitenleiste=zu]").count() === 1);
     await griff.click(); await sp.locator("[data-leiste=unten]").click(); await sp.waitForFunction(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2, null, { timeout: 6000 }).catch(() => {});
@@ -1070,7 +1083,7 @@ try {
       const auf = await kp.locator("[data-kopf-knoepfe] [data-aktualisieren]").isVisible() && await kp.locator("[data-kopf-knoepfe] [data-drucken]").isVisible();
       await kp.locator("[data-kopf-knoepfe] [data-landkarte-knopf]").click(); await kp.waitForTimeout(100);
       soll(`Im Rahmen (${breit} px): Kopf eine Zeile – Leiste der Seiten, rechts der Pfeil mit den runden Knöpfen; kein Name`, m.hoch <= 52 && m.eineZeile && !m.marke && await kp.locator(".main-navigation [data-nav]").count() === 6 && auf && await kp.evaluate(() => location.hash) === "#landkarte" && !(await kp.locator("[data-kopf-knoepfe]").isVisible()), JSON.stringify(m) + ` auf=${auf}`);
-      if (breit === 390) { await kp.locator("[data-leiste-griff]").click(); soll("Im Rahmen schmal: die Fassung steht in der Seitenleiste", (await kp.locator("[data-leiste-fassung]").innerText()).includes("0.4.34")); }
+      if (breit === 390) { await kp.locator("[data-leiste-griff]").click(); soll("Im Rahmen schmal: die Fassung steht in der Seitenleiste", (await kp.locator("[data-leiste-fassung]").innerText()).includes("0.4.35")); }
       if (breit === 820) { await kp.keyboard.press("Escape"); await kp.locator("[data-nav-klapp]").click(); soll("Im Rahmen breit: Pfeil hoch klappt die Leiste ein, die Wahl wird gemerkt", !(await kp.locator(".main-navigation").isVisible()) && await kp.evaluate(() => localStorage.getItem("do-nav-zu") === "1"));
         await kp.reload(); await kp.waitForSelector("[data-nav-auf]"); soll("Eingeklappt bleibt es nach dem Neuladen", !(await kp.locator(".main-navigation").isVisible())); }
       await kctx.close();
