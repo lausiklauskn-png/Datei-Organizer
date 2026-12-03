@@ -1138,6 +1138,7 @@ try {
     const pille = (pg, id) => pg.locator(`[data-einrichten-pille=${id}]`).getAttribute("data-stand").catch(() => null);
     const bc = await browser.newContext({ viewport: { width: 1100, height: 900 } }); bc.setDefaultTimeout(20000); await bc.addInitScript(stellen);
     const bp = await bc.newPage(); const bf = []; bp.on("pageerror", (e) => bf.push(String(e))); bp.on("dialog", (d) => d.accept());
+    bp.on("crash", () => { bf.push("Seite abgestürzt"); console.log("  · Backup-Seite abgestürzt"); }); bp.on("console", (m) => { if (m.type() === "error") console.log("  · Konsole: " + m.text().slice(0, 200)); });
     await bp.goto(basis); await bp.waitForSelector("[data-einrichten]", { timeout: 10000 }).catch(() => {});
     const ids = await bp.locator("[data-einrichten-pille]").evaluateAll((l) => l.map((e) => e.getAttribute("data-einrichten-pille")));
     soll("Erste Schritte oben auf der Startseite (Basic): Backup, Auto-Backup, Spracherkennung – kein Arbeitsordner, kein Pro-Tresor", ids.join() === "backup,auto,sprache", ids.join());
@@ -1181,7 +1182,7 @@ try {
     // Auto-Backup: Ort wählen (Ordner im privaten Browser-Speicher), fremde Dateien liegen dort schon
     await bp.evaluate(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Backup-Stick", { create: true });
       for (const [n, t] of [["Steuer 2025.pdf", "%PDF fremd"], ["Datei-Organizer_Sicherung_2020-01-01T00-00-00Z.json", '{"format":"datei-organizer-sicherung","version":1,"marke":{"format":"familienakte-zweiter-ort","kennung":"fremdes-geraet-01","ziel":"zweit","erstellt":"2020-01-01T00:00:00Z"},"kopf":{},"daten":""}']]) { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); } });
-    await bp.locator("[data-auto-ort]").click(); await meldungTeil(bp, "Auto-Backup eingerichtet");
+    await bp.locator("[data-auto-ort]").click(); console.log("  · Auto-Backup: Ort gewählt – " + (await meldungTeil(bp, "Auto-Backup eingerichtet") ? "eingerichtet" : (await bp.locator("[data-meldung]").innerText().catch((e) => "keine Meldung: " + e.message.slice(0, 80)))));
     for (let i = 0; i < 4; i++) { await bp.waitForTimeout(1100); await bp.locator("[data-auto-jetzt]").click(); await bp.waitForTimeout(100); await bp.waitForFunction(() => !document.querySelector("[data-auto-jetzt]")?.disabled, null, { timeout: 20000 }).catch(() => {}); }
     const stick = await bp.evaluate(async () => { const a = []; for await (const e of (await (await navigator.storage.getDirectory()).getDirectoryHandle("Backup-Stick")).values()) a.push(e.name); return a.sort(); });
     const eigene = stick.filter((n) => /^Datei-Organizer_Sicherung_/.test(n) && !n.includes("2020-01-01"));
