@@ -23,7 +23,7 @@ import { ausHandle, eingangAbholen, erlaubnisPruefen, herunterladen, nativerEing
 import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loeschen, ordnerHolen, ordnerMerken, speichern } from "./zustand.ts";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt } from "../lib/dateiart.ts";
-import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitMoeglich, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
+import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
 import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
@@ -32,7 +32,7 @@ import { verlernen } from "./verlauf.ts";
 import { Seitenleiste } from "./seitenleiste.tsx";
 import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPruefen } from "./nativ.ts";
 import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sicherungDa, speicherEinspielen, useAutoBackup } from "./sicherung.tsx";
-import type { OrganizerStand } from "../lib/organizer-sicherung.ts";
+import { standZusammen, type OrganizerStand } from "../lib/organizer-sicherung.ts";
 
 export const FASSUNG = "0.4.36";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
@@ -321,6 +321,18 @@ function useOrganizer() {
       } else setMeldung({ text: `Arbeitsordner ist jetzt ${arbeitAnzeige(a)}. Liste, Texte und Sortierung liegen ab jetzt dort.` });
     } catch (e) { setMeldung({ text: arbeitFehler(e), art: "fehler" }); }
   }, [dateien.length]);
+  /** „In den Tresor umziehen“: aktuellen Stand sichern, kopieren und prüfen (arbeitUmziehen), erst dann umstellen. Der alte Ordner bleibt. */
+  const arbeitInDenTresor = useCallback(async () => {
+    const alt = arbeit, ar = arbeitRef.current;
+    if (!alt || !ar) return;
+    try {
+      await ar.speichern({ ordnerName, quelle: quelleArt, stufe, dateien, verlauf, regeln, zeit: new Date().toISOString(), langeTexte: langeTexte.current });
+      const r = await arbeitUmziehen(alt);
+      if (!r) return;
+      setArbeitFehlt(""); setArbeit(r.a);
+      setMeldung({ text: `Umgezogen: ${r.dateien} Dateien kopiert und geprüft. Arbeitsplatz ist jetzt ${arbeitAnzeige(r.a)}. Der alte Ordner ${arbeitAnzeige(alt)} bleibt liegen, bis du ihn selbst löschst.` });
+    } catch (e) { setMeldung({ text: arbeitFehler(e), art: "fehler" }); }
+  }, [arbeit, ordnerName, quelleArt, stufe, dateien, verlauf, regeln]);
   const arbeitAus = useCallback(() => {
     arbeitVergessen(); setArbeit(null); setArbeitFehlt("");
     setMeldung({ text: "Arbeitsordner nicht mehr genutzt. Was dort liegt, bleibt; ab jetzt speichert die App wieder im App-Speicher." });
@@ -628,13 +640,21 @@ function useOrganizer() {
     setMeldung({ text: `${pfade.length === 1 ? "Beide behalten – die Datei geht" : `Bei ${pfade.length} Dateien beide behalten – sie gehen`} mit an die Akte.` });
   }, [dateien, stufe]);
 
-  /** Backup einspielen (0.4.36): Liste, Felder, Verlauf ersetzen; Gelerntes nur ergänzen; Merker vereinigen. Originale sind nicht im Backup. */
+  /**
+   * Backup einspielen: nur ergänzen, nie doppelt (Ein Arbeitsplatz, Klaus 03.12.2026; bis 0.4.36 ersetzte es die Liste). Was hier ist, bleibt;
+   * aus dem Backup kommt dazu, was fehlt (feste Kennung: Inhalt bzw. Pfad; Korrektur: Zeit, Datei, Feld, Wert). Gelerntes nur ergänzen,
+   * Merker vereinigen. Originale sind nicht im Backup.
+   */
   const einspielen = useCallback((s: OrganizerStand) => {
-    setDateien(s.dateien as Datei[]); setStufe(s.stufe); setVerlauf(s.verlauf); setRegeln((r) => regelnZusammen(r, s.regeln));
-    setOrdnerName(s.ordnerName); setQuelleArt(s.quelle); setQuelle(null); stapel.current = [];
+    const zus = standZusammen({ dateien, verlauf }, { dateien: s.dateien as Datei[], verlauf: s.verlauf });
+    if (zus.neuDateien) { stapel.current.push(Object.assign([...dateien], { stufe })); setDateien(markieren(zus.dateien)); }
+    if (zus.neuVerlauf) setVerlauf(zus.verlauf);
+    if (!dateien.length) { setStufe(s.stufe); setOrdnerName(s.ordnerName); setQuelleArt(s.quelle); setQuelle(null); }
+    setRegeln((r) => regelnZusammen(r, s.regeln));
     speicherEinspielen(s.speicher);
-  }, []);
-  return { geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+    return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
+  }, [dateien, verlauf, stufe, markieren]);
+  return { geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {

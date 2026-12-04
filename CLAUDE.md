@@ -16,6 +16,33 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Ein Arbeitsplatz, zwei Fragen (03.12.2026, Sitzungskette Klaus, Welle A) – auf `main`, nicht ausgegeben, Fassung nicht erhöht
+
+- **Regel (gilt für alle Pro-Apps, Plan `Privat-Brain-Pro/docs/PLAN_2026-12-03_EIN-ARBEITSPLATZ-ZWEI-FRAGEN.md`):** Ein Gerät, ein Arbeitsplatz.
+  Jede Kopie auf einem anderen Datenträger. Von Gerät zu Gerät über das Backup. Der Nutzer wählt nur den **Speicher**, nie einen Ordner.
+- **„Wo arbeitest du?“** (Einstellungen › Arbeitsplatz, `ArbeitKarte`): Speicher wählen → `arbeitsordner` (Android `DoOrdnerPlugin`, Windows
+  `DesktopOrdner`) findet den Pro-Tresor am Inhalt (Android: `Hauptordner.suchen` des Tresor-Pakets; der gewählte Ordner selbst oder genau einer
+  darin) und legt darin `Datei-Organizer-Arbeit/` an (unverschlüsselt, nur der Organizer schreibt hinein); ohne Tresor in `Family_Projekt_de/`
+  (vorhanden oder neu). Ordner im Tresor → `DO_TRESOR_UNTERORDNER`, mehrere Tresore → `DO_TRESOR_MEHRERE`. Antwort `ort` = tresor | family | frei.
+  Schreiben erlaubt jetzt auch `<Tresor>/Datei-Organizer-Arbeit/<x>.json` (`schreibPfadGueltig`, eine Ebene tiefer, sonst nichts).
+- **Älterer Arbeitsordner außerhalb** (Merker ohne `ort`): ruhiger Hinweis mit ⓘ und Knopf **„In den Tresor umziehen“** (`arbeitUmziehen` in
+  `src/arbeit.ts`): erst sichern, dann jede Datei kopieren und prüfen (SHA-256 am Ort), `stand.json` zuletzt, erst dann umstellen; der alte Ordner
+  bleibt; liegt am Ziel ein anderer Stand → `DO_UMZUG_ZIEL_BELEGT`, nichts überschrieben.
+- **„Wohin sicherst du?“** (Auto-Backup): nur Speicher wählen → fester Ordner **`Datei-Organizer-Backup/`** (`backupordner`, Android/Windows/Browser
+  `getDirectoryHandle`; `BACKUP_ORDNER` in `lib/organizer-sicherung.ts`); nie im Pro-Tresor. Schreiben dort nur eigene Backup-Namen,
+  `sicherungLoeschen` mit `ordner`. Datenträger-Kennung (`datentraeger`, Hash, nie ein Pfad) → Hinweis, wenn Backup und Arbeitsplatz auf demselben liegen.
+  Ältere Orte ohne `pfad` sichern weiter direkt im Ordner.
+- **Einspielen ergänzt nur** (`standZusammen`): feste Kennung je Datei (SHA-256, sonst Pfad) und je Korrektur (Zeit|Pfad|Feld|Wert); was hier ist,
+  bleibt; zweimal dasselbe Backup = nichts Neues. Bis 0.4.36 ersetzte Einspielen die Liste.
+- **Freigaben (Fehler aus Private Brain Pro 1.0.67):** `Freigaben.inGebrauch` – jede Rückgabe einer Android-Freigabe (Merkliste in
+  `DoOrdnerPlugin.freigeben`, alte Ablage in `ModellAblagePlugin.wahlFertig`) prüft vorher Arbeitsordner, Auto-Backup, Pro-Tresor, Modellablage, Merkliste.
+  Vorher gab die Modellablage eine alte Freigabe zurück, auch wenn der Arbeitsordner/Backup-Ort dieselbe Adresse nutzte.
+- **ⓘ statt Fragezeichen** (`Info` in `src/ui.tsx`); Erklärtexte der Karten Arbeitsplatz, Backup, Auto-Backup und die Schritte „Pro-Tresor verbinden“
+  stehen hinter ⓘ.
+- **Proben:** Sicherung 33 (Gegenprobe 7 ROT), Windows-Engine 75 (Gegenprobe ROT), Native 107 (Gegenprobe 2 ROT), UI-Probe (Umzug, Backup-Ordner,
+  zweimal einspielen). Gradle nur in der CI; am Gerät ungeprüft.
+- **Bedarf an byte-gleichen Kernen** (nicht hier geändert): `docs/BRIEF_ABSCHLUSS_2026-12-03_EIN-ARBEITSPLATZ.md`.
+
 ## Backup und „Erste Schritte“ (03.12.2026): 0.4.36 (Code 76, Vorrat v57) – **veröffentlicht 03.12.** Android, Windows (Release `v0.4.36`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.36.json`, nicht erneut ausgeben
 
 - **Klaus 03.12.:** „der Arbeitstresor von Datei-Organizer, sodass, wenn ich den Organizer zumache, ich den nächsten Tag weiterarbeiten kann, wenn
