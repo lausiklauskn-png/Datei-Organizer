@@ -29,6 +29,8 @@ import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import de.familyprojekt.tresor.Hauptordner;
+import de.familyprojekt.tresor.SafAblage;
 
 /**
  * Ordner auf dem Gerät (Gerätespeicher, SD-Karte, USB) für große Mengen (Klaus 13.11.2026). Gleicher Name und gleiche Aufrufe wie
@@ -110,7 +112,7 @@ public final class DoOrdnerPlugin extends Plugin {
         String token = UUID.randomUUID().toString(); ordner.put(token, b);
         String name = wurzel; int i = name.lastIndexOf(':'); if (i >= 0) name = name.substring(i + 1);
         i = name.lastIndexOf('/'); if (i >= 0) name = name.substring(i + 1);
-        return new JSObject().put("token", token).put("name", name.isEmpty() ? "Speicher" : name);
+        return new JSObject().put("token", token).put("name", name.isEmpty() ? "Speicher" : name).put("datentraeger", Freigaben.datentraeger(uri));
     }
 
     // ---------- Gemerkte Ordner (SharedPreferences: Reihenfolge der Kennungen, je Kennung Name und Adresse) ----------
@@ -133,6 +135,8 @@ public final class DoOrdnerPlugin extends Plugin {
     }
     private void freigeben(String uri) {
         if (uri == null || geschuetzt(uri)) return;
+        // Fehler aus Private Brain Pro 1.0.67: nie zurückgeben, was ein anderer Teil der App noch benutzt (Modellablage, ein anderer Eintrag).
+        if (Freigaben.inGebrauch(getContext(), uri, Freigaben.MERKLISTE)) return;
         try { cr().releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); }
         catch (SecurityException schonWeg) { /* nichts zu tun */ }
     }
@@ -278,9 +282,12 @@ public final class DoOrdnerPlugin extends Plugin {
      *  gewählten Ordner (NativeUtil.sicherungsName); welche eigene sind (Marke mit Kennung), entscheidet die Seite vorher. Sonst nichts. */
     @PluginMethod public void sicherungLoeschen(PluginCall call) {
         arbeit(call, () -> {
-            Baum b = baum(call); String name = call.getString("name", "");
+            Baum b = baum(call); String name = call.getString("name", ""), ordner = call.getString("ordner", "");
             if (!NativeUtil.sicherungsName(name)) throw new IOException("DO_NICHT_ERLAUBT");
+            // Nur direkt im gewählten Ordner oder direkt im festen Backup-Ordner darin.
+            if (!ordner.isEmpty() && !NativeUtil.BACKUP.equals(ordner)) throw new IOException("DO_NICHT_ERLAUBT");
             liste(b, "");
+            if (!ordner.isEmpty()) { if (!Boolean.TRUE.equals(b.istOrdner.get(ordner))) return new JSObject().put("geloescht", false); liste(b, ordner); name = ordner + "/" + name; }
             String id = b.ids.get(name);
             if (id == null) return new JSObject().put("geloescht", false);
             if (Boolean.TRUE.equals(b.istOrdner.get(name))) throw new IOException("DO_NICHT_ERLAUBT");
@@ -322,26 +329,58 @@ public final class DoOrdnerPlugin extends Plugin {
             return new JSObject().put("frei", frei);
         });
     }
-    /** Arbeitsordner anlegen: im gewählten Laufwerk/Ordner entsteht „Datei-Organizer-Arbeit“ (heißt der gewählte Ordner schon so, gilt er selbst).
-     *  Nie im Pro-Tresor (Ordner mit tresorordner.json): der ist verschlüsselt und gehört dem Tresor-Paket. */
+    /** Name des gewählten Ordners (letzter Teil der Kennung; leer bei einem ganzen Speicher). */
+    private static String wurzelName(Baum b) {
+        String n = b.ids.get(""); int k = n.lastIndexOf('/'); if (k >= 0) n = n.substring(k + 1);
+        k = n.lastIndexOf(':'); if (k >= 0) n = n.substring(k + 1);
+        return n;
+    }
+    /** Unterordner `name` in `eltern` anlegen, wenn er fehlt. true = neu. Eine Datei gleichen Namens → DO_NICHT_ERLAUBT. */
+    private boolean ordnerAnlegen(Baum b, String eltern, String name) throws IOException {
+        id(b, eltern); liste(b, eltern);
+        String voll = eltern.isEmpty() ? name : eltern + "/" + name, id = b.ids.get(voll);
+        if (id != null) { if (!Boolean.TRUE.equals(b.istOrdner.get(voll))) throw new IOException("DO_NICHT_ERLAUBT"); return false; }
+        Uri d = DocumentsContract.createDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(b.baum, b.ids.get(eltern)), DocumentsContract.Document.MIME_TYPE_DIR, name);
+        if (d == null) throw new IOException("DO_SCHREIBEN_FEHLT");
+        liste(b, eltern);
+        if (!Boolean.TRUE.equals(b.istOrdner.get(voll))) throw new IOException("DO_SCHREIBEN_FEHLT");
+        return true;
+    }
+    /**
+     * Ein Arbeitsplatz (Klaus 03.12.2026, Plan „Ein Arbeitsplatz, zwei Fragen“): der Nutzer wählt nur den Speicher. Den Pro-Tresor findet
+     * die Regel des Tresor-Pakets (Hauptordner.suchen, am Inhalt): der gewählte Ordner selbst oder genau einer darin → der Arbeitsordner
+     * „Datei-Organizer-Arbeit“ entsteht darin (neben den Fächern, unverschlüsselt, nur der Organizer schreibt hinein). Kein Tresor →
+     * in „Family_Projekt_de“ (vorhanden oder neu). Ein Ordner im Tresor oder mehrere Tresore → abgewiesen. Heißt der gewählte Ordner schon
+     * „Datei-Organizer-Arbeit“, gilt er selbst (älterer Stand). Antwort: pfad, neu, ort = tresor | family | frei.
+     */
     @PluginMethod public void arbeitsordner(PluginCall call) {
         arbeit(call, () -> {
             Baum b = baum(call);
-            JSArray kinder = liste(b, "");
-            for (int i = 0; i < kinder.length(); i++) if ("tresorordner.json".equals(kinder.getJSONObject(i).getString("name"))) throw new IOException("DO_TRESOR_ORDNER");
-            String wurzelName = b.ids.get(""); int k = wurzelName.lastIndexOf('/'); if (k >= 0) wurzelName = wurzelName.substring(k + 1);
-            k = wurzelName.lastIndexOf(':'); if (k >= 0) wurzelName = wurzelName.substring(k + 1);
-            if (NativeUtil.ARBEIT.equals(wurzelName)) return new JSObject().put("pfad", "").put("neu", false);
-            String id = b.ids.get(NativeUtil.ARBEIT);
-            if (id != null && !Boolean.TRUE.equals(b.istOrdner.get(NativeUtil.ARBEIT))) throw new IOException("DO_NICHT_ERLAUBT");
-            boolean neu = id == null;
-            if (neu) {
-                Uri d = DocumentsContract.createDocument(cr(), DocumentsContract.buildDocumentUriUsingTree(b.baum, b.ids.get("")), DocumentsContract.Document.MIME_TYPE_DIR, NativeUtil.ARBEIT);
-                if (d == null) throw new IOException("DO_SCHREIBEN_FEHLT");
-                liste(b, "");
-                if (!Boolean.TRUE.equals(b.istOrdner.get(NativeUtil.ARBEIT))) throw new IOException("DO_SCHREIBEN_FEHLT");
-            }
-            return new JSObject().put("pfad", NativeUtil.ARBEIT).put("neu", neu);
+            liste(b, "");
+            String name = wurzelName(b);
+            if (NativeUtil.ARBEIT.equals(name)) return new JSObject().put("pfad", "").put("neu", false).put("ort", "frei");
+            Hauptordner.Ergebnis e = Hauptordner.suchen(new SafAblage(cr(), b.baum), name);
+            if (Hauptordner.UNTERORDNER.equals(e.art)) throw new IOException("DO_TRESOR_UNTERORDNER");
+            if (Hauptordner.MEHRERE.equals(e.art)) throw new IOException("DO_TRESOR_MEHRERE");
+            String basis, ort;
+            if (e.gefunden()) { basis = e.pfad; ort = "tresor"; }
+            else if (NativeUtil.FAMILY.equals(name)) { basis = ""; ort = "family"; }
+            else { basis = NativeUtil.FAMILY; ort = "family"; ordnerAnlegen(b, "", NativeUtil.FAMILY); }
+            boolean neu = ordnerAnlegen(b, basis, NativeUtil.ARBEIT);
+            return new JSObject().put("pfad", basis.isEmpty() ? NativeUtil.ARBEIT : basis + "/" + NativeUtil.ARBEIT).put("neu", neu).put("ort", ort);
+        });
+    }
+    /** Fester Backup-Ordner im gewählten Speicher (heißt der gewählte Ordner schon so, gilt er selbst). Nie im Pro-Tresor. */
+    @PluginMethod public void backupordner(PluginCall call) {
+        arbeit(call, () -> {
+            Baum b = baum(call);
+            liste(b, "");
+            String name = wurzelName(b);
+            if (NativeUtil.BACKUP.equals(name)) return new JSObject().put("pfad", "").put("neu", false);
+            Hauptordner.Ergebnis e = Hauptordner.suchen(new SafAblage(cr(), b.baum), name);
+            if (Hauptordner.UNTERORDNER.equals(e.art) || (e.gefunden() && e.pfad.isEmpty())) throw new IOException("DO_TRESOR_ORDNER");
+            boolean neu = ordnerAnlegen(b, "", NativeUtil.BACKUP);
+            return new JSObject().put("pfad", NativeUtil.BACKUP).put("neu", neu);
         });
     }
     @PluginMethod public void dateiAnhaengen(PluginCall call) {

@@ -7,6 +7,8 @@ import * as S from "../lib/organizer-sicherung.ts";
 const gegenprobe = process.argv.includes("--gegenprobe");
 const aufzuraeumen = gegenprobe ? (v, _k, neu) => v.map((x) => x.name).filter((n) => n !== neu && S.istSicherungsName(n)) : S.aufzuraeumen;
 const regelnZusammen = gegenprobe ? (_h, b) => b : S.regelnZusammen;
+// Gegenprobe „Einspielen ersetzt“ (wie bis 0.4.36): der Stand des Backups gewinnt, nichts wird abgeglichen.
+const standZusammen = gegenprobe ? (_h, b) => ({ dateien: [...b.dateien], verlauf: [...b.verlauf], neuDateien: b.dateien.length, schonDa: 0, neuVerlauf: b.verlauf.length }) : S.standZusammen;
 let n = 0, rot = 0;
 const ok = (name, bed, mehr = "") => { n++; if (gegenprobe) { if (bed) console.log(`🟢 ${name}`); else { rot++; console.log(`🔴 ${name}`); } return; } assert.ok(bed, `${name}${mehr ? ` – ${mehr}` : ""}`); console.log(`🟢 ${name}`); };
 const wirft = async (f, code) => { try { await f(); return false; } catch (e) { return !code || e.message === code; } };
@@ -66,6 +68,25 @@ const zus = regelnZusammen(hier, [regel("Musterwerke Beispielstadt", "Wohnen", 3
 ok("Gelerntes wird nie gelöscht, nur ergänzt (stärkere Regel bleibt)", zus.length === 3 && zus.some((r) => r.dann === "Versicherung") && zus.find((r) => r.dann === "Wohnen")?.anzahl === 5);
 const sp = S.speicherZusammen({ "do-eigene-kategorien": JSON.stringify(["Hobby"]), "do-lehrfaelle": null, "datei-organizer-doppelt-wahl": JSON.stringify({ a: "1" }) }, { ...stand.speicher, "datei-organizer-doppelt-wahl": JSON.stringify({ b: "2" }) });
 ok("eigene Kategorien und Lehrfälle vereinigt, Wahl bei Doppelten ergänzt", JSON.parse(sp["do-eigene-kategorien"]).join() === "Hobby,Garten" && JSON.parse(sp["do-lehrfaelle"]).length === 1 && JSON.parse(sp["datei-organizer-doppelt-wahl"]).a === "1");
+
+// 8a Einspielen ohne Doppelungen (Ein Arbeitsplatz, Klaus 03.12.2026): feste Kennung, nur ergänzen
+{
+  const d = (pfad, sha, stufe = 3) => ({ pfad, name: pfad.split("/").pop(), groesse: 10, geaendert: 0, sha256: sha, stufe, felder: {} });
+  const k = (zeit, pfad, zu) => ({ zeit, pfad, feld: "kategorie", von: "Unklar", zu, bestaetigt: false });
+  const hierS = { dateien: [d("Eingang/a.pdf", "aa", 5), d("Eingang/b.pdf", "bb")], verlauf: [k("2026-12-01T09:00:00Z", "Eingang/a.pdf", "Wohnen")] };
+  const backupS = { dateien: [d("Scan/a-kopie.pdf", "aa", 1), d("Eingang/b.pdf", "b2"), d("Eingang/c.pdf", "cc"), d("Eingang/ohne.txt", undefined)],
+    verlauf: [k("2026-12-01T09:00:00Z", "Eingang/a.pdf", "Wohnen"), k("2026-11-30T09:00:00Z", "Eingang/c.pdf", "Finanzen")] };
+  const z1 = standZusammen(hierS, backupS);
+  ok("Einspielen: gleicher Inhalt (SHA-256) kommt nicht doppelt, auch unter anderem Namen", z1.dateien.filter((x) => x.sha256 === "aa").length === 1);
+  ok("Einspielen: was hier ist, bleibt unverändert (Stufe 5 von a.pdf bleibt)", z1.dateien.find((x) => x.sha256 === "aa")?.stufe === 5 && z1.dateien.find((x) => x.pfad === "Eingang/b.pdf")?.sha256 === "bb");
+  ok("Einspielen: Fehlendes kommt dazu (c.pdf, Datei ohne Prüfsumme über den Pfad)", z1.neuDateien === 2 && z1.dateien.some((x) => x.pfad === "Eingang/c.pdf") && z1.dateien.some((x) => x.pfad === "Eingang/ohne.txt") && z1.schonDa === 2);
+  ok("Einspielen: Verlauf ohne doppelte Einträge, nach Zeit geordnet", z1.verlauf.length === 2 && z1.neuVerlauf === 1 && z1.verlauf[0].zeit < z1.verlauf[1].zeit);
+  const z2 = standZusammen({ dateien: z1.dateien, verlauf: z1.verlauf }, backupS);
+  ok("Einspielen: dasselbe Backup zweimal ändert beim zweiten Mal nichts", z2.neuDateien === 0 && z2.neuVerlauf === 0 && z2.dateien.length === z1.dateien.length && z2.verlauf.length === z1.verlauf.length);
+  const z3 = standZusammen({ dateien: [], verlauf: [] }, { dateien: [d("A/x.pdf", "xx"), d("B/x-kopie.pdf", "xx")], verlauf: [] });
+  ok("Einspielen auf ein leeres Gerät: inhaltsgleiche Dateien des Backups (je eigener Pfad) gehen nicht verloren", z3.dateien.length === 2 && z3.neuDateien === 2);
+  ok("Backup-Ordner hat einen festen Namen", S.BACKUP_ORDNER === "Datei-Organizer-Backup");
+}
 
 // 9 Leiste „Erste Schritte“
 const e = { arbeit: null, backupNoetig: true, autoMoeglich: true, auto: false, tresor: null, sprache: false, weg: {} };

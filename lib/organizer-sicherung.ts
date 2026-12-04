@@ -2,8 +2,8 @@
  * Backup des Organizers (Klaus 03.12.2026: „wenn ich den Organizer zumache, den nächsten Tag weiterarbeiten … im Prinzip derselbe Weg
  * wie Familienakte und Private Akte“). Hülle um die byte-gleich gepinnten Bausteine der Familienakte in lib/sicherung/
  * (einrichten.ts, sicherung-krypto.ts, zweiter-ort.ts, tools/sicherung-nachziehen.mjs). Hier steht nur, was dem Organizer gehört:
- * Dateiname „Datei-Organizer_Sicherung_…json“, Format-Marke, Inhalt (der gemerkte Stand, nie die Originale), Zusammenführen beim
- * Einspielen, die Schritte der Leiste „Erste Schritte“. Rein, ohne DOM; Node 22 und Browser.
+ * Dateiname „Datei-Organizer_Sicherung_…json“, fester Backup-Ordner, Format-Marke, Inhalt (der gemerkte Stand, nie die Originale),
+ * Zusammenführen beim Einspielen (nur ergänzen, feste Kennungen), die Schritte der Leiste „Erste Schritte“. Rein, ohne DOM; Node 22 und Browser.
  *
  * Eine Sicherung ist EINE Datei (geht so auch über „Speichern unter“ und Herunterladen):
  *   {"format":"datei-organizer-sicherung","version":1,"appVersion":…,"erstellt":…,"marke":…|null,"kopf":SicherungsKopf,"daten":"…"}
@@ -90,7 +90,37 @@ export async function sicherungOeffnen(text: string, zugang: { passwort?: string
   return { stand: { ...stand, speicher: stand.speicher || {} }, datei, schluessel: nurGemerkt ? zugang.schluessel! : await schluesselExportieren(daten) };
 }
 
-// ---------- Einspielen: Stand ersetzen, Gelerntes nur ergänzen ----------
+// ---------- Einspielen: nur ergänzen, nie doppelt (Ein Arbeitsplatz, Klaus 03.12.2026) ----------
+/** Fester Backup-Ordner im gewählten Speicher (Klaus 03.12.2026: „nur den Speicher wählen“). Gleich in NativeUtil und DesktopOrdner. */
+export const BACKUP_ORDNER = "Datei-Organizer-Backup";
+type DateiKern = { pfad: string; sha256?: string; stufe?: number };
+/** Feste Kennung einer Datei: ihr Inhalt (SHA-256), sonst ihr Pfad im Ordner. */
+export const dateiKennung = (d: DateiKern) => (d.sha256 ? `sha:${d.sha256}` : `pfad:${d.pfad}`);
+/** Feste Kennung einer Korrektur: beim Anlegen festgelegt (Zeit, Datei, Feld, neuer Wert) – gleich auf jedem Gerät. */
+export const korrekturKennung = (k: Korrektur) => `${k.zeit}|${k.pfad}|${k.feld}|${k.zu}`;
+export type Zusammen<D> = { dateien: D[]; verlauf: Korrektur[]; neuDateien: number; schonDa: number; neuVerlauf: number };
+/**
+ * Backup einspielen ergänzt nur (Plan „Ein Arbeitsplatz, zwei Fragen“): was hier ist, bleibt unverändert; aus dem Backup kommt nur dazu,
+ * was hier fehlt. Gleiche Kennung = derselbe Eintrag – eine Datei mit gleichem Inhalt oder gleichem Pfad kommt nicht doppelt, eine Korrektur
+ * mit gleicher Kennung auch nicht. Zweimal dasselbe Backup einspielen ändert beim zweiten Mal nichts.
+ */
+export function standZusammen<D extends DateiKern>(hier: { dateien: D[]; verlauf: Korrektur[] }, backup: { dateien: D[]; verlauf: Korrektur[] }): Zusammen<D> {
+  // Abgeglichen wird gegen das, was HIER ist. Innerhalb des Backups bleiben auch inhaltsgleiche Dateien (sie sind dort als „doppelt“ markiert
+  // und haben je einen eigenen Pfad) – sonst ginge beim Einspielen auf ein leeres Gerät etwas verloren.
+  const kennungen = new Set(hier.dateien.map(dateiKennung)), pfade = new Set(hier.dateien.map((d) => d.pfad));
+  const dateien = [...hier.dateien]; let neuDateien = 0, schonDa = 0;
+  for (const d of backup.dateien) {
+    if (!d || typeof d.pfad !== "string") continue;
+    if (kennungen.has(dateiKennung(d)) || pfade.has(d.pfad)) { schonDa++; continue; }
+    pfade.add(d.pfad); dateien.push(d); neuDateien++;
+  }
+  const kk = new Set(hier.verlauf.map(korrekturKennung)), verlauf = [...hier.verlauf]; let neuVerlauf = 0;
+  for (const k of backup.verlauf) { if (!k || kk.has(korrekturKennung(k))) continue; kk.add(korrekturKennung(k)); verlauf.push(k); neuVerlauf++; }
+  verlauf.sort((x, y) => (x.zeit < y.zeit ? -1 : x.zeit > y.zeit ? 1 : 0));
+  return { dateien, verlauf, neuDateien, schonDa, neuVerlauf };
+}
+
+// ---------- Gelerntes nur ergänzen ----------
 const regelKey = (r: Lernregel) => `${r.feld}|${r.wenn.absender}|${r.wenn.sache ?? ""}|${r.dann}`;
 /** Gelerntes wird nie gelöscht: alles Vorhandene bleibt, aus dem Backup kommt dazu, was fehlt; bei gleicher Regel zählt die stärkere. */
 export function regelnZusammen(hier: Lernregel[], backup: Lernregel[]): Lernregel[] {

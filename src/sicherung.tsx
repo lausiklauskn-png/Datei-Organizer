@@ -10,11 +10,11 @@ import { Check, DatabaseBackup, Download, FolderOpen, KeyRound, Upload, X } from
 import {
   aufzuraeumen, backupNoetig, beimSchliessenFragen, fingerabdruck, istSicherungsName, jetztFaellig, KOPF_LESEN, kopfLesen, notfallblattText, organizerSchritte, organizerZeigen,
   passwortPruefen, regelnZusammen, sicherungOeffnen, sicherungSchreiben, sicherungsName, SPEICHER_SCHLUESSEL, speicherZusammen, zugangAnlegen, zustandSatz,
-  BACKUP_TAGE, PASSWORT_MINDESTLAENGE, type Letzte, type OrganizerStand, type OrgSchrittId, type Zugang,
+  BACKUP_ORDNER, BACKUP_TAGE, PASSWORT_MINDESTLAENGE, type Letzte, type OrganizerStand, type OrgSchrittId, type Zugang,
 } from "../lib/organizer-sicherung.ts";
 import { herunterladen, nativerOrdner, nativGemerkt, nativPlattform, nativSpeichern, ordnerWahlMoeglich } from "./quellen.ts";
 import { wertHolen, wertMerken } from "./zustand.ts";
-import { arbeitMoeglich } from "./arbeit.ts";
+import { arbeitGemerkt, arbeitMoeglich } from "./arbeit.ts";
 import { tresorPlugin, tresorStand } from "./pro-tresor.ts";
 import { srHier } from "./sr-zustand.ts";
 import { rahmen } from "./rahmen.ts";
@@ -24,7 +24,9 @@ import { FASSUNG, type AppZustand, type SeitenId } from "./app.tsx";
 // ---------- Merker des Geräts ----------
 const MERKER = "do-sicherung-v1", LEISTE = "do-einrichten-v1", GEAENDERT = "do-geaendert", NEIN = "do-backup-nein", ORT_HANDLE = "sicherung-ort";
 export const SICHERUNG_NEU = "datei-organizer:sicherung-neu";
-type Ort = { art: "nativ"; id: string; name: string } | { art: "browser"; name: string };
+/** pfad: der feste Backup-Ordner im gewählten Speicher („Datei-Organizer-Backup“; leer/fehlt = älterer Stand direkt im Ordner).
+ *  datentraeger: Kennung des Datenträgers (App), um zu warnen, wenn Backup und Arbeitsplatz auf demselben liegen. */
+type Ort = { art: "nativ"; id: string; name: string; pfad?: string; datentraeger?: string } | { art: "browser"; name: string; pfad?: string };
 export type Merker = { zugang?: Zugang; eingerichtet?: string; letzte?: string | null; kennung?: string; ort?: Ort; autoLetzte?: Letzte; autoGelungen?: Letzte };
 type Leiste = { fertig?: boolean; weg?: Partial<Record<OrgSchrittId, boolean>> };
 const lesen = <T,>(k: string): T => { try { return (JSON.parse(localStorage.getItem(k) || "{}") || {}) as T; } catch { return {} as T; } };
@@ -83,7 +85,7 @@ export async function backupJetzt(stand: OrganizerStand): Promise<string> {
 }
 
 // ---------- Zweiter Ort (Auto-Backup) ----------
-type DirHandle = { name: string; kind: "directory"; values: () => AsyncIterable<{ kind: string; name: string; getFile?: () => Promise<File> }>; getFileHandle: (n: string, o?: { create?: boolean }) => Promise<{ getFile: () => Promise<File>; createWritable: () => Promise<{ write: (d: string) => Promise<void>; close: () => Promise<void> }> }>; removeEntry: (n: string) => Promise<void>; queryPermission?: (o: { mode: string }) => Promise<string>; requestPermission?: (o: { mode: string }) => Promise<string> };
+type DirHandle = { name: string; kind: "directory"; getDirectoryHandle: (n: string, o?: { create?: boolean }) => Promise<DirHandle>; values: () => AsyncIterable<{ kind: string; name: string; getFile?: () => Promise<File> }>; getFileHandle: (n: string, o?: { create?: boolean }) => Promise<{ getFile: () => Promise<File>; createWritable: () => Promise<{ write: (d: string) => Promise<void>; close: () => Promise<void> }> }>; removeEntry: (n: string) => Promise<void>; queryPermission?: (o: { mode: string }) => Promise<string>; requestPermission?: (o: { mode: string }) => Promise<string> };
 type OrtZugriff = { schreiben: (name: string, text: string) => Promise<string | null>; liste: () => Promise<string[]>; anfang: (name: string) => Promise<string | null>; loeschen: ((name: string) => Promise<void>) | null };
 const enc = new TextEncoder(), dec = new TextDecoder();
 const hex = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b as BufferSource))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -98,16 +100,17 @@ async function zugriff(ort: Ort, fragen: boolean): Promise<OrtZugriff> {
     if (!p?.wiederOeffnen) throw new Error("Der Ort ist in dieser Fassung nicht erreichbar.");
     let token: string;
     try { token = (await p.wiederOeffnen({ id: ort.id })).token; } catch { throw new Error(`„${ort.name}“ ist nicht erreichbar (Karte entfernt oder Freigabe weg). Bitte den Ort neu wählen.`); }
+    const dir = ort.pfad || "", in_ = (n: string) => (dir ? `${dir}/${n}` : n);
     return {
       async schreiben(name, text) {
-        const b = enc.encode(text); const { id } = await p.dateiBeginn({ token, pfad: name });
+        const b = enc.encode(text); const { id } = await p.dateiBeginn({ token, pfad: in_(name) });
         for (let off = 0; off < b.length; off += 1024 * 1024) await p.dateiAnhaengen({ id, offset: off, data: zuB64(b.subarray(off, off + 1024 * 1024)) });
         const f = await p.dateiFertig({ id, size: b.length });
         return f.sha256 === (await hex(b)) ? f.sha256 : null;
       },
-      liste: async () => (await p.ordnerListe({ token, pfad: "" })).eintraege.filter((e) => e.art === "datei").map((e) => e.name),
-      anfang: async (name) => { try { return dec.decode(ausB64((await p.dateiLesen({ token, pfad: name, offset: 0, laenge: KOPF_LESEN })).data)); } catch { return null; } },
-      loeschen: p.sicherungLoeschen ? async (name) => { await p.sicherungLoeschen!({ token, name }); } : null,
+      liste: async () => (await p.ordnerListe({ token, pfad: dir })).eintraege.filter((e) => e.art === "datei").map((e) => e.name),
+      anfang: async (name) => { try { return dec.decode(ausB64((await p.dateiLesen({ token, pfad: in_(name), offset: 0, laenge: KOPF_LESEN })).data)); } catch { return null; } },
+      loeschen: p.sicherungLoeschen ? async (name) => { await p.sicherungLoeschen!({ token, name, ...(dir ? { ordner: dir } : {}) }); } : null,
     };
   }
   const h = ortHandle ?? await wertHolen<DirHandle>(ORT_HANDLE);
@@ -147,20 +150,38 @@ export async function autoSichern(stand: OrganizerStand, fragen = false): Promis
   return letzte;
 }
 
+/**
+ * „Wohin sicherst du?“ (Plan „Ein Arbeitsplatz, zwei Fragen“): nur den Speicher wählen – der feste Ordner „Datei-Organizer-Backup“ entsteht
+ * darin von selbst (heißt der gewählte Ordner schon so, gilt er selbst). Ältere Hüllen ohne `backupordner`: direkt im gewählten Ordner.
+ */
 async function ortWaehlen(): Promise<Ort | null> {
   const p = nativerOrdner();
   if (p) {
-    const titel = nativPlattform() === "windows" ? "Ort für das Auto-Backup wählen (z. B. USB-Stick oder zweite Festplatte)" : "Ort für das Auto-Backup wählen (z. B. eigener Ordner auf der SD-Karte)";
+    const titel = nativPlattform() === "windows" ? "Wohin sicherst du? Speicher wählen (USB-Stick, SSD, zweite Festplatte)" : "Wohin sicherst du? Speicher wählen (USB-Stick, SSD, zweite Karte)";
     const r = await p.ordnerWaehlen({ titel, sicherung: true });
     if (r.cancelled || !r.token) return null;
     const id = r.id || (await nativGemerkt()).find((g) => g.name === r.name)?.id || "";
     if (!id) throw new Error("Dieser Ort lässt sich nicht dauerhaft merken. Bitte einen anderen wählen.");
-    return { art: "nativ", id, name: r.name || "Ordner" };
+    let pfad = "";
+    if (p.backupordner) {
+      try { pfad = (await p.backupordner({ token: r.token })).pfad; }
+      catch (e) { const c = (e as { code?: string; message?: string }).code || (e as Error).message; throw new Error(c === "DO_TRESOR_ORDNER" ? "Das ist der Pro-Tresor – das Backup gehört auf einen anderen Datenträger (USB-Stick, SSD, zweite Karte)." : c === "DO_SCHREIBEN_FEHLT" ? "Auf diesem Speicher darf die App nichts anlegen. Bitte einen anderen wählen." : `Backup-Ordner nicht angelegt: ${c}`); }
+    }
+    return { art: "nativ", id, name: r.name || "Speicher", pfad, ...(r.datentraeger ? { datentraeger: r.datentraeger } : {}) };
   }
   const w = window as Window & { showDirectoryPicker?: (o: { mode: string; id: string }) => Promise<DirHandle> };
-  try { const h = await w.showDirectoryPicker!({ mode: "readwrite", id: "do-backup" }); ortHandle = h; await wertMerken(ORT_HANDLE, h); return { art: "browser", name: h.name }; }
+  try {
+    const h = await w.showDirectoryPicker!({ mode: "readwrite", id: "do-backup" });
+    const ordner = h.name === BACKUP_ORDNER ? h : await h.getDirectoryHandle(BACKUP_ORDNER, { create: true });
+    ortHandle = ordner; await wertMerken(ORT_HANDLE, ordner);
+    return { art: "browser", name: h.name, pfad: h.name === BACKUP_ORDNER ? "" : BACKUP_ORDNER };
+  }
   catch (e) { if ((e as Error).name === "AbortError") return null; throw e; }
 }
+/** Anzeige des Backup-Orts: „USB/Datei-Organizer-Backup“. */
+export const ortAnzeige = (o: Ort) => (o.pfad ? `${o.name}/${o.pfad}` : o.name);
+/** Backup und Arbeitsplatz auf demselben Datenträger? (nur in der App bekannt) */
+export const gleicherDatentraeger = (o: Ort | undefined) => { const a = arbeitGemerkt(); return !!(o && o.art === "nativ" && o.datentraeger && a?.datentraeger && o.datentraeger === a.datentraeger); };
 
 /** Auto-Backup im Hintergrund: höchstens einmal am Tag, nur bei Änderung (jetztFaellig der Familienakte). */
 export function useAutoBackup(z: AppZustand, geladen: boolean) {
@@ -272,13 +293,13 @@ export function BackupKarte({ z }: { z: AppZustand }) {
   const einspielen = (text: string, zugang: { passwort?: string; notfall?: string; schluessel?: string }) => los(async () => {
     const r = await sicherungOeffnen(text, zugang);
     const s = r.stand, wann = new Date(r.datei.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-    if (!confirm(`Backup vom ${wann} einspielen?\n\n${s.dateien.length} Dateien, ${s.verlauf.length} Einträge im Verlauf${s.ordnerName ? ` (Ordner „${s.ordnerName}“)` : ""}.\nDie Liste hier wird dadurch ersetzt. Gelerntes wird nicht gelöscht, nur ergänzt. Die Originaldateien sind nicht im Backup – sie bleiben in deinem Ordner.`)) { setDatei(null); return; }
-    z.einspielen(s);
+    if (!confirm(`Backup vom ${wann} einspielen?\n\n${s.dateien.length} Dateien, ${s.verlauf.length} Einträge im Verlauf${s.ordnerName ? ` (Ordner „${s.ordnerName}“)` : ""}.\nEs kommt nur dazu, was hier fehlt – nichts wird überschrieben, nichts doppelt. Die Originaldateien sind nicht im Backup – sie bleiben in deinem Ordner.`)) { setDatei(null); return; }
+    const zahl = z.einspielen(s);
     // Neues Gerät: Passwort und Notfallschlüssel des Backups übernehmen, damit weitere Backups dieselben sind.
     if (!merkerLesen().zugang) merkerAendern((x) => ({ ...x, zugang: { kopf: r.datei.kopf, schluessel: r.schluessel }, eingerichtet: new Date().toISOString(), kennung: x.kennung || crypto.randomUUID() }));
     merkerAendern((x) => ({ ...x, letzte: r.datei.erstellt > (x.letzte || "") ? r.datei.erstellt : x.letzte }));
     setDatei(null); setZugangPw("");
-    melde(`Backup eingespielt: ${s.dateien.length} Dateien, ${s.verlauf.length} Einträge im Verlauf. Weiter geht es, wo du aufgehört hast.`);
+    melde(`Backup eingespielt: ${zahl.neuDateien} Dateien und ${zahl.neuVerlauf} Einträge im Verlauf dazu${zahl.schonDa ? `, ${zahl.schonDa} schon da (nicht doppelt)` : ""}. Weiter geht es, wo du aufgehört hast.`);
   });
   const dateiGewaehlt = async (f: File | undefined) => {
     if (!f) return;
@@ -294,7 +315,8 @@ export function BackupKarte({ z }: { z: AppZustand }) {
       "Die Originaldateien sind nicht im Backup. Sie bleiben in deinem Ordner; nach dem Einspielen den Ordner wieder wählen, wenn du sie öffnen willst.",
       `Verschlüsselt wie in der Familienakte (AES-256). Passwort mindestens ${PASSWORT_MINDESTLAENGE} Zeichen. Der Notfallschlüssel öffnet das Backup auch ohne Passwort – bitte ausdrucken und zu den Papieren legen.`,
       `Rot wird „Backup“, wenn seit ${BACKUP_TAGE} Tagen keins gemacht wurde und sich seitdem etwas geändert hat.`,
-      "Auto-Backup: höchstens einmal am Tag und nur nach einer Änderung an einen zweiten Ort (USB-Stick, SD-Karte, zweite Festplatte). Dort bleiben die drei neuesten; nur eigene ältere Backups werden aufgeräumt.",
+      "„Backup einspielen“ ergänzt nur: was hier ist, bleibt; aus dem Backup kommt dazu, was fehlt. Gleicher Inhalt kommt nie doppelt – auch nicht, wenn du dasselbe Backup zweimal einspielst.",
+      "Von Gerät zu Gerät: Backup auf den USB-Stick oder die SSD, am anderen Gerät „Backup einspielen“ mit demselben Passwort.",
     ]}/></div>
     <p data-backup-stand>Letztes Backup: <b>{zeitText(m.letzte)}</b>{noetig ? <span className="badge warn" data-backup-noetig> Backup fällig</span> : null}</p>
 
@@ -308,7 +330,6 @@ export function BackupKarte({ z }: { z: AppZustand }) {
     </div>}
 
     {!m.zugang && !notfall && <form className="backup-pw" data-backup-einrichten onSubmit={(e) => { e.preventDefault(); void einrichten(); }}>
-      <p className="leise">Einmal ein Backup-Passwort festlegen – danach geht „Backup jetzt“ mit einem Tipp.</p>
       <label>Backup-Passwort<input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} data-backup-pw/></label>
       <label>Noch einmal<input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} data-backup-pw2/></label>
       <div className="button-row"><button type="submit" className="button primary" disabled={laeuft} data-backup-pw-ok><KeyRound size={18}/>Backup-Passwort einrichten</button></div>
@@ -331,18 +352,25 @@ export function BackupKarte({ z }: { z: AppZustand }) {
     </form>}
 
     <div className="auto-backup" data-auto-backup>
-      <h4>Auto-Backup</h4>
-      {!autoMoeglich() ? <p className="leise" data-auto-nicht>In diesem Browser kann die App keinen Ordner beschreiben. „Backup jetzt“ speichert das Backup als Datei; ein Auto-Backup gibt es in der App (Android, Windows) und am PC in Chrome oder Edge.</p> : <>
-        <p data-auto-satz>{zustandSatz({ eingerichtet: !!m.ort, name: m.ort?.name, letzte: m.autoLetzte ?? null, letzteGelungen: m.autoGelungen ?? null, jetzt: Date.now() })}</p>
+      <div className="card-heading"><h4>Auto-Backup – wohin sicherst du?</h4><Info titel="Auto-Backup" punkte={[
+        `Du wählst nur den Speicher (USB-Stick, SSD, zweite Karte). Der Ordner „${BACKUP_ORDNER}“ entsteht darin von selbst – dort und nur dort liegen die Backups des Organizers.`,
+        "Ein Gerät, ein Arbeitsplatz – jede Kopie auf einem anderen Datenträger. Ein Backup auf derselben Karte wie der Arbeitsplatz hilft nicht, wenn die Karte kaputtgeht.",
+        "Höchstens einmal am Tag und nur nach einer Änderung, wenn der Speicher steckt. Dort bleiben die drei neuesten; nur eigene ältere Backups werden aufgeräumt.",
+        "In der App (Android, Windows) und am PC in Chrome oder Edge. Andere Browser lassen keinen Ordner beschreiben – dort speichert „Backup jetzt“ eine Datei.",
+      ]}/></div>
+      {!autoMoeglich() ? <p data-auto-nicht>In diesem Browser nur „Backup jetzt“.</p> : <>
+        <p data-auto-satz>{m.ort ? <>Ort: <b data-auto-ort-name>{ortAnzeige(m.ort)}</b>. </> : null}{zustandSatz({ eingerichtet: !!m.ort, name: m.ort?.name, letzte: m.autoLetzte ?? null, letzteGelungen: m.autoGelungen ?? null, jetzt: Date.now() })}</p>
+        {gleicherDatentraeger(m.ort) && <p className="leise" data-auto-gleicher-traeger>Dieser Speicher ist derselbe wie dein Arbeitsplatz – besser einen anderen Datenträger wählen.</p>}
         {!m.zugang && <p className="leise">Erst das Backup-Passwort einrichten.</p>}
         <div className="button-row">
           <button type="button" className={`button ${m.ort ? "" : "primary"}`} disabled={laeuft || !m.zugang} data-auto-ort onClick={() => los(async () => {
             const o = await ortWaehlen(); if (!o) return;
             merkerAendern((x) => ({ ...x, ort: o, autoLetzte: null, autoGelungen: null, kennung: x.kennung || crypto.randomUUID() }));
             const r = await autoSichern(standAus(z), true);
-            melde(r?.ok ? `Auto-Backup eingerichtet: „${o.name}“. Ab jetzt höchstens einmal am Tag nach einer Änderung.` : `„${o.name}“ gewählt, das erste Backup dort ging nicht: ${r?.grund}`, r?.ok ? undefined : "fehler");
-          })}><FolderOpen size={18}/>{m.ort ? "Anderen Ort wählen" : "Ort wählen"}</button>
-          {m.ort && m.zugang && <button type="button" className="button" disabled={laeuft} data-auto-jetzt onClick={() => los(async () => { const r = await autoSichern(standAus(z), true); melde(r?.ok ? `Gesichert in „${m.ort!.name}“.` : `Nicht gelungen: ${r?.grund}`, r?.ok ? undefined : "fehler"); })}><DatabaseBackup size={18}/>Jetzt sichern</button>}
+            const warn = gleicherDatentraeger(o) ? " Achtung: derselbe Datenträger wie dein Arbeitsplatz – besser einen anderen wählen." : "";
+            melde(r?.ok ? `Auto-Backup eingerichtet: „${ortAnzeige(o)}“. Ab jetzt höchstens einmal am Tag nach einer Änderung.${warn}` : `„${ortAnzeige(o)}“ gewählt, das erste Backup dort ging nicht: ${r?.grund}`, r?.ok && !warn ? undefined : r?.ok ? "halt" : "fehler");
+          })}><FolderOpen size={18}/>{m.ort ? "Anderen Speicher wählen" : "Speicher wählen"}</button>
+          {m.ort && m.zugang && <button type="button" className="button" disabled={laeuft} data-auto-jetzt onClick={() => los(async () => { const r = await autoSichern(standAus(z), true); melde(r?.ok ? `Gesichert in „${ortAnzeige(m.ort!)}“.` : `Nicht gelungen: ${r?.grund}`, r?.ok ? undefined : "fehler"); })}><DatabaseBackup size={18}/>Jetzt sichern</button>}
           {m.ort && <button type="button" className="text-link" data-auto-aus onClick={() => { merkerAendern((x) => ({ ...x, ort: undefined, autoLetzte: null, autoGelungen: null })); if (m.ort?.art === "browser") { ortHandle = null; void wertMerken(ORT_HANDLE, undefined); } }}>Nicht mehr</button>}
         </div>
       </>}
