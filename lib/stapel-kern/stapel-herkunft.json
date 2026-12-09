@@ -1,8 +1,8 @@
 {
   "_": "Byte-gleich aus der Familienakte (Bausitzung L). Nur über node tools/stapel-nachziehen.mjs; geprüft im Bau (--pruefen). Nicht übersetzt (TypeScript wie dort).",
   "quelle": "lausiklauskn-png/Meine-Familienakte",
-  "zweig": "claude/l-stapel-trennen",
-  "commit": "cc240f368588748286a7519eb42465b9b7266550",
+  "zweig": "main",
+  "commit": "880a9dd8b6f328d18f922ad489e216815db91221",
   "gezogen": "2026-12-09",
   "dateien": {
     "lib/stapel-kern/erkennung.ts": {

@@ -22,9 +22,10 @@ export const LESEKERN_LIZENZ = "Auf dem Gerät, ohne Netz. Lizenzen: PaddleOCR-M
 
 /** Mehrere Rechenfäden (Seite isoliert: COOP/COEP). Ohne sie wäre „Genau“ rund 4× langsamer als „Schnell“. */
 export const mehrfaden = () => { try { return welt.WFPPaddleLeser?.mehrfaden ? welt.WFPPaddleLeser.mehrfaden() : !!(globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated; } catch { return false; } };
-/** Ab Werk: Windows (WebView2, von der Hülle isoliert) „Genau“; Android (WebView kann nicht isolieren, 1 Faden) und die Web-App „Schnell“. */
+/** Ab Werk (Klaus' Regel, wie Workflow PDF Pro #105: GENAU_AB_WERK = Plattform „windows“): Windows „Genau“ (WebView2, von der Hülle
+ *  isoliert); Android (WebView kann nicht isolieren, 1 Faden) und die Web-App „Schnell“. */
 export function vorgabe(): LeserWahl {
-  return nativPlattform() === "windows" && mehrfaden() && (navigator.hardwareConcurrency || 1) >= 2 ? "genau" : "schnell";
+  return nativPlattform() === "windows" ? "genau" : "schnell";
 }
 export function leserWahl(): LeserWahl {
   try { const w = localStorage.getItem(SCHLUESSEL); return w === "schnell" || w === "genau" ? w : vorgabe(); } catch { return vorgabe(); }

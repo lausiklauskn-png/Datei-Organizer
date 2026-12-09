@@ -24,8 +24,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   unter Einstellungen (Genau = PaddleOCR / Schnell = Tesseract). Windows isoliert die Seite (tauri.conf COOP/COEP) → „Genau“ ab Werk;
   Android/Web-App „Schnell“. **Nie in der Kopie ändern.**
 - **Stapel prüfen** (Ordner-Seite, `src/stapel-pruefen.tsx`, Anschluss `src/stapel.ts`): Kern `lib/stapel-kern/{erkennung,lesbar}.ts` und
-  pdf-lib byte-gleich aus der Familienakte (Pin `lib/stapel-kern/stapel-herkunft.json`, `node tools/stapel-nachziehen.mjs`; **vorläufig Zweig
-  `claude/l-stapel-trennen` @ cc240f3 – nach L's Merge auf den main-Pin nachziehen**). Lesen/Putzen/Erkennen/Trennen/Vorschläge im
+  pdf-lib byte-gleich aus der Familienakte (Pin `lib/stapel-kern/stapel-herkunft.json`, `node tools/stapel-nachziehen.mjs`; Pin Familienakte main
+  `880a9dd` (#345, 2.28.111)). Lesen/Putzen/Erkennen/Trennen/Vorschläge im
   Hintergrund (per Tipp oder beim Öffnen eines Ordners), Meldung „n Briefe bereit zum Prüfen“; abgelegt wird nur nach „Stimmt“ (Bestand,
   bei Ordner am PC auch `Stapel/`), Termin → Frist; lesbare Kopie (ab Werk aus). Trennblatt `src/public/trennblatt-datei-organizer.pdf`
   (`tools/trennblatt-erzeugen.mjs`, Inhalt `FA-TRENNBLATT-1` nie ändern). Masse: Seite für Seite gemerkt (IndexedDB), Abbrechen/Fortsetzen;

@@ -22,7 +22,7 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung Familienakte (Klaus: „los�
   (die Lage der Wörter bleibt die des Originals). `scripts/ocr-stapel.mjs`: in Node PSM 3, geputzt nur mit einem Leinwand-Modul
   (`@napi-rs/canvas`, nicht installiert) – `LESEKERN=aus` für alte Vergleiche.
 - Kasten „Texterkennung“ unter Einstellungen (`[data-einst-texterkennung]`): Genau (PaddleOCR) / Schnell (Tesseract), Lizenzzeile.
-  Ab Werk: Windows „Genau“ (Hülle isoliert, ≥ 2 Kerne), Android „Schnell“ (WebView ohne SharedArrayBuffer), Web-App „Schnell“ (1 Faden).
+  Ab Werk: Windows „Genau“ (Plattform, wie WPP #105), Android „Schnell“ (WebView ohne SharedArrayBuffer), Web-App „Schnell“ (1 Faden).
 - Hüllen: Windows `tauri.conf.json` → `app.security.headers` COOP same-origin + COEP credentialless (Tauri 2.12.5). Android isoliert die
   Hauptseite schon seit Whisper (`ModellAblagePlugin.isoliert`). CSP: keine der Hüllen setzt eine (Tauri `csp: null`, kein Meta-Tag) –
   nichts zu erweitern. Isolieren geprüft: Landkarte/Discovery sind eigene Seiten derselben Herkunft, keine fremden Bilder, keine Blob-Skripte
@@ -37,8 +37,8 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung Familienakte (Klaus: „los�
 - Kern byte-gleich aus der Familienakte: `lib/stapel-kern/erkennung.ts`, `lib/stapel-kern/lesbar.ts` und pdf-lib (`public/wfpdf/pdf-lib.min.js`
   → `src/public/vendor/pdf-lib/`). Pin `lib/stapel-kern/stapel-herkunft.json` (Quelle, Zweig, Commit, SHA-256). Nur über
   `node tools/stapel-nachziehen.mjs`; `--pruefen` im Bau. TypeScript wie dort – nicht übersetzt (kein Ergebnis-SHA nötig).
-  **Vorläufiger Pin:** Zweig `claude/l-stapel-trennen` @ `cc240f368588748286a7519eb42465b9b7266550` (L's PR #345 noch nicht auf main).
-  Nach L's Merge: `node tools/stapel-nachziehen.mjs ../Meine-Familienakte --commit <main-SHA>` und neu bauen.
+  **Pin:** Familienakte main @ `880a9dd8b6f328d18f922ad489e216815db91221` (#345, Fassung 2.28.111); erkennung.ts `98e7a396…`, lesbar.ts
+  `096230aa…` (vorher vom Zweig `claude/l-stapel-trennen` @ cc240f3 vorbereitet – Bytes gleich).
 - `lib/stapel-kern/index.ts` der Familienakte ist nur Vorlage: der Anschluss steht in `src/stapel.ts` (Lesen Seite für Seite, Merken je Seite in
   IndexedDB `DateiOrganizerStapel1`, Zerlegen mit pdf-lib, Vorschlag je Brief aus dem Sortier-Kern des Organizers – dieselben Siebe).
 - Oberfläche `src/stapel-pruefen.tsx`, Texte wie in der Akte: Karte „Stapel prüfen“ auf der Ordner-Seite, Fenster mit 1 Wählen (PDF, Ordner,
