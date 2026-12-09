@@ -14,7 +14,12 @@ const basis = () => new URL("vendor/", document.baseURI).href;
 let skript: Promise<void> | null = null;
 let arbeiter: Promise<TessWorker> | null = null;
 function tesseract(): Promise<TessWorker> {
-  if (!skript) skript = new Promise((ok, nein) => { const s = document.createElement("script"); s.src = basis() + "tesseract/tesseract.min.js"; s.onload = () => ok(); s.onerror = () => { skript = null; nein(new Error("Texterkennung nicht geladen")); }; document.head.appendChild(s); });
+  const laden = (rel: string) => new Promise<void>((ok, nein) => { const s = document.createElement("script"); s.src = basis() + rel; s.onload = () => ok(); s.onerror = () => nein(new Error(`${rel} nicht geladen`)); document.head.appendChild(s); });
+  // Lesekern (Workflow PDF Pro, byte-gleich in vendor/lesekern/) VOR tesseract.min.js anbinden: hier gehen Bild-Bytes hinein, also wird
+  // nichts geputzt (die Lage der Wörter bleibt die des Originals) – nur die Seitenaufteilung ist automatisch (PSM 3 statt PSM 6).
+  if (!skript) skript = laden("lesekern/seite-putzen.js").then(() => {
+    (welt as unknown as { WFPSeitePutzen?: { fensterAnbinden: (w: Window, o: object) => void } }).WFPSeitePutzen?.fensterAnbinden(window, { leser: () => "tesseract" });
+  }, () => undefined).then(() => laden("tesseract/tesseract.min.js")).catch((e) => { skript = null; throw new Error(`Texterkennung nicht geladen (${(e as Error).message})`); });
   if (!arbeiter) arbeiter = skript.then(() => welt.Tesseract!.createWorker("deu", 1, { workerPath: basis() + "tesseract/worker.min.js", corePath: basis() + "tesseract/", langPath: basis() + "tesseract/lang", gzip: false, cacheMethod: "none" }));
   arbeiter.catch(() => { arbeiter = null; });
   return arbeiter;
