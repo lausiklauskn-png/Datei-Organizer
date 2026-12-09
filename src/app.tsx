@@ -268,7 +268,9 @@ function useOrganizer() {
     setMeldung({ text: `${fertig.length} Dateien im Eingang · Sieb 1 fertig: ${auff} auffällig, ${dopp} doppelt${ausIndex ? ` · ${ausIndex} aus dem gespeicherten Index wiedererkannt` : ""}${weiter}.`, art: auff ? "halt" : undefined });
     // Stapel prüfen (0.4.39): beim Öffnen eines Ordners die PDFs melden – die App bereitet mehrseitige im Hintergrund vor (abschaltbar).
     // Nicht beim erfundenen Testordner (Vorführung, kein Eingang).
-    if (q.art !== "test") setGeoeffnet({ nr: Date.now(), pdfs: fertig.filter((d) => d.art === "pdf" && !d.doppeltVon && !d.auffaellig && !d.pfad.includes(" › ")).map((d) => ({ pfad: d.pfad, name: d.name, geaendert: d.geaendert })) });
+    // Nur PDFs, die dieses Gerät ohnehin ganz lädt (bis leistung.vollBis): große Dateien prüft die App absichtlich Stück für Stück –
+    // die nimmt man über „Stapel prüfen“ selbst dazu.
+    if (q.art !== "test") setGeoeffnet({ nr: Date.now(), pdfs: fertig.filter((d) => d.art === "pdf" && !d.doppeltVon && !d.auffaellig && !d.pfad.includes(" › ") && d.groesse <= leistung.vollBis).map((d) => ({ pfad: d.pfad, name: d.name, geaendert: d.geaendert })) });
   }, [dateien, stufe, regeln, ordnerName, leistung, laufHolen, laufMerken, laufWeg]);
 
   // Geteilt an die App (Android) bzw. „Öffnen mit“ (Windows): Kopien kommen zum Bestand dazu, wie beim Hineinziehen.
