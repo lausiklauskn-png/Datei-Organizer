@@ -18,8 +18,8 @@ Auftrag: Leitsitzung M im Auftrag der Hauptsitzung Familienakte (Klaus: „los�
 - Anschluss `src/lesekern.ts` (wie `native/native-lesekern.js`): seite-putzen.js und paddle-leser.js vor tesseract.min.js,
   `WFPSeitePutzen.fensterAnbinden(window, { leser, paddle, auslassen: Prüfkern })`. Sichtbarer Name „Seiten putzen“ (Hilfe ⓘ).
 - `src/vendor.ts`: Bild-Bytes gehen jetzt als Leinwand in die Erkennung (nur so wird geputzt), höchstens 3000 px; `ocrZeilen` liefert Zeilen
-  mit Lage und unsicheren Wörtern (wie die Familienakte). `src/pseudo/bild.ts` (Pseudonymisierer): Bytes → nur PSM 3, nicht geputzt
-  (die Lage der Wörter bleibt die des Originals). `scripts/ocr-stapel.mjs`: in Node PSM 3, geputzt nur mit einem Leinwand-Modul
+  mit Lage und unsicheren Wörtern (wie die Familienakte). `src/pseudo/bild.ts` (Pseudonymisierer): Bytes, nicht geputzt (die Lage der Wörter bleibt die des
+  Originals); gelesen mit PSM 3 UND zusätzlich PSM 6, Wörter vereinigt – mit nur PSM 3 rutschte das Kennzeichen im Beispielfoto durch. `scripts/ocr-stapel.mjs`: in Node PSM 3, geputzt nur mit einem Leinwand-Modul
   (`@napi-rs/canvas`, nicht installiert) – `LESEKERN=aus` für alte Vergleiche.
 - Kasten „Texterkennung“ unter Einstellungen (`[data-einst-texterkennung]`): Genau (PaddleOCR) / Schnell (Tesseract), Lizenzzeile.
   Ab Werk: Windows „Genau“ (Plattform, wie WPP #105), Android „Schnell“ (WebView ohne SharedArrayBuffer), Web-App „Schnell“ (1 Faden).
