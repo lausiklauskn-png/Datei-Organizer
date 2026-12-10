@@ -54,6 +54,13 @@ jobs:
           git fetch -q --depth 1 origin 4eba6297e34e973a05605584d1429edf15c3f968
           mkdir -p "$RUNNER_TEMP/alt-knopf" && git archive 4eba6297e34e973a05605584d1429edf15c3f968 app testdaten | tar -x -C "$RUNNER_TEMP/alt-knopf"
           node tests/knopfmass-probe.mjs --wurzel "$RUNNER_TEMP/alt-knopf" --gegenprobe
+      - name: Symbolknöpfe bis 600 px, Menü „⋯ Mehr“, Chips (Knopfmaß-Zusatz)
+        run: node tests/symbolknopf-probe.mjs
+      - name: Symbolknöpfe – Gegenprobe gegen main 0a7afa9 (muss rot werden)
+        run: |
+          git fetch -q --depth 1 origin 0a7afa953269247488657dc541a00c786a676a57
+          mkdir -p "$RUNNER_TEMP/sk-alt" && git archive 0a7afa953269247488657dc541a00c786a676a57 app testdaten | tar -x -C "$RUNNER_TEMP/sk-alt"
+          node tests/symbolknopf-probe.mjs --wurzel "$RUNNER_TEMP/sk-alt" --gegenprobe
       - name: Release-Stand-Probe (Zahl der Dateien für die APK-Probe, 360 px)
         run: python3 tools/native/verify-signed-install.py --selbsttest && node tests/release-stand-probe.mjs
       - name: Release-Stand-Gegenprobe (app/ aus main 3cede34 muss rot sein)

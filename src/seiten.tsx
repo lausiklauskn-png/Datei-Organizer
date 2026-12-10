@@ -15,7 +15,7 @@ import { offeneFuerNummer } from "../lib/archivnummer.ts";
 import { stichprobe, anteilText } from "../lib/stichprobe.ts";
 import { deutsch, kurzfassung, INDEX_DATEI } from "../lib/index-format.ts";
 import { verlaufOrdnen, type VerlaufOrdnung } from "./verlauf.ts";
-import { Ablaufbild, FesterBaum, Info, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
+import { Ablaufbild, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
 import { ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
@@ -148,7 +148,7 @@ function ArbeitKarte({ z, laeuft, los }: { z: AppZustand; laeuft: boolean; los: 
       ]}/></p>}
     <div className="button-row">
       {draussen && <button type="button" className="button primary" disabled={laeuft} data-arbeit-umziehen onClick={() => los(() => z.arbeitInDenTresor())}>In den Tresor umziehen</button>}
-      <button type="button" className={`button ${z.arbeit ? "" : "primary"}`} disabled={laeuft} data-arbeit-waehlen onClick={() => los(() => z.arbeitEinrichten())}>{amPc ? <Monitor size={18}/> : <Smartphone size={18}/>}{z.arbeit ? "Anderer Speicher" : "Speicher wählen"}</button>
+      <button type="button" className={`button ${z.arbeit ? "" : "primary"}`} disabled={laeuft} data-arbeit-waehlen onClick={() => los(() => z.arbeitEinrichten())}>{amPc ? <Monitor size={18}/> : <Smartphone size={18}/>}{z.arbeit ? <KurzWort lang={"Anderer Speicher"} kurz={"Ändern"}/> : <KurzWort lang={"Speicher wählen"} kurz={"Wählen"}/>}</button>
       {z.arbeit && <button type="button" className="text-link" disabled={laeuft} data-arbeit-aus onClick={() => z.arbeitAus()}>Nicht mehr nutzen</button>}
     </div>
     <p className="leise" data-leistung>{leistungText(z.leistung)}.</p>
@@ -214,6 +214,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         <button type="button" className="text-link" disabled={laeuft} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/>Einzelne Dateien</button>
         <button type="button" className="text-link" disabled={laeuft} data-ordner-hochladen onClick={() => ordnerWahl.current?.click()}><FolderTree size={15}/>Ordner hochladen</button>
         <button type="button" className="text-link" disabled={laeuft} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/>Testordner</button>
+        <button type="button" className="text-link" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/>Stapel prüfen</button>
       </div>
       {gemerkt.some((g) => g.da && g.id !== z.arbeit?.id) && <div className="chips" data-gemerkt style={{ marginTop: 10 }}>
         <span className="leise">Zuletzt:</span>
@@ -250,18 +251,8 @@ export function OrdnerSeite({ z, gehe }: P) {
       </div>}
       <Meldung z={z} gehe={gehe}/>
     </section>
-    <section className="card" data-stapel-karte-ordner>
-      <div className="card-heading"><h2>Stapel prüfen</h2><Info titel="Stapel prüfen" punkte={[
-        "Ein gescannter Stapel (ein PDF, mehrere Briefe) wird in Briefe geteilt: Seiten putzen, Text lesen, trennen, einordnen – im Hintergrund, Seite für Seite.",
-        "Danach bestätigst du Schnitte und Einordnung; erst dann wird abgelegt. Die Original-Datei bleibt unverändert.",
-        "Mit dem Trennblatt (QR-Code) zwischen zwei Briefen ist der Schnitt sicher.",
-      ]}/></div>
-      <div className="button-row">
-        <button type="button" className="button primary" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={18}/>Stapel prüfen</button>
-      </div>
-    </section>
     {zahlen.gesamt > 0 && <section className="card" data-ueberblick>
-      <div className="card-heading"><h2>Überblick</h2><button type="button" className="text-link" onClick={() => { if (confirm("Sortierung in diesem Browser vergessen? Die Originale im Ordner bleiben.")) void z.neuBeginnen(); }}><RotateCcw size={15}/>Neu beginnen</button><button type="button" className="text-link" onClick={() => { if (confirm(leerenFrage())) void z.leeren(); }} data-leeren-ordner><Trash2 size={15}/>Leeren</button></div>
+      <div className="card-heading"><h2>Überblick</h2></div>
       <Ablaufbild label="Stand der Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
       <div className="chips" style={{ marginTop: 12 }}>
         <span className="chip" data-zahl="gesamt">{zahlen.gesamt} Dateien</span>
@@ -273,8 +264,9 @@ export function OrdnerSeite({ z, gehe }: P) {
         {zahlen.aehnl > 0 && <span className="chip" data-zahl="aehnlich" title="ältere Fassungen, gleicher Text, gleicher Beleg, gleiches Foto oder gleicher Name – markiert, nicht entfernt">{zahlen.aehnl} ähnlich</span>}
       </div>
       <div className="button-row" style={{ marginTop: 12 }}>
-        <button type="button" className="button primary" onClick={() => gehe("sortieren")}><ListChecks size={18}/>Weiter sortieren</button>
-        <button type="button" className="button" onClick={() => gehe("finden")}><FolderTree size={18}/>Ansehen</button>
+        <button type="button" className="button primary" onClick={() => gehe("sortieren")} aria-label="Weiter sortieren" title="Weiter sortieren"><ListChecks size={18}/><KurzWort lang={"Weiter sortieren"} kurz={"Sortieren"}/></button>
+        <button type="button" className="button symbol-handy" aria-label="Ansehen" title="Ansehen" onClick={() => gehe("finden")} data-ansehen-knopf><FolderTree size={18}/><span className="knopf-wort">Ansehen</span></button>
+        <Mehr><button type="button" className="text-link" onClick={() => { if (confirm("Sortierung in diesem Browser vergessen? Die Originale im Ordner bleiben.")) void z.neuBeginnen(); }} data-neu-beginnen><RotateCcw size={15}/>Neu beginnen</button><button type="button" className="text-link" onClick={() => { if (confirm(leerenFrage())) void z.leeren(); }} data-leeren-ordner><Trash2 size={15}/>Leeren</button></Mehr>
       </div>
     </section>}
   </>;
@@ -438,7 +430,7 @@ function AkteKarte({ z }: { z: AppZustand }) {
       <div className="doppelt-name"><span>{d.name}</span><span style={{ display: "flex", gap: 6 }}>
         <button type="button" className="button klein nur-symbol" aria-pressed={auge === d.pfad} aria-label={`${d.name} ansehen`} title="Ansehen" onClick={() => setAuge(auge === d.pfad ? null : d.pfad)} data-akte-auge={d.pfad}><Eye size={15}/></button>
         <button type="button" className="button klein" title="Beide behalten: die Datei geht mit an die Akte" onClick={() => z.akteBeideBehalten([d.pfad])} data-akte-beide={d.pfad}>Beide behalten</button>
-        <button type="button" className="button klein" title="Weglassen: aus dem Organizer nehmen (Original bleibt)" onClick={() => z.entfernen([d.pfad], "Weggelassen: 1 Datei")} data-akte-weglassen={d.pfad}><Trash2 size={14}/>Weglassen</button>
+        <button type="button" className="button klein symbol-handy" aria-label="Weglassen" title="Weglassen: aus dem Organizer nehmen (Original bleibt)" onClick={() => z.entfernen([d.pfad], "Weggelassen: 1 Datei")} data-akte-weglassen={d.pfad}><Trash2 size={14}/><span className="knopf-wort">Weglassen</span></button>
       </span></div>
       <p className="leise" style={{ margin: "4px 0 0" }}>ähnlich wie „{d.inAkte!.titel}“ in der Akte – {d.inAkte!.grund.replace(/ wie „.*?“ in der Familienakte/, "")}</p>
       {auge === d.pfad && <div data-akte-ansicht><Steckbrief z={z} d={d}/></div>}
@@ -454,7 +446,7 @@ function FotosOhneTextKarte({ z }: { z: AppZustand }) {
   return <section className="card" data-fotos-ohne-text>
     <div className="card-heading"><h2>Fotos ohne Text <span className="badge">{fotos.length}</span></h2>
       <Info titel="Fotos ohne Text" punkte={["Die Texterkennung hat darin keine Schrift gefunden (Urlaubsbild, Bildschirmfoto ohne Text, zu unscharf).", "Selbst zuordnen: Auge an der Datei, dann Stift.", "Oder alle aus dem Organizer nehmen – sie werden dann nicht sortiert und nicht weitergegeben.", "Gelöscht wird nichts: wer ein Bild nicht mehr braucht, löscht es selbst auf dem Gerät."]}/></div>
-    <div className="button-row"><button type="button" className="button" onClick={() => { if (confirm(`${fotos.length} Fotos ohne Text aus dem Organizer nehmen? Die Originale bleiben unverändert.`)) z.entfernen(fotos.map((d) => d.pfad), `${fotos.length} Fotos ohne Text`); }} data-fotos-entfernen><Trash2 size={16}/>Alle aus dem Organizer nehmen</button></div>
+    <div className="button-row"><button type="button" className="button symbol-handy" aria-label="Alle aus dem Organizer nehmen" title="Alle aus dem Organizer nehmen (Originale bleiben)" onClick={() => { if (confirm(`${fotos.length} Fotos ohne Text aus dem Organizer nehmen? Die Originale bleiben unverändert.`)) z.entfernen(fotos.map((d) => d.pfad), `${fotos.length} Fotos ohne Text`); }} data-fotos-entfernen><Trash2 size={16}/><span className="knopf-wort">Alle aus dem Organizer nehmen</span></button></div>
   </section>;
 }
 
@@ -484,14 +476,14 @@ export function SortierenSeite({ z, gehe }: P) {
       "Was sicher ist, fällt durch. Was unsicher ist, bleibt hängen: „bitte prüfen“.",
       "Deine Korrektur gilt sofort für alle Dateien vom selben Absender.",
       "Gesperrte und doppelte Dateien bleiben liegen – sie werden nicht weitergegeben.",
+      "„Ganz durchsieben“ läuft alle Siebe nacheinander und hält an, sobald etwas zu prüfen ist. Danach einfach noch einmal drücken.",
     ]}/>}/>
     <section className="card" data-siebe>
       <Ablaufbild label="Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
       <div className="button-row" style={{ marginTop: 14 }}>
         <button type="button" className="button primary" disabled={z.stufe >= 5} onClick={() => z.naechstes()} data-naechstes>Nächstes Sieb</button>
-        <button type="button" className="button" disabled={z.stufe >= 5} onClick={() => z.naechstes(5)} data-durchsieben>Ganz durchsieben</button>
-        <button type="button" className="button" disabled={!z.kannZurueck()} onClick={() => z.zurueck()} data-zurueck><Undo2 size={17}/>Sieb zurück</button>
-        <Info titel="Ganz durchsieben" punkte={["Läuft alle Siebe nacheinander.", "Hält an, sobald etwas zu prüfen ist. Danach einfach noch einmal drücken."]}/>
+        <button type="button" className="button" disabled={z.stufe >= 5} onClick={() => z.naechstes(5)} aria-label="Ganz durchsieben" title="Ganz durchsieben: alle Siebe nacheinander, hält an, wenn etwas zu prüfen ist" data-durchsieben><span className="nur-breit">Ganz durchsieben</span><span className="nur-schmal">Durchsieben</span></button>
+        <button type="button" className="button symbol-handy" aria-label="Sieb zurück" title="Sieb zurück" disabled={!z.kannZurueck()} onClick={() => z.zurueck()} data-zurueck><Undo2 size={17}/><span className="knopf-wort">Sieb zurück</span></button>
       </div>
       <Meldung z={z} gehe={gehe}/>
     </section>
@@ -501,7 +493,7 @@ export function SortierenSeite({ z, gehe }: P) {
       {offen.length === 0 ? <p className="leise" data-nichts-offen>Nichts zu prüfen{z.stufe >= 5 ? " – alles sortiert." : "."}</p>
         : <><div className="listen-leiste" data-pruef-leiste>
             <label className="alle-wahl"><input type="checkbox" checked={gewaehlt.length === offen.length} ref={(e) => { if (e) e.indeterminate = gewaehlt.length > 0 && gewaehlt.length < offen.length; }} onChange={(e) => setWahl(e.target.checked ? new Set(offen.map((d) => d.pfad)) : new Set())} data-pruef-alle/>Alle auswählen</label>
-            <button type="button" className="button klein primary" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"}</button>
+            <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
           </div>
           {sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
           {offen.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlle(true)}>Alle {offen.length} zeigen</button>}</>}
@@ -518,7 +510,7 @@ export function SortierenSeite({ z, gehe }: P) {
     <DoppelteKarte z={z}/>
     <AkteKarte z={z}/>
     <FotosOhneTextKarte z={z}/>
-    {z.stufe >= 5 && offen.length === 0 && <section className="card"><div className="button-row"><button type="button" className="button primary" onClick={() => gehe("akte")}><Archive size={18}/>Weiter zur {(rahmen()?.name || "Familienakte").replace(/^Private /, "Privaten ")}</button><button type="button" className="button" onClick={() => gehe("finden")}><FolderTree size={18}/>Ansehen</button></div></section>}
+    {z.stufe >= 5 && offen.length === 0 && <section className="card"><div className="button-row"><button type="button" className="button primary" onClick={() => gehe("akte")}><Archive size={18}/>Weiter zur {(rahmen()?.name || "Familienakte").replace(/^Private /, "Privaten ")}</button><button type="button" className="button symbol-handy" aria-label="Ansehen" title="Ansehen" onClick={() => gehe("finden")} data-ansehen-knopf><FolderTree size={18}/><span className="knopf-wort">Ansehen</span></button></div></section>}
   </>;
 }
 
@@ -566,7 +558,7 @@ export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
     <div className="titel-zeile"><DateiSymbol d={d}/><h2 style={{ overflowWrap: "anywhere" }}>{d.name}</h2><Zustand d={d}/></div>
     <p className="leise">{kurzfassung(d)}</p>
     <dl>
-      <dt>Liegt in</dt><dd>{d.pfad}</dd>
+      <dt>Liegt in</dt><dd className="pfad-zeile" title={d.pfad}>{d.pfad}</dd>
       <dt>Datei</dt><dd>{d.artText || "–"} · {Math.max(1, Math.round(d.groesse / 1024))} KB</dd>
       {d.auffaellig && <><dt>Gesperrt</dt><dd className="grund" style={{ color: "var(--red)" }}>{d.auffaellig}</dd></>}
       {d.doppeltVon && <><dt>Doppelt von</dt><dd>{d.doppeltVon}</dd></>}
@@ -581,7 +573,7 @@ export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
     </dl>
     <div className="button-row" style={{ marginTop: 12 }}>
       {!d.auffaellig && <button type="button" className="button klein" aria-label="Ansehen" title="Ansehen" onClick={() => oeffnen(true)} data-original><Eye size={15}/></button>}
-      {!d.auffaellig && <button type="button" className="button klein" onClick={teilen} data-teilen><Share2 size={15}/>Teilen</button>}
+      {!d.auffaellig && <button type="button" className="button klein symbol-handy" aria-label="Teilen" title="Teilen" onClick={teilen} data-teilen><Share2 size={15}/><span className="knopf-wort">Teilen</span></button>}
       <button type="button" className="button klein" aria-pressed={stift} aria-label="Von Hand ändern" title="Von Hand ändern" onClick={() => setStift(!stift)} data-steckbrief-stift><Pencil size={15}/></button>
       <button type="button" className="button klein" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} aria-label="Entfernen" title="Aus dem Organizer nehmen (Original bleibt)" data-entfernen><Trash2 size={15}/></button>
       <Info titel="Original" punkte={["Öffnet die Datei aus dem Ordner. Sie wird nicht verändert.", "Gesperrte Dateien öffnet der Organizer nicht."]}/>
@@ -789,7 +781,7 @@ export function AkteSeite({ z, gehe }: P) {
       ]}/></div>
       <label className="titel-zeile"><input type="checkbox" checked={mitText} onChange={(e) => setMitText(e.target.checked)} data-mit-text/>Erkannten Text mitgeben</label>
       <div className="button-row" style={{ marginTop: 12 }}>
-        <button type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => z.uebergeben(mitText)} data-uebergeben><Share2 size={18}/>An die {rahmen()!.name} übergeben</button>
+        <button type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => z.uebergeben(mitText)} data-uebergeben><Share2 size={18}/><KurzWort lang={`An die ${rahmen()!.name} übergeben`} kurz={"Übergeben"}/></button>
       </div>
       {z.fortschritt?.phase === "uebergeben" && <Ladebalken f={z.fortschritt}/>}
       <Meldung z={z} gehe={gehe}/>
@@ -801,7 +793,7 @@ export function AkteSeite({ z, gehe }: P) {
         "Gesperrte und doppelte Dateien gibt der Organizer nicht weiter. Die Originale bleiben, wo sie sind.",
       ]}/></div>
       <div className="button-row" style={{ marginTop: 12 }}>
-        <button type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => { const w = window.open(AKTE_ADRESSE, "private-akte"); void z.uebergeben(mitText, aktePartner(w)); }} data-uebergeben-akte><Share2 size={18}/>An die Private Akte übergeben</button>
+        <button type="button" className="button primary" disabled={!z.dateien.some((d) => !gesperrt(d)) || z.fortschritt?.phase === "uebergeben"} onClick={() => { const w = window.open(AKTE_ADRESSE, "private-akte"); void z.uebergeben(mitText, aktePartner(w)); }} data-uebergeben-akte><Share2 size={18}/><KurzWort lang={"An die Private Akte übergeben"} kurz={"Übergeben"}/></button>
       </div>
       {z.fortschritt?.phase === "uebergeben" && <Ladebalken f={z.fortschritt}/>}
       <Meldung z={z} gehe={gehe}/>
@@ -829,7 +821,7 @@ export function AkteSeite({ z, gehe }: P) {
         "Gesperrte und doppelte Dateien bleiben im Ordner. Die Originale werden nicht verändert.",
       ]}/></div>
       <div className="button-row" style={{ marginTop: 12 }}>
-        <button type="button" className="button primary" disabled={!z.dateien.length} onClick={() => z.indexSichern(mitText, "In der Familienakte diesen Ordner als Eingangsordner wählen – sie übernimmt die Sortierung.")} data-uebergeben-familienakte><Share2 size={18}/>An die Familienakte übergeben</button>
+        <button type="button" className="button primary" disabled={!z.dateien.length} onClick={() => z.indexSichern(mitText, "In der Familienakte diesen Ordner als Eingangsordner wählen – sie übernimmt die Sortierung.")} data-uebergeben-familienakte><Share2 size={18}/><KurzWort lang={"An die Familienakte übergeben"} kurz={"Übergeben"}/></button>
       </div>
       <Meldung z={z} gehe={gehe}/>
     </section>}
@@ -842,8 +834,8 @@ export function AkteSeite({ z, gehe }: P) {
       ]}/></div>
       <div className="chips"><span className="chip">{mitNummer} mit Nummer</span><span className="chip" data-bereit>{bereit.length} bereit</span><span className="chip">{wartet.length} warten</span>{gesperrt_ > 0 && <span className="chip">{gesperrt_} gesperrt/doppelt</span>}</div>
       <div className="button-row" style={{ marginTop: 12 }}>
-        <button type="button" className="button primary" disabled={!bereit.length} onClick={() => z.nummern()} data-nummern-vergeben>{bereit.length ? `${bereit.length} Nummern vergeben` : "Keine bereit"}</button>
-        {wartet.length > 0 && <button type="button" className="text-link" onClick={() => gehe("sortieren")}>Zuerst sortieren ›</button>}
+        <button type="button" className="button primary" disabled={!bereit.length} onClick={() => z.nummern()} data-nummern-vergeben>{bereit.length ? <KurzWort lang={`${bereit.length} Nummern vergeben`} kurz={`Vergeben (${bereit.length})`}/> : "Keine bereit"}</button>
+        {wartet.length > 0 && <button type="button" className="text-link" onClick={() => gehe("sortieren")}><KurzWort lang={"Zuerst sortieren ›"} kurz={"Sortieren ›"}/></button>}
       </div>
     </section>
     {/* Klaus 30.11.2026: im Rahmen der Privaten Akte genügt die direkte Übergabe – kein „Speichern unter …“ der Sortierung. */}
@@ -856,9 +848,8 @@ export function AkteSeite({ z, gehe }: P) {
       ]}/></div>
       <label className="titel-zeile"><input type="checkbox" checked={mitText} onChange={(e) => setMitText(e.target.checked)} data-mit-text/>Erkannten Text mitgeben</label>
       <div className="button-row" style={{ marginTop: 12 }}>
-        <button type="button" className="button primary" disabled={!z.dateien.length} onClick={() => z.indexSichern(mitText)} data-index-sichern><Download size={18}/>{z.quelle?.schreiben ? "In den Ordner schreiben" : nativSpeichernMoeglich() ? "Speichern unter …" : "Herunterladen"}</button>
+        <button type="button" className="button primary symbol-handy" disabled={!z.dateien.length} onClick={() => z.indexSichern(mitText)} aria-label={z.quelle?.schreiben ? "In den Ordner schreiben" : nativSpeichernMoeglich() ? "Speichern unter …" : "Herunterladen"} title={z.quelle?.schreiben ? "In den Ordner schreiben" : nativSpeichernMoeglich() ? "Speichern unter …" : "Herunterladen"} data-index-sichern><Download size={18}/><span className="knopf-wort">{z.quelle?.schreiben ? "In den Ordner schreiben" : nativSpeichernMoeglich() ? "Speichern unter …" : "Herunterladen"}</span></button>
       </div>
-      <Meldung z={z} gehe={gehe}/>
     </section>}
     <LeerenKarte z={z} gehe={gehe}/>
   </>;
@@ -879,7 +870,7 @@ function LeerenKarte({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId) => void }
     ]}/></div>
     <p className="leise">Fertig sortiert und weitergegeben? Dann kann die Liste hier weg. Die Originale bleiben, wo sie sind.</p>
     <div className="button-row" style={{ marginTop: 12 }}>
-      <button type="button" className="button" onClick={() => { if (confirm(leerenFrage())) { void z.leeren(); gehe("ordner"); } }} data-leeren-knopf><Trash2 size={18}/>Organizer leeren ({z.dateien.length})</button>
+      <button type="button" className="button symbol-handy" aria-label={`Organizer leeren (${z.dateien.length})`} title={`Organizer leeren (${z.dateien.length})`} onClick={() => { if (confirm(leerenFrage())) { void z.leeren(); gehe("ordner"); } }} data-leeren-knopf><Trash2 size={18}/><span className="knopf-wort">Organizer leeren ({z.dateien.length})</span></button>
     </div>
   </section>;
 }
@@ -904,7 +895,7 @@ function LernberichtKarte({ z }: { z: AppZustand }) {
         "Keine Texte, keine Namen, keine Dateinamen. Nichts geht von selbst hinaus – nur, wenn du kopierst oder teilst.",
         "„Zurücksetzen“ löscht die gezählten Klickwege; Sortierung und Gelerntes bleiben.",
       ]}/>
-      <button type="button" className="button klein" onClick={bauen} data-lernbericht-erstellen>Lernbericht erstellen</button></div>
+      <button type="button" className="button klein" onClick={bauen} data-lernbericht-erstellen aria-label="Lernbericht erstellen" title="Lernbericht erstellen"><KurzWort lang={"Lernbericht erstellen"} kurz={"Erstellen"}/></button></div>
     {text !== null && <>
       <pre className="lernbericht-text" data-lernbericht-text>{text}</pre>
       <div className="button-row">
@@ -966,7 +957,7 @@ export function HilfeSeite({ gehe }: P) {
         { titel: "Ordner", unter: "alles hinein" }, { titel: "Sieben", unter: "Klick für Klick" }, { titel: "Prüfen", unter: "nur das Unsichere" },
         { titel: "Nummern", unter: "wenn alles steht" }, { titel: "Familienakte", unter: "holt Kopien", art: "gut" },
       ]}/>
-      <div className="button-row" style={{ marginTop: 12 }}><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Zum Ordner</button></div>
+      <div className="button-row" style={{ marginTop: 12 }}><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/><KurzWort lang={"Zum Ordner"} kurz={"Ordner"}/></button></div>
     </section>
     <section className="card">
       <div className="card-heading"><h2>Wo liegt was?</h2><Info titel="SD-Karte" punkte={["Den Ordner „Datei-Organizer“ neben den Tresor legen, nicht hinein.", "Der Tresor verschlüsselt – dort kann der Organizer nicht lesen."]}/></div>

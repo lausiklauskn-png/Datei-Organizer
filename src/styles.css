@@ -310,7 +310,7 @@ a { color: var(--teal); }
 .listen-leiste .sicht-wahl select { padding: 5px 8px; }
 @media (max-width: 640px) {
   /* Prüfliste schmal: Name über die ganze Breite, darunter der Grund und rechts daneben die Knöpfe – zwei kurze Zeilen. */
-  .pruef-zeile.mit-wahl { grid-template-areas: "wahl name name" "wahl grund akt"; }
+  .pruef-zeile.mit-wahl { grid-template-areas: "wahl name name" "grund grund akt"; /* Haken ohne eigene Spalte (Klaus „Handy kompakt“) */ }
   .pruef-zeile.mit-wahl > .zeilen-wahl { grid-area: wahl; }
   .pruef-zeile.mit-wahl > .zeile-text { display: contents; }
   .pruef-zeile.mit-wahl .zeile-text > strong { grid-area: name; }
@@ -323,7 +323,7 @@ a { color: var(--teal); }
   .pruef-zeile { padding: 3px 8px; gap: 0 8px; }
   .pruef-zeile .pruef-aktionen .button.klein { min-height: 28px; }
   .pruef-zeile .zeile-text strong { line-height: 1.35; }
-  .pruef-zeile.mit-wahl.aendert { grid-template-areas: "wahl name name" "wahl grund grund" "akt akt akt"; }
+  .pruef-zeile.mit-wahl.aendert { grid-template-areas: "wahl name name" "grund grund grund" "akt akt akt"; }
   .pruef-zeile.mit-wahl.aendert > .pruef-aktionen { flex-wrap: wrap; justify-content: flex-start; padding-top: 4px; }
   .pruef-zeile.sicher .pruef-aktionen { flex-wrap: nowrap; gap: 0; }
   /* Finden schmal: Name oben, darunter der Pfad und klein der Zustand. */
@@ -560,3 +560,43 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .sw-knoepfe .button, .sw-kasten-knoepfe .button, .abschluss .button { white-space: nowrap; }
 .einr-k { height: var(--knopf-schritt-hoehe); padding: 0 10px; font-size: 13px; } /* „Erste Schritte“ ist eine Schrittleiste */
 .einr { padding: 2px 0; }
+
+/* Knopfmaß-Zusatz (Klaus/HS2 10.12.2026), bis 600 px: bekannte Aktionen (Teilen, Drucken, Löschen, Zurück, Vor, Aktualisieren, Bearbeiten,
+   Kopieren, Herunterladen, Suchen, Schließen, Öffnen) nur als quadratischer Symbolknopf 32×32 (Wort bleibt für Vorleser, aria-label + title);
+   seltene Aktionen mit Text im Menü „⋯ Mehr“; Chips 12–13 px einzeilig. Ab 601 px Symbol + Text wie bisher. */
+.menue { display: contents; }
+.menue-knopf { display: none !important; }
+.menue-liste { display: contents; }
+.nur-schmal { display: none; }
+@media (max-width: 600px) {
+  .nur-schmal { display: inline; } .nur-breit { display: none; }
+  .button.symbol-handy { width: 32px; min-width: 32px; height: 32px; padding: 0; gap: 0; justify-content: center; flex: none; }
+  .button.symbol-handy > .knopf-wort { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .menue { display: inline-flex; position: relative; flex: none; }
+  .menue-knopf { display: inline-flex !important; }
+  .menue-liste { display: none; }
+  .menue-liste.offen { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; right: 0; top: calc(100% + 4px); z-index: 60;
+    min-width: 190px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(16, 42, 67, .18); }
+  .menue-liste.offen > * { justify-content: flex-start; min-height: 32px; padding: 4px 8px; white-space: nowrap; }
+  .info > .info-knopf { width: 22px; height: 22px; position: relative; } /* ⓘ 22 px, Tipprand unsichtbar (Klaus „Handy kompakt“) */
+  .info > .info-knopf::after { content: ""; position: absolute; inset: -6px; }
+  .info > .info-knopf svg { width: 14px; height: 14px; }
+  .button.klein { padding: 0 8px; }
+  .ohne-symbol-handy > svg { display: none; } /* Wort reicht, Knopf ≤ 33 % */
+  /* Ablaufbild als eine Zeile: Nummernpunkte, Text nur beim aktuellen Schritt, einzeilig mit „…“ (Karte ≤ 40 % des Bildschirms) */
+  .ablaufbild { flex-direction: row; align-items: center; gap: 10px; overflow: hidden; margin: 2px 0 8px; padding: 0; }
+  .ablaufbild > li { flex: 0 0 auto; min-width: 0; }
+  .ablaufbild > li:has(.art-hervor) { flex: 1 1 auto; }
+  .ablaufbild > li + li::before { left: -10px; top: 50%; width: 10px; height: 0; border-left: 0; border-top: 2px solid var(--baum); }
+  .ablaufbild > li + li::after { display: none; }
+  .ablauf-knoten, .ablauf-knoten.art-hervor, .ablauf-knoten.art-gut, .ablauf-knoten.art-aus { padding: 0; border: 0; background: none; box-shadow: none; align-items: center; gap: 6px; min-width: 0; }
+  .ablauf-text { display: none; }
+  .ablauf-knoten.art-hervor .ablauf-text { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .ablauf-knoten.art-hervor .ablauf-text strong { font-size: 13px; }
+  .ablauf-knoten.art-hervor .ablauf-text small { display: inline; font-size: 12px; margin-left: 6px; }
+  .ablauf-knoten.art-aus .ablauf-nr { background: #c8d1d7; color: #33414b; }
+  .ablauf-knoten.art-hervor .ablauf-nr { background: var(--teal); box-shadow: 0 0 0 3px rgba(42,127,134,.25); }
+  .pfad-zeile { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } /* Pfad eine Zeile mit „…“, nie mitten im Wort umbrechen */
+  .chip { font-size: 12px; white-space: nowrap; }
+  .sr-chip { font-size: 13px; white-space: nowrap; }
+}

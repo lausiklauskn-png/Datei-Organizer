@@ -1,0 +1,39 @@
+# Knopfmaß und „Handy kompakt“ (Datei-Organizer)
+
+Gemeinsam mit der Familienakte (FA). Stand 10.12.2026 (HS2/Klaus).
+
+## Knopfmaß (#150)
+
+- CSS-Variablen wie die FA: `--knopf-hoehe` (≤ 600 px 32 px, sonst 36 px), `--knopf-pad` (≤ 600 px `4px 10px`, sonst `6px 12px`),
+  `--knopf-schrift` 14 px, `--knopf-luecke` 6 px, `--knopf-schritt-hoehe` 28 px („Erste Schritte“).
+- `.button` einzeilig (nowrap), Radius 8, Symbol 16 px. Probe `tests/knopfmass-probe.mjs`.
+
+## Handy kompakt (bis 600 px; ab 601 px Symbol + Text wie bisher)
+
+- **Eindeutige Handlungen nur als Symbol:** quadratischer Knopf 32 × 32 (Vorbild: Zeilen der FA-Dokumentenbibliothek) mit `title` und
+  `aria-label`; das Wort bleibt für Vorleser. Klassen wie in der FA: `.symbol-handy` am Knopf, `.knopf-wort` um das Wort.
+  Im Organizer: Ansehen, Sieb zurück, Teilen, Weglassen, Alle aus dem Organizer nehmen, Organizer leeren, Nur kopieren, Als Datei,
+  Herunterladen (Spracherkennung, Sortierung speichern), Notfallblatt speichern, Fertig. Zeilen-Aktionen (Auge, Stift, Papierkorb) waren es schon.
+- **Wörter, die bleiben,** werden bis 600 px gekürzt, damit **kein Knopf breiter als 33 %** ist (`KurzWort` in `src/ui.tsx`,
+  `.nur-breit`/`.nur-schmal`; das lange Wort steht als `aria-label`/`title`): Weiter sortieren → Sortieren, Ganz durchsieben → Durchsieben,
+  Alle übernehmen → Übernehmen, Auftrag erstellen (n) → Auftrag (n), An die … übergeben → Übergeben, Zuerst sortieren › → Sortieren ›,
+  n Nummern vergeben → Vergeben (n), Zum Ordner → Ordner, Backup-Passwort einrichten → Einrichten, Backup einspielen → Einspielen,
+  Speicher wählen → Wählen, Anderer Speicher → Ändern, Lernbericht erstellen → Erstellen. Wo das Wort reicht, fällt das Symbol weg
+  (`.ohne-symbol-handy`).
+- **Seltene Aktionen** mit Text im Menü „⋯ Mehr“ (`Mehr` in `src/ui.tsx`, `[data-menue-knopf]`): Neu beginnen, Leeren (Überblick).
+  „Zuordnung prüfen“, „Zurückstellen“, „An KI“, „Ausfüllen“ behalten ihr Wort und kommen nie ins Menü.
+- **Eine Gruppe je Karte, eine Aktionszeile** (höchstens 40 px hoch).
+- **Eine Aktion, die ein Fenster öffnet, ist ein Link oder Knopf, nie eine eigene Karte:** „Stapel prüfen“ steht in der Linkzeile unter der Ablage.
+- **Keine Karte höher als 40 % des Bildschirms** (Listen rollen und sind ausgenommen). Das Ablaufbild der Siebe ist am Handy eine Zeile:
+  Nummernpunkte, Text nur beim aktuellen Sieb, einzeilig mit „…“.
+- **ⓘ 22 px** mit unsichtbarem Tipprand (6 px rundum).
+- **Haken ohne eigene Reihe oder Spalte:** in „Bitte prüfen“ steht der Haken nur vor dem Namen, der Grund beginnt links darunter.
+- **Chips** 12–13 px, einzeilig; Kategorien und Hinweise nie als große Schilder. **Pfade** nicht in Monospace, eine Zeile mit „…“.
+
+## Proben
+
+- `tests/symbolknopf-probe.mjs` (360 × 740 und 1280 × 800): Symbolknöpfe 32 × 32 mit `aria-label`/`title`, Menü „⋯ Mehr“, eine Aktionszeile,
+  kein Knopf über 33 %, keine Aktionszeile über 40 px, Überblick/Siebe ≤ 40 %, Ablaufbild einzeilig, ⓘ 22 px mit Tipprand, Haken ohne Spalte,
+  Chips, Pfade, „Stapel prüfen“ genau einmal als Link, der Link öffnet das Fenster; ab 1280 Symbol + Text.
+  **Selbst-Gegenprobe:** ein absichtlich fetter Testknopf wird erkannt. **Gegenprobe** gegen main `0a7afa9` in der CI (rot).
+- Vor dem Merge sichtbarer Änderungen: Fotos 360 × 740 und 1280 × 800 jeder geänderten Ansicht an HS2, Merge erst nach „ok“.
