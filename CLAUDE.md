@@ -9,7 +9,7 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); 0.4.40 (Code 80) liegt auf `main`, nicht veröffentlicht; nächste Fassung 0.4.41 (Code 81).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); 0.4.40 (Code 80) und 0.4.41 (Code 81, Vorrat v62: A3/A4) liegen auf `main`, nicht veröffentlicht; nächste Fassung 0.4.42 (Code 82).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
@@ -27,6 +27,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (KI sortieren, Pseudonymisierer), `organizerTor` (Co-Pilot). Lecktest `scripts/run-maske-leck-tests.mjs` (14) im Bau, Gegenprobe
   `--ohne-breit` (8 ROT) im Bau, `--alt` gegen die Maske aus 0.4.40 (ROT: Rufnummer am Satzende) in der CI. Kern-Bereiche DO = FA byte-gleich.
 
+- **A3/A4 0.4.41 (Klaus 10.12.: Liste kompakt, keine Extrazeilen):** Sortieren-Zeile bleibt eine kurze Zeile (≤ 64 px bei 360 px), Namen „Anfang…Ende“
+  (`MitteName`); „Name ändern“ (= Titel bei der Übergabe, `z.umbenennen`) und „Mit KI einordnen“ nur für diese Datei (`kiNurSetzen`) erst im Stift-Bereich.
+  „Finden“ ohne Dateien: Ablage dort (`FindenLeer`), kein Rücksprung; Ablage-Feld leer klein (Erklärung schmal nur hinter ⓘ). Probe `tests/zeile-probe.mjs`
+  (12, Gegenprobe gegen main 79f3e8a 9 ROT). A2' (#146) ruht: die Stapel-Oberfläche baut die FA als Meister.
 - **Stapel-Kern auf FA 2.28.115** (HS2 10.12.): `lib/stapel-kern/{erkennung,lesbar,unsicher,stand}.ts` byte-gleich @ `903998454a3e` (Pin
   `stapel-herkunft.json`, `tools/stapel-nachziehen.mjs` zieht jetzt auch `unsicher.ts`, `stand.ts`). `ocrZeilen` (`src/vendor.ts`) wie FA `app/wfpdf-kern.ts`:
   Seiten-Wörterbuch, O/0 · T/1 · VV→W berichtigen (`zeichenBerichtigen`), 80-%-Grenze für wichtige Wörter, Wort-Box. Probe `run-stapel-tests` 23 (Gegenprobe 10 ROT).

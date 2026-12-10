@@ -38,6 +38,13 @@ jobs:
         run: node tests/stapel-probe.mjs
       - name: Stapel prüfen – Gegenprobe (muss rot werden)
         run: node tests/stapel-probe.mjs --gegenprobe
+      - name: Sortieren-Zeile kompakt und Finden ohne Rücksprung (A3, A4)
+        run: node tests/zeile-probe.mjs
+      - name: Sortieren-Zeile/Finden – Gegenprobe gegen main 79f3e8a (muss rot werden)
+        run: |
+          git fetch -q --depth 1 origin 79f3e8a2e5ceff4ebdb0212c3b4d4a03f3406ec0
+          mkdir -p "$RUNNER_TEMP/alt-a3" && git archive 79f3e8a2e5ceff4ebdb0212c3b4d4a03f3406ec0 app testdaten | tar -x -C "$RUNNER_TEMP/alt-a3"
+          node tests/zeile-probe.mjs --wurzel "$RUNNER_TEMP/alt-a3" --gegenprobe
       - name: Knöpfe zeigen das Ziel (Grundregel Klaus 10.12.2026)
         run: node tests/knoepfe-probe.mjs
       - name: Knöpfe – Gegenprobe gegen 0.4.39 (muss rot werden)

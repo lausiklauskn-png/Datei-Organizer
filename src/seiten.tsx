@@ -1,7 +1,7 @@
 import { innenKurz } from "../lib/innen.ts";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Camera, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Sparkles, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
@@ -21,7 +21,7 @@ import { heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } fr
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
-import { KiSortierenKarte } from "./ki-sortieren.tsx";
+import { KiSortierenKarte, kiNurSetzen } from "./ki-sortieren.tsx";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen } from "./stapel-pruefen.tsx";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -280,13 +280,32 @@ export function OrdnerSeite({ z, gehe }: P) {
 }
 
 // ---------------- Sortieren ----------------
+/** Langer Dateiname kompakt: Anfang … Ende (Endung bleibt sichtbar), ganzer Name im Hinweis der Zeile (Klaus 10.12.2026). */
+function MitteName({ name }: { name: string }) {
+  if (name.length <= 18) return <>{name}</>;
+  return <span className="mitte-name"><span className="mitte-anfang">{name.slice(0, -9)}</span><span className="mitte-ende">{name.slice(-9)}</span></span>;
+}
+
+/** Erst beim Bearbeiten (Stift) sichtbar – die Liste bleibt kompakt (Klaus 10.12.2026; Strang A3): Name ändern (= Titel bei der Übergabe) und KI nur für diese Datei. */
+function ZeileMehr({ z, d }: { z: AppZustand; d: Datei }) {
+  const [name, setName] = useState<string | null>(null);
+  if (name !== null) return <form className="zeile-name" onSubmit={(e) => { e.preventDefault(); z.umbenennen(d.pfad, name); setName(null); }} data-name-form>
+    <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Neuer Name" autoFocus data-name-eingabe/>
+    <button type="submit" className="button klein primary" data-name-ok>Übernehmen</button>
+    <button type="button" className="button klein" onClick={() => setName(null)}>Abbrechen</button></form>;
+  return <span className="zeile-mehr">
+    <button type="button" className="text-link" onClick={() => setName(d.name.replace(/\.[a-z0-9]{2,5}$/i, ""))} data-name-aendern>Name ändern</button>
+    <button type="button" className="text-link" onClick={() => kiNurSetzen(d.pfad)} data-ki-je-zeile><Sparkles size={13} aria-hidden="true"/>Mit KI einordnen</button>
+  </span>;
+}
+
 function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const [auge, setAuge] = useState(false);
   const [stift, setStift] = useState(false);
   return <div className="pruef-zeile sicher" data-sicher={d.pfad}>
-    <div className="zeile-text"><strong title={d.name}><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6 }}/>{d.name}</strong><span className="grund">{kurzfassung(d)}</span></div>
+    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }}/><MitteName name={d.name}/></strong><span className="grund">{kurzfassung(d)}</span></div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
-    {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
+    {stift && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
   </div>;
 }
@@ -329,7 +348,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
   const w = d.felder[feld];
   return <div className={`pruef-zeile mit-wahl${aendern ? " aendert" : ""}`} data-pruef={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`} data-pruef-wahl/>
-    <div className="zeile-text"><strong title={d.name}><span className="name">{d.name}</span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}</strong>
+    <div className="zeile-text"><strong title={d.name}><span className="name"><MitteName name={d.name}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}</strong>
       <span className="grund" title={w?.grund}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
       {felder.length > 1 && <span className="grund noch-offen">Noch offen: {felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}</span>}
     </div>
@@ -346,6 +365,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
         <button type="button" className="button klein" onClick={() => setAendern(false)}>Abbrechen</button>
       </>}
     </div>
+    {aendern && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
   </div>;
 }
@@ -579,6 +599,20 @@ export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
 const MONATE_NR = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 // Wurzel des Baums wie in der Privaten Akte (Klaus 18.11.2026: links nicht „Alle Dateien“ wie rechts, sondern „Alle Kategorien“ usw.).
 const WURZEL_TITEL: Record<string, string> = { ordnung: "Alle Kategorien", absender: "Alle Absender", betrifft: "Alle Personen", datum: "Alle Jahre", dringlich: "Alle Fristen", nummern: "Alle Nummern", art: "Alle Dateiarten", pruefen: "Alle Dateien", ordner: "Alle Ordner" };
+/** Finden ohne Dateien (Strang A4): nicht zurück zu „Ordner“ schicken – hier gleich Dateien hineinziehen oder wählen. */
+function FindenLeer({ z }: { z: AppZustand }) {
+  const wahl = useRef<HTMLInputElement>(null);
+  const [drueber, setDrueber] = useState(false);
+  return <section className="card finden-leer" data-finden-leer>
+    <p>Noch keine Dateien im Organizer.</p>
+    <button type="button" className={`ablage-feld ablage ${drueber ? "drueber" : ""}`} onClick={() => wahl.current?.click()} data-finden-ablage
+      onDragOver={(e) => { e.preventDefault(); setDrueber(true); }} onDragLeave={() => setDrueber(false)}
+      onDrop={(e) => { e.preventDefault(); setDrueber(false); const dt = e.dataTransfer; void ausZiehen(dt).then((q) => q && z.einlesenAus(q)); }}>
+      <span><strong>Dateien hineinziehen oder antippen</strong><small>Mit PDFs öffnet sich zuerst das Trennen.</small></span></button>
+    <input ref={wahl} type="file" multiple hidden data-finden-datei-wahl onChange={(e) => { const l = e.target.files; if (l?.length) void z.einlesenAus(ausAuswahl(l, "Ausgewählte Dateien")); e.currentTarget.value = ""; }}/>
+  </section>;
+}
+
 export function FindenSeite({ z, gehe, ziel }: P) {
   const moeglich = SICHTEN.filter((s) => s.ab <= Math.max(z.stufe, 0));
   const [sichtId, setSichtId] = useState("ordnung");
@@ -651,7 +685,7 @@ export function FindenSeite({ z, gehe, ziel }: P) {
     const suchen = (k: BaumKnoten): BaumKnoten | null => { for (const c of k.kinder) if (c.titel === ziel.knoten) return c; for (const c of k.kinder) { const t = suchen(c); if (t) return t; } return null; };
     setKnoten(suchen(wurzel));
   }, [ziel, sicht.id, wurzel]);
-  if (!z.dateien.length) return <><Seitentitel symbol={<FolderTree size={24}/>} titel="Finden"/><section className="card"><p>Noch kein Ordner gelesen.</p><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Ordner wählen</button></section></>;
+  if (!z.dateien.length) return <><Seitentitel symbol={<FolderTree size={24}/>} titel="Finden"/><FindenLeer z={z}/></>;
   return <>
     <Seitentitel symbol={<FolderTree size={24}/>} titel="Finden" info={<Info titel="Sortieren" punkte={["Ein Ordner, viele Bäume: sortiert nach Bereich, Absender, Person, Datum, Frist, Nummer …", "Die Dateien liegen dabei nicht doppelt – der Baum ist nur eine Ansicht.", "Weitere Arten zu sortieren erscheinen, sobald das passende Sieb gelaufen ist."]}/>}/>
     <div className="werkzeug-leiste">

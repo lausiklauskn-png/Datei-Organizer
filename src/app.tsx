@@ -35,7 +35,7 @@ import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sic
 import { standZusammen, type OrganizerStand } from "../lib/organizer-sicherung.ts";
 import { StapelLeiste, StapelPruefenFenster, stapelBeimOeffnen } from "./stapel-pruefen.tsx";
 
-export const FASSUNG = "0.4.40";
+export const FASSUNG = "0.4.41";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string };
 const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben
@@ -653,6 +653,11 @@ function useOrganizer() {
   }, [dateien, stufe, regeln]);
 
   // Einzelne Dateien oder einen ganzen Ordner aus dem Organizer nehmen. Nur die Liste ändert sich – die Originale bleiben, wo sie sind.
+  /** Name ändern (Strang A3): der neue Name ist der Titel bei der Übergabe (Dateiname und `name` im Index). Endung bleibt. */
+  const umbenennen = useCallback((pfad: string, neu: string) => {
+    const roh = neu.replace(/[/\\:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim(); if (!roh) return;
+    setDateien((alt) => alt.map((d) => { if (d.pfad !== pfad) return d; const endung = /\.[a-z0-9]{2,5}$/i.exec(d.name)?.[0] || ""; const name = endung && !roh.toLowerCase().endsWith(endung.toLowerCase()) ? roh + endung : roh; return { ...d, name }; }));
+  }, []);
   const entfernen = useCallback((pfade: string[], was?: string) => {
     const weg = new Set(pfade);
     const bleibt = dateien.filter((d) => !weg.has(d.pfad) && !weg.has(d.pfad.split(" › ")[0]));
@@ -711,7 +716,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { stapelAblegen, geoeffnet, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { umbenennen, stapelAblegen, geoeffnet, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
