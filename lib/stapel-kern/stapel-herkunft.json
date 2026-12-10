@@ -2,18 +2,28 @@
   "_": "Byte-gleich aus der Familienakte (Bausitzung L). Nur über node tools/stapel-nachziehen.mjs; geprüft im Bau (--pruefen). Nicht übersetzt (TypeScript wie dort).",
   "quelle": "lausiklauskn-png/Meine-Familienakte",
   "zweig": "main",
-  "commit": "880a9dd8b6f328d18f922ad489e216815db91221",
-  "gezogen": "2026-12-09",
+  "commit": "903998454a3e9ec0af3c8991f7165cfe230d244a",
+  "gezogen": "2026-12-10",
   "dateien": {
     "lib/stapel-kern/erkennung.ts": {
       "quelle": "lib/stapel-kern/erkennung.ts",
-      "sha256": "98e7a3966c3b71e178f2267cd3f97c12d6b3b196482a0051a569a4d7448825e5",
-      "bytes": 19779
+      "sha256": "8d513487513f6bb1cb87f02c7e498e70541903afbfe5dffb6b89df45ba7472c0",
+      "bytes": 19852
     },
     "lib/stapel-kern/lesbar.ts": {
       "quelle": "lib/stapel-kern/lesbar.ts",
-      "sha256": "096230aae88a7954404b2ce6887f4a5354a635f010d32805779971278ea7a85c",
-      "bytes": 7675
+      "sha256": "fbded0f40b6b531deba3a4e373625aa4fe88c9c2f981dd9277c379a4e87da8b5",
+      "bytes": 10808
+    },
+    "lib/stapel-kern/unsicher.ts": {
+      "quelle": "lib/stapel-kern/unsicher.ts",
+      "sha256": "6293a0ff390ea5807d4b3dd8fc1cb98d506bcd6117ebe023f3c076e833fc0cdc",
+      "bytes": 9698
+    },
+    "lib/stapel-kern/stand.ts": {
+      "quelle": "lib/stapel-kern/stand.ts",
+      "sha256": "9348df6aa5853873de697a634d93a09882902f576cfda90e5e36ca453b8a9bf2",
+      "bytes": 4461
     },
     "src/public/vendor/pdf-lib/pdf-lib.min.js": {
       "quelle": "public/wfpdf/pdf-lib.min.js",
