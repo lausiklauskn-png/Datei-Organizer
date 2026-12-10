@@ -41,6 +41,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   höchstens 120; Merker `do-lernzaehler-v1`). Keine Texte, Namen, Dateinamen; höchstens 16 KB; „Kopieren“, „Als Datei teilen“, „Zurücksetzen“ (nur Klickwege).
   Probe `tests/lernbericht-probe.mjs` 9 (Gegenprobe gegen main 8 ROT).
 
+- **Gemeinsames Knopfmaß (HS2/Klaus 10.12., in 0.4.41):** CSS-Variablen wie die FA `--knopf-hoehe` (≤ 600 px 32 px, sonst 36 px), `--knopf-pad`,
+  `--knopf-schrift` (14 px), `--knopf-luecke` (6 px), `--knopf-schritt-hoehe` (28 px, „Erste Schritte“); `.button` eine Zeile (nowrap), Radius 8, Symbol 16 px.
+  Probe `tests/knopfmass-probe.mjs` (360×740 und 1280×800, alle Seiten: ≤ 34/38 px, eine Zeile, kein Überlauf, Knöpfe + Leisten ≤ 25 %), Gegenprobe gegen 4eba629 7 ROT.
+
 ## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – **nicht veröffentlicht**
 
 - **Grundregel (Klaus 10.12.2026, siehe „Feste Regeln“):** auf einem Knopf steht, was beim Tippen passiert, nicht, was gerade ist.

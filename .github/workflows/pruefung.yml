@@ -47,6 +47,13 @@ jobs:
           node tests/zeile-probe.mjs --wurzel "$RUNNER_TEMP/alt-a3" --gegenprobe
       - name: Lernbericht (nur Zählwerte, Größe, Zurücksetzen)
         run: node tests/lernbericht-probe.mjs
+      - name: Knopfmaß (32/36 px, eine Zeile, ≤ 25 % bei 360×740)
+        run: node tests/knopfmass-probe.mjs
+      - name: Knopfmaß – Gegenprobe gegen main 4eba629 (muss rot werden)
+        run: |
+          git fetch -q --depth 1 origin 4eba6297e34e973a05605584d1429edf15c3f968
+          mkdir -p "$RUNNER_TEMP/alt-knopf" && git archive 4eba6297e34e973a05605584d1429edf15c3f968 app testdaten | tar -x -C "$RUNNER_TEMP/alt-knopf"
+          node tests/knopfmass-probe.mjs --wurzel "$RUNNER_TEMP/alt-knopf" --gegenprobe
       - name: Knöpfe zeigen das Ziel (Grundregel Klaus 10.12.2026)
         run: node tests/knoepfe-probe.mjs
       - name: Knöpfe – Gegenprobe gegen 0.4.39 (muss rot werden)
