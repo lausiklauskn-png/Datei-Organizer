@@ -16,6 +16,17 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Strang A (10.12.2026, Bausitzung für HS2; nicht veröffentlicht, Fassung folgt am Ende des Strangs)
+
+- **A1 Maske auf FA-Stand:** `lib/maske/` byte-gleich aus der Familienakte @ `ee6b00f` (2.28.115: Anschrift „Familie Vorname Nachname“,
+  Rufnummer am Satzende, **enge Maske**: Firmen mit Rechtsform lesbar, zwei großgeschriebene Wörter nur noch „möglich“). Nachziehen jetzt
+  per `git show` am Commit, voller SHA im Pin (`node scripts/maske-nachziehen.mjs [../Meine-Familienakte] [--commit …]`).
+  **Breite Ergänzung nur im Organizer** (`lib/maske-breit.ts`, nicht gepinnt, nicht im Kern): der Organizer hat kein Profil wie die Akte –
+  ohne sie gingen „Grüßen Ole Brink, …“, „An: Mara Testfeld, …“, „zwischen Ole Brink und …“ lesbar hinaus. Alles „Mögliche“ wird danach als
+  ganzes Wortpaar ⟦NAME-n⟧ (wie bis 0.4.40), außer es steht irgendwo mit Rechtsform oder soll bleiben. Alle drei Wege: `auftragMaskierenBreit`
+  (KI sortieren, Pseudonymisierer), `organizerTor` (Co-Pilot). Lecktest `scripts/run-maske-leck-tests.mjs` (14) im Bau, Gegenprobe
+  `--ohne-breit` (8 ROT) im Bau, `--alt` gegen die Maske aus 0.4.40 (ROT: Rufnummer am Satzende) in der CI. Kern-Bereiche DO = FA byte-gleich.
+
 ## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – **nicht veröffentlicht**
 
 - **Grundregel (Klaus 10.12.2026, siehe „Feste Regeln“):** auf einem Knopf steht, was beim Tippen passiert, nicht, was gerade ist.

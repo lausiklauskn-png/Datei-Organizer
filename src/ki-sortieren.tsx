@@ -8,7 +8,8 @@ import { gesperrt, offeneFelder } from "../lib/siebe.ts";
 import { KATEGORIEN } from "../lib/kategorien.ts";
 import { lehrModell, type LehrModell } from "../lib/lehrmodell.ts";
 import { sortierAuftrag, planPruefen, lehrfall, firmenBleiben, firmenSchuetzen, echteLecks, type PlanEintrag, type Lehrfall } from "../lib/ki-sortieren.ts";
-import { auftragMaskieren, antwortenZurueck, kennung as kennungAus, type Stueck } from "../lib/pseudo/auftrag.ts";
+import { auftragMaskierenBreit } from "../lib/maske-breit.ts";
+import { antwortenZurueck, kennung as kennungAus, type Stueck } from "../lib/pseudo/auftrag.ts";
 import { rueckwegPruefen } from "../lib/pseudo/rueckweg.ts";
 import { herunterladen, nativSpeichern } from "./quellen.ts";
 import { DateiAktionen, FeldAendern, Steckbrief } from "./seiten.tsx";
@@ -97,7 +98,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const bauen = (verdecken: string[]) => {
       const fs = firmenSchuetzen(firmen);
       const roh: Stueck[] = teil.map((d, i) => { const k = kennungAus(i); pfad[k] = d.pfad; return { kennung: k, pfad: d.pfad, art: "text", text: fs.schuetzen(textVon(d).slice(0, KI_TEXT)), fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck; });
-      const m0 = auftragMaskieren(p, roh, { verdecken, bleibt: firmen });
+      // Enge Maske der Familienakte + breite Ergänzung des Organizers (lib/maske-breit.ts): mögliche Namen werden mit verdeckt.
+      const m0 = auftragMaskierenBreit(p, roh, { verdecken, bleibt: firmen });
       // Geprüft wird der Text, wie er hinausgeht (Firmen wieder lesbar). Firmen, Stellen und Berufe sind kein Leck (Klaus 29.11.:
       // „Bulex Rechtsanwalt“, „Rechtsanwalt“, „Allgemeine Vers“ hielten 10 von 12 Dateien zurück).
       const stuecke = m0.stuecke.map((s) => { const fassung = fs.zurueck(s.fassung); const l = s.text.trim() ? echteLecks(fassung, m0.map, firmen) : []; return { ...s, fassung, leck: l[0] ?? null, lecks: l }; });
