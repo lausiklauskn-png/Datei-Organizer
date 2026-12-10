@@ -10,6 +10,8 @@ import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
+// Stapeltrennung (Strang A2'): beim Holen mit PDFs öffnet sich das Stapel-Werkzeug – hier geht es „Weiter ohne Trennen“.
+const ohneTrennen = async (p) => { await p.locator("[data-stapel-ohne-trennen]").click({ timeout: 90000 }); await p.waitForSelector("[data-stapel-fenster]", { state: "detached", timeout: 90000 }); };
 
 const WURZEL = fileURLToPath(new URL("..", import.meta.url));
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm" };
@@ -107,7 +109,7 @@ try {
   await page.locator('[data-sr-weg="geraet"]').click();
   soll("Wahl „Auf dem Gerät“ mit Klein gemerkt", await page.evaluate(() => { const w = JSON.parse(localStorage.getItem("do-erkennung") || "{}"); return w.weg === "geraet" && w.stufe === "klein"; }));
   // Mikrofon gibt es unter „Finden“ nur mit gelesenem Ordner.
-  await page.goto(basis + "#ordner"); await page.locator("[data-testordner]").click();
+  await page.goto(basis + "#ordner"); await page.locator("[data-testordner]").click(); await ohneTrennen(page);
   await page.waitForFunction(() => /· \d+/.test(document.querySelector("[data-ordner-pill]")?.textContent || ""), null, { timeout: 60000 });
   await page.evaluate(() => { location.hash = "finden"; window.__satz = "Rechnung"; window.__gehoert = []; });
   await page.waitForSelector("[data-diktat]");
@@ -151,7 +153,7 @@ try {
   soll("Chips Google · Android · Auf dem Gerät, „Android“ ab Werk gewählt", (await ap.locator(".sr-wahl [data-sr-weg]").count()) === 3 && (await ap.locator('[data-sr-weg="android"]').getAttribute("aria-checked")) === "true");
   soll("Mikrofon-Liste vom Plugin (Bluetooth)", /Bluetooth: Funkgerät/.test(await ap.locator("[data-sr-mikrofon]").innerText()));
   await ap.locator("[data-sr-mikrofon] select").selectOption("android:7");
-  await ap.goto(basis + "#ordner"); await ap.locator("[data-testordner]").click();
+  await ap.goto(basis + "#ordner"); await ap.locator("[data-testordner]").click(); await ohneTrennen(ap);
   await ap.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladebalken]"), null, { timeout: 60000 }).catch(() => {});
   await ap.evaluate(() => { location.hash = "finden"; }); await ap.waitForSelector("[data-diktat]", { timeout: 10000 });
   await ap.locator("[data-diktat]").click(); await ap.waitForTimeout(800);

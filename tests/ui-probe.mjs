@@ -16,6 +16,8 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 // Auskunft, kein Fehler. Jede andere Meldung zählt weiter.
 const TESS_INFO = /^Estimating resolution as \d+$/;
 import { indexLesen } from "../lib/index-format.ts";
+// Stapeltrennung (Strang A2'): beim Holen mit PDFs öffnet sich das Stapel-Werkzeug – hier geht es „Weiter ohne Trennen“.
+const ohneTrennen = async (p) => { await p.locator("[data-stapel-ohne-trennen]").click({ timeout: 90000 }); await p.waitForSelector("[data-stapel-fenster]", { state: "detached", timeout: 90000 }); };
 // Der Arbeitsordner liegt seit 16.11. hinter dem Zahnrad der Ordner-Seite: erst aufklappen, wenn die Karte zu ist.
 // Arbeitsordner steht seit 03.12.2026 auf der Seite „Einstellungen“ (Zahnrad oben), nicht mehr hinter dem Zahnrad der Ordner-Seite.
 const zahnrad = async (pg) => { if (!(await pg.locator("[data-arbeit-waehlen]").count())) { await pg.locator("[data-einstellungen-knopf]").click(); await pg.waitForSelector("[data-arbeit-waehlen]", { timeout: 5000 }).catch(() => {}); } };
@@ -79,7 +81,7 @@ try {
   await page.reload();
 
   console.log("Testordner einlesen");
-  await page.locator("[data-testordner]").click();
+  await page.locator("[data-testordner]").click(); await ohneTrennen(page);
   await page.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 });
   const meldung = await page.locator("[data-meldung]").innerText();
   const gesamt = Number(meldung.match(/(\d+) Dateien im Eingang/)?.[1]);
@@ -586,7 +588,7 @@ try {
       } };
     });
     const tp = await tctx.newPage(); const tf = []; tp.on("pageerror", (e) => tf.push(String(e)));
-    await tp.goto(basis); await tp.locator("[data-testordner]").click();
+    await tp.goto(basis); await tp.locator("[data-testordner]").click(); await ohneTrennen(tp);
     await tp.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladebalken]"), null, { timeout: 60000 }).catch(() => {});
     await tp.waitForTimeout(800); await tp.evaluate(() => { location.hash = "akte"; });
     await tp.waitForSelector("[data-uebergeben-tresor]", { timeout: 5000 }).catch(() => {});
@@ -629,7 +631,7 @@ try {
       } };
     });
     const fp = await actx2.newPage(); const ff = []; fp.on("pageerror", (e) => ff.push(String(e)));
-    await fp.goto(basis); await fp.locator("[data-testordner]").click();
+    await fp.goto(basis); await fp.locator("[data-testordner]").click(); await ohneTrennen(fp);
     await fp.waitForFunction(() => /\d+ Dateien im Eingang/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
     await fp.evaluate(() => { location.hash = "sortieren"; });
     for (let i = 0; i < 8; i++) { const b = fp.locator("[data-durchsieben]"); if (await b.isDisabled().catch(() => true)) break; await b.click(); await fp.waitForTimeout(400); }
@@ -661,7 +663,7 @@ try {
     const meldung = await fp.locator("[data-uebergabe-tresor] [data-meldung]").innerText().catch(() => "");
     soll("Liste: „schon in der Akte“ geht nicht an die Familienakte, „Beide behalten“ geht mit, Meldung nennt die Zahl", gesendet.size > 20 && gleich.every((d) => !gesendet.has(name(d))) && gesendet.has(name(aehnl[0])) && !gesendet.has(name(aehnl[1])) && /2 schon in der Familienakte/.test(meldung), meldung);
     // Beim Einlesen (Tresor offen): still abgeglichen, ohne Knopf
-    await fp.evaluate(() => { location.hash = "ordner"; }); await fp.locator("[data-testordner]").click();
+    await fp.evaluate(() => { location.hash = "ordner"; }); await fp.locator("[data-testordner]").click(); await ohneTrennen(fp);
     await fp.waitForFunction(() => document.querySelectorAll("[data-zahl=in-akte]").length > 0, null, { timeout: 60000 }).catch(() => {});
     soll("Liste: beim Einlesen mit offenem Tresor gleich markiert (Überblick „in der Akte“)", /^2 in der Akte/.test(await fp.locator("[data-zahl=in-akte]").innerText().catch(() => "")));
     // Fassung 2: nicht benutzen, Hinweis, Marken weg
@@ -681,7 +683,7 @@ try {
     const gelesen = []; bctx.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.includes("/testdaten/") && !u.pathname.endsWith("dateien.json")) gelesen.push(decodeURIComponent(u.pathname)); });
     const wert = () => bp.evaluate(() => Number(document.querySelector(".site-header [role=progressbar]")?.getAttribute("aria-valuenow") || -1));
     await bp.goto(basis + "#ordner");
-    await bp.locator("[data-testordner]").click();
+    await bp.locator("[data-testordner]").click(); await ohneTrennen(bp);
     await bp.waitForFunction(() => Number(document.querySelector(".site-header [role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 62, null, { timeout: 120000 }).catch(() => {});
     const vorAbsturz = await wert();
     // Absturz: Seite weg mitten im zweiten Block, ohne „Anhalten“.
@@ -706,7 +708,7 @@ try {
     soll("Zweites Weitermachen holt nur die restlichen Dateien", gelesen.length === 101 - n2, `${gelesen.length} statt ${101 - n2}`);
     soll("Nach dem Ende ist kein Lauf mehr angefangen", await bp.locator("[data-angefangen]").count() === 0);
     // Verwerfen: anhalten, verwerfen – der nächste Lauf beginnt von vorn.
-    await bp.locator("[data-testordner]").click();
+    await bp.locator("[data-testordner]").click(); await ohneTrennen(bp);
     await bp.waitForFunction(() => Number(document.querySelector(".site-header [role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 5, null, { timeout: 60000 }).catch(() => {});
     await bp.locator("[data-anhalten]").click().catch(() => {});
     await bp.waitForSelector("[data-lauf-verwerfen]", { timeout: 30000 }).catch(() => {});
@@ -927,7 +929,7 @@ try {
     await rctx.addInitScript(() => { window.__paket = null; window.DO_RAHMEN = { name: "Private Akte", uebergeben: async (p) => { window.__paket = { ordner: p.ordner, n: p.dateien.length, datei: p.dateien[0]?.datei instanceof File, groesse: p.dateien[0]?.datei.size, pfad: p.dateien[0]?.pfad, index: JSON.parse(p.index), fehlen: p.fehlen.length }; return { ok: true }; } }; });
     const rp = await rctx.newPage(); const rf = []; rp.on("pageerror", (e) => rf.push(String(e)));
     await rp.goto(basis);
-    await rp.locator("[data-testordner]").click();
+    await rp.locator("[data-testordner]").click(); await ohneTrennen(rp);
     await rp.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladebalken]"), null, { timeout: 60000 }).catch(() => {});
     await rp.waitForTimeout(800);
     await rp.evaluate(() => { location.hash = "akte"; });
@@ -960,7 +962,7 @@ try {
     // Die Private Akte ist hier gestellt: sie meldet sich bereit und bestätigt, was ankommt (dieselben Nachrichten wie die echte).
     await ectx.route(/\/Private-Akte\//, (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><script>let n=0;const t=setInterval(()=>{opener&&opener.postMessage({typ:"pa-empfang-bereit"},location.origin)},300);addEventListener("message",e=>{if(e.source!==opener||e.data.typ!=="pa-organizer-uebergabe")return;clearInterval(t);n=e.data.dateien.filter(x=>x.datei instanceof File).length;document.title="erhalten "+n;opener.postMessage({typ:"pa-organizer-angenommen",id:e.data.id,ok:n>0,text:n+" Dateien liegen zur Auswahl in der Privaten Akte bereit."},location.origin)})</script>` }));
     const ep = await ectx.newPage(); const ef = []; ep.on("pageerror", (e) => ef.push(String(e)));
-    await ep.goto(basis); await ep.locator("[data-testordner]").click();
+    await ep.goto(basis); await ep.locator("[data-testordner]").click(); await ohneTrennen(ep);
     await ep.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladebalken]"), null, { timeout: 60000 }).catch(() => {});
     await ep.waitForTimeout(800); await ep.evaluate(() => { location.hash = "akte"; }); await ep.waitForSelector("[data-uebergeben-akte]", { timeout: 5000 }).catch(() => {});
     soll("Web-App eigenständig: oben „An die Private Akte“, kein „An die Familienakte“ (gibt es nur in APK/Windows)", (await ep.locator("[data-uebergeben-akte]").count()) === 1 && (await ep.locator("[data-uebergeben-familienakte]").count()) === 0 && (await ep.locator("[data-uebergeben]").count()) === 0);
@@ -978,7 +980,7 @@ try {
     sp.on("pageerror", (e) => sf.push(String(e))); sp.on("console", (m) => { if (m.type() === "error" && !TESS_INFO.test(m.text())) sf.push(m.text()); });
     sp.on("dialog", (d) => { fragen.push(d.message()); void d.accept(); });
     await sp.goto(basis);
-    await sp.locator("[data-testordner]").click();
+    await sp.locator("[data-testordner]").click(); await ohneTrennen(sp);
     await sp.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 });
     const kopfHoch = await sp.evaluate(() => document.querySelector(".site-header").getBoundingClientRect().height);
     soll("Kopf schmal ohne Rahmen: höchstens zwei Zeilen", kopfHoch <= 125 && await sp.locator(".site-header .main-navigation").isVisible(), `${kopfHoch}px`);
@@ -1125,7 +1127,7 @@ try {
   // Spracheingabe unter „Finden“ (Klaus 29.11.): Mikrofon im Suchfeld, Text landet im Feld. Spracherkennung gestellt, kein Mikrofon.
   {
     const dctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
-    const lp = await dctx.newPage(); await lp.goto(basis + "#ordner"); await lp.locator("[data-testordner]").click();
+    const lp = await dctx.newPage(); await lp.goto(basis + "#ordner"); await lp.locator("[data-testordner]").click(); await ohneTrennen(lp);
     await lp.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }); await lp.waitForTimeout(1500); await lp.close();
     const seite = async (stellen, arg) => { const pg = await dctx.newPage(); const f = []; pg.on("pageerror", (e) => f.push(String(e))); await pg.addInitScript(stellen, arg); await pg.goto(basis + "#finden"); await pg.waitForSelector("[data-suche]"); return { pg, f }; };
     // gestellte Web-Spracherkennung: liefert window.__srText (Fenster, in dem die Klasse entstand), bei "" hört sie bis stop()
@@ -1178,7 +1180,7 @@ try {
     const ids = await bp.locator("[data-einrichten-pille]").evaluateAll((l) => l.map((e) => e.getAttribute("data-einrichten-pille")));
     soll("Erste Schritte oben auf der Startseite (Basic): Backup, Auto-Backup, Spracherkennung – kein Arbeitsordner, kein Pro-Tresor", ids.join() === "backup,auto,sprache", ids.join());
     soll("Frisch ohne Daten: Backup grün, Auto-Backup rot", await pille(bp, "backup") === "gruen" && await pille(bp, "auto") === "rot");
-    await bp.locator("[data-testordner]").click();
+    await bp.locator("[data-testordner]").click(); await ohneTrennen(bp);
     await bp.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
     await bp.waitForFunction(() => document.querySelector("[data-einrichten-pille=backup]")?.getAttribute("data-stand") === "rot", null, { timeout: 5000 }).catch(() => {});
     soll("Nach dem Einlesen ist Backup rot (geändert, nie gesichert)", await pille(bp, "backup") === "rot");

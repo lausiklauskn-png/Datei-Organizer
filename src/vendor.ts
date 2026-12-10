@@ -89,7 +89,7 @@ export const bildLeser: BildLeser = async (bytes: Uint8Array) => {
 };
 
 /** Zeile der Texterkennung mit Lage in % der Seite (oben = 0) und unsicheren Wörtern (Anfang, Länge im Zeilentext) –
- *  dieselbe Form wie Zeile im Stapel-Kern (lib/stapel-kern/erkennung.ts) und ocrZeilen der Familienakte. */
+ *  dieselbe Form wie Zeile im Stapel-Werkzeug (stapel-werkzeug/kern/erkennung.ts) und ocrZeilen der Familienakte. */
 export type OcrZeile = { text: string; y: number; x: number; w: number; h: number; unsicher?: Array<{ s: number; l: number }> };
 /** Unter dieser Sicherheit (0–100) gilt ein Wort als unsicher (wie die Familienakte, UNSICHER_UNTER). */
 export const UNSICHER_UNTER = 70;

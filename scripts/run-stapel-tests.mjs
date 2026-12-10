@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import * as echt from "../lib/stapel-kern/erkennung.ts";
-import { lesbarName, eindeutigerName, nameSaeubern } from "../lib/stapel-kern/lesbar.ts";
+import * as echt from "../stapel-werkzeug/kern/erkennung.ts";
+import { lesbarName, eindeutigerName, nameSaeubern } from "../stapel-werkzeug/kern/lesbar.ts";
 
 const gegenprobe = process.argv.includes("--gegenprobe");
 const K = gegenprobe ? {
@@ -21,7 +21,7 @@ const ok = (name, bed, mehr = "") => { n++; if (gegenprobe) { if (bed) console.l
 
 // ---------- Herkunft: ein Byte ändern → --pruefen muss rot sein (immer, auch ohne --gegenprobe) ----------
 if (!gegenprobe) for (const [werkzeug, datei] of [["tools/lesekern-nachziehen.mjs", "src/public/vendor/lesekern/seite-putzen.js"], ["tools/lesekern-nachziehen.mjs", "src/public/vendor/lesekern/modelle/paddle-latin-dict.txt"],
-  ["tools/stapel-nachziehen.mjs", "lib/stapel-kern/erkennung.ts"], ["tools/stapel-nachziehen.mjs", "src/public/vendor/pdf-lib/pdf-lib.min.js"], ["tools/wpp-nachziehen.mjs", "tools/ci/gradle-mit-wiederholung.sh"]]) {
+  ["tools/stapel-werkzeug-pruefen.mjs", "stapel-werkzeug/kern/erkennung.ts"], ["tools/stapel-nachziehen.mjs", "src/public/vendor/pdf-lib/pdf-lib.min.js"], ["tools/wpp-nachziehen.mjs", "tools/ci/gradle-mit-wiederholung.sh"]]) {
   const p = new URL(`../${datei}`, import.meta.url), alt = readFileSync(p);
   const laeuft = () => { try { execFileSync(process.execPath, [new URL(`../${werkzeug}`, import.meta.url).pathname, "--pruefen"], { stdio: "pipe" }); return true; } catch { return false; } };
   const vorher = laeuft(); let nachher = true;

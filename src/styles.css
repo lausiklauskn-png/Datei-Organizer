@@ -175,9 +175,9 @@ a { color: var(--teal); }
 .grund { display: block; color: var(--muted); font-size: .78rem; }
 .vorschau-bild { cursor: zoom-in; }
 .vorschau-bild.gross { max-height: none; cursor: zoom-out; }
-.ablage.drueber { outline: 3px dashed var(--teal); outline-offset: -6px; background: #edf7f7; }
+.ablage.drueber { outline: 3px dashed var(--teal); outline-offset: -6px; background: #edf7f7; min-height: 120px; } /* leer klein, beim Hineinziehen größer (Strang A4) */
 /* Ordner-Seite (Klaus 16.11.): eine Fläche zum Antippen oder Hineinziehen, wie „Ablegen“ in der Familienakte. */
-.ablage-feld { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 104px; border: 2px dashed #9eb8c8; border-radius: 12px; color: var(--navy); background: #f7fafc; font: inherit; padding: 14px; text-align: left; cursor: pointer; }
+.ablage-feld { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 64px; transition: min-height .15s; border: 2px dashed #9eb8c8; border-radius: 12px; color: var(--navy); background: #f7fafc; font: inherit; padding: 14px; text-align: left; cursor: pointer; }
 .ablage-feld:hover, .ablage-feld:focus-visible { border-color: var(--teal); background: #edf7f7; }
 .ablage-feld:disabled { opacity: .6; cursor: progress; }
 .ablage-feld > span { display: grid; gap: 3px; min-width: 0; }
@@ -310,7 +310,8 @@ a { color: var(--teal); }
 .listen-leiste .sicht-wahl select { padding: 5px 8px; }
 @media (max-width: 640px) {
   /* Prüfliste schmal: Name über die ganze Breite, darunter der Grund und rechts daneben die Knöpfe – zwei kurze Zeilen. */
-  .pruef-zeile.mit-wahl { grid-template-areas: "wahl name name" "wahl grund akt"; }
+  .pruef-zeile.mit-wahl { grid-template-areas: "wahl name name" "wahl grund akt" "wahl fehler fehler"; }
+  .pruef-zeile.mit-wahl .zeile-text > [data-zeile-fehler] { grid-area: fehler; }
   .pruef-zeile.mit-wahl > .zeilen-wahl { grid-area: wahl; }
   .pruef-zeile.mit-wahl > .zeile-text { display: contents; }
   .pruef-zeile.mit-wahl .zeile-text > strong { grid-area: name; }
@@ -522,3 +523,28 @@ a { color: var(--teal); }
 .stapel-kopie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .stapel-ergebnis { font-weight: 700; color: var(--green); }
 @media (max-width: 640px) { .stapel-felder label { grid-template-columns: 1fr; } .modal.stapel-pruefen { padding: 12px 10px; } }
+
+/* Ziel und Abschluss (Strang A2') */
+.ziel-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+.ziel-zeile select { min-width: 0; max-width: 100%; }
+.ziel-wort { font-weight: 800; }
+.ziel-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--teal, #1f6f6b); font-weight: 700; }
+.abschluss .button { white-space: normal; text-align: center; }
+/* Stapel-Werkzeug im Fenster */
+.modal.stapel-fenster-innen { width: min(1500px, 100%); background: var(--paper); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 16px 16px; box-sizing: border-box; }
+@media (max-width: 480px) { .modal-backdrop.stapel-fenster { padding: 6px 4px; } .modal.stapel-fenster-innen { padding: 10px 8px 12px; } }
+/* Sortieren-Zeile (Strang A3): Name ändern, KI je Zeile */
+.zeile-mehr { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: .82rem; line-height: 1.5; }
+.zeile-mehr .text-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; min-height: 0; text-decoration: underline; text-underline-offset: 2px; }
+.zeile-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.zeile-name input { flex: 1 1 160px; min-width: 0; }
+.ki-nur { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: var(--blue-soft); }
+/* Finden ohne Rücksprung (Strang A4): leer gleich hier Dateien holen */
+.finden-leer { display: grid; gap: 10px; }
+.finden-leer .ablage-feld { min-height: 56px; }
+/* Dateiname Anfang … Ende (Klaus 10.12.2026): die Endung bleibt sichtbar */
+.mitte-name { display: inline-flex; max-width: 100%; min-width: 0; vertical-align: bottom; }
+.mitte-anfang { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 2ch; }
+.mitte-ende { flex: 0 0 auto; white-space: nowrap; }
+strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; }
+.zeile-mehr { margin: 4px 0 6px; }

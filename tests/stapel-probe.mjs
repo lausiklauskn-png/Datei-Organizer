@@ -125,9 +125,14 @@ try {
   soll(`Putzen wirkt: Zeichenfehler mit Lesekern (PSM 3, geputzt) ${(cer(mit) * 100).toFixed(1)} % < ohne (PSM 6, ungeputzt) ${(cer(ohne) * 100).toFixed(1)} %`, cer(mit) < cer(ohne), JSON.stringify(mit.slice(0, 120)));
   soll("Lesekern hat geputzt (Fassung 2, mindestens eine Seite)", stand?.fassung === 2 && stand.geputzt >= 1, JSON.stringify(stand));
 
-  const oeffnen = async () => { await page.locator("[data-nav=ordner]").click(); await page.locator("[data-stapel-oeffnen]").click(); await page.waitForSelector("[data-stapel-pruefen=Wählen]"); };
-  const schliessen = async () => { if (await page.locator("[data-stapel-schliessen]").count()) await page.locator("[data-stapel-schliessen]").click(); };
+  // ---------- Stapeltrennung beim Holen (Strang A2': gemeinsames Stapel-Werkzeug) ----------
+  const holen = async (dateien) => { await page.locator("[data-nav=ordner]").click(); await page.locator("[data-datei-wahl]").setInputFiles(dateien); await page.waitForSelector("[data-stapel-fenster]", { timeout: 60000 }); };
   const briefeZahl = () => page.locator("[data-stapel-briefe]").getAttribute("data-stapel-briefe").then(Number);
+  const fensterZu = () => page.waitForSelector("[data-stapel-fenster]", { state: "detached", timeout: 120000 });
+  const listeFertig = () => page.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 180000 }).then(() => page.waitForTimeout(700));
+  const teilBlob = (pfad) => page.evaluate((p) => new Promise((ok) => { const r = indexedDB.open("DateiOrganizerTeile1", 1); r.onsuccess = () => { const g = r.result.transaction("teile", "readonly").objectStore("teile").get(p); g.onsuccess = async () => { r.result.close(); ok(g.result ? [...new Uint8Array(await g.result.arrayBuffer())] : null); }; }; r.onerror = () => ok(null); }), pfad);
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const seitenText = async (bytes) => { const d = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 }).promise; const o = []; for (let i = 1; i <= d.numPages; i++) o.push((await (await d.getPage(i)).getTextContent()).items.map((x) => x.str).join(" ").trim()); await d.destroy(); return o; };
   if (!G) {
   console.log("Lesekern: Genau (PaddleOCR)");
   await page.locator("[data-ocr-wahl=genau]").check();
@@ -136,167 +141,139 @@ try {
   soll(`„Genau“: PaddleOCR liest die geputzte Seite (Zeichenfehler ${(cer(paddleText) * 100).toFixed(1)} %)`, st2.paddle >= 1 && cer(paddleText) < 0.5, `${JSON.stringify(st2)} ${JSON.stringify(paddleText.slice(0, 100))}`);
   await page.locator("[data-ocr-wahl=schnell]").check();
 
-  // ---------- Stapel prüfen ----------
-
-  console.log("Trennblatt und fremder QR-Code");
-  await oeffnen();
-  await page.locator("[data-stapel-datei]").setInputFiles({ name: "Stapel mit Trennblatt.pdf", mimeType: "application/pdf", buffer: await mitTrennblatt() });
-  await page.locator("[data-stapel-weiter]").click();
+  console.log("Holen mit PDF → Stapeltrennung; Trennblatt und fremder QR-Code");
+  await holen({ name: "Stapel mit Trennblatt.pdf", mimeType: "application/pdf", buffer: await mitTrennblatt() });
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 60000 });
-  soll("Trennblatt erkannt: sicher, 2 Briefe", await page.locator("[data-stapel-art]").getAttribute("data-stapel-art") === "sicher" && await briefeZahl() === 2);
+  soll("Holen mit einer PDF öffnet die Stapeltrennung (Modus organizer, „Weiter ohne Trennen“ da)", await page.locator("[data-sw-modus=organizer]").count() === 1 && await page.locator("[data-stapel-ohne-trennen]").count() === 1);
+  soll("Trennblatt erkannt: sicher, 2 Teile", await page.locator("[data-stapel-art]").getAttribute("data-stapel-art") === "sicher" && await briefeZahl() === 2);
   soll("Trennblatt-Seite grau weggelassen, durchgezogene Linie „Trennblatt“", /Trennblatt/.test(await page.locator("[data-stapel-seite='1'] [data-stapel-weg]").innerText().catch(() => "")) && await page.locator("[data-schnitt-art=sicher]").count() === 1);
   soll("fremder QR-Code (letzte Seite) ist kein Trennblatt: nicht weggelassen, kein Schnitt davor", await page.locator("[data-stapel-seite='3'] [data-stapel-weg]").count() === 0 && await page.locator("[data-schnitt='3'][data-schnitt-art=aus]").count() === 1);
-  const probe = await page.evaluate(() => window.__stapelProbe);
-  soll("Kern sah: Seite 2 Trennblatt, Seite 4 nicht", probe.seiten[1].trennblatt === true && probe.seiten[3].trennblatt === false, JSON.stringify(probe.seiten.map((s) => [s.trennblatt, s.qr])));
-  await schliessen();
+  await page.locator("[data-stapel-weiter]").click(); await fensterZu(); await listeFertig();
+  { const b = await bestand(); const t = b.filter((d) => d.pfad.startsWith("Stapel/"));
+    soll("Teile stehen in der Liste (Stapel/…), Text je Teil mitgenommen (keine zweite Texterkennung)", t.length === 2 && t.some((d) => /Abschlag/.test(d.volltext || "")) && t.some((d) => /Beitrag/.test(d.volltext || "")) && t.every((d) => d.textQuelle !== "ocr"), JSON.stringify(t.map((d) => [d.pfad, d.textQuelle])));
+    soll("nichts von selbst bestätigt (Einordnen erst in „Sortieren“)", t.every((d) => !d.bestaetigt || !Object.values(d.bestaetigt).some(Boolean)));
+    const roh = await teilBlob(t[0].pfad); soll("Teil liegt im Gerätespeicher der App (Original unberührt)", !!roh && roh.length > 500); }
 
   console.log("3-Brief-Stapel ohne Trennblatt");
-  await oeffnen();
+  const vorher = (await bestand()).length;
   const drei = await briefePdf([{ absender: "Stadtwerke Beispielstadt", datum: "02.11.2026", betreff: "Abschlag", seiten: 2 }, { absender: "Beispiel Versicherung AG", datum: "05.11.2026", betreff: "Beitrag", seiten: 1, frist: "30.11.2026" }, { absender: "Finanzamt Musterstadt", datum: "09.11.2026", betreff: "Bescheid", seiten: 2 }]);
-  await page.locator("[data-stapel-datei]").setInputFiles({ name: "Drei Briefe.pdf", mimeType: "application/pdf", buffer: drei });
-  await page.locator("[data-stapel-weiter]").click();
+  await holen({ name: "Drei Briefe.pdf", mimeType: "application/pdf", buffer: drei });
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 60000 });
-  soll("ohne Trennblatt: Vorschlag – bitte prüfen, 3 Briefe, gestrichelte Linien", await page.locator("[data-stapel-art]").getAttribute("data-stapel-art") === "vorschlag" && await briefeZahl() === 3 && await page.locator("[data-schnitt-art=vorschlag]").count() === 2);
-  soll("Kopf: „2 unsicher“ und „nächste unsichere“", await page.locator("[data-stapel-unsicher-zahl='2']").count() === 1 && await page.locator("[data-stapel-naechste-unsicher]").count() === 1);
-  soll("Brief-Kopf an der Linie nennt Absender und Datum", /Brief 2 · Beispiel Versicherung AG · 05\.11\.2026/.test(await page.locator("[data-schnitt='2']").innerText()), await page.locator("[data-schnitt='2']").innerText());
+  soll("ohne Trennblatt: Vorschlag – bitte prüfen, 3 Teile, gestrichelte Linien", await page.locator("[data-stapel-art]").getAttribute("data-stapel-art") === "vorschlag" && await briefeZahl() === 3 && await page.locator("[data-schnitt-art=vorschlag]").count() === 2);
+  soll("Kopf: „2 unsicher“ und „Zur nächsten unsicheren“", await page.locator("[data-stapel-unsicher-zahl='2']").count() === 1 && await page.locator("[data-stapel-naechste-unsicher]").count() === 1);
   await page.locator("[data-schnitt='2']").click();
   soll("abgewählter Schnitt → weniger Teile (2)", await briefeZahl() === 2);
   await page.locator("[data-schnitt='2']").click();
   soll("Schnitt wieder gesetzt → 3", await briefeZahl() === 3);
   await page.locator("[data-seite-weglassen='4']").click();
-  soll("Seite weglassen: grau, mit Rückgängig; Brief 3 hat dann 1 Seite", await page.locator("[data-seite-zurueck='4']").count() === 1 && await page.locator("[data-stapel-weg-zahl='1']").count() === 1);
+  soll("Seite weglassen: grau, mit Zurückholen", await page.locator("[data-seite-zurueck='4']").count() === 1 && await page.locator("[data-stapel-weg-zahl='1']").count() === 1);
   await page.locator("[data-seite-zurueck='4']").click();
-  const vorher = (await bestand()).length;
-  await page.locator("[data-stapel-trennung-stimmt]").click();
-  await page.waitForSelector("[data-stapel-pruefen=Einordnen]");
-  soll("Einordnen: 3 Karten mit Vorschlag (Bereich, Titel, Datum, Absender)", await page.locator("[data-stapel-karte]").count() === 3 && await page.locator("[data-stapel-karte='2'] [data-feld=absender]").inputValue() === "Beispiel Versicherung AG" && await page.locator("[data-stapel-karte='2'] [data-feld=datum]").inputValue() === "2026-11-05");
-  soll("Termin erkannt mit Textstelle (Brief 2: 30.11.2026)", await page.locator("[data-stapel-karte='2'] [data-stapel-termin='2026-11-30']").count() === 1);
-  soll("NICHTS ohne Bestätigung: „Ablegen (0)“ gesperrt, Bestand unverändert", await page.locator("[data-stapel-ablegen]").isDisabled() && (await bestand()).length === vorher);
-  await schliessen();
-  soll("Fenster zu ohne Bestätigung: nichts abgelegt", (await bestand()).length === vorher && (await kopien()).length === 0);
+  await page.locator("[data-stapel-zurueck]").click(); await fensterZu();
+  soll("Schließen ohne „Trennung stimmt“: nichts geholt", (await bestand()).length === vorher);
 
-  console.log("Scan-Stapel: unsichere Wörter, Ablegen, lesbare Kopie");
+  console.log("Scan-Stapel: Texterkennung, unsichere Wörter");
   const scanSeiten = await page.evaluate(() => {
     const seite = (zeilen) => { const c = document.createElement("canvas"); c.width = 1240; c.height = 1754; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#111"; x.font = "30px sans-serif"; zeilen.forEach(([t, y]) => x.fillText(t, 110, y)); return c.toDataURL("image/png").split(",")[1]; };
     return [
-      seite([["Stadtwerke Beispielstadt GmbH", 120], ["Familie Beispiel", 330], ["Musterweg 1", 370], ["12345 Musterstadt", 410], ["Musterstadt, 12.11.2026", 520], ["Betreff: Abschlag Strom", 600], ["Sehr geehrte Frau Beispiel,", 680], ["bitte zahlen Sie den Abschlag bis zum 30.11.2026.", 740], ["Mit freundlichen Grüßen", 900], ["Seite 1 von 1", 1700]]),
-      seite([["Beispiel Versicherung AG", 120], ["Familie Beispiel", 330], ["Musterweg 1", 370], ["12345 Musterstadt", 410], ["Musterstadt, 14.11.2026", 520], ["Betreff: Beitrag Hausrat", 600], ["Sehr geehrte Damen und Herren,", 680], ["Ihr Beitrag für das Jahr 2027 steht fest.", 740], ["Mit freundlichen Grüßen", 900], ["Seite 1 von 1", 1700]]),
-    ].map((b) => Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0))).map((u) => [...u]);
+      seite([["Stadtwerke Beispielstadt GmbH", 120], ["Familie Beispiel", 330], ["Musterweg 1", 370], ["12345 Musterstadt", 410], ["Musterstadt, 12.11.2026", 520], ["Betreff: Abschlag Strom", 600], ["Sehr geehrte Frau Beispiel,", 680], ["bitte zahlen Sie den Abschlag bis zum 30.11.2026.", 740], ["Mit freundlichen Grüßen", 900], ["Seite 1 von 1", 1650]]),
+      seite([["Beispiel Versicherung AG", 120], ["Familie Beispiel", 330], ["Musterweg 1", 370], ["12345 Musterstadt", 410], ["Musterstadt, 14.11.2026", 520], ["Betreff: Beitrag Hausrat", 600], ["Sehr geehrte Damen und Herren,", 680], ["Ihr Beitrag für das Jahr 2027 steht fest.", 740], ["Mit freundlichen Grüßen", 900], ["Seite 1 von 1", 1650]]),
+    ].map((b) => [...Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0))]);
   });
-  await page.evaluate(() => { window.__unsicherUnter = 101; }); // Probe: jedes Wort gilt als unsicher (sonst hängt es vom Zufall der Erkennung ab)
-  await oeffnen();
-  await page.locator("[data-stapel-datei]").setInputFiles({ name: "Scan Stapel.pdf", mimeType: "application/pdf", buffer: await bilderPdf(scanSeiten.map((s) => Buffer.from(s))) });
-  await page.locator("[data-stapel-weiter]").click();
+  await page.evaluate(() => { window.__unsicherUnter = 101; }); // Probe: jedes Wort gilt als unsicher
+  const vorScan = (await bestand()).filter((d) => d.pfad.startsWith("Stapel/")).length;
+  await holen({ name: "Scan Stapel.pdf", mimeType: "application/pdf", buffer: await bilderPdf(scanSeiten.map((s) => Buffer.from(s))) });
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 180000 });
-  soll("Scan gelesen (Texterkennung), 2 Briefe vorgeschlagen", await briefeZahl() === 2, String(await briefeZahl()));
-  const zahlW = Number(await page.locator("[data-stapel-woerter-zahl]").getAttribute("data-stapel-woerter-zahl").catch(() => "0"));
-  soll(`unsichere Wörter gelb markiert, Zähler (${zahlW}) und „nächstes“`, zahlW > 5 && await page.locator("[data-unsicher-wort]").count() > 5 && await page.locator("[data-stapel-wort-naechstes]").count() === 1);
-  const wortEl = page.locator("[data-unsicher-wort='Abschlag']").first();
-  const altWort = await wortEl.getAttribute("data-unsicher-wort");
-  const zahlJetzt = (z) => page.waitForFunction((z) => Number(document.querySelector("[data-stapel-woerter-zahl]")?.getAttribute("data-stapel-woerter-zahl")) === z, z, { timeout: 5000 }).then(() => true, () => false);
-  await wortEl.click();
-  await page.locator("[data-stapel-wort-eingabe]").fill("PROBEWORT");
-  await page.locator("[data-stapel-wort-ok]").click();
-  soll(`Korrektur übernommen („${altWort}“ → PROBEWORT): ein unsicheres Wort weniger`, await zahlJetzt(zahlW - 1));
-  await page.locator("[data-stapel-wort-naechstes]").click(); await page.locator("[data-stapel-wort-stimmt]").click();
-  soll("„Stimmt“ nimmt die Markierung weg, Text bleibt", await zahlJetzt(zahlW - 2));
-  await page.locator("[data-stapel-trennung-stimmt]").click();
-  await page.waitForSelector("[data-stapel-pruefen=Einordnen]");
-  await page.locator("[data-stapel-kopie]").check();
-  await page.locator("[data-stapel-kopie-ordner]").click();
-  await page.waitForSelector("[data-stapel-kopie-ordnername]");
-  soll("lesbare Kopie: Hinweis „nicht verschlüsselt“, Name je Karte JJJJ-MM-TT_Absender_Titel.pdf", /nicht verschlüsselt/.test(await page.locator("[data-stapel-kopie-zeile]").innerText()) && /^2026-11-12_Stadtwerke-Beispielstadt_.+\.pdf$/.test(await page.locator("[data-stapel-karte='1'] [data-feld=dateiname]").inputValue()), await page.locator("[data-stapel-karte='1'] [data-feld=dateiname]").inputValue());
-  await page.locator("[data-brief-stimmt='1']").click();
-  soll("ein Brief bestätigt → „Ablegen (1)“", /Ablegen \(1\)/.test(await page.locator("[data-stapel-ablegen]").innerText()) && await page.locator("[data-stapel-ablegen]").isEnabled());
-  await page.locator("[data-stapel-alle-stimmen]").click();
-  await page.locator("[data-stapel-ablegen]").click();
-  await page.waitForSelector("[data-stapel-ergebnis]", { timeout: 60000 });
-  soll("abgelegt: 2 Briefe, 1 Termin", /2 Briefe abgelegt, 1 Termin eingetragen/.test(await page.locator("[data-stapel-ergebnis]").innerText()), await page.locator("[data-stapel-ergebnis]").innerText());
-  await page.waitForTimeout(800);
-  const nachher = await bestand();
-  const neuB = nachher.filter((d) => d.pfad.startsWith("Stapel/"));
-  soll("Bestand: 2 neue Briefe unter „Stapel/“, Felder bestätigt (Bereich, Absender, Datum, Frist)", neuB.length === 2 && neuB.every((d) => d.bestaetigt?.kategorie && d.bestaetigt?.absender) && neuB.some((d) => d.felder?.frist?.wert === "2026-11-30" && d.bestaetigt?.frist), JSON.stringify(neuB.map((d) => [d.pfad, d.felder?.frist?.wert])));
-  soll("Korrektur landet im Text (Bestand)", neuB.some((d) => /PROBEWORT/.test(d.volltext || "")));
-  const ks = await kopien();
-  soll(`lesbare Kopien geschrieben (${ks.join(", ")})`, ks.length === 2 && ks.every((n) => /^2026-11-1[24]_[^_]+_.+\.pdf$/.test(n)));
-  { const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const texte = [];
-    for (const n of ks) { const d = await pdfjs.getDocument({ data: new Uint8Array(await kopieBytes(n)), isEvalSupported: false, verbosity: 0 }).promise; const p = await d.getPage(1); texte.push((await p.getTextContent()).items.map((i) => i.str).join(" ")); const m = await d.getMetadata(); texte.push(`#${m.info?.Title}|${m.info?.Author}`); await d.destroy(); }
-    const alles = texte.join(" ");
-    soll("lesbare Kopie durchsuchbar: Textschicht mit erkanntem Text und Korrektur, Titel/Verfasser gesetzt", /Abschlag|Beitrag/.test(alles) && /PROBEWORT/.test(alles) && /#.+\|(Stadtwerke|Beispiel)/.test(alles), alles.slice(0, 200)); }
-  await page.locator("[data-stapel-fertig]").click();
+  soll("Scan gelesen (Texterkennung), 2 Teile vorgeschlagen", await briefeZahl() === 2, String(await briefeZahl()));
+  const zahlW = Number(await page.locator("[data-leser-unsicher-zahl]").getAttribute("data-leser-unsicher-zahl").catch(() => "0"));
+  soll(`unsichere Wörter markiert, Zähler (${zahlW}) und „nächstes“`, zahlW > 5 && await page.locator("[data-leser-unsicher]").count() > 5 && await page.locator("[data-leser-unsicher-naechstes]").count() === 1);
+  const zahlJetzt = (z) => page.waitForFunction((z) => Number(document.querySelector("[data-leser-unsicher-zahl]")?.getAttribute("data-leser-unsicher-zahl") || 0) === z, z, { timeout: 5000 }).then(() => true, () => false);
+  await page.locator("[aria-label^='Unsicher erkannt: Abschlag']").first().click();
+  await page.locator("[data-leser-wort]").fill("PROBEWORT");
+  await page.locator("[data-leser-wort-stimmt]").click();
+  soll("Korrektur übernommen (→ PROBEWORT): ein unsicheres Wort weniger", await zahlJetzt(zahlW - 1));
+  await page.locator("[data-stapel-weiter]").click(); await fensterZu(); await listeFertig();
   await page.evaluate(() => { delete window.__unsicherUnter; });
-
-  console.log("Schalter aus = keine Datei");
-  await oeffnen();
-  await page.locator("[data-stapel-datei]").setInputFiles({ name: "Noch ein Stapel.pdf", mimeType: "application/pdf", buffer: await briefePdf([{ absender: "Hausverwaltung Beispiel", datum: "20.11.2026", betreff: "Nebenkosten", seiten: 1 }]) });
-  await page.locator("[data-stapel-weiter]").click(); await page.waitForSelector("[data-stapel-briefe]", { timeout: 60000 });
-  await page.locator("[data-stapel-trennung-stimmt]").click(); await page.waitForSelector("[data-stapel-pruefen=Einordnen]");
-  await page.locator("[data-stapel-kopie]").uncheck();
-  await page.locator("[data-stapel-alle-stimmen]").click(); await page.locator("[data-stapel-ablegen]").click();
-  await page.waitForSelector("[data-stapel-ergebnis]", { timeout: 60000 });
-  soll("Schalter aus: Brief abgelegt, aber keine weitere lesbare Kopie", (await kopien()).length === 2 && /1 Brief abgelegt/.test(await page.locator("[data-stapel-ergebnis]").innerText()));
-  await page.locator("[data-stapel-fertig]").click();
+  { const t = (await bestand()).filter((d) => d.pfad.startsWith("Stapel/"));
+    soll("Scan-Teile in der Liste, Korrektur im Text, keine zweite Texterkennung", t.filter((d) => /Scan Stapel/.test(d.pfad)).length === 2 && t.some((d) => /PROBEWORT/.test(d.volltext || "")) && t.every((d) => d.textQuelle !== "ocr"), JSON.stringify(t.map((d) => [d.pfad, d.textQuelle]))); }
 
   }
+
+  console.log("Zusammenführen: Kasten rechts");
+  const drei2 = {};
+  for (const [k, n] of [["A", "Mietvertrag-Wiesengrund"], ["B", "Stromrechnung-Nordheim"], ["C", "Arztbrief-Lindenhof"]]) {
+    const d = await PDFDocument.create(); const f = await d.embedFont(StandardFonts.Helvetica);
+    for (const s of [1, 2]) d.addPage(A4()).drawText(`${n} Seite-${s}`, { x: 60, y: 760, size: 18, font: f });
+    drei2[k] = { name: `${k}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(await d.save({ useObjectStreams: false })) };
+  }
+  await page.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase("DateiOrganizerStapelZusammen1"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
+  await holen([drei2.A, drei2.B, drei2.C]);
+  await page.waitForSelector("[data-stapel-briefe]", { timeout: 60000 });
+  if (!(await page.locator("[data-zusammen]").count())) await page.locator("[data-zusammen-knopf]").click();
+  // Seite 1 von A mit der Maus in den Kasten ziehen
+  const griff = await page.locator("[data-sw-zieh-seite='0']").boundingBox(), ziel = await page.locator("[data-zusammen-kasten]").boundingBox();
+  await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2); await page.mouse.down();
+  await page.mouse.move(griff.x + 40, griff.y + 20, { steps: 4 }); await page.mouse.move(ziel.x + ziel.width / 2, ziel.y + ziel.height / 2, { steps: 8 }); await page.mouse.up();
+  await page.waitForSelector("[data-zusammen-zahl='1']", { timeout: 5000 }).catch(() => undefined);
+  soll("Seite mit der Maus in den Kasten gezogen", await page.locator("[data-zusammen-zahl='1']").count() === 1);
+  await page.locator("[data-stapel-weiter]").click(); await page.waitForFunction(() => /Stapel 2 von 3/.test(document.querySelector(".sw-name")?.textContent || ""), null, { timeout: 60000 }); await page.waitForSelector("[data-stapel-briefe]");
+  await page.locator("[data-seite-zusammen='1']").click(); await page.waitForSelector("[data-zusammen-zahl='2']");
+  await page.locator("[data-zusammen-datei='C.pdf']").click().catch(async () => { await page.locator(".sw-kasten-pdfs summary").click(); await page.locator("[data-zusammen-datei='C.pdf']").click(); });
+  await page.waitForSelector("[data-zusammen-zahl='3']");
+  if (!G) await page.locator("[data-zusammen-hoch='1']").click(); // B Seite 2 nach oben
+  await page.locator("[data-zusammen-weg='2']").click(); await page.waitForSelector("[data-zusammen-zahl='2']");
+  const reihe = async () => page.locator("[data-zusammen-stueck]").evaluateAll((l) => l.map((e) => e.getAttribute("data-zusammen-wert")));
+  const r1 = await reihe();
+  await page.locator("[data-zusammen-zu]").click(); await page.locator("[data-zusammen-knopf]").click(); await page.waitForSelector("[data-zusammen-kasten]");
+  const gemerkt = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizerStapelZusammen1"); r.onsuccess = () => { const g = r.result.transaction("kasten", "readonly").objectStore("kasten").get("stuecke"); g.onsuccess = () => { r.result.close(); ok((g.result || []).length); }; }; }));
+  soll(`Schließen/Öffnen: derselbe Kasten (${r1.join(", ")}), auch im Gerätespeicher`, JSON.stringify(await reihe()) === JSON.stringify(r1) && gemerkt === 2);
+  await page.locator("[data-zusammen-name]").fill("Probe zusammen");
+  await page.locator("[data-zusammen-los]").click(); await page.waitForSelector("[data-zusammen-teilen]", { timeout: 30000 });
+  // ganze PDF C allein zusammenführen: C verlässt danach die Liste
+  await page.locator("[data-zusammen-datei='C.pdf']").click().catch(async () => { await page.locator(".sw-kasten-pdfs summary").click(); await page.locator("[data-zusammen-datei='C.pdf']").click(); });
+  await page.waitForSelector("[data-zusammen-zahl='1']"); await page.locator("[data-zusammen-name]").fill("Nur C"); await page.locator("[data-zusammen-los]").click();
+  await page.waitForSelector("[data-zusammen-zahl='0']", { timeout: 30000 });
+  await page.locator("[data-stapel-rest]").click(); await fensterZu(); await listeFertig();
+  { const b = await bestand(); const m = b.find((d) => d.pfad === "Stapel/Probe zusammen.pdf");
+    const seiten = m ? await seitenText(await teilBlob(m.pfad)) : [];
+    soll(`Zusammengeführt: genau diese Seiten in dieser Reihenfolge (${seiten.join(" | ")})`, seiten.length === 2 && seiten[0] === "Stromrechnung-Nordheim Seite-2" && seiten[1] === "Mietvertrag-Wiesengrund Seite-1");
+    soll("Text je Seite wandert mit (keine zweite Texterkennung)", !!m && /Stromrechnung-Nordheim Seite-2[\s\S]*Mietvertrag-Wiesengrund Seite-1/.test(m.volltext || "") && m.textQuelle !== "ocr", m && JSON.stringify([m.textQuelle, (m.volltext || "").slice(0, 80)]));
+    soll("ganz zusammengeführte Quelle (C.pdf) verlässt die Liste, A und B bleiben", !b.some((d) => d.pfad === "C.pdf") && b.some((d) => d.pfad === "Stapel/Nur C.pdf") && b.some((d) => d.pfad === "A.pdf") && b.some((d) => d.pfad === "B.pdf"), JSON.stringify(b.map((d) => d.pfad))); }
+
   console.log("Masse: 120 Seiten, Abbrechen und Fortsetzen");
   const viele = await briefePdf(Array.from({ length: 40 }, (_, i) => ({ absender: `Absender Nummer ${i + 1} GmbH`, datum: `${String(1 + (i % 28)).padStart(2, "0")}.10.2026`, betreff: `Vorgang ${i + 1}`, seiten: 3 })));
   await page.evaluate(() => { window.__stapelSeitenGelesen = 0; });
-  await oeffnen();
-  await page.locator("[data-stapel-datei]").setInputFiles({ name: "Altbestand 120 Seiten.pdf", mimeType: "application/pdf", buffer: viele });
-  await page.locator("[data-stapel-weiter]").click();
-  await page.waitForFunction(() => /Seite (3\d|[4-9]\d) von 120/.test(document.querySelector("[data-stapel-stand]")?.textContent || ""), null, { timeout: 120000 });
-  const standText = await page.locator("[data-stapel-stand]").innerText();
-  await page.locator("[data-stapel-stand] [data-stapel-abbrechen]").click();
-  await page.waitForSelector("[data-stapel-pruefen=Wählen] [data-stapel-hinweis]", { timeout: 30000 });
+  await holen({ name: "Altbestand 120 Seiten.pdf", mimeType: "application/pdf", buffer: viele });
+  await page.waitForFunction(() => /Seite (3\d|[4-9]\d) von 120/.test(document.querySelector("[data-sw-balken]")?.textContent || ""), null, { timeout: 120000 });
+  const standText = await page.locator("[data-sw-balken]").innerText();
+  await page.locator("[data-sw-balken] [data-stapel-abbrechen]").click();
+  await page.waitForSelector("[data-stapel-weiterlesen]", { timeout: 30000 });
   const bisAbbruch = await page.evaluate(() => window.__stapelSeitenGelesen);
-  soll(`Fortschritt sichtbar („${standText.trim().slice(0, 40)}“), Abbrechen hält an, „gelesene Seiten sind gemerkt“`, /Seite \d+ von 120/.test(standText) && /angehalten/.test(await page.locator("[data-stapel-hinweis]").innerText()) && bisAbbruch < 120);
+  soll(`ein benannter Balken („${standText.trim().slice(0, 40)}“), Abbrechen hält an, „gelesene Seiten sind gemerkt“`, /Seite \d+ von 120/.test(standText) && await page.locator("[data-sw-balken]").count() === 0 && /angehalten/.test(await page.locator("[data-stapel-fehler]").innerText()) && bisAbbruch < 120);
   let fortgesetzt = false;
-  page.on("console", () => undefined);
-  if (G) await page.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase("DateiOrganizerStapel1"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
-  const beobachter = setInterval(async () => { try { if (/fortgesetzt/.test(await page.locator("[data-stapel-stand]").innerText({ timeout: 200 }))) fortgesetzt = true; } catch { /* weg */ } }, 150);
-  await page.locator("[data-stapel-weiter]").click();
+  if (G) await page.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase("DateiOrganizerStapelLesen1"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
+  const beobachter = setInterval(async () => { try { if (/fortgesetzt/.test(await page.locator("[data-sw-balken]").innerText({ timeout: 200 }))) fortgesetzt = true; } catch { /* weg */ } }, 150);
+  await page.locator("[data-stapel-weiterlesen]").click();
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 180000 });
   clearInterval(beobachter);
   const gesamt = await page.evaluate(() => window.__stapelSeitenGelesen);
   soll(`Fortsetzen an der letzten Stelle: zusammen genau 120 Seiten gelesen (${bisAbbruch} + ${gesamt - bisAbbruch}), „fortgesetzt“ angezeigt`, gesamt === 120 && fortgesetzt);
-  soll("120 Seiten → 40 Briefe vorgeschlagen", await briefeZahl() === 40, String(await briefeZahl()));
-  await schliessen();
+  soll("120 Seiten → 40 Teile vorgeschlagen", await briefeZahl() === 40, String(await briefeZahl()));
+  await page.locator("[data-stapel-zurueck]").click(); await fensterZu();
 
   if (!G) {
-  console.log("Masse: Ordner mit 31 PDFs im Hintergrund, Abbrechen und Weitermachen");
+  console.log("Masse: 31 PDFs, „Alle übrigen übernehmen“");
   const dateien = [];
   for (let i = 0; i < 31; i++) dateien.push({ name: `Scan_${String(i + 1).padStart(2, "0")}.pdf`, mimeType: "application/pdf", buffer: await briefePdf([{ absender: `Firma ${i + 1} AG`, datum: "03.11.2026", betreff: `Akte ${i + 1}`, seiten: 2 }]) });
-  await page.evaluate(() => { window.__stapelSeitenGelesen = 0; });
-  const vorMasse = (await bestand()).length;
-  await oeffnen();
-  await page.locator("[data-stapel-datei]").setInputFiles(dateien);
-  soll("31 PDFs gewählt", /Gewählt \(31\)/.test(await page.locator("[data-stapel-schritt=waehlen]").innerText()));
-  await page.locator("[data-stapel-hintergrund]").click();
-  soll("„Im Hintergrund vorbereiten“: Fenster zu, man kann weiterarbeiten", await page.locator("[data-stapel-pruefen]").count() === 0);
-  await page.waitForFunction(() => /Datei ([4-9]|[12]\d) von 31/.test(document.querySelector("[data-stapel-hintergrund]")?.textContent || ""), null, { timeout: 120000 });
-  const hgText = await page.locator("[data-stapel-hintergrund]").innerText();
-  await page.locator("[data-stapel-hg-abbrechen]").click();
-  await page.waitForSelector("[data-stapel-weitermachen]", { timeout: 30000 });
-  const hgBis = await page.evaluate(() => window.__stapelSeitenGelesen);
-  soll(`Fortschritt „Seite x von 2, Datei y von 31“ (${hgText.trim().slice(0, 70)}), Abbrechen hält an`, /Seite \d von 2, Datei \d+ von 31/.test(hgText) && hgBis < 62);
-  await page.locator("[data-stapel-weitermachen]").click();
-  await page.waitForSelector("[data-stapel-bereit]", { timeout: 180000 });
-  const hgGesamt = await page.evaluate(() => window.__stapelSeitenGelesen);
-  soll(`Weitermachen: Meldung „31 Briefe bereit zum Prüfen“, zusammen genau 62 Seiten gelesen (${hgGesamt})`, /31 Briefe bereit zum Prüfen/.test(await page.locator("[data-stapel-bereit]").innerText()) && hgGesamt === 62);
-  soll("im Hintergrund nichts abgelegt", (await bestand()).length === vorMasse);
-  await page.locator("[data-stapel-pruefen-oeffnen]").click();
-  await page.waitForSelector("[data-stapel-pruefen=Trennen] [data-stapel-briefe]", { timeout: 30000 });
-  soll("„Prüfen“ öffnet bei Schritt 2 mit dem fertigen Ergebnis (Stapel 1 von 31)", /Stapel 1 von 31/.test(await page.locator("[data-stapel-schritt=trennen]").innerText()));
-  await page.locator("[data-stapel-rest]").click();
-  await page.waitForSelector("[data-stapel-pruefen=Einordnen]", { timeout: 60000 });
-  soll("„Alle übrigen übernehmen“: 31 Briefe zum Einordnen, keiner abgelegt", await page.locator("[data-stapel-karte]").count() === 31 && (await bestand()).length === vorMasse);
-  await schliessen();
-
+  await holen(dateien);
+  await page.waitForSelector("[data-stapel-briefe]", { timeout: 60000 });
+  soll("31 PDFs: „Stapel 1 von 31“ und „Alle übrigen übernehmen (30)“", /Stapel 1 von 31/.test(await page.locator(".sw-name").innerText()) && /\(30\)/.test(await page.locator("[data-stapel-rest]").innerText()));
+  await page.locator("[data-stapel-rest]").click(); await fensterZu(); await listeFertig();
+  const b = await bestand();
+  soll("alle 31 in der Liste (ungeteilt: die Originale selbst), nichts bestätigt", b.filter((d) => /^Scan_\d\d\.pdf$/.test(d.pfad)).length === 31 && b.every((d) => !d.bestaetigt || !Object.values(d.bestaetigt).some(Boolean)), String(b.length));
   }
   soll("keine Fehler in Seite und Konsole", fehler.length === 0, fehler.slice(0, 3).join(" | "));
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
-if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet mindestens 2: Putzen wirkt, Fortsetzen)`); process.exit(rot >= 2 ? 0 : 1); }
+if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet mindestens 3: Putzen wirkt, Reihenfolge im Kasten, Fortsetzen)`); process.exit(rot >= 3 ? 0 : 1); }
 console.log(`Stapel prüfen: ${gruen} grün · ${rot} ROT`);
 process.exit(rot ? 1 : 0);

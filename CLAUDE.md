@@ -9,7 +9,7 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); 0.4.40 (Code 80) liegt auf `main`, nicht veröffentlicht; nächste Fassung 0.4.41 (Code 81).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); 0.4.40 (Code 80) liegt auf `main`, nicht veröffentlicht; 0.4.41 (Code 81, Vorrat v62, Strang A2'–A4) ebenso; nächste Fassung 0.4.42 (Code 82).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
@@ -26,6 +26,26 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   ganzes Wortpaar ⟦NAME-n⟧ (wie bis 0.4.40), außer es steht irgendwo mit Rechtsform oder soll bleiben. Alle drei Wege: `auftragMaskierenBreit`
   (KI sortieren, Pseudonymisierer), `organizerTor` (Co-Pilot). Lecktest `scripts/run-maske-leck-tests.mjs` (14) im Bau, Gegenprobe
   `--ohne-breit` (8 ROT) im Bau, `--alt` gegen die Maske aus 0.4.40 (ROT: Rufnummer am Satzende) in der CI. Kern-Bereiche DO = FA byte-gleich.
+
+- **P Gemeinsames Stapel-Werkzeug** (`stapel-werkzeug/`, Quelle ab jetzt HIER, Ausgangsstand Familienakte `ee6b00f`, Pin `stapel-werkzeug/HERKUNFT.json`):
+  Kern (erkennung, lesbar, stapel, zusammen), `lesen.ts`, `ui/pdf-leser.*` (byte-gleich FA), `ui/stapel-werkzeug.tsx` (Trennen; Modus „organizer“ mit
+  „Weiter ohne Trennen“), `ui/zusammen.tsx` (Kasten „Zusammenführen“: ziehen – Maus sofort, Finger langer Druck – oder Knopf, umsortieren, entfernen,
+  ansehen, zusammenführen, teilen; IndexedDB). **Kein App-Name im Ordner** (`node tools/stapel-werkzeug-pruefen.mjs`, Gegenprobe rot); alles App-Eigene
+  über `anschlussSetzen` (im DO `src/stapel-anschluss.ts`). FA/PA übernehmen den GANZEN Ordner byte-gleich. Kern-Probe `scripts/run-stapel-werkzeug-tests.mjs`.
+  Nach jeder Änderung im Ordner: `node tools/stapel-werkzeug-pruefen.mjs --pinnen`. `lib/stapel-kern/` enthält nur noch den Pin von pdf-lib.
+- **A2' 0.4.41 Ablauf** ① „Ziel: … ▾“ oben auf „Ordner“ (`src/ziel.tsx`, bestätigen, gemerkt `do-ziel-v1`; im Rahmen `DO_RAHMEN.ziel`) ② Dateien holen
+  ③ ist eine PDF dabei (bis 30 MB), öffnet sich das Stapel-Werkzeug (`src/stapel-fenster.tsx`, `stapelBeimHolen` in `einlesenAus`; `{ direkt: true }`
+  umgeht es: Scan, Weitermachen); Fotos/Word/Mails direkt. Teile liegen im Gerätespeicher (`src/teile-speicher.ts`, IndexedDB `DateiOrganizerTeile1`,
+  Pfade `Stapel/…`), Text je Teil wandert mit (keine zweite Texterkennung, `QuellDatei.text`); ganz Zusammengeführte verlassen die Liste, Originale bleiben.
+  ④ Sortieren ⑤ EIN Abschluss-Knopf (`Abschluss`), nur Fertiges (`istFertig`), Übergebenes verlässt den Organizer, Fehler je Zeile (`uebergabeFehler`).
+  Rahmen-Haken in `src/rahmen.ts`, alle optional: `ziel`, `fortschritt` (ein Satz je Vorgang), `ocr` (Texterkennung der Hülle, eigene Karte entfällt),
+  Antwort `fehler: [{ pfad, text }]`. Alte `src/stapel-pruefen.tsx`/`src/stapel.ts` (Hintergrund-Leiste, Einordnen-Karten, lesbare Kopie) sind raus.
+- **A3** Sortieren-Zeile: „Name ändern“ (= Titel bei der Übergabe), „Mit KI einordnen“ nur für diese Datei (`kiNurSetzen`), Auge/Stift/Papierkorb wie bisher.
+- **A4** „Finden“ ohne Dateien: Ablage gleich dort (`FindenLeer`), kein Rücksprung zu „Ordner“; Ablage-Feld leer 64 px, beim Hineinziehen größer.
+- **Proben:** `tests/stapel-probe.mjs` (33, Gegenprobe ≥ 3 ROT), `tests/ziel-probe.mjs` (18, Gegenprobe: ältere Hülle ohne Haken → 4 ROT, ohne Hülle grün),
+  übrige Oberflächen-Proben klicken nach dem Testordner „Weiter ohne Trennen“. Am Gerät ungeprüft.
+- **Benannte Lücken:** lesbare Kopie und „Im Hintergrund vorbereiten“ der alten Stapel-Ansicht sind nicht ins Werkzeug übernommen; Kopf „Absender · Datum“
+  an den Schnittlinien nur, wenn die App `kopf` mitgibt (DO: nicht); `unsicher.ts`/`zeichenBerichtigen` und Stand-Kern (Block D) fehlen auf FA-main.
 
 ## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – **nicht veröffentlicht**
 

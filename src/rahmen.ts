@@ -7,11 +7,25 @@
  * Ohne `DO_RAHMEN` (Web-App, Android, Windows) ändert sich nichts.
  */
 export type RahmenPaket = { ordner: string; index: string; dateien: Array<{ pfad: string; datei: File }>; fehlen: string[] };
-export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<{ ok: boolean; text?: string }> };
+export type RahmenZeile = { text: string; y: number; x: number; w: number; h: number; unsicher?: Array<{ s: number; l: number }> };
+/** Antwort der Hülle; `fehler` je Datei (Pfad → Text) steht danach an der Zeile in „Sortieren“. */
+export type RahmenAntwort = { ok: boolean; text?: string; fehler?: Array<{ pfad: string; text: string }> };
+export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<RahmenAntwort>;
+  // ---- optionale Haken (Strang A2', 10.12.2026); fehlen sie, ändert sich nichts ----
+  /** Ziel der Übergabe, wie die Hülle es nennt (wird oben gezeigt und bestätigt), z. B. „Private Akte · Eingang“. */
+  ziel?: string;
+  /** Fortschritt an die Hülle (ein Vorgang, benannt); null = fertig. */
+  fortschritt?: (f: { text: string; wert?: number; max?: number } | null) => void;
+  /** Texterkennung der Hülle: dann nutzt der Organizer sie, und seine Karte „Texterkennung“ entfällt. */
+  ocr?: (c: HTMLCanvasElement) => Promise<RahmenZeile[]>;
+};
 
 export function rahmen(): Rahmen | null {
   const r = typeof window !== "undefined" ? (window as Window & { DO_RAHMEN?: Partial<Rahmen> }).DO_RAHMEN : undefined;
-  return r && typeof r.name === "string" && r.name && typeof r.uebergeben === "function" ? (r as Rahmen) : null;
+  if (!(r && typeof r.name === "string" && r.name && typeof r.uebergeben === "function")) return null;
+  // Haken nur, wenn sie die richtige Art haben – sonst so, als gäbe es sie nicht.
+  return { name: r.name, uebergeben: r.uebergeben.bind(r), ...(typeof r.ziel === "string" && r.ziel.trim() ? { ziel: r.ziel.trim() } : {}),
+    ...(typeof r.fortschritt === "function" ? { fortschritt: r.fortschritt.bind(r) } : {}), ...(typeof r.ocr === "function" ? { ocr: r.ocr.bind(r) } : {}) };
 }
 
 /**
