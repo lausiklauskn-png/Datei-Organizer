@@ -19,8 +19,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 ## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – **nicht veröffentlicht**
 
 - **Grundregel (Klaus 10.12.2026, siehe „Feste Regeln“):** auf einem Knopf steht, was beim Tippen passiert, nicht, was gerade ist.
-  Umgebaut: Discovery Ton („Ton aus“ bei laufendem Ton, sonst „Ton an“; oben und am Kurzfilm), Untertitel („Untertitel ein“/„Untertitel aus“),
-  Sortierrichtung unter „Finden“ (Hinweis „Älteste/Neueste zuerst zeigen“), Hinweis an „Stimmt“ in Stapel prüfen. Kein Sprachumschalter im
+  Umgebaut: Discovery Ton (Lautsprecher + „Ton aus“ bei laufendem Ton, durchgestrichen + „Ton an“; oben und am Kurzfilm), Untertitel
+  („Untertitel ein“/„Untertitel aus“), Sortierrichtung unter „Finden“ (Pfeil = Ist, Hinweis = Ziel), Pseudonymisierer „Durchscheinend“
+  (Auge = Ist), Hinweis an „Stimmt“ in Stapel prüfen. Kein Sprachumschalter im
   Organizer (nur Deutsch). Probe `tests/knoepfe-probe.mjs` (7) + Gegenprobe gegen app/ aus 0.4.39 (7 ROT) in der CI.
 - **Lesekern Fassung 2** byte-gleich aus Workflow PDF Pro @ `18382ec` (fast leere Seite wird nicht mehr schwarz geputzt); nur
   `seite-putzen.js` und `HERKUNFT.json` geändert.
@@ -793,12 +794,15 @@ Prüfen?“, im Verlauf versehentlich 25 Dateien zurücksortiert. Nur Oberfläch
 
 ## Feste Regeln
 
-- **Knöpfe zeigen das Ziel (Klaus 10.12.2026):** „Was ich beim Klicken auf einen Knopf erwarte, muss auf dem Knopf stehen – nicht, was
-  gerade ist.“ (Beispiel von Klaus: die Bedienung ist auf Deutsch und oben steht „DE“ – wieso sollte ich auf Deutsch klicken, wenn es schon
-  Deutsch ist?) Also: Sprachknopf zeigt die andere Sprache („EN“/„English“ bei Deutsch, „DE“ bei Englisch; mehr als zwei Sprachen: „🌐 Sprache“
-  mit Liste, aktive mit Haken); Ton läuft → „Ton aus“; Hell/Dunkel, Schnell/Genau, Ein/Aus, Sperren/Entsperren ebenso – Handlung oder Ziel.
-  Ausgenommen: echte Schalter mit Ein/Aus-Optik (Haken, Kippschalter) und Auswahlgruppen mit markierter aktiver Wahl (z. B. Genau · Schnell,
-  Google · Android · Auf dem Gerät).
+- **Knöpfe zeigen das Ziel (Klaus 10.12.2026, präzisiert am selben Tag):** „Was ich beim Klicken auf einen Knopf erwarte, muss auf dem
+  Knopf stehen – nicht, was gerade ist.“ (Beispiel: die Bedienung ist auf Deutsch und oben steht „DE“ – wieso sollte ich auf Deutsch klicken?)
+  · **Symbole zeigen den Ist-Zustand** (das Auge liest ein Symbol als Zustand): Seite offen → offenes Schloss 🔓 und als Text die Handlung
+    „🔓 Jetzt sperren“; Seite gesperrt → Startbild mit „Entsperren“.
+  · **Der Text sagt, was der Klick bewirkt** (Handlung oder Ziel). Sprachknopf: Seite deutsch → „EN“, Seite englisch → „DE“; die Seitensprache
+    selbst braucht keine Anzeige. Mehr als zwei Sprachen: „🌐 Sprache“ mit Liste, aktive mit Haken. Ton läuft → Lautsprecher + „Ton aus“.
+  · **Kein Symbol darf einen anderen Zustand vortäuschen** (z. B. geschlossenes Schloss, solange die Seite offen ist; ☑-Haken, solange nichts
+    aktiv ist).
+  · Schiebeschalter und Auswahlreihen mit hervorgehobener aktiver Wahl (z. B. Genau · Schnell, Google · Android · Auf dem Gerät) bleiben, wie sie sind.
 - **Keine echten Dokumente, keine personenbezogenen Daten im Repo** – nur erfundene Beispiele (Kennzeichen ungültig, Firmen erfunden).
   Das Repo ist öffentlich lesbar (Pages).
 - Keine Schlüssel, PINs, Passwörter im Repo oder im Chat. Der Claude-Schlüssel liegt nur auf dem Server.

@@ -1384,8 +1384,9 @@ const Ton = (function () {
     if (v) { if (!start()) { document.querySelectorAll('[data-ton]').forEach(b => { b.textContent = 'Kein Ton möglich'; }); return false; } } else if (an) stopp();
     zeigAn(); App.tonHoerer.forEach(f => f(an)); return an;
   }
-  /* Knopf zeigt das Ziel, nicht den Zustand (Klaus 10.12.2026): Ton läuft → „Ton aus“, Ton aus → „Ton an“. */
-  function zeigAn() { const soll = wunsch !== false; document.querySelectorAll('[data-ton]').forEach(b => { b.dataset.an = soll ? '1' : '0'; b.removeAttribute('aria-pressed'); b.title = soll ? 'Ton ausschalten' : 'Ton einschalten'; b.setAttribute('aria-label', b.title); b.innerHTML = (soll ? IK.stumm + 'Ton aus' : IK.ton + 'Ton an'); }); }
+  /* Knopf-Regel (Klaus 10.12.2026): das Symbol zeigt den Ist-Zustand, der Text die Handlung – Ton läuft: Lautsprecher + „Ton aus“,
+     Ton aus: durchgestrichener Lautsprecher + „Ton an“. */
+  function zeigAn() { const soll = wunsch !== false; document.querySelectorAll('[data-ton]').forEach(b => { b.dataset.an = soll ? '1' : '0'; b.removeAttribute('aria-pressed'); b.title = soll ? 'Ton ausschalten' : 'Ton einschalten'; b.setAttribute('aria-label', b.title); b.innerHTML = (soll ? IK.ton + 'Ton aus' : IK.stumm + 'Ton an'); }); }
   document.querySelectorAll('[data-ton]').forEach(b => { b.onclick = () => { wunsch = wunsch === false; setz(wunsch); if (an) spiel('klick'); }; });
   zeigAn();
   App.ton = spiel;

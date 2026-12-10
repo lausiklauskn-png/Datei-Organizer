@@ -35,10 +35,14 @@ try {
   const ton = page.locator("#bTon");
   const an = await ton.evaluate((b) => b.dataset.an ?? b.getAttribute("aria-pressed"));
   // Ton läuft (ab Werk) → Knopf zeigt das Ziel „Ton aus“
-  soll("Ton läuft: Knopf zeigt „Ton aus“ (das Ziel)", /Ton aus/.test(await text(ton)) && !/Ton an/.test(await text(ton)), `${await text(ton)} (Zustand ${an})`);
+  // Symbol = Ist-Zustand: Lautsprecher mit Wellen (M10.6 5.6) bei laufendem Ton, durchgestrichen (M10.8 6l3.6 4) bei aus
+  const symbol = () => ton.evaluate((b) => (b.innerHTML.includes("M10.6 5.6") ? "laut" : b.innerHTML.includes("M10.8 6l3.6 4") ? "stumm" : "keins"));
+  soll("Ton läuft: Text zeigt das Ziel „Ton aus“", /Ton aus/.test(await text(ton)) && !/Ton an/.test(await text(ton)), `${await text(ton)} (Zustand ${an})`);
+  soll("Ton läuft: Symbol zeigt den Ist-Zustand (Lautsprecher, nicht durchgestrichen)", await symbol() === "laut", await symbol());
   await ton.evaluate((b) => b.click());
   await page.waitForTimeout(200);
-  soll("Ton aus: Knopf zeigt „Ton an“ (das Ziel)", /Ton an/.test(await text(ton)) && !/Ton aus/.test(await text(ton)), await text(ton));
+  soll("Ton aus: Text zeigt das Ziel „Ton an“", /Ton an/.test(await text(ton)) && !/Ton aus/.test(await text(ton)), await text(ton));
+  soll("Ton aus: Symbol zeigt den Ist-Zustand (durchgestrichen)", await symbol() === "stumm", await symbol());
   const film = page.locator("#filmTon");
   soll("Knopf am Kurzfilm folgt derselben Regel (gerade „Ton an“, weil Ton aus)", /Ton an/.test(await film.evaluate((b) => b.textContent || "")));
   const ut = page.locator("#bUnter");
@@ -59,10 +63,22 @@ try {
     const zustand = await r.getAttribute("data-sicht-richtung"), hinweis = `${await r.getAttribute("title")} | ${await r.getAttribute("aria-label")}`;
     const ziel = zustand === "neu" ? /Älteste zuerst/ : /Neueste zuerst/, falsch = zustand === "neu" ? /Neueste zuerst/ : /Älteste zuerst/;
     soll(`Sortierrichtung „${zustand}“: Hinweis nennt nur das Ziel`, ziel.test(hinweis) && !falsch.test(hinweis), hinweis);
+    const pfeil = await r.evaluate((b) => b.querySelector("svg")?.getAttribute("class") || "");
+    soll(`Sortierrichtung „${zustand}“: Pfeil zeigt den Ist-Zustand`, zustand === "neu" ? /arrow-down/.test(pfeil) : /arrow-up/.test(pfeil), pfeil);
     await r.click(); await page.waitForTimeout(150);
   }
+  console.log("Kein Symbol täuscht einen Zustand vor");
+  // Der Organizer hat weder Sprachknopf noch Sperr-Knopf (keine App-Sperre). Geschlossene Schlösser und angehakte Kästchen dürfen nirgends stehen.
+  for (const s of ["ordner", "einstellungen", "finden", "sortieren"]) {
+    await page.goto(basis + "#" + s); await page.waitForTimeout(500);
+    // Gegenprobe: ein Knopf mit geschlossenem Schloss, obwohl nichts gesperrt ist – das muss die Prüfung finden
+    if (G) await page.evaluate(() => { const b = document.createElement("button"); b.innerHTML = '<svg class="lucide lucide-lock"></svg>Sperren'; document.body.append(b); });
+    const falsch = await page.evaluate(() => [...document.querySelectorAll("button svg, a svg")].map((x) => x.getAttribute("class") || "").filter((c) => /lucide-(lock|square-check|check-square|lock-keyhole)\b/.test(c)).length);
+    soll(`Seite „${s}“: kein geschlossenes Schloss, kein angehaktes Kästchen auf Knöpfen`, falsch === 0, String(falsch));
+  }
+  soll("Kein Sprachknopf (nur Deutsch) – nichts, was eine aktive Sprache als Ziel anbietet", await page.evaluate(() => ![...document.querySelectorAll("button")].some((b) => /^(DE|Deutsch)$/.test((b.textContent || "").trim()))));
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
-if (G) { console.log(`Gegenprobe (alter Stand): ${rot} ROT · ${gruen} grün`); process.exit(rot >= 3 ? 0 : 1); }
+if (G) { console.log(`Gegenprobe (alter Stand): ${rot} ROT · ${gruen} grün`); process.exit(rot >= 10 ? 0 : 1); }
 console.log(`Knöpfe zeigen das Ziel: ${gruen} grün · ${rot} ROT`);
 process.exit(rot ? 1 : 0);
