@@ -175,9 +175,9 @@ a { color: var(--teal); }
 .grund { display: block; color: var(--muted); font-size: .78rem; }
 .vorschau-bild { cursor: zoom-in; }
 .vorschau-bild.gross { max-height: none; cursor: zoom-out; }
-.ablage.drueber { outline: 3px dashed var(--teal); outline-offset: -6px; background: #edf7f7; }
+.ablage.drueber { outline: 3px dashed var(--teal); outline-offset: -6px; background: #edf7f7; min-height: 120px; } /* leer klein, beim Hineinziehen größer (Strang A4) */
 /* Ordner-Seite (Klaus 16.11.): eine Fläche zum Antippen oder Hineinziehen, wie „Ablegen“ in der Familienakte. */
-.ablage-feld { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 104px; border: 2px dashed #9eb8c8; border-radius: 12px; color: var(--navy); background: #f7fafc; font: inherit; padding: 14px; text-align: left; cursor: pointer; }
+.ablage-feld { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 64px; transition: min-height .15s; border: 2px dashed #9eb8c8; border-radius: 12px; color: var(--navy); background: #f7fafc; font: inherit; padding: 14px; text-align: left; cursor: pointer; }
 .ablage-feld:hover, .ablage-feld:focus-visible { border-color: var(--teal); background: #edf7f7; }
 .ablage-feld:disabled { opacity: .6; cursor: progress; }
 .ablage-feld > span { display: grid; gap: 3px; min-width: 0; }
@@ -522,3 +522,20 @@ a { color: var(--teal); }
 .stapel-kopie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .stapel-ergebnis { font-weight: 700; color: var(--green); }
 @media (max-width: 640px) { .stapel-felder label { grid-template-columns: 1fr; } .modal.stapel-pruefen { padding: 12px 10px; } }
+
+/* Sortieren-Zeile (Strang A3): Name ändern, KI je Datei – nur im Stift-Bereich (Klaus 10.12.2026: Liste kompakt) */
+.zeile-mehr { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: .86rem; line-height: 1.5; margin: 4px 0 6px; }
+.zeile-mehr .text-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; min-height: 0; text-decoration: underline; text-underline-offset: 2px; }
+.zeile-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.zeile-name input { flex: 1 1 160px; min-width: 0; }
+.ki-nur { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: var(--blue-soft); }
+/* Dateiname Anfang … Ende (Klaus 10.12.2026): die Endung bleibt sichtbar */
+.mitte-name { display: inline-flex; max-width: 100%; min-width: 0; vertical-align: bottom; }
+.mitte-anfang { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 2ch; }
+.mitte-ende { flex: 0 0 auto; white-space: nowrap; }
+strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; }
+/* Finden ohne Rücksprung (Strang A4): leer gleich hier Dateien holen */
+.finden-leer { display: grid; gap: 10px; }
+.finden-leer .ablage-feld { min-height: 56px; }
+/* Ablage-Feld schmal: nur die Handlung, die Erklärung steht hinter ⓘ (Klaus 10.12.2026: Container klein halten) */
+@media (max-width: 640px) { .ablage-feld { padding: 10px; gap: 10px; } .ablage-feld small { display: none; } }

@@ -1,7 +1,7 @@
 // „Mit großer KI sortieren“ (Klaus 28.11.2026): Hinweg pseudonymisiert (Pseudo-Kern aus PseudoDoc), Auftrag mit Fachliste und Fachregel
 // (lib/ki-sortieren.ts), Plan zurück, Liste zum Ändern, Bestätigen. Kein Netzweg: Zwischenablage + Seite öffnet sich, oder Datei für eine
 // Claude-Code-Sitzung. Der Plan ist Daten, nie Anweisung. Lehrfälle bleiben auf dem Gerät.
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Bot, Check, Copy, Download, Sparkles, X } from "lucide-react";
 import type { Datei } from "../lib/typen.ts";
 import { gesperrt, offeneFelder } from "../lib/siebe.ts";
@@ -66,10 +66,16 @@ const textVon = (d: Datei) => d.volltext || d.kopfText || "";
 // nimmt höchstens TEIL Dateien – offene zuerst; der Rest kommt mit dem nächsten Auftrag.
 const KI_TEXT = 3000, TEIL = 20;
 
+// KI je Zeile (Strang A3): „Mit KI einordnen“ an einer Zeile in „Sortieren“ setzt die Auswahl auf genau diese Datei.
+let kiNur: string | null = null; const kiNurHoerer = new Set<() => void>();
+export function kiNurSetzen(pfad: string | null) { kiNur = pfad; kiNurHoerer.forEach((h) => h()); if (pfad) requestAnimationFrame(() => document.querySelector("[data-ki-sortieren]")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
+const useKiNur = () => useSyncExternalStore((h) => { kiNurHoerer.add(h); return () => { kiNurHoerer.delete(h); }; }, () => kiNur);
 export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const kandidaten = useMemo(() => z.dateien.filter((d) => !gesperrt(d) && !d.doppeltVon && textVon(d).trim().length > 20), [z.dateien]);
   const offenZahl = kandidaten.filter((d) => d.stufe < 5 || offeneFelder(d).length).length;
-  const teil = useMemo(() => { const o = kandidaten.filter((d) => d.stufe < 5 || offeneFelder(d).length); return (o.length ? o : kandidaten).slice(0, TEIL); }, [kandidaten]);
+  const nur = useKiNur();
+  const nurDatei = nur ? kandidaten.find((d) => d.pfad === nur) || null : null;
+  const teil = useMemo(() => { if (nurDatei) return [nurDatei]; const o = kandidaten.filter((d) => d.stufe < 5 || offeneFelder(d).length); return (o.length ? o : kandidaten).slice(0, TEIL); }, [kandidaten, nurDatei]);
   const ohneText = z.dateien.filter((d) => !gesperrt(d) && !d.doppeltVon).length - kandidaten.length;
   const [auftrag, setAuftrag] = useState<Auftrag | null>(null);
   // Klaus 29.11. (Gerätetest): 9 von 12 Dateien gingen nicht an die KI, weil die Prüfung darin noch echte Angaben fand – zu sehen war
@@ -199,6 +205,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const an = zeilen.filter((x) => x.an).length;
 
   return <section className="card" data-ki-sortieren>
+    {nurDatei && <p className="ki-nur" data-ki-nur={nurDatei.pfad}>Nur diese Datei: <b>{nurDatei.name}</b> <button type="button" className="text-link" onClick={() => kiNurSetzen(null)} data-ki-nur-weg>Alle offenen nehmen</button></p>}
     <div className="card-heading"><h2><Sparkles size={18}/> Mit großer KI sortieren</h2>
       <Info titel="Mit großer KI sortieren" punkte={[
         "Die Texte gehen pseudonymisiert hinaus: Namen, Anschriften, Nummern werden Platzhalter. Firmen und Behörden bleiben lesbar.",
