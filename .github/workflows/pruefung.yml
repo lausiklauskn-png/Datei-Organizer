@@ -33,3 +33,10 @@ jobs:
         run: node tests/stapel-probe.mjs
       - name: Stapel prüfen – Gegenprobe (muss rot werden)
         run: node tests/stapel-probe.mjs --gegenprobe
+      - name: Knöpfe zeigen das Ziel (Grundregel Klaus 10.12.2026)
+        run: node tests/knoepfe-probe.mjs
+      - name: Knöpfe – Gegenprobe gegen 0.4.39 (muss rot werden)
+        run: |
+          git fetch -q --depth 1 origin 41ca34014e766c392c1e151704f978613b4cb9ee
+          mkdir -p "$RUNNER_TEMP/alt" && git archive 41ca34014e766c392c1e151704f978613b4cb9ee app testdaten | tar -x -C "$RUNNER_TEMP/alt"
+          node tests/knoepfe-probe.mjs --wurzel "$RUNNER_TEMP/alt" --gegenprobe
