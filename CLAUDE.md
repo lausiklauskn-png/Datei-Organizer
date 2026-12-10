@@ -9,7 +9,7 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); 0.4.40 (Code 80) und 0.4.41 (Code 81, Vorrat v62: A3/A4) liegen auf `main`, nicht veröffentlicht; nächste Fassung 0.4.42 (Code 82).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); 0.4.40 (Code 80) und 0.4.41 (Code 81, Vorrat v62: A3/A4, main 4eba629 bereit zum Veröffentlichen); 0.4.42 (Code 82, Vorrat v63: Lernbericht) im PR.
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
@@ -36,7 +36,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Seiten-Wörterbuch, O/0 · T/1 · VV→W berichtigen (`zeichenBerichtigen`), 80-%-Grenze für wichtige Wörter, Wort-Box. Probe `run-stapel-tests` 23 (Gegenprobe 10 ROT).
   `stand.ts` nur gepinnt (noch nicht benutzt). Paket `stapel-werkzeug/` (#145) liegt ungenutzt auf main; die Oberfläche baut die FA als Meister, der DO zieht nach.
 
-- **Lernbericht-Vorbereitung (HS2 10.12.):** Einstellungen › Zeile „Lernbericht erstellen“ (ⓘ), Bericht erst nach Klick (`src/lernbericht.ts`): Dateien je Art,
+- **Lernbericht-Vorbereitung (HS2 10.12.), 0.4.42:** Einstellungen › Zeile „Lernbericht erstellen“ (ⓘ), Bericht erst nach Klick (`src/lernbericht.ts`): Dateien je Art,
   Sicherheit/Quelle je Feld, Korrekturen je Feld, Fehlerarten Fach → Fach (aus `do-lehrfaelle`, nur feste Fächer), Klickwege (`zaehlen`, nur feste Kurzwörter,
   höchstens 120; Merker `do-lernzaehler-v1`). Keine Texte, Namen, Dateinamen; höchstens 16 KB; „Kopieren“, „Als Datei teilen“, „Zurücksetzen“ (nur Klickwege).
   Probe `tests/lernbericht-probe.mjs` 9 (Gegenprobe gegen main 8 ROT).
