@@ -28,6 +28,7 @@ import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, Hilf
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
 import { rahmen, type Rahmen } from "./rahmen.ts";
+import { zaehlen } from "./lernbericht.ts";
 import { verlernen } from "./verlauf.ts";
 import { Seitenleiste } from "./seitenleiste.tsx";
 import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPruefen } from "./nativ.ts";
@@ -420,7 +421,7 @@ function useOrganizer() {
     return { pfade: neu.map((d) => d.pfad), fehler, ort };
   }, [quelle, quelleArt, ordnerName, dateien, regeln, stufe, markieren]);
 
-  const naechstes = useCallback((bis?: number) => {
+  const naechstes = useCallback((bis?: number) => { zaehlen("sieb.weiter");
     let s = stufe, d = dateien;
     const ziel = bis ?? Math.min(5, stufe + 1);
     while (s < ziel) {
@@ -459,7 +460,7 @@ function useOrganizer() {
 
   // Alles auf einmal übernehmen (Klaus 18.11.: „Was ist, wenn man keine Zeit hat zum Prüfen?“): für jede gewählte Datei wird in jedem
   // offenen Feld der Vorschlag bestätigt – wie „Stimmt“ an der einzelnen Zeile (Verlauf, Lernen). Felder ohne Vorschlag bleiben offen.
-  const alleUebernehmen = useCallback((pfade: string[]) => {
+  const alleUebernehmen = useCallback((pfade: string[]) => { zaehlen("pruef.alle-uebernehmen");
     const wahl = new Set(pfade), zeit = new Date().toISOString();
     const neuV: Korrektur[] = [];
     let r = regeln, ohne = 0, stueck = 0;
@@ -484,7 +485,7 @@ function useOrganizer() {
   // Lernen. Originale bleiben unberührt. Klaus 29.11.: wer der KI das Sortieren übergibt, will danach „fertig“ sehen, nicht „bitte prüfen“ –
   // darum laufen vorher alle Siebe durch, und was die KI nicht genannt hat, gilt mit dem Vorschlag des Kerns als bestätigt.
   const vonKi = (n: Datei, feld: FeldName, grund: string): Datei => ({ ...n, felder: { ...n.felder, [feld]: { ...n.felder[feld]!, quelle: "ki", grund } } });
-  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string }>) => {
+  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string }>) => { zaehlen("ki.plan-uebernommen");
     const nach = new Map(liste.map((x) => [x.pfad, x])), zeit = new Date().toISOString();
     const neuV: Korrektur[] = [];
     let r = regeln, stueck = 0, basis = dateien;
@@ -529,7 +530,7 @@ function useOrganizer() {
 
   // Rückgängig: ein Schritt oder mehrere gewählte. Die Datei steht danach wieder bei „bitte prüfen“; von den gelernten Regeln wird nur
   // die Stimme dieses Schritts zurückgenommen (src/verlauf.ts) – was aus anderen, auch aus gelöschten Einträgen gelernt wurde, bleibt.
-  const rueckgaengig = useCallback((welche: number | number[]) => {
+  const rueckgaengig = useCallback((welche: number | number[]) => { zaehlen("verlauf.rueckgaengig");
     const idx = new Set(typeof welche === "number" ? [welche] : welche);
     const weg = verlauf.filter((_, j) => idx.has(j));
     if (!weg.length) return;
@@ -565,7 +566,7 @@ function useOrganizer() {
 
   const indexText = useCallback((mitText: boolean) => JSON.stringify(organizerIndex(dateien, regeln, verlauf, heute(), `Datei-Organizer ${FASSUNG}`, mitText), null, 1), [dateien, regeln, verlauf]);
   // `dazu`: ein Satz, der nach dem Speichern angehängt wird (Knopf „An die Familienakte übergeben“, 0.4.19).
-  const indexSichern = useCallback(async (mitText: boolean, dazu = "") => {
+  const indexSichern = useCallback(async (mitText: boolean, dazu = "") => { zaehlen("uebergabe.index");
     const text = indexText(mitText), d = dazu ? " " + dazu : "";
     try {
       if (quelle?.schreiben) { await quelle.schreiben(INDEX_DATEI, text); setMeldung({ text: `${INDEX_DATEI} liegt jetzt im Ordner „${quelle.name}“.${d}` }); }
@@ -603,7 +604,7 @@ function useOrganizer() {
 
   // Im Rahmen einer anderen App (src/rahmen.ts): der sortierte Stapel geht samt Index und Originalen direkt an die Hülle.
   // Gesperrtes und Doppeltes gibt der Organizer nicht weiter; Anhänge aus Mails reisen als eigene Dateien mit.
-  const uebergeben = useCallback(async (mitText: boolean, ziel?: Rahmen) => {
+  const uebergeben = useCallback(async (mitText: boolean, ziel?: Rahmen) => { zaehlen("uebergabe.direkt");
     const r = ziel || rahmen(); if (!r) return;
     try {
       // Ladeanzeige (0.4.18, Klaus 18.11.: „hat lange gedauert, kein Ladebalken zu sehen“): Datei für Datei, dann das Übergeben selbst.
@@ -811,6 +812,7 @@ export function App() {
     if (w.length > 1 && w[w.length - 2] === s) w.pop(); else if (w[w.length - 1] !== s) w.push(s);
     setSchritte(w.length - 1); setSeite(s);
   }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
+  useEffect(() => { zaehlen(`seite.${seite}`); }, [seite]); // Lernbericht: welche Seiten genutzt werden (nur Zähler)
   const gehe = useCallback((s: SeitenId) => { location.hash = s; setSeite(s); window.scrollTo({ top: 0 }); }, []);
   const imRahmen = !!rahmen();
   const offen = useMemo(() => z.dateien.filter((d) => offeneFelder(d).length > 0).length, [z.dateien]);
