@@ -546,3 +546,16 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .lernbericht-zeile .button { margin-left: auto; }
 .lernbericht-text { max-height: 240px; overflow: auto; font-size: .78rem; background: var(--blue-soft); padding: 8px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .lernbericht-zeile h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .lernbericht-zeile .button { margin-left: 0; } }
+
+/* ── Gemeinsames Knopfmaß (HS2/Klaus 10.12.2026: Knöpfe am Handy viel zu hoch) – gleiche Variablen wie die Familienakte ──
+   Handy (≤ 600 px) 32 px, sonst 36 px; Schrittleisten 28 px; Schrift 14 px; Symbol 16 px; Radius 8 px; Text nie umbrechen. */
+:root { --knopf-hoehe: 36px; --knopf-pad: 6px 12px; --knopf-schrift: 14px; --knopf-luecke: 6px; --knopf-schritt-hoehe: 28px; }
+@media (max-width: 600px) { :root { --knopf-hoehe: 32px; --knopf-pad: 4px 10px; } }
+.button, .button.klein, .button.primary, .button.secondary { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); line-height: 1.2; border-radius: 8px; white-space: nowrap; gap: 6px; max-width: 100%; }
+.button > svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.button.klein.nur-symbol { width: var(--knopf-hoehe); min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 0; }
+.button-row, .modal-actions, .sw-knoepfe, .sw-kasten-knoepfe, .pruef-aktionen { gap: var(--knopf-luecke); }
+.stapel-schritte li { min-height: var(--knopf-schritt-hoehe); }
+.sw-knoepfe .button, .sw-kasten-knoepfe .button, .abschluss .button { white-space: nowrap; }
+.einr-k { height: var(--knopf-schritt-hoehe); padding: 0 10px; font-size: 13px; } /* „Erste Schritte“ ist eine Schrittleiste */
+.einr { padding: 2px 0; }
