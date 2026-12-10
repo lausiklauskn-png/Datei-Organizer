@@ -19,6 +19,11 @@ jobs:
         run: npm run build
       - name: app/ ist der gebaute Stand
         run: git diff --exit-code -- app/ || (echo "app/ ist nicht neu gebaut – npm run build und app/ mitgeben" && exit 1)
+      - name: Maske – Gegenprobe gegen die alte Maske aus 0.4.40 (muss rot werden)
+        run: |
+          git fetch -q --depth 1 origin 88fbb6150c88f461835143c9746af5066a51e1df
+          mkdir -p "$RUNNER_TEMP/maske-alt" && for f in maske ki-auftrag namensmuster; do git show 88fbb6150c88f461835143c9746af5066a51e1df:lib/maske/$f.ts > "$RUNNER_TEMP/maske-alt/$f.ts"; done
+          node scripts/run-maske-leck-tests.mjs --alt "$RUNNER_TEMP/maske-alt"
       - name: Browser
         run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Oberfläche
