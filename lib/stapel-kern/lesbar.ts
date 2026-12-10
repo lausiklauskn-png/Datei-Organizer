@@ -36,6 +36,7 @@ export function lesbarName(o: LesbarAngaben): string {
   if (o.absender) titel = titel.replace(new RegExp(`\\s*(von|vom|der|des)?\\s*${o.absender.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"), "");
   // Datum steht schon vorn: „Brief, 13.03.2026“ / „vom 13. März 2026“ im Titel weglassen
   titel = titel.replace(/[,;]?\s*(vom|am)?\s*\d{1,2}\.\s?(\d{1,2}\.|[A-Za-zäÄ]+)\s?\d{2,4}/g, "").replace(/[,;:\s]+$/, "");
+  titel = titel.replace(/^[\s–—\-,;:·]+|[\s–—\-,;:·]+$/g, ""); // Reste wie „– Abrechnung –“ (Titel „Absender – Art – Datum“, 2.28.115)
   titel = titel.replace(/^Brief\s*(von|vom)?\s*$/i, "Brief");
   const uhr = o.uhrzeit && scan && !isNaN(+scan) ? `${String(scan.getHours()).padStart(2, "0")}-${String(scan.getMinutes()).padStart(2, "0")}` : "";
   const teile = [datum, absender, sicherTeil(titel), uhr].filter(Boolean);
@@ -94,4 +95,35 @@ export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seite
     }
   }
   return dok.save({ useObjectStreams: false });
+}
+
+/** Titel, die nichts sagen (Klaus 10.12.2026): Dateiname/Zeitstempel („20261209 1449 – Brief 1 von 3“), „Brief x von y“, leer. Gute Titel bleiben. */
+export function titelSchlecht(titel: string, dateiname = ""): boolean {
+  const t = String(titel || "").trim(); if (!t) return true;
+  const ohne = dateiname.replace(/\.[a-z0-9]{2,5}$/i, "").trim();
+  return (!!ohne && t === ohne) || /^\d{6,8}[ _-]?\d{0,6}\b/.test(t) || /\bBrief \d+ von \d+\b/i.test(t) || /^(scan|dokument|img|bild)[ _-]?\d/i.test(t);
+}
+/** 2.28.115 Block E (Klaus 10.12.: aus dem Scan-Ordner muss alles wieder gehen): eine lesbare Kopie, die wieder eingelesen wird, bringt
+ *  ihre bestätigten Angaben mit (Titel, Absender, Datum, Bereich · Art aus den Metadaten, die `lesbareKopie` schreibt). Andere PDFs: null. */
+export function lesbareAngabenLesen(dok: { getCreator: () => string | undefined; getTitle: () => string | undefined; getAuthor: () => string | undefined; getSubject: () => string | undefined; getCreationDate: () => Date | undefined }):
+  { titel: string; absender: string; datum: string | null; bereich: string; art: string } | null {
+  if (!/Familienakte\s*·\s*lesbare Kopie/.test(dok.getCreator() || "")) return null;
+  const [bereich = "", art = ""] = String(dok.getSubject() || "").split(" · ").map((x) => x.trim());
+  const d = dok.getCreationDate();
+  // Briefdatum schreibt lesbareKopie als 12:00:00 Ortszeit; eine andere Uhrzeit ist das Scan-Datum (kein Briefdatum)
+  const datum = d && !isNaN(+d) && d.getHours() === 12 && !d.getMinutes() && !d.getSeconds() ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null;
+  return { titel: String(dok.getTitle() || "").trim(), absender: String(dok.getAuthor() || "").trim(), datum, bereich, art };
+}
+/** Neuer Name einer schon geschriebenen Kopie (2.28.115 C2): das Datum vorn bleibt (Brief- oder Scan-Datum, wie beim Schreiben), Absender und
+ *  Titel kommen neu; die Uhrzeit hinten bleibt, wenn sie da war. */
+export function kopieNeuerName(alt: string, neu: { titel: string; absender?: string; datum?: string | null }): string {
+  const vorn = /^(\d{4}-\d{2}-\d{2})_/.exec(alt), uhr = /_(\d{2}-\d{2})(?:_\d+)?\.pdf$/i.exec(alt);
+  const datum = /^\d{4}-\d{2}-\d{2}/.test(String(neu.datum || "")) ? String(neu.datum).slice(0, 10) : vorn?.[1] || null;
+  const name = nameSaeubern(lesbarName({ datum, absender: neu.absender, titel: neu.titel }));
+  return uhr ? nameSaeubern(`${name.replace(/\.pdf$/i, "")}_${uhr[1]}`) : name;
+}
+/** Titel „Absender – Art – TT.MM.JJJJ“ aus der Einordnung (z. B. „GTÜ – Prüfbericht HU – 25.08.2026“); fehlt alles, leer. */
+export function kiTitel(o: { absender?: string | null; art?: string | null; datum?: string | null }): string {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(o.datum || "");
+  return [o.absender?.trim(), o.art?.trim(), d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" – ");
 }

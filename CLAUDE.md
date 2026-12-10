@@ -31,6 +31,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (`MitteName`); „Name ändern“ (= Titel bei der Übergabe, `z.umbenennen`) und „Mit KI einordnen“ nur für diese Datei (`kiNurSetzen`) erst im Stift-Bereich.
   „Finden“ ohne Dateien: Ablage dort (`FindenLeer`), kein Rücksprung; Ablage-Feld leer klein (Erklärung schmal nur hinter ⓘ). Probe `tests/zeile-probe.mjs`
   (12, Gegenprobe gegen main 79f3e8a 9 ROT). A2' (#146) ruht: die Stapel-Oberfläche baut die FA als Meister.
+- **Stapel-Kern auf FA 2.28.115** (HS2 10.12.): `lib/stapel-kern/{erkennung,lesbar,unsicher,stand}.ts` byte-gleich @ `903998454a3e` (Pin
+  `stapel-herkunft.json`, `tools/stapel-nachziehen.mjs` zieht jetzt auch `unsicher.ts`, `stand.ts`). `ocrZeilen` (`src/vendor.ts`) wie FA `app/wfpdf-kern.ts`:
+  Seiten-Wörterbuch, O/0 · T/1 · VV→W berichtigen (`zeichenBerichtigen`), 80-%-Grenze für wichtige Wörter, Wort-Box. Probe `run-stapel-tests` 23 (Gegenprobe 10 ROT).
+  `stand.ts` nur gepinnt (noch nicht benutzt). Paket `stapel-werkzeug/` (#145) liegt ungenutzt auf main; die Oberfläche baut die FA als Meister, der DO zieht nach.
 
 ## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – **nicht veröffentlicht**
 

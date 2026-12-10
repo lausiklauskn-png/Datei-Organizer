@@ -17,6 +17,8 @@ const PIN = path.join(root, "lib/stapel-kern/stapel-herkunft.json");
 const DATEIEN = {
   "lib/stapel-kern/erkennung.ts": "lib/stapel-kern/erkennung.ts",
   "lib/stapel-kern/lesbar.ts": "lib/stapel-kern/lesbar.ts",
+  "lib/stapel-kern/unsicher.ts": "lib/stapel-kern/unsicher.ts",
+  "lib/stapel-kern/stand.ts": "lib/stapel-kern/stand.ts",
   "public/wfpdf/pdf-lib.min.js": "src/public/vendor/pdf-lib/pdf-lib.min.js",
 };
 const sha = (b) => createHash("sha256").update(b).digest("hex");
