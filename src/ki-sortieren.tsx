@@ -222,8 +222,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     </div> : <>
       <div className="button-row" data-ki-wege>
         {KIS.map((k) => <button key={k.name} type="button" className="button klein" onClick={() => void zurKi(k.url)} data-ki-ziel={k.name}><Copy size={15}/>{k.name}</button>)}
-        <button type="button" className="button klein" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/>Nur kopieren</button>
-        <button type="button" className="button klein" onClick={alsDatei} data-ki-datei><Download size={15}/>Als Datei</button>
+        <button type="button" className="button klein kurz" aria-label="Nur kopieren" title="Nur kopieren" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/><span className="knopf-wort">Nur kopieren</span></button>
+        <button type="button" className="button klein kurz" aria-label="Als Datei" title="Als Datei herunterladen" onClick={alsDatei} data-ki-datei><Download size={15}/><span className="knopf-wort">Als Datei</span></button>
         <button type="button" className="button klein" onClick={() => { setAuftrag(null); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }} aria-label="Verwerfen" title="Auftrag verwerfen" data-ki-verwerfen><X size={15}/></button>
       </div>
       {/* Klaus 28.11.: sehen können, was die KI bekommt (Sicherheit), zum Durchscrollen und Kopieren. Genau der Text, der kopiert wird. */}

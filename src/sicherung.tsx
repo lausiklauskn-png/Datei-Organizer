@@ -324,7 +324,7 @@ export function BackupKarte({ z }: { z: AppZustand }) {
       <p><b>Dein Notfallschlüssel</b> – öffnet jedes Backup auch ohne Passwort. Jetzt ausdrucken oder abschreiben; er wird nicht noch einmal gezeigt.</p>
       <p className="notfall-schluessel" data-notfall>{notfall.text}</p>
       <div className="button-row">
-        <button type="button" className="button" data-notfall-speichern onClick={() => void speichernUnter("Datei-Organizer_Notfallblatt.txt", notfallblattText({ notfall: notfall.text, erstellt: notfall.erstellt, appVersion: FASSUNG }), "text/plain")}><Download size={18}/>Notfallblatt speichern</button>
+        <button type="button" className="button kurz" aria-label="Notfallblatt speichern" title="Notfallblatt speichern" data-notfall-speichern onClick={() => void speichernUnter("Datei-Organizer_Notfallblatt.txt", notfallblattText({ notfall: notfall.text, erstellt: notfall.erstellt, appVersion: FASSUNG }), "text/plain")}><Download size={18}/><span className="knopf-wort">Notfallblatt speichern</span></button>
         <button type="button" className="button primary" data-notfall-ok onClick={() => setNotfall(null)}><Check size={18}/>Aufgeschrieben</button>
       </div>
     </div>}
