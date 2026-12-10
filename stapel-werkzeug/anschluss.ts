@@ -21,6 +21,8 @@ export type StapelAnschluss = {
   drucken?: (f: File) => void;
   /** Langes Lesen am Handy weiterlaufen lassen (Android-Dienst); optional. */
   dienst?: { start: (text: string) => Promise<unknown>; stand?: (text: string, seite: number, n: number) => Promise<unknown>; ende: () => Promise<unknown> };
+  /** Fortschritt nach außen (z. B. an eine Hülle); null = fertig. */
+  fortschritt?: (f: { text: string; wert?: number; max?: number } | null) => void;
   /** Jede fertig gelesene Seite (z. B. für eine Probe). */
   seiteGelesen?: (datei: string, i: number, s: StapelSeite) => void;
 };

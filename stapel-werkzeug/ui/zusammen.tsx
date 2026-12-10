@@ -9,7 +9,7 @@ import { ArrowDown, ArrowUp, Eye, FileText, Share2, X } from "lucide-react";
 import { PdfLeser } from "./pdf-leser.tsx";
 import { anschluss } from "../anschluss.ts";
 import { zusammenfuehren, type ZusammenPdfLib, type ZusammenSeite } from "../kern/zusammen.ts";
-import { bildVerhaeltnis, seitenZahl, stapelSchluessel, stapelSeiteZeichnen, stapelText, textMerken } from "../lesen.ts";
+import { bildVerhaeltnis, seitenZahl, stapelSeiteZeichnen, stapelText, textMerken } from "../lesen.ts";
 import type { StapelDatei, StapelTeil } from "./stapel-werkzeug.tsx";
 
 /** Ein Stück im Kasten: eine Seite einer PDF oder eine ganze PDF (`seite` = −1). */
@@ -41,21 +41,22 @@ export function zusammenLaden(): Promise<void> {
   if (!geladen) geladen = lesen<ZusammenStueck[]>("stuecke").then((s) => { if (Array.isArray(s) && !stuecke.length) stuecke = s; melden(); }).catch(() => undefined);
   return geladen;
 }
-async function merken(neueDateien: File[] = []) {
+async function merken(neu: Array<[string, File]> = []) {
   const quellen = new Set(stuecke.map((s) => s.quelle));
   const weg = [...dateienImSpeicher.keys()].filter((q) => !quellen.has(q));
   for (const q of weg) dateienImSpeicher.delete(q);
-  await schreiben([["stuecke", stuecke], ...neueDateien.map((f) => [`q:${stapelSchluessel(f)}`, f] as [string, unknown])], weg.map((q) => `q:${q}`));
+  await schreiben([["stuecke", stuecke], ...neu.map(([q, f]) => [`q:${q}`, f] as [string, unknown])], weg.map((q) => `q:${q}`));
 }
 async function dateiZu(quelle: string): Promise<File | null> {
   const f = dateienImSpeicher.get(quelle) || await lesen<File>(`q:${quelle}`); if (f) dateienImSpeicher.set(quelle, f); return f || null;
 }
-/** Stücke hineinlegen (hinten an). `dateien` = die Quell-PDFs (werden mit gemerkt). */
-export async function zusammenDazu(neu: Array<Omit<ZusammenStueck, "id">>, dateien: File[]) {
+/** Stücke einer Quell-PDF hineinlegen (hinten an); die PDF wird unter dem Schlüssel `quelle` der Stücke mit gemerkt. */
+export async function zusammenDazu(neu: Array<Omit<ZusammenStueck, "id">>, datei: File) {
   await zusammenLaden();
-  for (const f of dateien) dateienImSpeicher.set(stapelSchluessel(f), f);
-  stuecke = [...stuecke, ...neu.map((s) => ({ ...s, quelle: s.quelle || stapelSchluessel(dateien[0]), id: neueId() }))];
-  melden(); await merken(dateien);
+  const paare: Array<[string, File]> = [...new Set(neu.map((s) => s.quelle))].map((q) => [q, datei]);
+  for (const [q, f] of paare) dateienImSpeicher.set(q, f);
+  stuecke = [...stuecke, ...neu.map((s) => ({ ...s, id: neueId() }))];
+  melden(); await merken(paare);
 }
 export async function zusammenSetzen(liste: ZusammenStueck[]) { stuecke = liste; melden(); await merken(); }
 export const zusammenStuecke = () => stuecke;
@@ -94,7 +95,7 @@ export function Zusammenfuehren({ dateien, onFertig, onZahl, onSchliessen }: {
   const entfernen = (id: string) => void zusammenSetzen(liste.filter((s) => s.id !== id));
   const dateiHinein = async (d: StapelDatei) => {
     const text = (await stapelText(d.file).catch(() => null)) || "";
-    await zusammenDazu([{ art: "datei", quelle: d.key, name: d.name, seite: -1, text, drehung: 0 }], [d.file]);
+    await zusammenDazu([{ art: "datei", quelle: d.key, name: d.name, seite: -1, text, drehung: 0 }], d.file);
   };
   const los = async () => {
     setFehler(""); setFertig(null); setArbeit("Wird zusammengeführt …");
@@ -186,7 +187,7 @@ export function zieh(stueck: Omit<ZusammenStueck, "id">, datei: File, danach?: (
       };
       const loslassen = (ev: PointerEvent) => {
         const k = document.querySelector("[data-zusammen-kasten]"); const r = k?.getBoundingClientRect();
-        if (aktiv && r && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) void zusammenDazu([stueck], [datei]).then(() => danach?.());
+        if (aktiv && r && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) void zusammenDazu([stueck], datei).then(() => danach?.());
         aufraeumen();
       };
       const aufraeumen = () => { window.clearTimeout(timer); geist?.remove(); document.body.classList.remove("sw-zieht"); document.querySelector("[data-zusammen-kasten]")?.classList.remove("ziel");

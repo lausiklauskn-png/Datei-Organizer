@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Printer, Scissors, Trash2, Undo2 } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser.tsx";
 import { Zusammenfuehren, zusammenDazu, zieh } from "./zusammen.tsx";
-import { anschluss } from "../anschluss.ts";
+import { anschluss, anschlussDa } from "../anschluss.ts";
 import { teileAusSchnitten, teilName, teilText } from "../kern/stapel.ts";
 import { leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelAlleRichtigZurueck, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelText, stapelVergessen, type Stand, type StapelAnalyse } from "../lesen.ts";
 import "./stapel-werkzeug.css";
@@ -31,6 +31,8 @@ type Plan = { d: StapelDatei; analyse: StapelAnalyse; teile: number[][]; drehung
 /** Ein Balken je Vorgang, benannt („Stapel 1 von 2 · Seite 37 von 120“); ohne Zahlen läuft er als Streifen, aber immer mit Text. */
 export function Balken({ text, wert, max, onAbbrechen }: { text: string; wert?: number; max?: number; onAbbrechen?: () => void }) {
   const p = max ? Math.max(0, Math.min(100, Math.round((wert || 0) / max * 100))) : null;
+  useEffect(() => { const h = anschlussDa() ? anschluss().fortschritt : undefined; h?.({ text, wert, max }); }, [text, wert, max]);
+  useEffect(() => () => { const h = anschlussDa() ? anschluss().fortschritt : undefined; h?.(null); }, []);
   return <div className="sw-balken" role="status" data-sw-balken>
     <div className="sw-balken-zeile"><span className="sw-balken-text">{text}</span>{onAbbrechen && <button type="button" className="text-link" onClick={onAbbrechen} data-stapel-abbrechen>Abbrechen</button>}</div>
     <div className="sw-balken-spur" aria-hidden="true"><div className={p === null ? "sw-balken-lauf" : "sw-balken-fuell"} style={p === null ? undefined : { width: `${p}%` }}/></div>
@@ -53,6 +55,8 @@ export function StapelWerkzeug({ dateien, modus = "akte", onFertig, onZusammen, 
   const [gelesen, setGelesen] = useState<{ key: string; a: StapelAnalyse } | null>(null);
   const [stand, setStand] = useState<{ text: string; st?: Stand }>({ text: "" });
   const [fehler, setFehler] = useState("");
+  const [angehalten, setAngehalten] = useState(false);
+  const [versuch, setVersuch] = useState(0);
   const [hinweis, setHinweis] = useState("");
   const [schnitte, setSchnitte] = useState<Map<number, "sicher" | "vorschlag" | "hand">>(new Map());
   const [wegWahl, setWegWahl] = useState<Map<number, string>>(new Map());
@@ -68,7 +72,7 @@ export function StapelWerkzeug({ dateien, modus = "akte", onFertig, onZusammen, 
 
   useEffect(() => {
     if (!aktuell) return;
-    let aus = false; setFehler(""); setStand({ text: `${liste.length > 1 ? `Stapel ${k + 1} von ${liste.length} · ` : ""}Stapel wird geöffnet …` });
+    let aus = false; setFehler(""); setAngehalten(false); setStand({ text: `${liste.length > 1 ? `Stapel ${k + 1} von ${liste.length} · ` : ""}Stapel wird geöffnet …` });
     void (async () => {
       try {
         const a = await stapelLesen(aktuell.file, (t, st) => { if (!aus) setStand({ text: `${liste.length > 1 ? `Stapel ${k + 1} von ${liste.length} · ` : ""}${t}`, st }); });
@@ -77,12 +81,12 @@ export function StapelWerkzeug({ dateien, modus = "akte", onFertig, onZusammen, 
         setDrehung({}); setGelesen({ key: aktuell.key, a });
       } catch (e) {
         if (aus) return;
-        if ((e as Error)?.name === "StapelAbgebrochen") { setFehler(`„${aktuell.name}“ angehalten – gelesene Seiten sind gemerkt. Beim nächsten Mal geht es dort weiter.`); return; }
+        if ((e as Error)?.name === "StapelAbgebrochen") { setAngehalten(true); setFehler(`„${aktuell.name}“ angehalten – gelesene Seiten sind gemerkt. „Weiterlesen“ macht dort weiter.`); return; }
         setFehler(e instanceof Error ? e.message : "Der Stapel ließ sich nicht lesen.");
       }
     })();
     return () => { aus = true; };
-  }, [k, aktuell?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [k, aktuell?.key, versuch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const analyse = gelesen && gelesen.key === aktuell?.key ? gelesen.a : null;
   const n = analyse?.seiten.length || 0;
@@ -114,7 +118,7 @@ export function StapelWerkzeug({ dateien, modus = "akte", onFertig, onZusammen, 
   const seiteHinein = (i: number) => {
     if (!analyse || !aktuell) return;
     const s = analyse.seiten[i];
-    void zusammenDazu([{ art: "seite", quelle: aktuell.key, name: aktuell.name, seite: i, bild: s.bild, text: (s.zeilen || []).map((z) => z.text).join("\n"), drehung: drehung[i] || 0 }], [aktuell.file]).then(() => { setZAuf(true); setHinweis(`Seite ${i + 1} liegt im Kasten „Zusammenführen“.`); });
+    void zusammenDazu([{ art: "seite", quelle: aktuell.key, name: aktuell.name, seite: i, bild: s.bild, text: (s.zeilen || []).map((z) => z.text).join("\n"), drehung: drehung[i] || 0 }], aktuell.file).then(() => { setZAuf(true); setHinweis(`Seite ${i + 1} liegt im Kasten „Zusammenführen“.`); });
   };
 
   const fertigMachen = async (neu: Plan[]) => {
@@ -192,9 +196,9 @@ export function StapelWerkzeug({ dateien, modus = "akte", onFertig, onZusammen, 
       <button type="button" className="text-link sw-kasten-knopf" aria-expanded={zAuf} onClick={() => setZAuf(!zAuf)} data-zusammen-knopf>{zAuf ? "Zusammenführen ausblenden" : `Zusammenführen${zZahl ? ` (${zZahl})` : ""} zeigen`}</button>
     </div>
     {balken}
-    {fehler && <p className="form-error" data-stapel-fehler>{fehler}</p>}
+    {fehler && <p className="form-error" data-stapel-fehler>{fehler}{angehalten && <> <button type="button" className="button secondary klein" onClick={() => setVersuch((v) => v + 1)} data-stapel-weiterlesen>Weiterlesen</button></>}</p>}
     {hinweis && <p className="sw-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
-    {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} Seiten · {teile.length} {teile.length === 1 ? "Teil" : "Teile"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
+    {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} {n === 1 ? "Seite" : "Seiten"} · {teile.length} {teile.length === 1 ? "Teil" : "Teile"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
     <div className="sw-flaeche">
       <div className="sw-leser">
         {analyse && <PdfLeser seiten={leserSeiten} zeichne={zeichne} onWort={onWort} onAlleRichtig={onAlleRichtig} drehung={drehung} onDrehen={(i, g) => setDrehung((alt) => ({ ...alt, [i]: g }))} onSeite={setSeiteJetzt} steuerung={leser}
