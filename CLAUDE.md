@@ -9,12 +9,21 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); nächste Fassung 0.4.40 (Code 80).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); 0.4.40 (Code 80) liegt auf `main`, nicht veröffentlicht; nächste Fassung 0.4.41 (Code 81).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
+
+## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – **nicht veröffentlicht**
+
+- **Grundregel (Klaus 10.12.2026, siehe „Feste Regeln“):** auf einem Knopf steht, was beim Tippen passiert, nicht, was gerade ist.
+  Umgebaut: Discovery Ton („Ton aus“ bei laufendem Ton, sonst „Ton an“; oben und am Kurzfilm), Untertitel („Untertitel ein“/„Untertitel aus“),
+  Sortierrichtung unter „Finden“ (Hinweis „Älteste/Neueste zuerst zeigen“), Hinweis an „Stimmt“ in Stapel prüfen. Kein Sprachumschalter im
+  Organizer (nur Deutsch). Probe `tests/knoepfe-probe.mjs` (7) + Gegenprobe gegen app/ aus 0.4.39 (7 ROT) in der CI.
+- **Lesekern Fassung 2** byte-gleich aus Workflow PDF Pro @ `18382ec` (fast leere Seite wird nicht mehr schwarz geputzt); nur
+  `seite-putzen.js` und `HERKUNFT.json` geändert.
 
 ## Lesekern und „Stapel prüfen“ (09.12.2026, Leitsitzung M für die Hauptsitzung Familienakte): 0.4.39 (Code 79, Vorrat v60) – **veröffentlicht 09.12.** Android, Windows (Release `v0.4.39`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`, nicht erneut ausgeben
 
@@ -784,6 +793,12 @@ Prüfen?“, im Verlauf versehentlich 25 Dateien zurücksortiert. Nur Oberfläch
 
 ## Feste Regeln
 
+- **Knöpfe zeigen das Ziel (Klaus 10.12.2026):** „Was ich beim Klicken auf einen Knopf erwarte, muss auf dem Knopf stehen – nicht, was
+  gerade ist.“ (Beispiel von Klaus: die Bedienung ist auf Deutsch und oben steht „DE“ – wieso sollte ich auf Deutsch klicken, wenn es schon
+  Deutsch ist?) Also: Sprachknopf zeigt die andere Sprache („EN“/„English“ bei Deutsch, „DE“ bei Englisch; mehr als zwei Sprachen: „🌐 Sprache“
+  mit Liste, aktive mit Haken); Ton läuft → „Ton aus“; Hell/Dunkel, Schnell/Genau, Ein/Aus, Sperren/Entsperren ebenso – Handlung oder Ziel.
+  Ausgenommen: echte Schalter mit Ein/Aus-Optik (Haken, Kippschalter) und Auswahlgruppen mit markierter aktiver Wahl (z. B. Genau · Schnell,
+  Google · Android · Auf dem Gerät).
 - **Keine echten Dokumente, keine personenbezogenen Daten im Repo** – nur erfundene Beispiele (Kennzeichen ungültig, Firmen erfunden).
   Das Repo ist öffentlich lesbar (Pages).
 - Keine Schlüssel, PINs, Passwörter im Repo oder im Chat. Der Claude-Schlüssel liegt nur auf dem Server.

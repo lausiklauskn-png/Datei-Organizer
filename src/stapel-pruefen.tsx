@@ -372,7 +372,7 @@ function StapelPruefen({ z, onClose }: { z: AppZustand; onClose: () => void }) {
                   {c.termin.grund && <q className="stapel-zitat">{c.termin.grund}</q>}
                 </div>}
             </div>
-            <footer><button type="button" className={`button ${c.stimmt ? "primary" : "secondary"} klein`} aria-pressed={c.stimmt} onClick={() => karteSetzen(b.id, { stimmt: !c.stimmt })} data-brief-stimmt={nr + 1}>{c.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
+            <footer><button type="button" className={`button ${c.stimmt ? "primary" : "secondary"} klein`} aria-pressed={c.stimmt} title={c.stimmt ? "Bestätigt – tippen nimmt die Bestätigung zurück" : "Brief bestätigen"} onClick={() => karteSetzen(b.id, { stimmt: !c.stimmt })} data-brief-stimmt={nr + 1}>{c.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
           </article>; })}</div>
         <div className="stapel-kopie" data-stapel-kopie-zeile>
           <label className="check-row"><input type="checkbox" checked={kopie.an} disabled={!kopieMoeglich()} onChange={(e) => setKopie({ ...kopie, an: e.target.checked })} data-stapel-kopie/><span>Zusätzlich als lesbare Kopie speichern</span></label>
