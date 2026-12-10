@@ -1,7 +1,7 @@
 import { innenKurz } from "../lib/innen.ts";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Camera, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Sparkles, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
@@ -21,9 +21,10 @@ import { heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } fr
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
-import { KiSortierenKarte } from "./ki-sortieren.tsx";
+import { KiSortierenKarte, kiNurSetzen } from "./ki-sortieren.tsx";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
-import { stapelPruefenOeffnen } from "./stapel-pruefen.tsx";
+import { stapelBestandOeffnen } from "./stapel-fenster.tsx";
+import { Abschluss, ZielZeile } from "./ziel.tsx";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
 import { fotoAufbereiten, scanDatei, scanFreigeben, scanSpeichern, type ScanSeite } from "./scan.ts";
 import { amArbeitsplatz, ARBEIT, arbeitAnzeige, arbeitFrei, arbeitMoeglich, FAMILY, leistungText, mbText, TEXT_IM_SPEICHER } from "./arbeit.ts";
@@ -177,7 +178,7 @@ export function OrdnerSeite({ z, gehe }: P) {
     // Schreibbarer Ordner: der Scan liegt danach in dessen Unterordner „Scans“. Sonst (oder wenn das Schreiben scheitert) die Kopie.
     if (z.scanZiel && await z.scanAblegen(f)) return;
     if (scanKopie || z.scanZiel) scanSpeichern(f);
-    await z.einlesenAus(ausAuswahl([f], "Scans"), z.dateien.length > 0);
+    await z.einlesenAus(ausAuswahl([f], "Scans"), z.dateien.length > 0, { direkt: true });
   });
   const zahlen = useMemo(() => ({
     gesamt: z.dateien.length, auff: z.dateien.filter((d) => d.auffaellig).length, dopp: z.dateien.filter((d) => d.doppeltVon).length, aehnl: z.dateien.filter((d) => d.aehnlich).length, akte: z.dateien.filter((d) => d.inAkte).length,
@@ -190,6 +191,7 @@ export function OrdnerSeite({ z, gehe }: P) {
       `Er schreibt nur eine Datei dazu: ${INDEX_DATEI} (die Sortierung).`,
       "Die Familienakte holt sich Kopien und ordnet sie nach dieser Datei zu.",
     ]} mehr={<FesterBaum wurzel={SD_BAUM} label="Wo der Ordner auf der SD-Karte liegt"/>}/>}/>
+    <ZielZeile/>
     <section className="card" data-ordner-wahl>
       <div className="card-heading mit-knoepfen"><h2 data-ordner-pfad>{z.ordnerName ? `Ordner: ${z.ordnerName}` : "Ordner oder Dateien einfügen"}</h2>
         <Info titel="So kommen Dateien hinein" punkte={[
@@ -221,7 +223,7 @@ export function OrdnerSeite({ z, gehe }: P) {
           <button type="button" className="text-link" aria-label={`„${g.name}“ vergessen`} title="Vergessen (der Ordner selbst bleibt)" onClick={() => void nativVergessen(g.id).then(nativGemerkt).then(setGemerkt)}><X size={14}/></button>
         </span>)}
       </div>}
-      <input ref={dateiWahl} type="file" multiple hidden onChange={(e) => { const l = e.target.files; if (l?.length) void los(() => z.einlesenAus(ausAuswahl(l, "Ausgewählte Dateien"))); else z.setMeldung({ text: `Der Browser hat keine Dateien übergeben${z.ordnerName ? ` – angezeigt wird weiter „${z.ordnerName}“` : ""}. Bitte „Ordner am PC“ oder „Dateien wählen“ nehmen.`, art: "halt" }); e.target.value = ""; }}/>
+      <input ref={dateiWahl} type="file" multiple hidden data-datei-wahl onChange={(e) => { const l = e.target.files; if (l?.length) void los(() => z.einlesenAus(ausAuswahl(l, "Ausgewählte Dateien"))); else z.setMeldung({ text: `Der Browser hat keine Dateien übergeben${z.ordnerName ? ` – angezeigt wird weiter „${z.ordnerName}“` : ""}. Bitte „Ordner am PC“ oder „Dateien wählen“ nehmen.`, art: "halt" }); e.target.value = ""; }}/>
       <input ref={ordnerWahl} type="file" multiple hidden {...{ webkitdirectory: "" }} onChange={(e) => { const l = e.target.files; if (l?.length) { const n = (l[0] as File & { webkitRelativePath?: string }).webkitRelativePath?.split("/")[0] || "Ordner"; void los(() => z.einlesenAus(ausAuswahl(l, n))); } else z.setMeldung({ text: `Der Browser hat keine Dateien übergeben${z.ordnerName ? ` – angezeigt wird weiter „${z.ordnerName}“` : ""}. Bitte „Ordner am PC“ oder „Dateien wählen“ nehmen.`, art: "halt" }); e.target.value = ""; }}/>
       {nurWeb && <input ref={kamera} type="file" accept="image/*" capture="environment" hidden data-kamera-eingabe onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void los(async () => { const s = await fotoAufbereiten(f); setScan((a) => [...a, s]); }); }}/>}
       {scan.length > 0 && <div className="weiter-kasten scan-kasten" data-scan role="status">
@@ -249,16 +251,16 @@ export function OrdnerSeite({ z, gehe }: P) {
       </div>}
       <Meldung z={z} gehe={gehe}/>
     </section>
-    <section className="card" data-stapel-karte-ordner>
-      <div className="card-heading"><h2>Stapel prüfen</h2><Info titel="Stapel prüfen" punkte={[
-        "Ein gescannter Stapel (ein PDF, mehrere Briefe) wird in Briefe geteilt: Seiten putzen, Text lesen, trennen, einordnen – im Hintergrund, Seite für Seite.",
-        "Danach bestätigst du Schnitte und Einordnung; erst dann wird abgelegt. Die Original-Datei bleibt unverändert.",
-        "Mit dem Trennblatt (QR-Code) zwischen zwei Briefen ist der Schnitt sicher.",
+    {z.dateien.some((d) => d.art === "pdf" && !d.doppeltVon) && <section className="card" data-stapel-karte-ordner>
+      <div className="card-heading"><h2>Stapel</h2><Info titel="Stapel trennen oder zusammenführen" punkte={[
+        "Beim Holen öffnet sich das Trennen von selbst, sobald eine PDF dabei ist. Hier geht es für PDFs, die schon in der Liste stehen.",
+        "Mit dem Trennblatt (QR-Code) zwischen zwei Briefen ist der Schnitt sicher; ohne schlägt die App Schnitte vor.",
+        "Zusammenführen: Seiten oder ganze PDFs in den Kasten ziehen, ordnen, „Als ein PDF zusammenführen“. Die Originale bleiben unverändert.",
       ]}/></div>
       <div className="button-row">
-        <button type="button" className="button primary" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={18}/>Stapel prüfen</button>
+        <button type="button" className="button secondary" onClick={() => stapelBestandOeffnen()} data-stapel-oeffnen><ScanLine size={18}/>Stapel trennen oder zusammenführen</button>
       </div>
-    </section>
+    </section>}
     {zahlen.gesamt > 0 && <section className="card" data-ueberblick>
       <div className="card-heading"><h2>Überblick</h2><button type="button" className="text-link" onClick={() => { if (confirm("Sortierung in diesem Browser vergessen? Die Originale im Ordner bleiben.")) void z.neuBeginnen(); }}><RotateCcw size={15}/>Neu beginnen</button><button type="button" className="text-link" onClick={() => { if (confirm(leerenFrage())) void z.leeren(); }} data-leeren-ordner><Trash2 size={15}/>Leeren</button></div>
       <Ablaufbild label="Stand der Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
@@ -280,13 +282,32 @@ export function OrdnerSeite({ z, gehe }: P) {
 }
 
 // ---------------- Sortieren ----------------
+/** Langer Dateiname kompakt: Anfang … Ende (Endung bleibt sichtbar), ganzer Name im Hinweis der Zeile (Klaus 10.12.2026). */
+function MitteName({ name }: { name: string }) {
+  if (name.length <= 18) return <>{name}</>;
+  return <span className="mitte-name"><span className="mitte-anfang">{name.slice(0, -9)}</span><span className="mitte-ende">{name.slice(-9)}</span></span>;
+}
+
+/** Erst beim Bearbeiten (Stift) sichtbar – die Liste bleibt kompakt (Klaus 10.12.2026; Strang A3): Name ändern (= Titel bei der Übergabe) und KI nur für diese Datei. */
+function ZeileMehr({ z, d }: { z: AppZustand; d: Datei }) {
+  const [name, setName] = useState<string | null>(null);
+  if (name !== null) return <form className="zeile-name" onSubmit={(e) => { e.preventDefault(); z.umbenennen(d.pfad, name); setName(null); }} data-name-form>
+    <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Neuer Name" autoFocus data-name-eingabe/>
+    <button type="submit" className="button klein primary" data-name-ok>Übernehmen</button>
+    <button type="button" className="button klein" onClick={() => setName(null)}>Abbrechen</button></form>;
+  return <span className="zeile-mehr">
+    <button type="button" className="text-link" onClick={() => setName(d.name.replace(/\.[a-z0-9]{2,5}$/i, ""))} data-name-aendern>Name ändern</button>
+    <button type="button" className="text-link" onClick={() => kiNurSetzen(d.pfad)} data-ki-je-zeile><Sparkles size={13} aria-hidden="true"/>Mit KI einordnen</button>
+  </span>;
+}
+
 function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const [auge, setAuge] = useState(false);
   const [stift, setStift] = useState(false);
   return <div className="pruef-zeile sicher" data-sicher={d.pfad}>
-    <div className="zeile-text"><strong title={d.name}><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6 }}/>{d.name}</strong><span className="grund">{kurzfassung(d)}</span></div>
+    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }}/><MitteName name={d.name}/></strong><span className="grund">{kurzfassung(d)}</span>{z.uebergabeFehler[d.pfad] && <span className="form-error" data-zeile-fehler>{z.uebergabeFehler[d.pfad]}</span>}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
-    {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
+    {stift && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
   </div>;
 }
@@ -329,9 +350,10 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
   const w = d.felder[feld];
   return <div className={`pruef-zeile mit-wahl${aendern ? " aendert" : ""}`} data-pruef={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`} data-pruef-wahl/>
-    <div className="zeile-text"><strong title={d.name}><span className="name">{d.name}</span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}</strong>
+    <div className="zeile-text"><strong title={d.name}><span className="name"><MitteName name={d.name}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}</strong>
       <span className="grund" title={w?.grund}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
       {felder.length > 1 && <span className="grund noch-offen">Noch offen: {felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}</span>}
+      {z.uebergabeFehler[d.pfad] && <span className="form-error" data-zeile-fehler>{z.uebergabeFehler[d.pfad]}</span>}
     </div>
     <div className="pruef-aktionen">
       <button type="button" className="button klein nur-symbol" aria-pressed={auge} aria-label={`${d.name} ansehen`} title="Ansehen, teilen oder entfernen" onClick={() => setAuge(!auge)} data-auge><Eye size={15}/></button>
@@ -346,6 +368,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
         <button type="button" className="button klein" onClick={() => setAendern(false)}>Abbrechen</button>
       </>}
     </div>
+    {aendern && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
   </div>;
 }
@@ -497,6 +520,7 @@ export function SortierenSeite({ z, gehe }: P) {
     <DoppelteKarte z={z}/>
     <AkteKarte z={z}/>
     <FotosOhneTextKarte z={z}/>
+    <Abschluss z={z}/>
     {z.stufe >= 5 && offen.length === 0 && <section className="card"><div className="button-row"><button type="button" className="button primary" onClick={() => gehe("akte")}><Archive size={18}/>Weiter zur {(rahmen()?.name || "Familienakte").replace(/^Private /, "Privaten ")}</button><button type="button" className="button" onClick={() => gehe("finden")}><FolderTree size={18}/>Ansehen</button></div></section>}
   </>;
 }
@@ -579,6 +603,20 @@ export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
 const MONATE_NR = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 // Wurzel des Baums wie in der Privaten Akte (Klaus 18.11.2026: links nicht „Alle Dateien“ wie rechts, sondern „Alle Kategorien“ usw.).
 const WURZEL_TITEL: Record<string, string> = { ordnung: "Alle Kategorien", absender: "Alle Absender", betrifft: "Alle Personen", datum: "Alle Jahre", dringlich: "Alle Fristen", nummern: "Alle Nummern", art: "Alle Dateiarten", pruefen: "Alle Dateien", ordner: "Alle Ordner" };
+/** Finden ohne Dateien (Strang A4): nicht zurück zu „Ordner“ schicken – hier gleich Dateien hineinziehen oder wählen. */
+function FindenLeer({ z }: { z: AppZustand }) {
+  const wahl = useRef<HTMLInputElement>(null);
+  const [drueber, setDrueber] = useState(false);
+  return <section className="card finden-leer" data-finden-leer>
+    <p>Noch keine Dateien im Organizer.</p>
+    <button type="button" className={`ablage-feld ablage ${drueber ? "drueber" : ""}`} onClick={() => wahl.current?.click()} data-finden-ablage
+      onDragOver={(e) => { e.preventDefault(); setDrueber(true); }} onDragLeave={() => setDrueber(false)}
+      onDrop={(e) => { e.preventDefault(); setDrueber(false); const dt = e.dataTransfer; void ausZiehen(dt).then((q) => q && z.einlesenAus(q)); }}>
+      <span><strong>Dateien hineinziehen oder antippen</strong><small>Mit PDFs öffnet sich zuerst das Trennen.</small></span></button>
+    <input ref={wahl} type="file" multiple hidden data-finden-datei-wahl onChange={(e) => { const l = e.target.files; if (l?.length) void z.einlesenAus(ausAuswahl(l, "Ausgewählte Dateien")); e.currentTarget.value = ""; }}/>
+  </section>;
+}
+
 export function FindenSeite({ z, gehe, ziel }: P) {
   const moeglich = SICHTEN.filter((s) => s.ab <= Math.max(z.stufe, 0));
   const [sichtId, setSichtId] = useState("ordnung");
@@ -651,7 +689,7 @@ export function FindenSeite({ z, gehe, ziel }: P) {
     const suchen = (k: BaumKnoten): BaumKnoten | null => { for (const c of k.kinder) if (c.titel === ziel.knoten) return c; for (const c of k.kinder) { const t = suchen(c); if (t) return t; } return null; };
     setKnoten(suchen(wurzel));
   }, [ziel, sicht.id, wurzel]);
-  if (!z.dateien.length) return <><Seitentitel symbol={<FolderTree size={24}/>} titel="Finden"/><section className="card"><p>Noch kein Ordner gelesen.</p><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Ordner wählen</button></section></>;
+  if (!z.dateien.length) return <><Seitentitel symbol={<FolderTree size={24}/>} titel="Finden"/><FindenLeer z={z}/></>;
   return <>
     <Seitentitel symbol={<FolderTree size={24}/>} titel="Finden" info={<Info titel="Sortieren" punkte={["Ein Ordner, viele Bäume: sortiert nach Bereich, Absender, Person, Datum, Frist, Nummer …", "Die Dateien liegen dabei nicht doppelt – der Baum ist nur eine Ansicht.", "Weitere Arten zu sortieren erscheinen, sobald das passende Sieb gelaufen ist."]}/>}/>
     <div className="werkzeug-leiste">
@@ -860,7 +898,8 @@ export function EinstellungenSeite({ z, gehe }: P) {
     <Seitentitel symbol={<Settings size={24}/>} titel="Einstellungen"/>
     <Meldung z={z} gehe={gehe}/>
     {sicherungDa() && <section className="card" data-einst-backup><BackupKarte z={z}/></section>}
-    <section className="card" data-einst-texterkennung><TexterkennungKarte/></section>
+    {/* Im Rahmen mit Texterkennung der Hülle liest die Hülle – dann keine eigene Wahl (Strang A2') */}
+    {!rahmen()?.ocr && <section className="card" data-einst-texterkennung><TexterkennungKarte/></section>}
     {srDa && <section className="card" data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></section>}
     {tresor && <section className="card" data-einst-tresor>
       <div className="card-heading"><h3>Pro-Tresor</h3><Info titel="Pro-Tresor" punkte={[
@@ -908,6 +947,8 @@ export function HilfeSeite({ gehe }: P) {
     </section>
     <section className="card">
       <h2>Häufige Fragen</h2>
+      <details data-hilfe-stapel><summary>Was passiert mit PDFs beim Holen?</summary><p className="leise">Ist eine PDF dabei, öffnet sich zuerst „Stapel trennen“: Schnitte prüfen (mit Trennblatt sicher), Seiten weglassen, Seiten oder ganze PDFs rechts in „Zusammenführen“ ziehen. „Weiter ohne Trennen“ nimmt alles unverändert. Getrennte Teile liegen in der App, die Originale bleiben im Ordner.</p></details>
+      <details><summary>Was geht am Ende hinaus?</summary><p className="leise">Oben auf „Ordner“ steht das Ziel – einmal bestätigen. Unten auf „Sortieren“ übergibt EIN Knopf alles Fertige dorthin. Was noch offen ist, bleibt im Organizer.</p></details>
       <details><summary>Werden meine Dateien verändert?</summary><p className="leise">Nein. Der Organizer liest nur. Er schreibt höchstens {INDEX_DATEI} dazu.</p></details>
       <details><summary>Kann ich morgen weitermachen – auch auf einem anderen Gerät?</summary><p className="leise">Ja. Einstellungen › Backup: einmal ein Backup-Passwort festlegen, dann „Backup jetzt“ – oder ein Auto-Backup an einen zweiten Ort (USB-Stick, SD-Karte). Im Backup stehen Liste, Sortierung, Verlauf und Gelerntes, verschlüsselt; die Originale bleiben in deinem Ordner. „Backup einspielen“ holt den Stand zurück.</p></details>
       <details><summary>Geht etwas ins Internet?</summary><p className="leise">Nein. Alles läuft in diesem Gerät. Die Sortierung merkt sich nur dieser Browser.</p></details>

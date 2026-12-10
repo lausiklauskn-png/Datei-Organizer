@@ -9,6 +9,8 @@ import { join, extname, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
+// Stapeltrennung (Strang A2'): beim Holen mit PDFs öffnet sich das Stapel-Werkzeug – hier „Weiter ohne Trennen“ (ältere Fassung: kein Fenster).
+const ohneTrennen = async (p) => { try { await p.locator("[data-stapel-ohne-trennen]").click({ timeout: 20000 }); await p.waitForSelector("[data-stapel-fenster]", { state: "detached", timeout: 90000 }); } catch { /* ältere Fassung */ } };
 const args = process.argv.slice(2);
 const G = args.includes("--gegenprobe");
 const WURZEL = args.includes("--wurzel") ? resolve(args[args.indexOf("--wurzel") + 1]) : fileURLToPath(new URL("..", import.meta.url));
@@ -54,7 +56,7 @@ try {
 
   console.log("Finden: Sortierrichtung");
   await page.goto(basis + "#ordner");
-  await page.locator("[data-testordner]").click();
+  await page.locator("[data-testordner]").click(); await ohneTrennen(page);
   await page.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
   await page.locator("[data-nav=finden]").click();
   const r = page.locator("[data-sicht-richtung]");

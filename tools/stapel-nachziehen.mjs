@@ -1,3 +1,4 @@
+// Seit Strang A2' (10.12.2026) nur noch pdf-lib: Erkennung und lesbare Kopie liegen im gemeinsamen Stapel-Werkzeug (stapel-werkzeug/).
 // „Stapel prüfen“ (Klaus 09.12.2026 über die Hauptsitzung): Erkennung (Trennblatt-QR, leere Seite, Briefanfang, Schnitte, Weglassen,
 // unsichere Wörter) und lesbare Kopie (Name, Metadaten, Textschicht) byte-gleich aus der Familienakte, dazu pdf-lib (Zerlegen, lesbare
 // Kopie) aus ihrem Workflow-PDF-Teil. Nie in der Kopie ändern – Verbesserungen in der Familienakte, dann hier nachziehen.
@@ -15,8 +16,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PIN = path.join(root, "lib/stapel-kern/stapel-herkunft.json");
 /** Quelle in der Familienakte → Ablage hier. */
 const DATEIEN = {
-  "lib/stapel-kern/erkennung.ts": "lib/stapel-kern/erkennung.ts",
-  "lib/stapel-kern/lesbar.ts": "lib/stapel-kern/lesbar.ts",
   "public/wfpdf/pdf-lib.min.js": "src/public/vendor/pdf-lib/pdf-lib.min.js",
 };
 const sha = (b) => createHash("sha256").update(b).digest("hex");

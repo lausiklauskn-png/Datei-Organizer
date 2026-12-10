@@ -198,7 +198,7 @@ export function StapelWerkzeug({ dateien, modus = "akte", onFertig, onZusammen, 
     {balken}
     {fehler && <p className="form-error" data-stapel-fehler>{fehler}{angehalten && <> <button type="button" className="button secondary klein" onClick={() => setVersuch((v) => v + 1)} data-stapel-weiterlesen>Weiterlesen</button></>}</p>}
     {hinweis && <p className="sw-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
-    {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} {n === 1 ? "Seite" : "Seiten"} · {teile.length} {teile.length === 1 ? "Teil" : "Teile"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
+    {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} {n === 1 ? "Seite" : "Seiten"} · {teile.length} {teile.length === 1 ? "Teil" : "Teile"} · {!teile.length ? "alle Seiten weggelassen – eine zurückholen, um weiterzumachen" : sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
     <div className="sw-flaeche">
       <div className="sw-leser">
         {analyse && <PdfLeser seiten={leserSeiten} zeichne={zeichne} onWort={onWort} onAlleRichtig={onAlleRichtig} drehung={drehung} onDrehen={(i, g) => setDrehung((alt) => ({ ...alt, [i]: g }))} onSeite={setSeiteJetzt} steuerung={leser}
@@ -236,8 +236,8 @@ export function StapelWerkzeug({ dateien, modus = "akte", onFertig, onZusammen, 
     <div className="sw-knoepfe">
       <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : onAbbrechen()} data-stapel-zurueck><ChevronLeft size={16} aria-hidden="true"/>{k > 0 ? "Voriger Stapel" : "Schließen"}</button>
       {modus === "organizer" && <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void ohneTrennen()} data-stapel-ohne-trennen>Weiter ohne Trennen</button>}
-      {liste.length - k > 1 && <button type="button" className="button secondary" disabled={!analyse || !!arbeit} onClick={() => void restUebernehmen()} data-stapel-rest>Alle übrigen übernehmen ({liste.length - k - 1})</button>}
-      <button type="button" className="button primary" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter>{k + 1 < liste.length ? "Trennung stimmt – nächster Stapel" : "Trennung stimmt – weiter"} <ChevronRight size={16} aria-hidden="true"/></button>
+      {liste.length - k > 1 && <button type="button" className="button secondary" disabled={!analyse || !!arbeit || !teile.length} onClick={() => void restUebernehmen()} data-stapel-rest>Alle übrigen übernehmen ({liste.length - k - 1})</button>}
+      <button type="button" className="button primary" disabled={!analyse || !!arbeit || !teile.length} title={analyse && !teile.length ? "Alle Seiten sind weggelassen – erst eine zurückholen" : undefined} onClick={() => void weiterTrennen()} data-stapel-weiter>{k + 1 < liste.length ? "Trennung stimmt – nächster Stapel" : "Trennung stimmt – weiter"} <ChevronRight size={16} aria-hidden="true"/></button>
     </div>
   </section>;
 }

@@ -6,6 +6,8 @@ import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
+// Stapeltrennung (Strang A2'): beim Holen mit PDFs öffnet sich das Stapel-Werkzeug – hier geht es „Weiter ohne Trennen“.
+const ohneTrennen = async (p) => { await p.locator("[data-stapel-ohne-trennen]").click({ timeout: 90000 }); await p.waitForSelector("[data-stapel-fenster]", { state: "detached", timeout: 90000 }); };
 // Lesekern (0.4.39): mit automatischer Seitenaufteilung (PSM 3) schreibt Tesseract seine Schätzung der Auflösung in die Konsole – nur eine
 // Auskunft, kein Fehler. Jede andere Meldung zählt weiter.
 const TESS_INFO = /^Estimating resolution as \d+$/;
@@ -35,7 +37,7 @@ try {
   page.on("dialog", (d) => d.accept());
   await page.addInitScript(() => { window.__offen = []; window.open = (u) => { window.__offen.push(String(u)); return null; }; });
   await page.goto(basis);
-  await page.locator("[data-testordner]").click();
+  await page.locator("[data-testordner]").click(); await ohneTrennen(page);
   await page.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 });
   await page.goto(basis + "#sortieren"); await page.waitForSelector("[data-ki-sortieren]");
   for (let i = 0; i < 6 && await page.locator("[data-durchsieben]").isEnabled(); i++) { await page.locator("[data-durchsieben]").click(); await page.waitForTimeout(400); }
