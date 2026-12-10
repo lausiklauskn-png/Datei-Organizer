@@ -539,3 +539,10 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .finden-leer .ablage-feld { min-height: 56px; }
 /* Ablage-Feld schmal: nur die Handlung, die Erklärung steht hinter ⓘ (Klaus 10.12.2026: Container klein halten) */
 @media (max-width: 640px) { .ablage-feld { padding: 10px; gap: 10px; } .ablage-feld small { display: none; } }
+
+/* Lernbericht (HS2 10.12.2026): eine schlanke Zeile, Bericht erst nach Klick */
+.lernbericht-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.lernbericht-zeile h2 { margin: 0; font-size: 1.05rem; }
+.lernbericht-zeile .button { margin-left: auto; }
+.lernbericht-text { max-height: 240px; overflow: auto; font-size: .78rem; background: var(--blue-soft); padding: 8px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .lernbericht-zeile h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .lernbericht-zeile .button { margin-left: 0; } }

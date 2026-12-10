@@ -17,11 +17,12 @@ import { deutsch, kurzfassung, INDEX_DATEI } from "../lib/index-format.ts";
 import { verlaufOrdnen, type VerlaufOrdnung } from "./verlauf.ts";
 import { Ablaufbild, FesterBaum, Info, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
 import { ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
-import { heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
+import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { KiSortierenKarte, kiNurSetzen } from "./ki-sortieren.tsx";
+import { lernberichtBauen, lernzaehlerZuruecksetzen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen } from "./stapel-pruefen.tsx";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -885,6 +886,36 @@ function LeerenKarte({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId) => void }
 
 // ---------------- Hilfe ----------------
 /** Einstellungen (Klaus 03.12.2026): Spracherkennung und Mikrofon (nicht im Rahmen, nicht unter Windows), der Pro-Tresor (Android) und der Arbeitsordner (Pro). */
+/** Lernbericht (HS2 10.12.2026): eine schlanke Zeile; der Bericht entsteht erst auf Knopfdruck. Nur Zählwerte – keine Texte, Namen, Dateinamen. */
+function LernberichtKarte({ z }: { z: AppZustand }) {
+  const [text, setText] = useState<string | null>(null);
+  const [kopiert, setKopiert] = useState(false);
+  const bauen = () => { setKopiert(false); setText(lernberichtBauen({ app: `Datei-Organizer ${FASSUNG}`, dateien: z.dateien, verlauf: z.verlauf, fertig: (d) => d.stufe >= 2 && offeneFelder(d).length === 0 }).text); };
+  const teilen = async () => {
+    const f = new globalThis.File([text || ""], `lernbericht-${new Date().toISOString().slice(0, 10)}.json`, { type: "application/json" });
+    const n = navigator as Navigator & { canShare?: (d: unknown) => boolean };
+    if (n.share && n.canShare?.({ files: [f] })) { try { await n.share({ files: [f], title: f.name }); return; } catch (e) { if ((e as DOMException)?.name === "AbortError") return; } }
+    const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  };
+  return <section className="card lernbericht" data-lernbericht>
+    <div className="lernbericht-zeile"><h2>Lernbericht</h2>
+      <Info titel="Lernbericht" punkte={[
+        "Zeigt, was der Organizer auf diesem Gerät gelernt hat und wo er danebenlag – nur Zahlen: Korrekturen je Feld, Sicherheit, Fehlerarten (Fach → Fach), welche Seiten du nutzt.",
+        "Keine Texte, keine Namen, keine Dateinamen. Nichts geht von selbst hinaus – nur, wenn du kopierst oder teilst.",
+        "„Zurücksetzen“ löscht die gezählten Klickwege; Sortierung und Gelerntes bleiben.",
+      ]}/>
+      <button type="button" className="button klein" onClick={bauen} data-lernbericht-erstellen>Lernbericht erstellen</button></div>
+    {text !== null && <>
+      <pre className="lernbericht-text" data-lernbericht-text>{text}</pre>
+      <div className="button-row">
+        <button type="button" className="button klein" onClick={() => void navigator.clipboard?.writeText(text).then(() => setKopiert(true), () => setKopiert(false))} data-lernbericht-kopieren>{kopiert ? "Kopiert – noch einmal kopieren" : "Kopieren"}</button>
+        <button type="button" className="button klein" onClick={() => void teilen()} data-lernbericht-teilen>Als Datei teilen</button>
+        <button type="button" className="button klein" onClick={() => { if (confirm("Gezählte Klickwege löschen? Sortierung und Gelerntes bleiben.")) { lernzaehlerZuruecksetzen(); bauen(); } }} data-lernbericht-zuruecksetzen>Zurücksetzen</button>
+        <button type="button" className="text-link" onClick={() => setText(null)} data-lernbericht-zu>Bericht schließen</button>
+      </div></>}
+  </section>;
+}
+
 export function EinstellungenSeite({ z, gehe }: P) {
   const srDa = useMemo(() => srHier(), []);
   const tresor = !rahmen() && !!tresorPlugin();
@@ -894,6 +925,7 @@ export function EinstellungenSeite({ z, gehe }: P) {
     <Seitentitel symbol={<Settings size={24}/>} titel="Einstellungen"/>
     <Meldung z={z} gehe={gehe}/>
     {sicherungDa() && <section className="card" data-einst-backup><BackupKarte z={z}/></section>}
+    <LernberichtKarte z={z}/>
     <section className="card" data-einst-texterkennung><TexterkennungKarte/></section>
     {srDa && <section className="card" data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></section>}
     {tresor && <section className="card" data-einst-tresor>
