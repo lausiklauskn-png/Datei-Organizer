@@ -46,6 +46,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Gemeinsames Knopfmaß (HS2/Klaus 10.12., in 0.4.41):** CSS-Variablen wie die FA `--knopf-hoehe` (≤ 600 px 32 px, sonst 36 px), `--knopf-pad`,
   `--knopf-schrift` (14 px), `--knopf-luecke` (6 px), `--knopf-schritt-hoehe` (28 px, „Erste Schritte“); `.button` eine Zeile (nowrap), Radius 8, Symbol 16 px.
   Probe `tests/knopfmass-probe.mjs` (360×740 und 1280×800, alle Seiten: ≤ 34/38 px, eine Zeile, kein Überlauf, Knöpfe + Leisten ≤ 25 %), Gegenprobe gegen 4eba629 7 ROT.
+- **Handy kompakt (Klaus/HS2 10.12., nach 0.4.41, nicht veröffentlicht):** bis 600 px eindeutige Handlungen nur als Symbolknopf 32×32 (`.symbol-handy`,
+  `.knopf-wort`, wie FA), übrige Wörter gekürzt (`KurzWort`, kein Knopf über 33 %), seltene Aktionen in „⋯ Mehr“ (`Mehr`), Ablaufbild einzeilig,
+  ⓘ 22 px mit Tipprand, Haken ohne eigene Spalte, „Stapel prüfen“ als Link in der Linkzeile (keine Karte). Alles: `docs/KNOPFMASS.md`.
+  Probe `tests/symbolknopf-probe.mjs` (mit Selbst-Gegenprobe „fetter Knopf“), Gegenprobe gegen 0a7afa9 in der CI. Merge erst nach HS2-„ok“ zu den Fotos.
 
 ## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – nie einzeln ausgegeben, kam mit 0.4.41
 

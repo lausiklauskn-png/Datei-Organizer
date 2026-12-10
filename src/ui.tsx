@@ -3,6 +3,11 @@ import { createPortal } from "react-dom";
 import { ChevronRight, Folder, Info as KreisI, MoreHorizontal, X } from "lucide-react";
 import type { BaumKnoten } from "../lib/sichten.ts";
 
+/** Wort bis 600 px gekürzt (Knopf höchstens 33 % breit, Klaus „Handy kompakt“); der Knopf trägt das lange Wort als aria-label/title. */
+export function KurzWort({ lang, kurz }: { lang: ReactNode; kurz: ReactNode }) {
+  return <><span className="nur-breit">{lang}</span><span className="nur-schmal">{kurz}</span></>;
+}
+
 /** „⋯ Mehr“ (Knopfmaß-Zusatz, Klaus/HS2 10.12.2026): bis 600 px stehen seltene Aktionen mit Text in diesem Menü,
  *  ab 601 px wie bisher in der Zeile (der Menüknopf ist dort ausgeblendet, die Liste `display: contents`). */
 export function Mehr({ children }: { children: ReactNode }) {
@@ -16,7 +21,7 @@ export function Mehr({ children }: { children: ReactNode }) {
     return () => { document.removeEventListener("pointerdown", weg); document.removeEventListener("keydown", esc); };
   }, [offen]);
   return <span className="menue" ref={rahmen} data-menue>
-    <button type="button" className="button klein kurz menue-knopf" aria-label="Mehr" title="Mehr" aria-expanded={offen} aria-haspopup="menu" onClick={() => setOffen(!offen)} data-menue-knopf><MoreHorizontal size={16}/></button>
+    <button type="button" className="button klein symbol-handy menue-knopf" aria-label="Mehr" title="Mehr" aria-expanded={offen} aria-haspopup="menu" onClick={() => setOffen(!offen)} data-menue-knopf><MoreHorizontal size={16}/></button>
     <span className={`menue-liste ${offen ? "offen" : ""}`} role={offen ? "menu" : undefined} onClick={() => setOffen(false)} data-menue-liste>{children}</span>
   </span>;
 }

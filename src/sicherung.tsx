@@ -18,7 +18,7 @@ import { arbeitGemerkt, arbeitMoeglich } from "./arbeit.ts";
 import { tresorPlugin, tresorStand } from "./pro-tresor.ts";
 import { srHier } from "./sr-zustand.ts";
 import { rahmen } from "./rahmen.ts";
-import { Info } from "./ui.tsx";
+import { Info, KurzWort } from "./ui.tsx";
 import { FASSUNG, type AppZustand, type SeitenId } from "./app.tsx";
 
 // ---------- Merker des Geräts ----------
@@ -324,7 +324,7 @@ export function BackupKarte({ z }: { z: AppZustand }) {
       <p><b>Dein Notfallschlüssel</b> – öffnet jedes Backup auch ohne Passwort. Jetzt ausdrucken oder abschreiben; er wird nicht noch einmal gezeigt.</p>
       <p className="notfall-schluessel" data-notfall>{notfall.text}</p>
       <div className="button-row">
-        <button type="button" className="button kurz" aria-label="Notfallblatt speichern" title="Notfallblatt speichern" data-notfall-speichern onClick={() => void speichernUnter("Datei-Organizer_Notfallblatt.txt", notfallblattText({ notfall: notfall.text, erstellt: notfall.erstellt, appVersion: FASSUNG }), "text/plain")}><Download size={18}/><span className="knopf-wort">Notfallblatt speichern</span></button>
+        <button type="button" className="button symbol-handy" aria-label="Notfallblatt speichern" title="Notfallblatt speichern" data-notfall-speichern onClick={() => void speichernUnter("Datei-Organizer_Notfallblatt.txt", notfallblattText({ notfall: notfall.text, erstellt: notfall.erstellt, appVersion: FASSUNG }), "text/plain")}><Download size={18}/><span className="knopf-wort">Notfallblatt speichern</span></button>
         <button type="button" className="button primary" data-notfall-ok onClick={() => setNotfall(null)}><Check size={18}/>Aufgeschrieben</button>
       </div>
     </div>}
@@ -332,12 +332,12 @@ export function BackupKarte({ z }: { z: AppZustand }) {
     {!m.zugang && !notfall && <form className="backup-pw" data-backup-einrichten onSubmit={(e) => { e.preventDefault(); void einrichten(); }}>
       <label>Backup-Passwort<input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} data-backup-pw/></label>
       <label>Noch einmal<input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} data-backup-pw2/></label>
-      <div className="button-row"><button type="submit" className="button primary" disabled={laeuft} data-backup-pw-ok><KeyRound size={18}/>Backup-Passwort einrichten</button></div>
+      <div className="button-row"><button type="submit" className="button primary" disabled={laeuft} data-backup-pw-ok><KeyRound size={18}/><KurzWort lang={"Backup-Passwort einrichten"} kurz={"Einrichten"}/></button></div>
     </form>}
 
     <div className="button-row">
       {m.zugang && <button type="button" className={`button ${noetig ? "primary" : ""}`} disabled={laeuft} data-backup-jetzt onClick={() => los(async () => { melde(await backupJetzt(standAus(z))); })}><DatabaseBackup size={18}/>Backup jetzt</button>}
-      <button type="button" className="button" disabled={laeuft} data-backup-einspielen onClick={() => wahl.current?.click()}><Upload size={18}/>Backup einspielen</button>
+      <button type="button" className="button" disabled={laeuft} data-backup-einspielen onClick={() => wahl.current?.click()}><Upload size={18}/><KurzWort lang={"Backup einspielen"} kurz={"Einspielen"}/></button>
       <input ref={wahl} type="file" accept=".json,application/json" hidden data-backup-datei onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void dateiGewaehlt(f); }}/>
     </div>
 
@@ -369,7 +369,7 @@ export function BackupKarte({ z }: { z: AppZustand }) {
             const r = await autoSichern(standAus(z), true);
             const warn = gleicherDatentraeger(o) ? " Achtung: derselbe Datenträger wie dein Arbeitsplatz – besser einen anderen wählen." : "";
             melde(r?.ok ? `Auto-Backup eingerichtet: „${ortAnzeige(o)}“. Ab jetzt höchstens einmal am Tag nach einer Änderung.${warn}` : `„${ortAnzeige(o)}“ gewählt, das erste Backup dort ging nicht: ${r?.grund}`, r?.ok && !warn ? undefined : r?.ok ? "halt" : "fehler");
-          })}><FolderOpen size={18}/>{m.ort ? "Anderen Speicher wählen" : "Speicher wählen"}</button>
+          })}><FolderOpen size={18}/>{m.ort ? <KurzWort lang={"Anderen Speicher wählen"} kurz={"Ändern"}/> : <KurzWort lang={"Speicher wählen"} kurz={"Wählen"}/>}</button>
           {m.ort && m.zugang && <button type="button" className="button" disabled={laeuft} data-auto-jetzt onClick={() => los(async () => { const r = await autoSichern(standAus(z), true); melde(r?.ok ? `Gesichert in „${ortAnzeige(m.ort!)}“.` : `Nicht gelungen: ${r?.grund}`, r?.ok ? undefined : "fehler"); })}><DatabaseBackup size={18}/>Jetzt sichern</button>}
           {m.ort && <button type="button" className="text-link" data-auto-aus onClick={() => { merkerAendern((x) => ({ ...x, ort: undefined, autoLetzte: null, autoGelungen: null })); if (m.ort?.art === "browser") { ortHandle = null; void wertMerken(ORT_HANDLE, undefined); } }}>Nicht mehr</button>}
         </div>

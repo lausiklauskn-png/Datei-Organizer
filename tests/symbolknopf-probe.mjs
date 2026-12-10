@@ -50,20 +50,59 @@ try {
     const chips = await p.locator(".chip:visible").evaluateAll((l) => l.map((e) => { const s = getComputedStyle(e); return { f: parseFloat(s.fontSize), ein: e.getClientRects().length === 1 && e.getBoundingClientRect().height < parseFloat(s.fontSize) * 2.2 }; }));
     soll(`360 px: Chips 12–13 px, einzeilig (${chips.length}, ${[...new Set(chips.map((c) => c.f))].join("/")} px)`, chips.length > 2 && chips.every((c) => c.f >= 12 && c.f <= 13 && c.ein));
     if (bild) await p.screenshot({ path: `${bild}/symbolknopf-360-ordner.png`, fullPage: false });
+    { const n = await p.evaluate(() => { location.hash = "ordner"; return new Promise((ok) => setTimeout(() => ok([...document.querySelectorAll("main *")].filter((e) => e.childElementCount === 0 || [...e.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim())).filter((e) => /Stapel prüfen/.test([...e.childNodes].filter((k) => k.nodeType === 3).map((k) => k.textContent).join("")) && e.getBoundingClientRect().height > 0 && !e.closest("[role=dialog]")).length), 500)); });
+      soll(`360 px: „Stapel prüfen“ steht außerhalb des Fensters genau einmal, als Link (${n})`, n === 1 && await p.locator(".ablage-wege [data-stapel-oeffnen]").count() === 1 && await p.locator("main section.card h2", { hasText: "Stapel prüfen" }).count() === 0);
+      await p.locator("[data-stapel-oeffnen]").click(); await p.waitForTimeout(400);
+      soll(`360 px: der Link öffnet das Stapel-Fenster`, await p.locator("[role=dialog]", { hasText: "Stapel prüfen" }).first().isVisible().catch(() => false));
+      await p.keyboard.press("Escape"); await p.waitForTimeout(200); }
+
     await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500);
     const sieb = await zeile(p, "[data-naechstes] >> xpath=..");
     soll(`360 px: Sieb-Leiste in einer Zeile (${sieb?.tops})`, sieb?.zeilen === 1);
+    await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(500);
+    const mld = await p.locator("main [data-meldung]:visible").count();
+    soll(`360 px: Seite Familienakte – Meldung höchstens einmal (${mld})`, mld <= 1);
+    // Klaus „Handy kompakt“: kein Knopf breiter als 33 %, keine Aktionszeile höher als 40 px, Haken ohne eigene Spalte, ⓘ 22 px mit Tipprand
+    const pruefe = () => p.evaluate(() => { const sicht = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+      const breit = [...document.querySelectorAll("main .button")].filter((e) => sicht(e) && e.getBoundingClientRect().width > innerWidth * 0.33).map((e) => `${e.innerText.trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().width)}`);
+      const hoch = [...document.querySelectorAll("main .button-row")].filter((e) => sicht(e) && e.getBoundingClientRect().height > 40).map((e) => `${e.innerText.trim().replace(/\s+/g, " ").slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`);
+      return { breit, hoch }; });
+    const fehler = [];
+    for (const s of ["ordner", "sortieren", "akte", "einstellungen"]) { await p.evaluate((x) => { location.hash = x; }, s); await p.waitForTimeout(500); const r = await pruefe(); fehler.push(...r.breit.map((x) => `${s}: Knopf ${x}`), ...r.hoch.map((x) => `${s}: Zeile ${x}`)); }
+    soll(`360 px: kein Knopf breiter als 33 %, keine Aktionszeile höher als 40 px (${fehler.join("; ") || "alle"})`, fehler.length === 0);
+    await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(400);
+    await p.evaluate(() => { const r = document.querySelector("main .button-row"); const k = document.createElement("button"); k.className = "button"; k.textContent = "Ein absichtlich sehr fetter Testknopf"; k.dataset.fettProbe = ""; r?.appendChild(k); });
+    const fett = await pruefe(); await p.evaluate(() => document.querySelector("[data-fett-probe]")?.remove());
+    soll(`360 px: Selbst-Gegenprobe – ein fetter Testknopf wird erkannt (${fett.breit.length} breit, ${fett.hoch.length} hoch)`, fett.breit.some((x) => x.startsWith("Ein absichtlich")) && fett.hoch.length > 0);
+    const karte = await p.locator("[data-ueberblick]").evaluate((e) => e.getBoundingClientRect().height).catch(() => 9999);
+    soll(`360 px: Überblick höchstens 40 % des Bildschirms (${Math.round(karte)} px)`, karte <= 740 * 0.4);
+    const ablauf = await p.locator("[data-ueberblick] [data-ablaufbild]").evaluate((e) => e.getBoundingClientRect().height).catch(() => 999);
+    soll(`360 px: Ablaufbild in einer Zeile (${Math.round(ablauf)} px)`, ablauf <= 32);
+    const info = await p.locator("main .info > .info-knopf").first().evaluate((e) => { e.scrollIntoView({ block: "center", behavior: "instant" }); const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const rand = document.elementFromPoint(x + 15, y); return { b: r.width, h: r.height, rand: rand === e || e.contains(rand), wer: (rand ? rand.tagName + "." + rand.className : "null") + ` @${Math.round(x)},${Math.round(y)} vw${innerWidth}` }; }).catch(() => null);
+    soll(`360 px: ⓘ 22 px mit unsichtbarem Tipprand (${info ? `${Math.round(info.b)}×${Math.round(info.h)}, Rand ${info.rand} ${info.wer}` : "fehlt"})`, !!info && Math.abs(info.b - 22) <= 1 && info.rand);
+    await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500);
+    const siebe = await p.locator("[data-siebe]").evaluate((e) => e.getBoundingClientRect().height).catch(() => 9999);
+    soll(`360 px: Siebe-Karte höchstens 40 % des Bildschirms (${Math.round(siebe)} px)`, siebe <= 740 * 0.4);
+    const haken = await p.locator(".pruef-zeile.mit-wahl").first().evaluate((z) => { const w = z.querySelector("[data-pruef-wahl]").getBoundingClientRect(), g = z.querySelector(".grund")?.getBoundingClientRect(); return g ? { grund: Math.round(g.left - z.getBoundingClientRect().left), wahlUnten: Math.round(w.bottom), grundOben: Math.round(g.top) } : null; }).catch(() => null);
+    soll(`360 px: Haken ohne eigene Spalte – Grund beginnt links unter dem Haken (${haken ? haken.grund : "fehlt"} px)`, !!haken && haken.grund <= 14 && haken.grundOben >= haken.wahlUnten - 4);
     await p.evaluate(() => { location.hash = "finden"; }); await p.waitForTimeout(600);
     const pfade = await p.locator(".datei-zeile small").evaluateAll((l) => l.slice(0, 10).map((e) => { const s = getComputedStyle(e); return { mono: /mono|courier|consolas/i.test(s.fontFamily), zeilen: Math.round(e.getBoundingClientRect().height / parseFloat(s.lineHeight === "normal" ? parseFloat(s.fontSize) * 1.25 : s.lineHeight)) }; }));
     soll(`360 px: Pfade nicht Monospace, höchstens 2 Zeilen (${pfade.length})`, pfade.length > 3 && pfade.every((x) => !x.mono && x.zeilen <= 2));
     await p.locator(".datei-zeile").first().click(); await p.waitForTimeout(400);
     const teil = await masse(p, "[data-teilen]");
     soll(`360 px: Steckbrief „Teilen“ nur Symbol 32×32 (${teil ? Math.round(teil.b) : "fehlt"})`, !!teil && Math.abs(teil.b - 32) <= 1 && !teil.wortSichtbar && teil.label === "Teilen");
+    const pz = await p.locator(".pfad-zeile").first().evaluate((e) => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || 22, ws: getComputedStyle(e).whiteSpace })).catch(() => null);
+    soll(`360 px: Steckbrief-Pfad in einer Zeile mit „…“ (${pz ? Math.round(pz.h) : "fehlt"} px)`, !!pz && pz.ws === "nowrap" && pz.h <= pz.lh * 1.4);
     const steck = await zeile(p, "[data-teilen] >> xpath=..");
     soll(`360 px: Steckbrief-Aktionen in einer Zeile (${steck?.zeilen})`, steck?.zeilen === 1);
     if (bild) await p.screenshot({ path: `${bild}/symbolknopf-360-finden.png`, fullPage: false });
     await ctx.close(); }
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }); const p = await laden(ctx);
+    { const n = await p.evaluate(() => { location.hash = "ordner"; return new Promise((ok) => setTimeout(() => ok([...document.querySelectorAll("main *")].filter((e) => e.childElementCount === 0 || [...e.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim())).filter((e) => /Stapel prüfen/.test([...e.childNodes].filter((k) => k.nodeType === 3).map((k) => k.textContent).join("")) && e.getBoundingClientRect().height > 0 && !e.closest("[role=dialog]")).length), 500)); });
+      soll(`1280 px: „Stapel prüfen“ steht außerhalb des Fensters genau einmal, als Link (${n})`, n === 1 && await p.locator(".ablage-wege [data-stapel-oeffnen]").count() === 1 && await p.locator("main section.card h2", { hasText: "Stapel prüfen" }).count() === 0);
+      await p.locator("[data-stapel-oeffnen]").click(); await p.waitForTimeout(400);
+      soll(`1280 px: der Link öffnet das Stapel-Fenster`, await p.locator("[role=dialog]", { hasText: "Stapel prüfen" }).first().isVisible().catch(() => false));
+      await p.keyboard.press("Escape"); await p.waitForTimeout(200); }
     const an = await masse(p, "[data-ansehen-knopf]");
     soll(`1280 px: „Ansehen“ mit Symbol + Text (${an ? Math.round(an.b) : "fehlt"} px)`, !!an && an.b > 60 && an.wortSichtbar !== false && /Ansehen/.test(await p.locator("[data-ansehen-knopf]").first().innerText().catch(() => "")));
     soll("1280 px: „Neu beginnen“ steht in der Zeile, kein Menüknopf", await p.locator("[data-neu-beginnen]").isVisible().catch(() => false) && !(await p.locator("[data-ueberblick] [data-menue-knopf]").isVisible().catch(() => false)));

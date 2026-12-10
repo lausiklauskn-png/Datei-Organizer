@@ -14,7 +14,7 @@ import { rueckwegPruefen } from "../lib/pseudo/rueckweg.ts";
 import { herunterladen, nativSpeichern } from "./quellen.ts";
 import { DateiAktionen, FeldAendern, Steckbrief } from "./seiten.tsx";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
-import { Info } from "./ui.tsx";
+import { Info, KurzWort } from "./ui.tsx";
 import type { AppZustand } from "./app.tsx";
 
 const KIS = [
@@ -218,12 +218,12 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
       ]}/></div>
     {!auftrag ? <div className="button-row">
       <label className="alle-wahl" title="Die KI stellt bei Unklarem erst Fragen und schickt den Plan nach deinen Antworten."><input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/>KI fragt erst nach</label>
-      <button type="button" className="button" disabled={!kandidaten.length || laeuft} onClick={() => void erstellen()} data-ki-erstellen><Bot size={17}/>{laeuft ? "Wird pseudonymisiert …" : `Auftrag erstellen (${teil.length}${kandidaten.length > teil.length ? ` von ${kandidaten.length}` : ""})`}</button>
+      <button type="button" className="button ohne-symbol-handy" disabled={!kandidaten.length || laeuft} onClick={() => void erstellen()} data-ki-erstellen><Bot size={17}/>{laeuft ? "Wird pseudonymisiert …" : <KurzWort lang={`Auftrag erstellen (${teil.length}${kandidaten.length > teil.length ? ` von ${kandidaten.length}` : ""})`} kurz={`Auftrag (${teil.length})`}/>}</button>
     </div> : <>
       <div className="button-row" data-ki-wege>
         {KIS.map((k) => <button key={k.name} type="button" className="button klein" onClick={() => void zurKi(k.url)} data-ki-ziel={k.name}><Copy size={15}/>{k.name}</button>)}
-        <button type="button" className="button klein kurz" aria-label="Nur kopieren" title="Nur kopieren" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/><span className="knopf-wort">Nur kopieren</span></button>
-        <button type="button" className="button klein kurz" aria-label="Als Datei" title="Als Datei herunterladen" onClick={alsDatei} data-ki-datei><Download size={15}/><span className="knopf-wort">Als Datei</span></button>
+        <button type="button" className="button klein symbol-handy" aria-label="Nur kopieren" title="Nur kopieren" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/><span className="knopf-wort">Nur kopieren</span></button>
+        <button type="button" className="button klein symbol-handy" aria-label="Als Datei" title="Als Datei herunterladen" onClick={alsDatei} data-ki-datei><Download size={15}/><span className="knopf-wort">Als Datei</span></button>
         <button type="button" className="button klein" onClick={() => { setAuftrag(null); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }} aria-label="Verwerfen" title="Auftrag verwerfen" data-ki-verwerfen><X size={15}/></button>
       </div>
       {/* Klaus 28.11.: sehen können, was die KI bekommt (Sicherheit), zum Durchscrollen und Kopieren. Genau der Text, der kopiert wird. */}

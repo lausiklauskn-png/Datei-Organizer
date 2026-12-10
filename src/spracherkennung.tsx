@@ -138,7 +138,7 @@ export function SpracherkennungGruppe({ setMeldung, testOffen: testAnfang = fals
         <span className="sr-knoepfe">{l ? null : sr.da[x]
           ? <>{jetzt ? <span className="badge gut"><Check size={13}/>in Gebrauch</span> : <button type="button" className="button klein" data-sr-nehmen={x} onClick={() => wahlSetzen({ weg: "geraet", stufe: x })}>Nehmen</button>}
               <button type="button" className="text-link nur-symbol" aria-label={`${stufenName(x)} löschen`} title={`${stufenName(x)} löschen`} data-sr-loeschen={x} onClick={() => void loeschen(x)}><Trash2 size={16}/></button></>
-          : <button type="button" className={`button klein kurz ${x === "mittel" ? "primary" : ""}`} disabled={!!laedt} data-sr-laden={x} aria-label={`${stufenName(x)} herunterladen`} title={`${stufenName(x)} herunterladen`} onClick={() => void laden(x)}><Download size={15}/><span className="knopf-wort">Herunterladen</span></button>}</span>
+          : <button type="button" className={`button klein symbol-handy ${x === "mittel" ? "primary" : ""}`} disabled={!!laedt} data-sr-laden={x} aria-label={`${stufenName(x)} herunterladen`} title={`${stufenName(x)} herunterladen`} onClick={() => void laden(x)}><Download size={15}/><span className="knopf-wort">Herunterladen</span></button>}</span>
       </li>;
     })}</ul>
     {nativ && <div className="sr-zeile" data-sr-ablage>
@@ -213,7 +213,7 @@ function Testfeld({ melde }: { melde: (t: string, art?: "halt" | "fehler") => vo
     <div className="button-row sr-los" data-sr-los>
       {laeuft ? <>
         <span className="badge" data-sr-laeuft>{laeuft === "google" ? "Google hört zu …" : laeuft === "hoert" ? "Whisper hört zu …" : "Erkennt …"}</span>
-        {(laeuft === "google" || laeuft === "hoert") && <button type="button" className="button klein kurz" aria-label="Fertig" title="Fertig" data-sr-fertig onClick={() => stopp.current?.()}><X size={14}/><span className="knopf-wort">Fertig</span></button>}
+        {(laeuft === "google" || laeuft === "hoert") && <button type="button" className="button klein symbol-handy" aria-label="Fertig" title="Fertig" data-sr-fertig onClick={() => stopp.current?.()}><X size={14}/><span className="knopf-wort">Fertig</span></button>}
       </> : <>
         <button type="button" className="button klein" disabled={!google} data-sr-los-weg="google" onClick={googleLos}><Mic size={15}/>Google</button>
         <button type="button" className="button klein" disabled={!geladen.length} data-sr-los-weg="geraet" onClick={() => void whisperLos()}><Mic size={15}/>Whisper</button>
