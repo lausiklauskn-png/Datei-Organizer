@@ -183,7 +183,7 @@ try {
       seite([["Beispiel Versicherung AG", 120], ["Familie Beispiel", 330], ["Musterweg 1", 370], ["12345 Musterstadt", 410], ["Musterstadt, 14.11.2026", 520], ["Betreff: Beitrag Hausrat", 600], ["Sehr geehrte Damen und Herren,", 680], ["Ihr Beitrag für das Jahr 2027 steht fest.", 740], ["Mit freundlichen Grüßen", 900], ["Seite 1 von 1", 1700]]),
     ].map((b) => Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0))).map((u) => [...u]);
   });
-  await page.evaluate(() => { window.__unsicherUnter = 101; }); // Probe: jedes Wort gilt als unsicher (sonst hängt es vom Zufall der Erkennung ab)
+  await page.evaluate(() => { window.__unsicherUnter = 101; window.__unsicherFilterAus = true; }); // Probe: jedes Wort gilt als unsicher (sonst hängt es vom Zufall der Erkennung ab)
   await oeffnen();
   await page.locator("[data-stapel-datei]").setInputFiles({ name: "Scan Stapel.pdf", mimeType: "application/pdf", buffer: await bilderPdf(scanSeiten.map((s) => Buffer.from(s))) });
   await page.locator("[data-stapel-weiter]").click();
@@ -225,7 +225,7 @@ try {
     const alles = texte.join(" ");
     soll("lesbare Kopie durchsuchbar: Textschicht mit erkanntem Text und Korrektur, Titel/Verfasser gesetzt", /Abschlag|Beitrag/.test(alles) && /PROBEWORT/.test(alles) && /#.+\|(Stadtwerke|Beispiel)/.test(alles), alles.slice(0, 200)); }
   await page.locator("[data-stapel-fertig]").click();
-  await page.evaluate(() => { delete window.__unsicherUnter; });
+  await page.evaluate(() => { delete window.__unsicherUnter; delete window.__unsicherFilterAus; });
 
   console.log("Schalter aus = keine Datei");
   await oeffnen();
