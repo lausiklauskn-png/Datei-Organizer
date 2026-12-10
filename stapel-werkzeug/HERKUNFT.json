@@ -1,0 +1,34 @@
+{
+ "_": "Gemeinsames Stapel-Werkzeug. Quelle ab jetzt HIER; jede App übernimmt den ganzen Ordner byte-gleich und schreibt nur ihren Anschluss (anschlussSetzen) außerhalb. Prüfung: node tools/stapel-werkzeug-pruefen.mjs (kein App-Name, Pin).",
+ "ausgang": {
+  "quelle": "lausiklauskn-png/Meine-Familienakte",
+  "commit": "ee6b00fe7630a95dbe5506b14123430fd9736a5c",
+  "dateien": {
+   "kern/erkennung.ts": "lib/stapel-kern/erkennung.ts (nur Kommentare ohne App-Namen)",
+   "kern/lesbar.ts": "lib/stapel-kern/lesbar.ts (PDF-Erzeuger aus `marke` statt fest)",
+   "kern/stapel.ts": "lib/stapel-kern/index.ts (ohne teilVorschlag und Akte-Importe; PDF-Erzeuger aus `marke`)",
+   "lesen.ts": "app/stapel-trennen.ts (Speicher, pdf.js, pdf-lib, Texterkennung aus dem Anschluss)",
+   "ui/pdf-leser.tsx": "app/pdf-leser.tsx (byte-gleich)",
+   "ui/pdf-leser.css": "app/pdf-leser.css (byte-gleich)",
+   "ui/stapel-werkzeug.tsx": "app/stapel-pruefen.tsx, Schritt „Trennen“ (ohne Einordnen/Ablegen)",
+   "kern/zusammen.ts": "neu",
+   "ui/zusammen.tsx": "neu",
+   "ui/stapel-werkzeug.css": "neu",
+   "anschluss.ts": "neu"
+  },
+  "fehlt_noch": "unsicher.ts/zeichenBerichtigen und Stand-Kern (Block D) liegen am 10.12. nicht auf main der Akte – kommen mit dem nächsten Nachziehen."
+ },
+ "dateien": {
+  "anschluss.ts": "9e37f5bbcb3281957a706219dde31451bb46b017319b50179fdf927ea275dee4",
+  "kern/erkennung.ts": "9c1fff2032303a9abbef8a184e3f170410ddd4baf07bb597d098e4a524ffd82b",
+  "kern/lesbar.ts": "6649f59d76c2c2bb8216f6780f2bea9da5e109314536dfbdfdb02c1b14dc66c4",
+  "kern/stapel.ts": "53787e0ea908ddbbec8b5edc13dc9f5959aeb4a341842dc089353983785862e2",
+  "kern/zusammen.ts": "c4d493f06ad37616986007ee2d9431a78dece289e16747ac6ebd26f9641a7cc3",
+  "lesen.ts": "bb5e980c17500291672a4c77e504c6d9550b5a8840b0594d9cebce6b1d638ece",
+  "ui/pdf-leser.css": "98de8ca973d672b53f00c0b1cb2a907fc49e3754e14ae73089841ec0592bc36b",
+  "ui/pdf-leser.tsx": "f7c0e6dba999bf5659d3ee7805f7bd1fd49af423570cd07811ea2f2f9df08b81",
+  "ui/stapel-werkzeug.css": "60c237d158a5a730829064ab7594ccb5e930974927e5386a547a9fbb88577d3f",
+  "ui/stapel-werkzeug.tsx": "0da80693949bc5e0bf487521fe217535dd4378bb0ce9ebe4e2d5c54ca4909eb7",
+  "ui/zusammen.tsx": "97c4f245b7ac897ab099c8bf5d32c4ad6c717ad9e8bebaa57959a9d0577a144f"
+ }
+}

@@ -1,0 +1,47 @@
+/* Gemeinsames Stapel-Werkzeug: Trennen und Kasten „Zusammenführen“. Farben aus den Variablen der App (--navy, --line, --ink, --muted,
+   --paper, --blue-soft), Knöpfe (.button, .icon-button, .text-link) aus der App. Nie Trennung mitten im Wort, nichts über den Rand (360 px). */
+.sw { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: normal; hyphens: manual; }
+.sw-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.sw-titel { margin: 0; font-size: 1.15rem; }
+.sw-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #4b5563); }
+.sw-kasten-knopf { margin-left: auto; }
+.sw .text-link, .sw-kasten .text-link { color: var(--navy, #1d3557); text-decoration: underline; text-underline-offset: 2px; }
+.sw-unterzeile { margin: 0; color: var(--muted, #4b5563); }
+.sw-balken { display: grid; gap: 5px; padding: 8px 10px; border: 1px solid var(--line, #d0d7e2); border-radius: 10px; background: var(--paper, #fff); }
+.sw-balken-zeile { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.sw-balken-text { min-width: 0; overflow-wrap: anywhere; }
+.sw-balken-spur { height: 6px; border-radius: 3px; background: var(--blue-soft, #e6eef8); overflow: hidden; position: relative; }
+.sw-balken-fuell { height: 100%; background: var(--navy, #1d3557); transition: width .2s; }
+.sw-balken-lauf { position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--navy, #1d3557); animation: sw-lauf 1.4s ease-in-out infinite; }
+@keyframes sw-lauf { 0% { left: -30%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .sw-balken-lauf { animation: none; width: 100%; opacity: .35; } }
+.sw-flaeche { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.sw.mit-kasten .sw-flaeche { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
+@media (max-width: 760px) { .sw.mit-kasten .sw-flaeche { grid-template-columns: minmax(0, 1fr); } }
+.sw-leser { min-width: 0; }
+.sw-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.sw-knoepfe .button { white-space: normal; text-align: center; }
+.sw-griff { display: inline-flex; align-items: center; justify-content: center; width: 28px; min-height: 30px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--muted, #4b5563); font-size: 18px; }
+body.sw-zieht, body.sw-zieht * { cursor: grabbing !important; user-select: none; }
+.sw-geist { position: fixed; z-index: 9999; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--navy, #1d3557); color: #fff; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.25); max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-kasten { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line, #d0d7e2); border-radius: 12px; background: var(--paper, #fff); align-self: start; position: sticky; top: 8px; }
+.sw-kasten-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sw-kasten-kopf h3 { margin: 0; font-size: 1rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-kasten-liste { list-style: none; margin: 0; padding: 6px; display: grid; gap: 6px; min-height: 72px; max-height: 50vh; overflow: auto; border: 2px dashed var(--line, #d0d7e2); border-radius: 10px; }
+.sw-kasten-liste.ziel { border-color: var(--navy, #1d3557); background: var(--blue-soft, #e6eef8); }
+.sw-kasten-hinweis { color: var(--muted, #4b5563); font-size: .9rem; }
+.sw-stueck { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.sw-stueck-bild { width: 34px; height: 44px; object-fit: cover; border: 1px solid var(--line, #d0d7e2); border-radius: 4px; background: #fff; }
+.sw-stueck-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; flex-direction: column; }
+.sw-stueck-text small { color: var(--muted, #4b5563); overflow: hidden; text-overflow: ellipsis; }
+.sw-stueck-knoepfe { display: flex; gap: 0; }
+.sw-stueck-knoepfe .icon-button { width: 30px; height: 30px; min-height: 30px; padding: 0; }
+.sw-kasten-pdfs ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.sw-kasten-pdfs li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.sw-kasten-pdfs summary { cursor: pointer; color: var(--navy, #1d3557); text-decoration: underline; }
+.sw-kasten-name { display: grid; gap: 3px; }
+.sw-kasten-name input { min-width: 0; width: 100%; box-sizing: border-box; }
+.sw-kasten-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw-kasten-knoepfe .button { white-space: normal; text-align: center; max-width: 100%; }
+.sw-ansicht { width: min(900px, 96vw); max-height: 92vh; overflow: auto; }
+.sw .stapel-seite-knoepfe { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
