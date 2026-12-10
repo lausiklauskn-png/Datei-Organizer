@@ -32,6 +32,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   „Finden“ ohne Dateien: Ablage dort (`FindenLeer`), kein Rücksprung; Ablage-Feld leer klein (Erklärung schmal nur hinter ⓘ). Probe `tests/zeile-probe.mjs`
   (12, Gegenprobe gegen main 79f3e8a 9 ROT). A2' (#146) ruht: die Stapel-Oberfläche baut die FA als Meister.
 
+- **Lernbericht-Vorbereitung (HS2 10.12.):** Einstellungen › Zeile „Lernbericht erstellen“ (ⓘ), Bericht erst nach Klick (`src/lernbericht.ts`): Dateien je Art,
+  Sicherheit/Quelle je Feld, Korrekturen je Feld, Fehlerarten Fach → Fach (aus `do-lehrfaelle`, nur feste Fächer), Klickwege (`zaehlen`, nur feste Kurzwörter,
+  höchstens 120; Merker `do-lernzaehler-v1`). Keine Texte, Namen, Dateinamen; höchstens 16 KB; „Kopieren“, „Als Datei teilen“, „Zurücksetzen“ (nur Klickwege).
+  Probe `tests/lernbericht-probe.mjs` 9 (Gegenprobe gegen main 8 ROT).
+
 ## Knöpfe zeigen das Ziel, Lesekern Fassung 2 (10.12.2026, Leitsitzung M): 0.4.40 (Code 80, Vorrat v61) – **nicht veröffentlicht**
 
 - **Grundregel (Klaus 10.12.2026, siehe „Feste Regeln“):** auf einem Knopf steht, was beim Tippen passiert, nicht, was gerade ist.
