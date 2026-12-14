@@ -41,7 +41,18 @@ export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<Rah
   lernen?: (werte: LernWert[]) => void;
   /** 7 Ordnerwahl der Hülle (Android): alle Dateien samt Unterordnern; null = abgebrochen. */
   ordnerWaehlen?: () => Promise<{ name: string; dateien: File[] } | null>;
+  /** 8 Schriftstufe der Hülle als Faktor (1 = 100 %, 1.25 = 125 %; 0.75–2). Alle Maße sind in rem und wachsen mit. Änderungen später
+   *  als Ereignis „do-rahmen-schrift“ (detail = Faktor) am Fenster des Organizers. */
+  schrift?: number;
 };
+const schriftOk = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0.75 && x <= 2;
+/** Schriftstufe der Hülle übernehmen (HS2/Klaus 14.12.2026: „im Rahmen gilt die Schriftstufe der Hülle“). Ohne Hülle: die des Browsers. */
+export function schriftAnwenden() {
+  if (typeof document === "undefined") return;
+  const setze = (x: unknown) => { if (schriftOk(x)) document.documentElement.style.fontSize = `${Math.round(x * 1000) / 10}%`; };
+  setze(rahmen()?.schrift);
+  window.addEventListener("do-rahmen-schrift", (e) => setze((e as CustomEvent<unknown>).detail));
+}
 
 const zielLesen = (z: unknown): RahmenZiel | undefined => {
   if (typeof z === "string" && z.trim()) return { name: z.trim() };
@@ -54,7 +65,7 @@ export function rahmen(): Rahmen | null {
   const f = (k: string) => (typeof r[k] === "function" ? { [k]: (r[k] as (...a: unknown[]) => unknown).bind(r) } : {});
   const ziel = zielLesen(r.ziel);
   // Haken nur, wenn sie die richtige Art haben – sonst so, als gäbe es sie nicht.
-  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen") } as Rahmen;
+  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
 }
 /** Fortschritt an die Hülle (R6), wenn sie ihn haben will. text/wert/max wie im Ladebalken; null = Ende. */
 export function rahmenVorgang(id: string, v: { text: string; wert?: number; max?: number } | null) {
@@ -84,20 +95,24 @@ export function antwortUnterwegs(a: RahmenAntwort): string[] {
  * dasselbe Paket wie im Rahmen („pa-organizer-uebergabe“) – Nachrichten nur zwischen Fenstern derselben Adresse.
  */
 export const AKTE_ADRESSE = "/Private-Akte/?empfang=organizer";
-export function aktePartner(w: Window | null): Rahmen {
+export const AKTE_WARTEN_MS = () => (globalThis as { __doAkteWarteMs?: number }).__doAkteWarteMs || 120000;
+export function aktePartner(w: Window | null, o: { signal?: AbortSignal } = {}): Rahmen {
   return {
     name: "Private Akte",
     uebergeben: (p) => new Promise((fertig) => {
       if (!w) { fertig({ ok: false, text: "Die Private Akte ließ sich nicht öffnen (Pop-ups erlaubt?)." }); return; }
       const id = Math.random().toString(36).slice(2); let gesendet = false;
-      const ende = (e: { ok: boolean; text?: string }) => { removeEventListener("message", hoer); clearTimeout(uhr); fertig(e); };
+      const ende = (e: { ok: boolean; text?: string }) => { removeEventListener("message", hoer); clearTimeout(uhr); o.signal?.removeEventListener("abort", ab); fertig(e); };
+      const ab = () => ende({ ok: false, text: "Übergabe abgebrochen – die Dateien bleiben im Organizer." });
+      if (o.signal?.aborted) { fertig({ ok: false, text: "Übergabe abgebrochen – die Dateien bleiben im Organizer." }); return; }
+      o.signal?.addEventListener("abort", ab);
       const hoer = (ev: MessageEvent) => {
         if (ev.origin !== location.origin || ev.source !== w) return;
         const d = (ev.data || {}) as { typ?: string; id?: string; ok?: boolean; text?: string };
         if (d.typ === "pa-empfang-bereit" && !gesendet) { gesendet = true; w.postMessage({ typ: "pa-organizer-uebergabe", id, ordner: p.ordner, index: p.index, dateien: p.dateien, fehlen: p.fehlen }, location.origin); }
         if (d.typ === "pa-organizer-angenommen" && d.id === id) ende({ ok: !!d.ok, text: d.text });
       };
-      const uhr = setTimeout(() => ende({ ok: false, text: "Die Private Akte hat nicht geantwortet. Bitte dort einmal öffnen und noch einmal versuchen." }), 120000);
+      const uhr = setTimeout(() => ende({ ok: false, text: "Die Private Akte hat nicht geantwortet – nochmal versuchen. Die Dateien bleiben im Organizer." }), AKTE_WARTEN_MS());
       addEventListener("message", hoer);
     }),
   };

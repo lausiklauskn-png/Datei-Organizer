@@ -72,6 +72,11 @@ jobs:
         run: node tests/ziel-probe.mjs
       - name: Rahmen-Vertrag – Gegenprobe (Hülle ohne neue Haken muss rot werden)
         run: node tests/ziel-probe.mjs --gegenprobe
+      - name: Ziel-Probe – Gegenprobe gegen den ausgelieferten Stand 68aa733 (Ziel unbestätigt nicht auffällig) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 68aa7335632636137ce59d681726a26fd1a9906a
+          mkdir -p "$RUNNER_TEMP/alt-68" && git archive 68aa7335632636137ce59d681726a26fd1a9906a app testdaten | tar -x -C "$RUNNER_TEMP/alt-68"
+          if node tests/ziel-probe.mjs --wurzel "$RUNNER_TEMP/alt-68"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Ordnerwahl mit Unterordnern (2 PDFs + Unterordner 1 PDF = 3)
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)

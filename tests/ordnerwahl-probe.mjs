@@ -55,6 +55,17 @@ try {
     const pfade = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { try { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => { r.result.close(); ok((t.result?.dateien || []).map((d) => d.pfad)); }; } catch { ok([]); } }; r.onerror = () => ok([]); }));
     soll(`3 Dateien in der Liste, der Unterordner bleibt im Weg (${pfade.join(", ")})`, pfade.length === 3 && pfade.includes("2026/Brief_C.pdf"));
     await ctx.close(); }
+  console.log("Ordner-Seite: „Ordner hochladen“ im Browser (Baustein ordner-waehlen.ts der Familienakte)");
+  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }); await ctx.addInitScript(aufbau, { bytes: pdf, mitHuelle: false });
+    const p = await ctx.newPage(); p.on("dialog", (d) => d.accept());
+    await p.goto(basis + "#ordner"); await p.waitForTimeout(500);
+    await p.locator("[data-ordner-hochladen]").click();
+    const stapel = await p.waitForSelector("[data-stapel-ohne-trennen]", { timeout: 8000 }).then(() => true).catch(() => false);
+    if (stapel) { await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click({ timeout: 20000 }).catch(() => {}); }
+    await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1200);
+    const pfade = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { try { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => { r.result.close(); ok((t.result?.dateien || []).map((d) => d.pfad)); }; } catch { ok([]); } }; r.onerror = () => ok([]); }));
+    soll(`Browser: 3 Dateien, versteckte ausgelassen, Unterordner im Weg (${pfade.join(", ")})`, pfade.length === 3 && pfade.includes("2026/Brief_C.pdf"));
+    await ctx.close(); }
 } finally { await browser.close(); server.close(); }
 console.log(`Ordnerwahl: ${gruen} grün · ${rot} ROT`);
 if (G) { if (!rot) { console.log("Gegenprobe FEHLGESCHLAGEN: der alte Stand müsste rot sein"); process.exit(1); } process.exit(0); }

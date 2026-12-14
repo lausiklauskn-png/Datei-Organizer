@@ -1,4 +1,4 @@
-// Probe Knopfmaß-Zusatz (Klaus/HS2 10.12.2026): bis 600 px bekannte Aktionen nur als Symbolknopf 32×32 (aria-label + title, Wort nur für Vorleser),
+// Probe Knopfmaß-Zusatz (Klaus/HS2 10.12.2026): bis 600 px bekannte Aktionen nur als Symbolknopf 28×28 (seit 14.12., vorher 32×32) (aria-label + title, Wort nur für Vorleser),
 // seltene Aktionen im Menü „⋯ Mehr“, Aktionen einer Karte in einer Zeile, Chips 12–13 px einzeilig, Pfade nicht Monospace und höchstens 2 Zeilen.
 // Ab 601 px (1280×800) Symbol + Text wie bisher.
 // Aufruf: node tests/symbolknopf-probe.mjs [--wurzel <Ordner mit app/ und testdaten/>] [--gegenprobe]
@@ -32,13 +32,13 @@ try {
       await p.evaluate((s) => { location.hash = s; }, seite); await p.waitForTimeout(500);
       if (seite === "sortieren") for (let i = 0; i < 5; i++) { const k = p.locator("[data-durchsieben]"); if (await k.count() && await k.isEnabled()) { await k.click(); await p.waitForTimeout(250); } }
       const m = await masse(p, sel);
-      soll(`360 px: ${wort || sel} nur Symbol 32×32 (${m ? `${Math.round(m.b)}×${Math.round(m.h)}` : "fehlt"})`, !!m && Math.abs(m.b - 32) <= 1 && Math.abs(m.h - 32) <= 1 && !m.wortSichtbar);
+      soll(`360 px: ${wort || sel} nur Symbol 28×28 (${m ? `${Math.round(m.b)}×${Math.round(m.h)}` : "fehlt"})`, !!m && Math.abs(m.b - 28) <= 1 && Math.abs(m.h - 28) <= 1 && !m.wortSichtbar);
       soll(`360 px: ${wort || sel} mit aria-label und title`, !!m && m.label.length > 2 && m.title.length > 2 && (!wort || m.label === wort));
     }
     await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(500);
     const neuSichtbar = await p.locator("[data-neu-beginnen]").isVisible().catch(() => false);
     const mk = await masse(p, "[data-ueberblick] [data-menue-knopf]");
-    soll("360 px: Überblick – „Neu beginnen“/„Leeren“ stecken im Menü „⋯ Mehr“ (Knopf 32×32)", !neuSichtbar && !!mk && Math.abs(mk.b - 32) <= 1 && mk.label === "Mehr");
+    soll("360 px: Überblick – „Neu beginnen“/„Leeren“ stecken im Menü „⋯ Mehr“ (Knopf 28×28)", !neuSichtbar && !!mk && Math.abs(mk.b - 28) <= 1 && mk.label === "Mehr");
     await p.locator("[data-ueberblick] [data-menue-knopf]").click().catch(() => {}); await p.waitForTimeout(200);
     const menue = await p.locator("[data-ueberblick] [data-menue-liste]").evaluate((l) => [...l.children].map((k) => { const r = k.getBoundingClientRect(); return { t: k.textContent.trim(), h: r.height, sichtbar: r.width > 0 }; })).catch(() => []);
     soll(`360 px: Menü zeigt seltene Aktionen mit Text, je eine Zeile (${menue.map((x) => x.t).join(", ")})`, menue.length === 2 && menue.every((x) => x.sichtbar && x.t.length > 3 && x.h <= 40));
@@ -90,7 +90,7 @@ try {
     soll(`360 px: Pfade nicht Monospace, höchstens 2 Zeilen (${pfade.length})`, pfade.length > 3 && pfade.every((x) => !x.mono && x.zeilen <= 2));
     await p.locator(".datei-zeile").first().click(); await p.waitForTimeout(400);
     const teil = await masse(p, "[data-teilen]");
-    soll(`360 px: Steckbrief „Teilen“ nur Symbol 32×32 (${teil ? Math.round(teil.b) : "fehlt"})`, !!teil && Math.abs(teil.b - 32) <= 1 && !teil.wortSichtbar && teil.label === "Teilen");
+    soll(`360 px: Steckbrief „Teilen“ nur Symbol 28×28 (${teil ? Math.round(teil.b) : "fehlt"})`, !!teil && Math.abs(teil.b - 28) <= 1 && !teil.wortSichtbar && teil.label === "Teilen");
     const pz = await p.locator(".pfad-zeile").first().evaluate((e) => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || 22, ws: getComputedStyle(e).whiteSpace })).catch(() => null);
     soll(`360 px: Steckbrief-Pfad in einer Zeile mit „…“ (${pz ? Math.round(pz.h) : "fehlt"} px)`, !!pz && pz.ws === "nowrap" && pz.h <= pz.lh * 1.4);
     const steck = await zeile(p, "[data-teilen] >> xpath=..");
