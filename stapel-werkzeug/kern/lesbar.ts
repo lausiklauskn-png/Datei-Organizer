@@ -1,5 +1,5 @@
 /**
- * Lesbare Kopie (Klaus 09.12.2026 über die Hauptsitzung): zusätzlich zur Ablage der App je Brief eine normale PDF in einem Ordner seiner
+ * Lesbare Kopie (Klaus 09.12.2026 über die Hauptsitzung): zusätzlich zur verschlüsselten Ablage je Brief eine normale PDF in einem Ordner seiner
  * Wahl, damit er die Dateien auch ohne App wiederfindet. Ohne Importe (pdf-lib wird hineingegeben) – für alle Apps gleich.
  *
  *   lesbarName({ datum, absender, titel, scan, uhrzeit })  → "2026-11-12_DRK_Gutachten.pdf"  (nur sichere Zeichen, ≤ 100 Zeichen)
@@ -8,7 +8,7 @@
  *                                                            unsichtbarer Textschicht aus der Erkennung (durchsuchbar)
  */
 
-export type LesbarAngaben = { /** Name der App für PDF-Erzeuger und -Programm (Anschluss `marke`) */ marke?: string; datum?: string | null; absender?: string; titel?: string; bereich?: string; art?: string; stichwoerter?: string[]; scan?: Date | string | null; uhrzeit?: boolean };
+export type LesbarAngaben = { datum?: string | null; absender?: string; titel?: string; bereich?: string; art?: string; stichwoerter?: string[]; scan?: Date | string | null; uhrzeit?: boolean };
 type Zeile = { text: string; y: number; x?: number; w?: number; h?: number };
 
 const VERBOTEN = /[/\\:*?"<>|\u0000-\u001f\u007f]/g;
@@ -71,7 +71,9 @@ const winAnsi = (t: string) => t.normalize("NFC").replace(/[^\x20-\x7e\u00a0-\u0
 
 /** Lesbare Kopie: Metadaten setzen und – für Seiten aus der Texterkennung – den erkannten Text unsichtbar über das Bild legen
  *  (an der Lage der Zeile), damit andere Programme die Datei durchsuchen können. `seitenZeilen[i] = null` = Seite hat schon eine Textebene. */
-export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seitenZeilen: Array<Zeile[] | null | undefined>, pdfLib: LesbarPdfLib): Promise<Uint8Array> {
+/** `programm` = Name der App aus ihrem Anschluss (Hersteller „<programm>“, Ersteller „<programm> · lesbare Kopie“ – daran erkennt
+ *  `lesbareAngabenLesen` die eigene Kopie wieder). */
+export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seitenZeilen: Array<Zeile[] | null | undefined>, pdfLib: LesbarPdfLib, programm: string): Promise<Uint8Array> {
   const dok = await pdfLib.PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const titel = String(o.titel || "").trim(); const absender = String(o.absender || "").trim();
   if (titel) dok.setTitle(titel);
@@ -80,7 +82,7 @@ export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seite
   const stich = [...new Set((o.stichwoerter || []).map((s) => String(s).trim()).filter(Boolean))]; if (stich.length) dok.setKeywords(stich);
   const d = /^\d{4}-\d{2}-\d{2}/.test(String(o.datum || "")) ? new Date(`${String(o.datum).slice(0, 10)}T12:00:00`) : o.scan ? new Date(o.scan) : null;
   if (d && !isNaN(+d)) dok.setCreationDate(d);
-  if (o.marke) { dok.setProducer(o.marke); dok.setCreator(`${o.marke} · lesbare Kopie`); }
+  if (programm) { dok.setProducer(programm); dok.setCreator(`${programm} · lesbare Kopie`); }
   const seiten = dok.getPages(); let schrift: Schrift | null = null;
   for (let i = 0; i < seiten.length; i++) {
     const zeilen = seitenZeilen[i]; if (!zeilen?.length) continue;
@@ -102,6 +104,18 @@ export function titelSchlecht(titel: string, dateiname = ""): boolean {
   const t = String(titel || "").trim(); if (!t) return true;
   const ohne = dateiname.replace(/\.[a-z0-9]{2,5}$/i, "").trim();
   return (!!ohne && t === ohne) || /^\d{6,8}[ _-]?\d{0,6}\b/.test(t) || /\bBrief \d+ von \d+\b/i.test(t) || /^(scan|dokument|img|bild)[ _-]?\d/i.test(t);
+}
+/** 2.28.115 Block E (Klaus 10.12.: aus dem Scan-Ordner muss alles wieder gehen): eine lesbare Kopie, die wieder eingelesen wird, bringt
+ *  ihre bestätigten Angaben mit (Titel, Absender, Datum, Bereich · Art aus den Metadaten, die `lesbareKopie` schreibt). Andere PDFs: null. */
+export function lesbareAngabenLesen(dok: { getCreator: () => string | undefined; getTitle: () => string | undefined; getAuthor: () => string | undefined; getSubject: () => string | undefined; getCreationDate: () => Date | undefined }, programm: string):
+  { titel: string; absender: string; datum: string | null; bereich: string; art: string } | null {
+  const esc = programm.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!esc || !new RegExp(`^\\s*${esc}\\s*·\\s*lesbare Kopie`).test(dok.getCreator() || "")) return null;
+  const [bereich = "", art = ""] = String(dok.getSubject() || "").split(" · ").map((x) => x.trim());
+  const d = dok.getCreationDate();
+  // Briefdatum schreibt lesbareKopie als 12:00:00 Ortszeit; eine andere Uhrzeit ist das Scan-Datum (kein Briefdatum)
+  const datum = d && !isNaN(+d) && d.getHours() === 12 && !d.getMinutes() && !d.getSeconds() ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null;
+  return { titel: String(dok.getTitle() || "").trim(), absender: String(dok.getAuthor() || "").trim(), datum, bereich, art };
 }
 /** Neuer Name einer schon geschriebenen Kopie (2.28.115 C2): das Datum vorn bleibt (Brief- oder Scan-Datum, wie beim Schreiben), Absender und
  *  Titel kommen neu; die Uhrzeit hinten bleibt, wenn sie da war. */

@@ -14,6 +14,10 @@ export type QuellDatei = {
   pfad: string; name: string; geaendert: number; lesen: () => Promise<Uint8Array>;
   /** Große Ordner (0.4.3): Größe vorab, Dateikopf und Prüfsumme ohne die ganze Datei zu laden. Fehlt das, wird ganz gelesen. */
   groesse?: number; kopf?: (n: number) => Promise<Uint8Array>; pruefsumme?: () => Promise<string>;
+  /** Text aus der Stapeltrennung (0.4.42): dann liest der Organizer die Datei nicht noch einmal. */
+  text?: string;
+  /** Liegt schon als Kopie im Gerätespeicher (datei-speicher.ts) – nicht noch einmal kopieren. */
+  gemerkt?: boolean;
 };
 /** Eine Browser-Datei (File) als Quelldatei: Kopf und Prüfsumme über Stücke (file.slice), nie die ganze Datei auf einmal. */
 function ausFile(pfad: string, f: File): QuellDatei {

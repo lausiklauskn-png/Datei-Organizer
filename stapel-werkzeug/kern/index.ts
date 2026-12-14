@@ -1,17 +1,21 @@
 /**
- * Stapel-Kern des gemeinsamen Stapel-Werkzeugs (stapel-werkzeug/; Ausgangsstand und Pin: HERKUNFT.json).
+ * Stapel-Kern (Bausitzung L, 09.12.2026) – EINE Stelle für „Stapel prüfen“ in jeder App und das eigenständige Prüf-Werkzeug.
  * Ohne React, ohne App-Zustand; was der Browser liefert (pdf.js, pdf-lib, Texterkennung, Leinwand), wird hineingegeben.
  *
  *   stapelAnalysieren(pdfBytes, werkzeuge)  → { seiten, schnitte[{ vorSeite, nachSeite, sicher, grund }], weg, teile, gelesen }
- *   stapelZerlegen(pdfBytes, teile, pdfLib, drehung?, marke?) → Uint8Array[]  (je Brief ein PDF, Seiten gedreht wie angezeigt)
+ *   stapelZerlegen(pdfBytes, teile, pdfLib, drehung?) → Uint8Array[]  (je Brief ein PDF, Seiten gedreht wie angezeigt; Original unverändert)
  *   wegVorschlagen(seiten)                 → { weg: Map<Seite, Grund>, beilage }  (Trennblatt, leer, fast leer, doppelt eingezogen)
+ *   TeilVorschlag (Form)                   → { datum, absender, titel, bereich, termine[…] } – gerechnet von der App (ihre Regeln für Bereich und Fristen)
  *
- * Einordnen (Bereich, Absender, Termine) macht jede App selbst – hier steht nichts davon (schmale Schnittstelle).
+ * Erkennung (Trennblatt-QR, leere Seite, Briefanfang) in ./erkennung.ts, ganz ohne Importe.
  */
 import { dunkelAnteil, istTrennblattText, leerSeite, schnitteVorschlagen, seitenAbdruck, teileAusSchnitten, trennblattImBild, wegVorschlagen, type Vorschlag, type WegGrund, type Zeile } from "./erkennung.ts";
 
 export * from "./erkennung.ts";
 export * from "./lesbar.ts";
+export * from "./stand.ts";
+export * from "./unsicher.ts";
+export * from "./zusammen.ts";
 
 // ---------- Werkzeuge, die der Aufrufer mitgibt ----------
 type PdfSeite = {
@@ -29,6 +33,8 @@ export type StapelWerkzeuge = {
   pdfjs: PdfJs;
   /** Texterkennung einer gezeichneten Seite: Zeilen mit Lage in % (Tesseract aus Workflow PDF). Fehlt sie, wird nur die Textebene gelesen. */
   ocr?: (c: Leinwand) => Promise<Zeile[]>;
+  /** Wörter der App auf ihrem Trennblatt (z. B. ihr Name) – zusätzlich zur festen Aufschrift, falls der QR-Code nicht lesbar ist. */
+  trennblattWorte?: readonly string[];
   /** Leinwand anlegen (Vorgabe: document.createElement("canvas")). */
   leinwand?: () => Leinwand;
   /** Fortschritt „Seite 37 von 120 · Brief 9“ (Text) und als Zahlen. */
@@ -126,7 +132,7 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try { seite.zeilen = await w.ocr(gross); seite.ocr = true; ocr = true; } catch { seite.zeilen = text.length ? text : null; }
         gross.width = gross.height = 0;
-        if (seite.zeilen && istTrennblattText(seite.zeilen.map((z) => z.text).join(" "))) seite.trennblatt = true;
+        if (seite.zeilen && istTrennblattText(seite.zeilen.map((z) => z.text).join(" "), w.trennblattWorte)) seite.trennblatt = true;
       } else if (text.length) seite.zeilen = text;
       seiten.push(seite);
       await w.seiteFertig?.(i - 1, seite);
@@ -142,11 +148,12 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
 export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => seiten.map((i) => (a.seiten[i]?.zeilen || []).map((z) => z.text).join("\n")).filter(Boolean).join("\n\n");
 
 /** Je Teil ein PDF aus den Seiten des Originals (0-basiert). Das Original bleibt unverändert. */
-export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}, marke = ""): Promise<Uint8Array[]> {
+/** `programm` = Name der App (Hersteller der Teile, aus dem Anschluss); leer = keine Angabe. */
+export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}, programm = ""): Promise<Uint8Array[]> {
   const P = pdfLib.PDFDocument; const quelle = await P.load(pdfBytes, { ignoreEncryption: true });
   const out: Uint8Array[] = [];
   for (const seiten of teile) {
-    const ziel = await P.create(); if (marke) { ziel.setProducer(marke); ziel.setCreator(`${marke} · Stapel getrennt`); }
+    const ziel = await P.create(); if (programm) { ziel.setProducer(programm); ziel.setCreator(`${programm} · Stapel getrennt`); }
     const kopien = await ziel.copyPages(quelle, seiten);
     kopien.forEach((s, j) => {
       const d = ((drehung[seiten[j]] || 0) % 360 + 360) % 360;
@@ -157,3 +164,6 @@ export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pd
   }
   return out;
 }
+
+export type Termin = { datum: string; titel: string; zitat: string; stand: "erkannt" | "bestaetigt" };
+export type TeilVorschlag = { datum: string | null; absender: string; titel: string; bereich: string; art: string; termine: Termin[] };
