@@ -49,13 +49,13 @@ export function ZielZeile({ neu: aussen }: { neu?: () => void } = {}) {
   const l = ziele(); const { ziel, bestaetigt } = zielJetzt();
   const huelle = ziel.id === "rahmen" ? rahmen()?.zielAendern : undefined;
   const aendern = l.length > 1 ? () => setWahl(!wahl) : huelle ? () => void huelle().then((n) => { if (n) { wahlSchreiben({ id: ziel.id, bestaetigt: "" }); neu(); } }) : null;
-  return <div className="ziel-zeile" data-ziel-zeile data-ziel={ziel.id}>
+  return <div className={`ziel-zeile${bestaetigt ? " ok" : " offen"}`} data-ziel-zeile data-ziel={ziel.id} data-ziel-stand={bestaetigt ? "bestaetigt" : "offen"}>
     <span className="ziel-wort">Ziel:</span>
     <b data-ziel-text>{ziel.text}</b>
     {aendern && <button type="button" className="text-link ziel-pfeil" aria-label="Ziel ändern" title="Ziel ändern" aria-expanded={l.length > 1 ? wahl : undefined} data-ziel-aendern onClick={aendern}><ChevronDown size={16} aria-hidden="true"/></button>}
     <span className="ziel-punkt" aria-hidden="true">·</span>
     {bestaetigt ? <span className="ziel-ok" data-ziel-bestaetigt><Check size={15} aria-hidden="true"/>bestätigt</span>
-      : <button type="button" className="text-link ziel-bestaetigen" onClick={() => { zielBestaetigen(ziel); neu(); }} data-ziel-bestaetigen>Bestätigen</button>}
+      : <button type="button" className="ziel-frage" onClick={() => { zielBestaetigen(ziel); neu(); }} aria-label={`Ziel ${ziel.text} bestätigen`} data-ziel-bestaetigen>Ziel bestätigen?</button>}
     {wahl && <div className="ziel-liste" role="listbox" aria-label="Ziel wählen" data-ziel-wahl>
       {l.map((x) => <button key={x.id} type="button" role="option" aria-selected={x.id === ziel.id} className="text-link" data-ziel-option={x.id}
         onClick={() => { wahlSchreiben({ id: x.id, bestaetigt: "" }); setWahl(false); neu(); }}>{x.id === ziel.id ? <Check size={14} aria-hidden="true"/> : null}{x.text}</button>)}
@@ -70,7 +70,13 @@ export function Abschluss({ z }: { z: AppZustand }) {
   const fertig = z.dateien.filter(istFertig).length, offen = z.dateien.filter((d) => !istFertig(d) && !gesperrt(d) && !d.doppeltVon).length;
   const laeuft = z.fortschritt?.phase === "uebergeben";
   const grund = !bestaetigt ? "Erst das Ziel bestätigen" : !fertig ? "Noch nichts fertig – erst sortieren" : laeuft ? "Wird übergeben …" : "";
-  const los = () => {
+  const los = (e: { currentTarget: HTMLElement }) => {
+    if (!bestaetigt) { // Gesperrt, weil das Ziel fehlt: Fokus zur Ziel-Zeile, kurz hervorheben (Klaus 14.12.: „lange gesucht“)
+      const zeile = e.currentTarget.closest("[data-abschluss]")?.querySelector<HTMLElement>("[data-ziel-zeile]");
+      zeile?.querySelector<HTMLElement>("[data-ziel-bestaetigen]")?.focus();
+      if (zeile) { zeile.classList.remove("hervor"); void zeile.offsetWidth; zeile.classList.add("hervor"); setTimeout(() => zeile.classList.remove("hervor"), 1600); }
+      return;
+    }
     if (grund) return;
     const w = ziel.weg();
     if (w === "index") void z.indexSichern(true, "In der Familienakte diesen Ordner als Eingangsordner wählen – sie übernimmt die Sortierung.");

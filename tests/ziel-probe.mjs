@@ -13,7 +13,7 @@ const G = process.argv.includes("--gegenprobe");
 // Lern-Zählwerte, die die Hülle annimmt (Festlegung der Familienakte 14.12.2026)
 const ERLAUBT = ["dateien.gelesen", "dateien.sortiert", "dateien.uebergeben", "dateien.doppelt", "dateien.gesperrt", "dateien.unlesbar", "vorschlag.bestaetigt", "vorschlag.korrigiert", "vorschlag.unsicher",
   "korrektur.bereich", "korrektur.art", "korrektur.absender", "korrektur.datum", "korrektur.frist", "korrektur.betrag", "korrektur.titel", "ki.gefragt", "ki.uebernommen", "ki.verworfen", "kategorie.neu", "regel.gelernt", "rueckgaengig"];
-const WURZEL = fileURLToPath(new URL("..", import.meta.url));
+const WURZEL = process.argv.includes("--wurzel") ? process.argv[process.argv.indexOf("--wurzel") + 1] : fileURLToPath(new URL("..", import.meta.url)); // --wurzel <Ordner mit app/ und testdaten/>: alter Stand
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".pdf": "application/pdf", ".png": "image/png", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(WURZEL, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end(); } });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
@@ -37,7 +37,7 @@ try {
   console.log("Ohne Hülle (eigenständig): unverändert, Ziel und ein Abschluss-Knopf");
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage(); const f = []; p.on("pageerror", (e) => f.push(String(e)));
     await p.goto(basis + "#ordner");
-    soll("Ziel-Zeile oben: „Ziel: Private Akte (in diesem Browser)“ mit „Bestätigen“", /Ziel:\s*Private Akte \(in diesem Browser\)/.test(await p.locator("[data-ziel-zeile]").innerText()) && await p.locator("[data-ziel-bestaetigen]").count() === 1);
+    soll("Ziel-Zeile oben: „Ziel: Private Akte (in diesem Browser)“ mit „Ziel bestätigen?“", /Ziel:\s*Private Akte \(in diesem Browser\)/.test(await p.locator("[data-ziel-zeile]").innerText()) && await p.locator("[data-ziel-bestaetigen]").count() === 1);
     await p.locator("[data-ziel-bestaetigen]").click();
     soll("Bestätigt: Haken + „bestätigt“ statt Knopf", await p.locator("[data-ziel-bestaetigt]").count() === 1 && await p.locator("[data-ziel-bestaetigen]").count() === 0);
     await p.reload(); await p.waitForTimeout(500);
@@ -48,6 +48,24 @@ try {
     const knopf = await p.locator("[data-abschluss-knopf]").innerText().catch(() => "");
     soll(`Sortieren: EIN Abschluss-Knopf („${knopf.trim()}“)`, await p.locator("[data-abschluss-knopf]").count() === 1 && /Private Akte.*\(\d+\)/.test(knopf));
     soll("ohne Hülle keine Fehler", f.length === 0, f.join(" | "));
+    await ctx.close(); }
+  console.log("Neues Gerät, Seite Sortieren (Klaus 14.12.: „grün mit Haken, obwohl nicht bestätigt“)");
+  { const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } }); const p = await ctx.newPage(); const f = []; p.on("pageerror", (e) => f.push(String(e)));
+    await p.goto(basis + "#ordner"); await laden(p); await siebe(p); await p.waitForTimeout(400);
+    const z = p.locator("[data-abschluss] [data-ziel-zeile]");
+    const frage = await p.evaluate(() => { const b = document.querySelector("[data-abschluss] [data-ziel-bestaetigen]"); if (!b) return null;
+      const rgb = (c) => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number), lum = (c) => { const [r, g, bb] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bb; };
+      const cs = getComputedStyle(b), a = lum(cs.color), h = lum(cs.backgroundColor), [r, g] = rgb(cs.color); return { text: b.textContent, kontrast: (Math.max(a, h) + 0.05) / (Math.min(a, h) + 0.05), rot: r > g + 60 }; });
+    soll(`Neu: „Ziel bestätigen?“ in Warnfarbe, Kontrast ≥ 4,5 (${frage ? frage.kontrast.toFixed(1) : "fehlt"}), kein ✓`, !!frage && frage.text === "Ziel bestätigen?" && frage.kontrast >= 4.5 && frage.rot && await z.locator("[data-ziel-bestaetigt]").count() === 0);
+    const k = p.locator("[data-abschluss-knopf]");
+    soll(`Neu: Übergeben gesperrt und nennt den Grund („${await k.getAttribute("title")}“)`, /Erst das Ziel bestätigen/.test(await k.getAttribute("data-gesperrt") || "") && /Erst das Ziel bestätigen/.test(await k.getAttribute("title") || ""));
+    await k.click({ force: true }); await p.waitForTimeout(150); // aria-disabled: Playwright klickt sonst nicht, ein Finger schon
+    soll("Tipp auf den gesperrten Knopf: Fokus springt zur Ziel-Zeile, die Zeile leuchtet kurz auf", await p.evaluate(() => document.activeElement?.hasAttribute("data-ziel-bestaetigen")) && await z.evaluate((e) => e.classList.contains("hervor")));
+    await p.locator("[data-abschluss] [data-ziel-bestaetigen]").click(); await p.waitForTimeout(200);
+    soll("Nach dem Bestätigen: grün ✓ „bestätigt“, Übergeben frei", await z.getAttribute("data-ziel-stand") === "bestaetigt" && /bestätigt/.test(await z.locator("[data-ziel-bestaetigt]").innerText()) && !(await k.getAttribute("data-gesperrt")));
+    await p.reload(); await p.waitForTimeout(600); await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(400);
+    soll("Nach dem Neuladen bleibt es bestätigt", await p.locator("[data-abschluss] [data-ziel-zeile]").getAttribute("data-ziel-stand") === "bestaetigt");
+    soll("Neues Gerät: keine Fehler", f.length === 0, f.join(" | "));
     await ctx.close(); }
 
   console.log(`Im Rahmen ${G ? "(Gegenprobe: ältere Hülle ohne neue Haken)" : "(mit allen Haken)"}`);

@@ -629,3 +629,10 @@ main input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=ran
 .datei-zeile[data-ki-zeile] .datei-haupt strong, .datei-zeile[data-ki-zeile] .datei-haupt .leise { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .datei-zeile[data-ki-zeile] select { max-width: 9rem; }
 @media (max-width: 600px) { .datei-zeile[data-ki-zeile] select { max-width: 6.5rem; } .datei-zeile[data-ki-zeile] { gap: .375rem; } }
+/* Ziel: unbestätigt auffällig (Warnfarbe, Kontrast ≥ 4,5), erst bestätigt grün ✓ (Klaus 14.12.: „grün mit Haken, obwohl nicht bestätigt“) */
+.ziel-frage { display: inline-flex; align-items: center; height: var(--chip-hoehe); padding: 0 .5rem; border: 1px solid #b42318; border-radius: 999px; background: #fdecea; color: #a11a10; font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.ziel-frage:hover, .ziel-frage:focus-visible { background: #fbd5d0; outline: 2px solid #b42318; outline-offset: 1px; }
+.ziel-zeile.ok .ziel-ok { color: #176548; }
+.ziel-zeile.hervor { animation: ziel-hervor 1.5s ease-out; border-radius: 8px; }
+@keyframes ziel-hervor { 0%, 40% { background: #fde68a; box-shadow: 0 0 0 4px #fde68a; } 100% { background: transparent; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .ziel-zeile.hervor { animation: none; background: #fde68a; } }
