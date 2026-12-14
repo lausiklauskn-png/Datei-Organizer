@@ -243,8 +243,9 @@ export function ausAuswahl(liste: FileList | File[], name: string): Quelle {
     art: "auswahl", name,
     async dateien() {
       return dateien.filter((f) => !UEBERSPRINGEN(f.name)).map((f) => {
-        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath;
-        const pfad = rel ? rel.split("/").slice(1).join("/") || f.name : f.name;
+        // Weg im Ordner: aus der Ordnerwahl der Hülle (ordnerWeg) oder des Browsers (webkitRelativePath, ohne den Ordnernamen)
+        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath, weg = (f as File & { ordnerWeg?: string }).ordnerWeg;
+        const pfad = weg || (rel ? rel.split("/").slice(1).join("/") || f.name : f.name);
         return ausFile(pfad, f);
       }).sort((a, b) => a.pfad.localeCompare(b.pfad, "de"));
     },

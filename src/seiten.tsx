@@ -27,6 +27,7 @@ import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { Abschluss, ZielZeile } from "./ziel.tsx";
+import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
 import { fotoAufbereiten, scanDatei, scanFreigeben, scanSpeichern, type ScanSeite } from "./scan.ts";
 import { amArbeitsplatz, ARBEIT, arbeitAnzeige, arbeitFrei, arbeitMoeglich, FAMILY, leistungText, mbText, TEXT_IM_SPEICHER } from "./arbeit.ts";
@@ -224,7 +225,12 @@ export function OrdnerSeite({ z, gehe }: P) {
       <div className="ablage-wege" data-ablage-wege>
         {nurWeb && <button type="button" className="text-link" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/>Foto / Scan</button>}
         <button type="button" className="text-link" disabled={laeuft} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/>Einzelne Dateien</button>
-        <button type="button" className="text-link" disabled={laeuft} data-ordner-hochladen onClick={() => ordnerWahl.current?.click()}><FolderTree size={15}/>Ordner hochladen</button>
+        <button type="button" className="text-link" disabled={laeuft} data-ordner-hochladen onClick={() => {
+          // 0.4.42 (Klaus am Tablet: „Ordner hochladen“ ließ nur einzelne Dateien zu): echte Ordnerwahl mit Unterordnern – im Rahmen die der
+          // Hülle, in der App der SAF-Baum, sonst die Ordner-Eingabe des Browsers.
+          if (rahmen()?.ordnerWaehlen) void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); });
+          else if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); });
+          else ordnerWahl.current?.click(); }}><FolderTree size={15}/>Ordner hochladen</button>
         <button type="button" className="text-link" disabled={laeuft} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/>Testordner</button>
         <button type="button" className="text-link" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/>Stapel prüfen</button>
       </div>
