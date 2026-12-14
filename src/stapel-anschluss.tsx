@@ -14,7 +14,7 @@ import { dienstEnde, dienstStand, dienstStart } from "./hintergrund-dienst.ts";
 import { drucken } from "./drucken.ts";
 import { Info } from "./ui.tsx";
 import { rahmen } from "./rahmen.ts";
-import { ordnerGemerkt, ordnerInhaltWaehlen, ordnerWeg, ordnerWieder } from "./ordner-wahl.ts";
+import { ordnerGemerkt, ordnerInhaltWaehlen, ordnerWieder } from "./ordner-wahl.ts";
 import { STAPEL_PROGRAMM, STAPEL_SEITEN_DB, STAPEL_SPEICHER, STAPEL_STAND_DB, STAPEL_TEXTE } from "./stapel-namen.ts";
 
 let pdfLib: Promise<PdfLib> | null = null;
@@ -75,9 +75,9 @@ export async function standHolen(): Promise<StapelStand<File> | null> {
 const istPdf = (f: Pick<File, "name" | "type">) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 /** Ordnerwahl für den Schritt „Wählen“: echte Ordnerwahl mit Unterordnern (Hülle, App oder Browser); nur PDFs kommen ins Werkzeug. */
 const ordner: StapelOrdner = {
-  nativ: () => ordnerWeg() !== null,
+  nativ: () => true, // Baustein ordner-waehlen.ts: nativ, Picker oder Ordner-Eingabe – einen Weg gibt es immer
   gemerkt: ordnerGemerkt,
-  waehlen: async () => { const r = await ordnerInhaltWaehlen(); return r ? { name: r.name, dateien: r.dateien.filter(istPdf) } : null; },
+  waehlen: async () => { const r = await ordnerInhaltWaehlen({ filter: (n) => istPdf({ name: n, type: "" }) }); return r ? { name: r.name, dateien: r.dateien.filter(istPdf) } : null; },
   wieder: async () => { const r = await ordnerWieder(); return r ? { name: r.name, dateien: r.dateien.filter(istPdf) } : null; },
 };
 

@@ -30,6 +30,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## Stapel-Paket und KI an der Liste (14.12.2026, Bausitzung Strang A für HS2): 0.4.42 (Code 82, Vorrat v63) – PR #153, **nicht veröffentlicht, Merge erst nach HS2-„ok“**
 
+- **G (14.12., PR #154):** Paket und Maske auf FA `ff56266a` („Paket 119“); „Ordner hochladen“ (Browser, Rahmen) und „Ordner wählen“ im Stapel-Fenster
+  über den Baustein `stapel-werkzeug/ordner-waehlen.ts` (`src/ordner-wahl.ts`: Hülle → App über FamilyFolders → Picker → Ordner-Eingabe); in der App
+  bleibt „Ordner hochladen“ bei der Quelle der App (liest nach Bedarf). Feste Maße, „Zustände“, Übergabe nie still – siehe oben und „Feste Regeln“.
 - **Meister-Paket** `stapel-werkzeug/` byte-gleich aus der Familienakte @ `443f46eb` (nur `node tools/stapel-werkzeug-nachziehen.mjs --quelle … --stand <sha>`,
   `--pruefen` im Bau; `lib/stapel-kern/` und das alte `src/stapel-pruefen.tsx` sind weg, pdf-lib-Pin in `src/public/vendor/pdf-lib-herkunft.json`).
   Anschluss im Modus „organizer“: `src/stapel-anschluss.tsx` (Dienste, OCR der Hülle oder Lesekern), `src/stapel-fenster.tsx` (Schritt beim Holen,
