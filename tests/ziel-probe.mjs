@@ -10,6 +10,9 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const G = process.argv.includes("--gegenprobe");
+// Lern-Zählwerte, die die Hülle annimmt (Festlegung der Familienakte 14.12.2026)
+const ERLAUBT = ["dateien.gelesen", "dateien.sortiert", "dateien.uebergeben", "dateien.doppelt", "dateien.gesperrt", "dateien.unlesbar", "vorschlag.bestaetigt", "vorschlag.korrigiert", "vorschlag.unsicher",
+  "korrektur.bereich", "korrektur.art", "korrektur.absender", "korrektur.datum", "korrektur.frist", "korrektur.betrag", "korrektur.titel", "ki.gefragt", "ki.uebernommen", "ki.verworfen", "kategorie.neu", "regel.gelernt", "rueckgaengig"];
 const WURZEL = fileURLToPath(new URL("..", import.meta.url));
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".pdf": "application/pdf", ".png": "image/png", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
 const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(WURZEL, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end(); } });
@@ -79,7 +82,7 @@ try {
     await siebe(p);
     await p.waitForTimeout(2600);
     const lern = await p.evaluate(() => window.__lernen);
-    soll(`Rahmen 6: Lern-Zählwerte an die Hülle, nur Schlüssel und Zahlen (${lern ? lern.length : 0})`, Array.isArray(lern) && lern.length > 0 && lern.every((w) => w.abschnitt === "Sortieren (Organizer)" && /^[a-z]+(\.[a-z]+)*$/.test(w.schluessel) && Number.isInteger(w.anzahl)));
+    soll(`Rahmen 6: Lern-Zählwerte an die Hülle, nur Schlüssel und Zahlen (${lern ? lern.length : 0})`, Array.isArray(lern) && lern.length > 0 && lern.length <= 60 && lern.every((w) => w.abschnitt === "organizer" && ERLAUBT.includes(w.schluessel) && Number.isInteger(w.anzahl) && w.anzahl >= 1 && w.anzahl <= 1e6) && lern.some((w) => w.schluessel === "dateien.gelesen"), JSON.stringify(lern?.slice(0, 6)));
     const fertigVorher = Number((await p.locator("[data-abschluss-knopf]").innerText()).match(/\((\d+)\)/)?.[1] || 0);
     await p.waitForTimeout(800); const alle = await bestand(p);
     await p.locator("[data-abschluss-knopf]").click();
@@ -92,6 +95,32 @@ try {
     soll(`Angenommenes verlässt den Organizer, Abgewiesenes und Unfertiges bleiben (vorher ${alle}, nachher ${nachher})`, nachher === alle - pk.pfade.length + (G ? 0 : 1));
     soll("Rahmen: keine Fehler in der Seite", f.length === 0, f.join(" | "));
     await ctx.close(); }
+  if (!G) {
+    console.log("Im Rahmen der Familienakte (Antwort je Pfad: angenommen → später abgelegt/fehler über „do-rahmen-brief“)");
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 850 } });
+    await ctx.addInitScript(() => {
+      window.__paket = null;
+      window.DO_RAHMEN = { name: "Familienakte", uebergeben: async (p) => { window.__paket = p.dateien.map((d) => d.pfad);
+        return { ok: true, text: "Angenommen.", je: p.dateien.map((d, i) => i === 0 ? { pfad: d.pfad, name: d.datei.name, stand: "fehlt", text: "ließ sich nicht lesen – bitte neu hinzufügen." } : { pfad: d.pfad, name: d.datei.name, stand: "angenommen", text: "Wird in die Familienakte abgelegt …" }) }; } };
+    });
+    const p = await ctx.newPage(); const f = []; p.on("pageerror", (e) => f.push(String(e))); p.on("dialog", (d) => d.accept());
+    await p.goto(basis + "#ordner"); await laden(p); await siebe(p);
+    await p.waitForTimeout(800); const alle = await bestand(p);
+    await p.locator("[data-abschluss-knopf]").click();
+    await p.waitForFunction(() => window.__paket, null, { timeout: 60000 });
+    const pk = await p.evaluate(() => window.__paket); await p.waitForTimeout(900);
+    const unterwegs = await p.locator("[data-zeile-unterwegs]").count(), nach1 = await bestand(p);
+    soll(`FA 1: „angenommen“ bleibt bis zur Ablage in der Liste mit Hinweis (${unterwegs} von ${pk.length} unterwegs, ${nach1} von ${alle} da)`, pk.length >= 3 && unterwegs >= 1 && nach1 === alle);
+    soll("FA 2: „fehlt“ steht mit Grund an der Zeile", /bitte neu hinzufügen/.test((await p.locator("[data-zeile-fehler]").allInnerTexts()).join(" ")));
+    await p.evaluate((pf) => { dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: "x", pfad: pf[1], name: "a", stand: "abgelegt", text: "" } }));
+      dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: "x", pfad: pf[2], name: "b", stand: "fehler", text: "Tresor gesperrt – nicht abgelegt." } })); }, pk);
+    await p.waitForTimeout(1200);
+    const nach2 = await bestand(p), fz = (await p.locator("[data-zeile-fehler]").allInnerTexts()).join(" | ");
+    soll(`FA 3: „abgelegt“ → verlässt den Organizer (${nach2} = ${alle} − 1)`, nach2 === alle - 1);
+    soll(`FA 4: „fehler“ → Grund an der Zeile, Datei bleibt (${fz})`, /Tresor gesperrt/.test(fz));
+    soll("FA: keine Fehler in der Seite", f.length === 0, f.join(" | "));
+    await ctx.close();
+  }
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
 if (G) {

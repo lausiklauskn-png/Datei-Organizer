@@ -22,7 +22,7 @@ import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx";
-import { lernberichtBauen, lernzaehlerZuruecksetzen } from "./lernbericht.ts";
+import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
@@ -48,6 +48,7 @@ export function eigeneKategorien(): string[] {
 function kategorieMerken(name: string) {
   const n = kategorieName(name); if (!n || (AUSWAHL.kategorie || []).includes(n)) return;
   const l = eigeneKategorien(); if (l.some((x) => x.toLocaleLowerCase("de") === n.toLocaleLowerCase("de"))) return;
+  zaehlen("kategorie.neu");
   try { localStorage.setItem(EIGENE_SCHLUESSEL, JSON.stringify([...l, n].slice(-50))); } catch { /* ohne Speicher: gilt nur für diese Datei */ }
 }
 /** Übernehmen mit Merken: ein neuer Bereich steht danach in jeder Liste. */
@@ -350,7 +351,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const [auge, setAuge] = useState(false);
   const [stift, setStift] = useState(false);
   return <div className={`pruef-zeile sicher${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad}>
-    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }}/><MitteName name={d.name}/></strong><span className="grund">{kurzfassung(d)}</span>{z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}</div>
+    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }}/><MitteName name={d.name}/></strong><span className="grund">{kurzfassung(d)}</span>{z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}{!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
@@ -399,6 +400,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
       <span className="grund" title={w?.grund}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
       {felder.length > 1 && <span className="grund noch-offen">Noch offen: {felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}</span>}
       {z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}
+      {!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}
     </div>
     <div className="pruef-aktionen">
       <button type="button" className="button klein nur-symbol" aria-pressed={auge} aria-label={`${d.name} ansehen`} title="Ansehen, teilen oder entfernen" onClick={() => setAuge(!auge)} data-auge><Eye size={15}/></button>

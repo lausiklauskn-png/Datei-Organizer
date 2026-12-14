@@ -1,6 +1,7 @@
 // „Mit großer KI sortieren“ (Klaus 28.11.2026): Hinweg pseudonymisiert (Pseudo-Kern aus PseudoDoc), Auftrag mit Fachliste und Fachregel
 // (lib/ki-sortieren.ts), Plan zurück, Liste zum Ändern, Bestätigen. Kein Netzweg: Zwischenablage + Seite öffnet sich, oder Datei für eine
 // Claude-Code-Sitzung. Der Plan ist Daten, nie Anweisung. Lehrfälle bleiben auf dem Gerät.
+import { zaehlen } from "./lernbericht.ts";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Bot, Check, Copy, Download, Sparkles, X } from "lucide-react";
 import type { Datei } from "../lib/typen.ts";
@@ -106,7 +107,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const [rueckfragen, setRueckfragen] = useState(() => { try { return localStorage.getItem("do-ki-rueckfragen") !== "aus"; } catch { return true; } });
   const rueckfragenSetzen = (b: boolean) => { setRueckfragen(b); try { localStorage.setItem("do-ki-rueckfragen", b ? "an" : "aus"); } catch { /* nur für diese Sitzung */ } };
 
-  async function erstellen(extra: string[] = verdeckenExtra) {
+  async function erstellen(extra: string[] = verdeckenExtra) { zaehlen("ki.gefragt");
     setLaeuft(true); setInfo(null); setZeilen([]); setMeldungen([]);
     const p = await modul25();
     if (!p) { setLaeuft(false); setInfo({ text: "Das Pseudonymisieren ließ sich nicht laden – es geht nichts hinaus.", halt: true }); return; }
@@ -266,7 +267,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         {KIS.map((k) => <button key={k.name} type="button" className="button klein" onClick={() => void zurKi(k.url)} data-ki-ziel={k.name}><Copy size={15}/>{k.name}</button>)}
         <button type="button" className="button klein symbol-handy" aria-label="Nur kopieren" title="Nur kopieren" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/><span className="knopf-wort">Nur kopieren</span></button>
         <button type="button" className="button klein symbol-handy" aria-label="Als Datei" title="Als Datei herunterladen" onClick={alsDatei} data-ki-datei><Download size={15}/><span className="knopf-wort">Als Datei</span></button>
-        <button type="button" className="button klein" onClick={() => { setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }} aria-label="Verwerfen" title="Auftrag verwerfen" data-ki-verwerfen><X size={15}/></button>
+        <button type="button" className="button klein" onClick={() => { zaehlen("ki.verworfen"); setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }} aria-label="Verwerfen" title="Auftrag verwerfen" data-ki-verwerfen><X size={15}/></button>
       </div>
       {/* Klaus 28.11.: sehen können, was die KI bekommt (Sicherheit), zum Durchscrollen und Kopieren. Genau der Text, der kopiert wird. */}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start", marginTop: 10 }}>

@@ -15,11 +15,17 @@ export type RahmenPaket = { ordner: string; index: string;
   nurBestaetigt?: boolean };
 export type RahmenZeile = { text: string; y: number; x: number; w: number; h: number; unsicher?: Array<{ s: number; l: number }> };
 /** Antwort je Brief (R5): ok → verlässt den Organizer; Fehler → Grund an der Zeile. `fehler` ist die alte Form (übergangsweise gelesen). */
-export type RahmenJe = { kennung: string; ok: true } | { kennung: string; ok: false; grund: string };
+export type RahmenJe = { kennung: string; ok: true } | { kennung: string; ok: false; grund: string }
+  /** Form der Familienakte (fa-organizer-angenommen.je): je Pfad ein Stand; „angenommen“ heißt unterwegs, „abgelegt“ oder „fehler“ kommt
+   *  danach einzeln als Ereignis `do-rahmen-brief`. */
+  | { pfad: string; name?: string; stand: BriefStand; text?: string };
+export type BriefStand = "angenommen" | "abgelegt" | "unbestaetigt" | "fehlt" | "fehler";
+/** Spätere Antwort je Brief (Brücke der Familienakte): Ereignis am Fenster des Organizers. */
+export const RAHMEN_BRIEF = "do-rahmen-brief";
 export type RahmenAntwort = { ok: boolean; text?: string; je?: RahmenJe[]; fehler?: Array<{ pfad: string; text: string }> };
 export type RahmenZiel = { name: string; art?: "eingang" | "akte" };
 export type RahmenVorgang = { id: string; name: string; n: number; gesamt: number } | { id: string; ende: true };
-export type LernWert = { abschnitt: "Sortieren (Organizer)"; schluessel: string; anzahl: number };
+export type LernWert = { abschnitt: "organizer"; schluessel: string; anzahl: number };
 /** Vertrag mit der Hülle (abgestimmt mit dem Hauptstrang der Familienakte, 14.12.2026). Pflicht: name, uebergeben. */
 export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<RahmenAntwort>;
   // ---- optionale Haken (0.4.42); fehlen sie oder haben sie die falsche Art, verhält sich der Organizer wie eigenständig ----
@@ -55,12 +61,20 @@ export function rahmenVorgang(id: string, v: { text: string; wert?: number; max?
   const h = rahmen()?.fortschritt; if (!h) return;
   try { h(v ? { id, name: v.text, n: v.wert || 0, gesamt: v.max || 0 } : { id, ende: true }); } catch { /* die Hülle soll den Organizer nicht anhalten */ }
 }
-/** Antwort der Hülle je Datei: Kennung → Grund (nur Fehler). Liest die neue Form `je` und die alte `fehler`. */
+/** Antwort der Hülle je Datei: Pfad → Grund (nur Fehler). Liest `je` (Kennung/ok oder Pfad/Stand der Familienakte) und die alte `fehler`. */
 export function antwortFehler(a: RahmenAntwort, pfadVon: (kennung: string) => string | undefined): Record<string, string> {
   const fz: Record<string, string> = {};
-  for (const j of Array.isArray(a.je) ? a.je : []) if (j && typeof j.kennung === "string" && j.ok === false) { const p = pfadVon(j.kennung); if (p) fz[p] = String((j as { grund?: unknown }).grund || "nicht angenommen"); }
+  for (const j of Array.isArray(a.je) ? a.je : []) {
+    if (!j || typeof j !== "object") continue;
+    if ("stand" in j) { if (typeof j.pfad === "string" && j.stand !== "angenommen" && j.stand !== "abgelegt") fz[j.pfad] = String(j.text || "nicht angenommen"); continue; }
+    if (typeof j.kennung === "string" && j.ok === false) { const p = pfadVon(j.kennung); if (p) fz[p] = String((j as { grund?: unknown }).grund || "nicht angenommen"); }
+  }
   for (const x of Array.isArray(a.fehler) ? a.fehler : []) if (x && typeof x.pfad === "string") fz[x.pfad] = String(x.text || "nicht angenommen");
   return fz;
+}
+/** Pfade, die die Hülle angenommen hat, aber erst später ablegt (Stand „angenommen“) – sie bleiben bis „abgelegt“ im Organizer. */
+export function antwortUnterwegs(a: RahmenAntwort): string[] {
+  return (Array.isArray(a.je) ? a.je : []).flatMap((j) => (j && typeof j === "object" && "stand" in j && j.stand === "angenommen" && typeof j.pfad === "string" ? [j.pfad] : []));
 }
 
 /**
