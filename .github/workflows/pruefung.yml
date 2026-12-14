@@ -61,6 +61,13 @@ jobs:
           git fetch -q --depth 1 origin 0a7afa953269247488657dc541a00c786a676a57
           mkdir -p "$RUNNER_TEMP/sk-alt" && git archive 0a7afa953269247488657dc541a00c786a676a57 app testdaten | tar -x -C "$RUNNER_TEMP/sk-alt"
           node tests/symbolknopf-probe.mjs --wurzel "$RUNNER_TEMP/sk-alt" --gegenprobe
+      - name: Geholte Dateien überstehen das Neuladen (0.4.42)
+        run: node tests/dateien-probe.mjs
+      - name: Dateien – Gegenprobe gegen main 0a7afa9 (muss rot werden)
+        run: |
+          git fetch -q --depth 1 origin 0a7afa953269247488657dc541a00c786a676a57
+          mkdir -p "$RUNNER_TEMP/dat-alt" && git archive 0a7afa953269247488657dc541a00c786a676a57 app testdaten | tar -x -C "$RUNNER_TEMP/dat-alt"
+          node tests/dateien-probe.mjs --wurzel "$RUNNER_TEMP/dat-alt" --gegenprobe
       - name: Release-Stand-Probe (Zahl der Dateien für die APK-Probe, 360 px)
         run: python3 tools/native/verify-signed-install.py --selbsttest && node tests/release-stand-probe.mjs
       - name: Release-Stand-Gegenprobe (app/ aus main 3cede34 muss rot sein)

@@ -25,6 +25,7 @@ import { KiSortierenKarte, kiNurSetzen } from "./ki-sortieren.tsx";
 import { lernberichtBauen, lernzaehlerZuruecksetzen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
+import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
 import { fotoAufbereiten, scanDatei, scanFreigeben, scanSpeichern, type ScanSeite } from "./scan.ts";
 import { amArbeitsplatz, ARBEIT, arbeitAnzeige, arbeitFrei, arbeitMoeglich, FAMILY, leistungText, mbText, TEXT_IM_SPEICHER } from "./arbeit.ts";
@@ -80,6 +81,15 @@ function WertWahl({ feld, wert, setWert, namen }: { feld: FeldName; wert: string
   return feld !== "kategorie" ? wahl : <>{wahl}<button type="button" className="button klein" onClick={() => { setNeu(true); setWert(""); }} title="Eigene Kategorie anlegen" data-neue-kategorie-knopf><Plus size={15}/>Neue Kategorie</button></>;
 }
 export const offenBei = (d: Datei) => offeneFelder(d).length > 0;
+
+/** Belegung der Kopien im Gerätespeicher (0.4.42): Zahl, Größe, Grenze – eine kleine Zeile, Erklärung hinter ⓘ. */
+function KopienStand({ z }: { z: AppZustand }) {
+  const [s, setS] = useState<{ zahl: number; bytes: number; grenze: number } | null>(null);
+  useEffect(() => { let aus = false; const t = setTimeout(() => void kopienStand().then((x) => { if (!aus) setS(x); }), 600); return () => { aus = true; clearTimeout(t); }; }, [z.dateien]);
+  if (!s?.zahl) return null;
+  return <p className="status-zeile" data-kopien-stand>In der App gemerkt: {s.zahl} {s.zahl === 1 ? "Datei" : "Dateien"} · {mbKopie(s.bytes)} von {mbKopie(s.grenze)}
+    <Info titel="In der App gemerkt" punkte={["Einzeln gewählte, hineingezogene und geteilte Dateien liegen als Kopie in der App – sie bleiben lesbar, auch nach einem Neustart, bis sie übergeben oder entfernt sind.", "Aus einem gewählten Ordner wird nichts kopiert: den öffnet die App wieder.", `Höchstens ${mbKopie(s.grenze)} zusammen. Was darüber liegt, bitte über einen Ordner holen.`]}/></p>;
+}
 
 function Meldung({ z }: P) {
   if (!z.meldung) return null;
@@ -216,6 +226,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         <button type="button" className="text-link" disabled={laeuft} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/>Testordner</button>
         <button type="button" className="text-link" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/>Stapel prüfen</button>
       </div>
+      <KopienStand z={z}/>
       {gemerkt.some((g) => g.da && g.id !== z.arbeit?.id) && <div className="chips" data-gemerkt style={{ marginTop: 10 }}>
         <span className="leise">Zuletzt:</span>
         {gemerkt.filter((g) => g.da && g.id !== z.arbeit?.id).slice(0, 3).map((g) => <span key={g.id} className="chip">
