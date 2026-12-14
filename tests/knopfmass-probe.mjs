@@ -49,6 +49,16 @@ try {
         const hoch = k.filter((x) => x.h > 0.4 * h);
         soll(`360×740: ${s} – ${k.length} Karten, jede ≤ 40 % (${Math.round(0.4 * h)} px)`, k.length >= 2 && hoch.length === 0, hoch.map((x) => `„${x.t}“ ${Math.round(x.h)} px`).join(" | "));
       }
+      // HS2 14.12.: im Stapel-Fenster kleben die Knöpfe unten, auch bei langer Liste (das Paket rollt nur die Liste)
+      await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(400);
+      const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+      await p.locator("[data-dateien-eingabe]").setInputFiles(Array.from({ length: 60 }, (_, i) => ({ name: `Brief_${i + 1}.pdf`, mimeType: "application/pdf", buffer: pdf })));
+      await p.waitForSelector("[data-stapel-ohne-trennen]", { timeout: 20000 }); await p.getByText("alle zeigen").click().catch(() => {}); await p.waitForTimeout(400);
+      const lage = await p.evaluate(() => { const el = [...document.querySelectorAll("[data-stapel-pruefen] *")].find((e) => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (el) el.scrollTop = el.scrollHeight / 2;
+        const a = document.querySelector("[data-stapel-pruefen] .modal-actions").getBoundingClientRect(); return { rollt: !!el, oben: a.top, unten: a.bottom, h: innerHeight }; });
+      await p.waitForTimeout(200);
+      const lage2 = await p.evaluate(() => { const a = document.querySelector("[data-stapel-pruefen] .modal-actions").getBoundingClientRect(); return { oben: a.top, unten: a.bottom }; });
+      soll(`360×740: Stapel-Fenster mit 60 Dateien – Knöpfe bleiben unten sichtbar (${Math.round(lage2.oben)}–${Math.round(lage2.unten)} px)`, lage.rollt && lage2.oben >= 0 && lage2.unten <= lage.h && lage2.oben > lage.h * 0.6);
     }
   }
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }

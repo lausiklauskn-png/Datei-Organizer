@@ -83,6 +83,9 @@ try {
     await p.waitForTimeout(2600);
     const lern = await p.evaluate(() => window.__lernen);
     soll(`Rahmen 6: Lern-Zählwerte an die Hülle, nur Schlüssel und Zahlen (${lern ? lern.length : 0})`, Array.isArray(lern) && lern.length > 0 && lern.length <= 60 && lern.every((w) => w.abschnitt === "organizer" && ERLAUBT.includes(w.schluessel) && Number.isInteger(w.anzahl) && w.anzahl >= 1 && w.anzahl <= 1e6) && lern.some((w) => w.schluessel === "dateien.gelesen"), JSON.stringify(lern?.slice(0, 6)));
+    const gesperrt = await p.locator("[data-abschluss-knopf]").getAttribute("title");
+    soll(`Abschluss gesperrt, solange das Ziel nicht bestätigt ist – mit Grund („${gesperrt}“)`, /Erst das Ziel bestätigen/.test(gesperrt || "") && await p.locator("[data-abschluss].card, [data-abschluss] .card").count() === 0);
+    await p.locator("[data-abschluss] [data-ziel-bestaetigen]").click(); await p.waitForTimeout(300);
     const fertigVorher = Number((await p.locator("[data-abschluss-knopf]").innerText()).match(/\((\d+)\)/)?.[1] || 0);
     await p.waitForTimeout(800); const alle = await bestand(p);
     await p.locator("[data-abschluss-knopf]").click();
@@ -105,6 +108,7 @@ try {
     });
     const p = await ctx.newPage(); const f = []; p.on("pageerror", (e) => f.push(String(e))); p.on("dialog", (d) => d.accept());
     await p.goto(basis + "#ordner"); await laden(p); await siebe(p);
+    await p.locator("[data-abschluss] [data-ziel-bestaetigen]").click(); await p.waitForTimeout(300);
     await p.waitForTimeout(800); const alle = await bestand(p);
     await p.locator("[data-abschluss-knopf]").click();
     await p.waitForFunction(() => window.__paket, null, { timeout: 60000 });

@@ -577,3 +577,19 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .sr-geraet { font-size: .8rem; margin: 0; }
 .was-neu { margin: 8px 0 0; padding-left: 18px; font-size: .9rem; display: grid; gap: 4px; } [data-was-neu] summary { cursor: pointer; color: var(--navy); }
 .card + .status-zeile, .card + p.status-zeile { margin-top: 12px; }
+/* Ziel und Abschluss als schmale Zeilen (HS2 14.12.): keine Karte; „Ziel: … ▾ · Bestätigen“, darunter „Übergeben (n)“ + kleiner Hinweis */
+.ziel-zeile { position: relative; flex-wrap: wrap; }
+.ziel-pfeil { padding: 2px; min-width: 0; }
+.ziel-punkt { color: var(--muted); }
+.ziel-bestaetigen { font-weight: 600; }
+.ziel-liste { position: absolute; top: 100%; left: 0; z-index: 30; display: grid; gap: 2px; min-width: 220px; padding: 6px; background: white; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.ziel-liste .text-link { justify-content: flex-start; gap: 6px; padding: 6px 8px; text-align: left; }
+.abschluss { margin-top: 14px; display: grid; gap: 6px; }
+.abschluss-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.abschluss-zeile .status-zeile { margin: 0; }
+.abschluss .button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.knopf-zahl { display: inline-block; min-width: 18px; margin-left: 2px; padding: 0 5px; border-radius: 9px; background: rgba(255,255,255,.22); font-size: 12px; line-height: 18px; text-align: center; }
+@media (max-width: 600px) { .abschluss .button.abschluss-knopf { padding-left: 8px; padding-right: 8px; font-size: 13px; } .abschluss .knopf-zahl { margin-left: 0; } }
+.abschluss + .status-zeile, .abschluss + p { margin-top: 10px; }
+.abschluss .ziel-zeile { margin: 0; gap: 4px 6px; }
+@media (max-width: 600px) { .ziel-zeile { font-size: 13px; } }
