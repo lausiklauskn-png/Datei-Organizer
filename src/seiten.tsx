@@ -351,7 +351,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const [auge, setAuge] = useState(false);
   const [stift, setStift] = useState(false);
   return <div className={`pruef-zeile sicher${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad}>
-    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }}/><MitteName name={d.name}/></strong><span className="grund">{kurzfassung(d)}</span>{z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}{!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}</div>
+    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }}/><MitteName name={d.name}/></strong>{z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}{!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}<span className="grund">{kurzfassung(d)}</span></div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
@@ -397,10 +397,11 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
   return <div className={`pruef-zeile mit-wahl${aendern ? " aendert" : ""}`} data-pruef={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`} data-pruef-wahl/>
     <div className="zeile-text"><strong title={d.name}><span className="name"><MitteName name={d.name}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}{stapelNeu(d.pfad) && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
-      <span className="grund" title={w?.grund}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
+      {z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}{!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}
+      <span className="grund" title={[w?.grund, felder.length > 1 ? `Noch offen: ${felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}` : ""].filter(Boolean).join(" · ")}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
       {felder.length > 1 && <span className="grund noch-offen">Noch offen: {felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}</span>}
-      {z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}
-      {!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}
+      
+      
     </div>
     <div className="pruef-aktionen">
       <button type="button" className="button klein nur-symbol" aria-pressed={auge} aria-label={`${d.name} ansehen`} title="Ansehen, teilen oder entfernen" onClick={() => setAuge(!auge)} data-auge><Eye size={15}/></button>

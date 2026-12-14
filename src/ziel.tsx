@@ -81,7 +81,7 @@ export function Abschluss({ z }: { z: AppZustand }) {
   return <div className="abschluss" data-abschluss>
     <ZielZeile neu={() => setN((n) => n + 1)}/>
     <div className="abschluss-zeile">
-      <button type="button" className="button primary ohne-symbol-handy abschluss-knopf" aria-disabled={!!grund} disabled={laeuft} onClick={los} aria-label={grund ? `${lang} – ${grund}` : lang} title={grund || lang} data-abschluss-knopf data-gesperrt={grund || undefined}><Share2 size={18}/><KurzWort lang={lang} kurz={<>Übergeben <span className="knopf-zahl">{fertig}</span></>}/></button>
+      <button type="button" className="button primary haupt ohne-symbol-handy abschluss-knopf" aria-disabled={!!grund} disabled={laeuft} onClick={los} aria-label={grund ? `${lang} – ${grund}` : lang} title={grund || lang} data-abschluss-knopf data-gesperrt={grund || undefined}><Share2 size={18}/><KurzWort lang={lang} kurz={<>Übergeben <span className="knopf-zahl">{fertig}</span></>}/></button>
       <span className="status-zeile" data-abschluss-hinweis>{grund && grund !== "Wird übergeben …" ? `${grund}. ` : ""}{offen ? `${offen} noch nicht fertig – bleiben hier` : "Alles fertig"}</span>
     </div>
   </div>;

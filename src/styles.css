@@ -593,3 +593,25 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .abschluss + .status-zeile, .abschluss + p { margin-top: 10px; }
 .abschluss .ziel-zeile { margin: 0; gap: 4px 6px; }
 @media (max-width: 600px) { .ziel-zeile { font-size: 13px; } }
+
+/* ===== Feste Maße (Klaus/HS2 14.12.2026) – gelten für alle Breiten, ersetzen 32/36 px =====
+   Knopf 28 px (Text 13 px), EIN Hauptknopf je Ansicht 32 px (.haupt), Symbolknopf 28×28, Inline-Felder 28 px, Suchfeld 32 px,
+   Chips 22 px, Listenzeile 36 px (eine Zeile) bzw. 52 px (Name + eine Unterzeile); in Listen und Leisten nichts höher als 32 px. */
+:root { --knopf-hoehe: 28px; --knopf-hoehe-haupt: 32px; --knopf-pad: 3px 10px; --knopf-schrift: 13px; --feld-hoehe: 28px; --such-hoehe: 32px; --chip-hoehe: 22px; --zeile-1: 36px; --zeile-2: 52px; }
+@media (max-width: 600px) { :root { --knopf-hoehe: 28px; --knopf-pad: 3px 8px; } }
+.button, .button.klein, .button.primary, .button.secondary { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); }
+.button.haupt, .abschluss .button.haupt { min-height: var(--knopf-hoehe-haupt); height: var(--knopf-hoehe-haupt); }
+.button.nur-symbol, .button.klein.nur-symbol { width: var(--knopf-hoehe); min-width: var(--knopf-hoehe); min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 0; }
+@media (max-width: 600px) { .button.symbol-handy { width: var(--knopf-hoehe); min-width: var(--knopf-hoehe); height: var(--knopf-hoehe); min-height: var(--knopf-hoehe); padding: 0; } }
+main input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), main select { height: var(--feld-hoehe); min-height: 0; padding-top: 2px; padding-bottom: 2px; font-size: 13px; box-sizing: border-box; }
+.suchfeld { height: var(--such-hoehe); box-sizing: border-box; }
+.suchfeld input, main .suchfeld input { height: calc(var(--such-hoehe) - 2px); padding: 0; }
+.chip, .badge { height: var(--chip-hoehe); box-sizing: border-box; display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; line-height: 1; font-size: 12px; }
+.pruef-zeile, .datei-zeile { min-height: var(--zeile-1); max-height: var(--zeile-2); padding-top: 3px; padding-bottom: 3px; box-sizing: border-box; }
+.pruef-zeile:has(> div:not(.zeile-text):not(.pruef-aktionen):not(.datei-aktionen)) { max-height: none; } /* aufgeklappter Stift/Steckbrief */
+.pruef-zeile .zeile-text strong, .datei-zeile strong { font-size: 13.5px; line-height: 18px; }
+.pruef-zeile .zeile-text .grund, .datei-zeile small { font-size: 12px; line-height: 16px; }
+.pruef-zeile input[type=checkbox], .datei-zeile input[type=checkbox] { width: 16px; height: 16px; margin: 0; }
+/* Listenzeile: nur Name + EINE Unterzeile (HS2 14.12.); Fehler und „unterwegs“ stehen vorn und ersetzen den Grund */
+.pruef-zeile .zeile-text > :nth-child(n+3), .datei-zeile .zeile-text > :nth-child(n+3) { display: none; }
+.pruef-zeile .zeile-text > .zeile-fehler, .pruef-zeile .zeile-text > [data-zeile-unterwegs] { display: block; font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
