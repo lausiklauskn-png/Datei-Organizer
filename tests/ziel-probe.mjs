@@ -60,10 +60,13 @@ try {
         return alt ? { ok: true } : { ok: true, je: p.dateien.map((d, i) => i === 0 ? { kennung: d.kennung, ok: false, grund: "schon in der Akte" } : { kennung: d.kennung, ok: true }) }; } };
       if (!alt) Object.assign(window.DO_RAHMEN, { ziel: { name: "Private Akte · Eingang", art: "eingang" }, zielAendern: async () => null,
         fortschritt: (v) => window.__vorgaenge.push(v), ocr: async () => { window.__ocr++; return [{ text: "Hülle liest", y: 10, x: 5, w: 50, h: 3 }]; },
-        lernen: (w) => { window.__lernen = w; } });
+        lernen: (w) => { window.__lernen = w; }, schrift: 1.25 });
     }, G);
     const p = await ctx.newPage(); const f = []; p.on("pageerror", (e) => f.push(String(e))); p.on("dialog", (d) => d.accept());
     await p.goto(basis + "#ordner");
+    const fs = await p.evaluate(() => [getComputedStyle(document.documentElement).fontSize, (() => { window.dispatchEvent(new CustomEvent("do-rahmen-schrift", { detail: 1.5 })); return getComputedStyle(document.documentElement).fontSize; })()]);
+    soll(`Rahmen 8: Schriftstufe der Hülle gilt (${fs.join(" → ")})`, fs[0] === "20px" && fs[1] === "24px");
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent("do-rahmen-schrift", { detail: 1.25 })));
     soll("Rahmen 1: Ziel der Hülle wird gezeigt („Private Akte · Eingang“, mit „ändern“)", /Private Akte · Eingang/.test(await p.locator("[data-ziel-zeile]").innerText()) && await p.locator("[data-ziel-aendern]").count() === 1);
     // ③ Stapel-Schritt mit einem gescannten PDF (nur Bild): gelesen wird mit der Texterkennung der Hülle
     const scan = await scanPdf(p);
@@ -128,7 +131,7 @@ try {
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
 if (G) {
-  const haken = ["Rahmen 1", "Rahmen 2", "Rahmen 3", "Rahmen 5", "Rahmen 6"];
+  const haken = ["Rahmen 1", "Rahmen 2", "Rahmen 3", "Rahmen 5", "Rahmen 6", "Rahmen 8"];
   const ok = haken.every((h) => roteNamen.some((n) => n.startsWith(h))) && !roteNamen.some((n) => /^(Ziel-Zeile|Bestätigt|E4|Einstellungen|Sortieren|ohne Hülle)/.test(n));
   console.log(`Gegenprobe: ${rot} ROT – ${ok ? "die Haken-Prüfungen sind rot, ohne Hülle bleibt alles grün (wie erwartet)" : "NICHT wie erwartet"}`);
   process.exit(ok ? 0 : 1);

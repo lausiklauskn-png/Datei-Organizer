@@ -16,6 +16,18 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Feste Höhen und Maße (verbindlich, Klaus/HS2 14.12.2026)
+
+- **Werte bei 100 % Schrift:** Knopf 28 px, Hauptknopf 32 px (genau einer je Ansicht, `.haupt`), Symbolknopf 28 × 28, Inline-Feld 28,
+  Suchfeld 32, Chip 22, Listenzeile 36 bzw. 52 (Name + **eine** Unterzeile). In Listen und Leisten ist nichts höher als 32 px.
+- **Knöpfe** so breit wie ihr Inhalt, nie volle Breite; Schrift 13 px, Gewicht ≤ 600, Polster 0 10 px.
+- **Abstände:** der gewonnene Platz rückt auf, die Abstände wachsen nicht – Knopf-Lücke 6 px, Kartenpolster 8–12 px, zwischen Karten
+  höchstens 8 px, kein `min-height`, der Leerraum erzeugt.
+- **Alles in rem** (wächst mit der Schriftgröße); im Rahmen gilt die Schriftstufe der Hülle (`DO_RAHMEN.schrift`, Ereignis `do-rahmen-schrift`).
+- **Abweichungen** nur mit Begründung und Eintrag in der Ausnahmeliste (`docs/KNOPFMASS.md`, Abschnitt „Ausnahmen“).
+- **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
+  (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
+
 ## Stapel-Paket und KI an der Liste (14.12.2026, Bausitzung Strang A für HS2): 0.4.42 (Code 82, Vorrat v63) – PR #153, **nicht veröffentlicht, Merge erst nach HS2-„ok“**
 
 - **Meister-Paket** `stapel-werkzeug/` byte-gleich aus der Familienakte @ `443f46eb` (nur `node tools/stapel-werkzeug-nachziehen.mjs --quelle … --stand <sha>`,

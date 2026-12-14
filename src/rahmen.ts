@@ -41,7 +41,18 @@ export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<Rah
   lernen?: (werte: LernWert[]) => void;
   /** 7 Ordnerwahl der Hülle (Android): alle Dateien samt Unterordnern; null = abgebrochen. */
   ordnerWaehlen?: () => Promise<{ name: string; dateien: File[] } | null>;
+  /** 8 Schriftstufe der Hülle als Faktor (1 = 100 %, 1.25 = 125 %; 0.75–2). Alle Maße sind in rem und wachsen mit. Änderungen später
+   *  als Ereignis „do-rahmen-schrift“ (detail = Faktor) am Fenster des Organizers. */
+  schrift?: number;
 };
+const schriftOk = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0.75 && x <= 2;
+/** Schriftstufe der Hülle übernehmen (HS2/Klaus 14.12.2026: „im Rahmen gilt die Schriftstufe der Hülle“). Ohne Hülle: die des Browsers. */
+export function schriftAnwenden() {
+  if (typeof document === "undefined") return;
+  const setze = (x: unknown) => { if (schriftOk(x)) document.documentElement.style.fontSize = `${Math.round(x * 1000) / 10}%`; };
+  setze(rahmen()?.schrift);
+  window.addEventListener("do-rahmen-schrift", (e) => setze((e as CustomEvent<unknown>).detail));
+}
 
 const zielLesen = (z: unknown): RahmenZiel | undefined => {
   if (typeof z === "string" && z.trim()) return { name: z.trim() };
@@ -54,7 +65,7 @@ export function rahmen(): Rahmen | null {
   const f = (k: string) => (typeof r[k] === "function" ? { [k]: (r[k] as (...a: unknown[]) => unknown).bind(r) } : {});
   const ziel = zielLesen(r.ziel);
   // Haken nur, wenn sie die richtige Art haben – sonst so, als gäbe es sie nicht.
-  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen") } as Rahmen;
+  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
 }
 /** Fortschritt an die Hülle (R6), wenn sie ihn haben will. text/wert/max wie im Ladebalken; null = Ende. */
 export function rahmenVorgang(id: string, v: { text: string; wert?: number; max?: number } | null) {

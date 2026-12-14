@@ -16,7 +16,10 @@ Klaus: „Die Knopfhöhen sind immer noch zu hoch.“ Ab jetzt in allen Breiten:
 | Chip / Marke | 22 px | `--chip-hoehe` |
 | Listenzeile | 36 px (eine Zeile), höchstens 52 px (Name + eine Unterzeile) | `--zeile-1`, `--zeile-2` |
 
-In Listen und Leisten ist kein Element höher als 32 px. Listenzeilen zeigen nur den Namen und **eine** Unterzeile; ein Übergabe-Fehler
+In Listen und Leisten ist kein Element höher als 32 px. Alle Werte stehen in rem (bei 100 % = 16 px die Zahlen oben) und wachsen mit der
+Schriftgröße; im Rahmen gilt die Schriftstufe der Hülle (`DO_RAHMEN.schrift`). Knöpfe sind so breit wie ihr Inhalt (nie volle Breite), Schrift
+13 px, Gewicht ≤ 600, Polster 0 10 px. Abstände wachsen nicht: Knopf-Lücke 6 px, Kartenpolster 8–12 px (10 px), zwischen Karten ≤ 8 px,
+kein `min-height`, der Leerraum erzeugt. Listenzeilen zeigen nur den Namen und **eine** Unterzeile; ein Übergabe-Fehler
 oder „Wird abgelegt …“ ersetzt dann den Grund, „Noch offen: …“ steht im Hinweis (`title`). Hauptknopf im Organizer: der Abschluss-Knopf auf „Sortieren“.
 
 ## Knopfmaß (#150, bis 14.12.: 32/36 px – überholt, siehe oben)
@@ -49,6 +52,15 @@ oder „Wird abgelegt …“ ersetzt dann den Grund, „Noch offen: …“ steht
 - **ⓘ 22 px** mit unsichtbarem Tipprand (6 px rundum).
 - **Haken ohne eigene Reihe oder Spalte:** in „Bitte prüfen“ steht der Haken nur vor dem Namen, der Grund beginnt links darunter.
 - **Chips** 12–13 px, einzeilig; Kategorien und Hinweise nie als große Schilder. **Pfade** nicht in Monospace, eine Zeile mit „…“.
+
+## Ausnahmen (nur mit Begründung)
+
+| Was | Abweichung | Grund |
+|---|---|---|
+| Ablage-Fläche auf „Ordner“ (`.ablage-feld`) | höher als 32 px | Ziel zum Hineinziehen und Antippen, kein Knopf |
+| ⓘ (`.info-knopf`) | 22 px (Handy) bzw. 32 px | eigenes Maß seit 10.12. mit unsichtbarem Tipprand |
+| Stapel-Fenster (`stapel-werkzeug/`) | Maße des Pakets | byte-gleich aus der Familienakte, dort gepflegt |
+| Discovery (`discovery.html`) | eigene Seite | Film- und 3D-Ansicht, nicht Teil der Bedienung |
 
 ## Proben
 
