@@ -971,11 +971,11 @@ export function EinstellungenSeite({ z, gehe }: P) {
   return <>
     <Seitentitel symbol={<Settings size={24}/>} titel="Einstellungen"/>
     <Meldung z={z} gehe={gehe}/>
-    {sicherungDa() && <section className="card" data-einst-backup><BackupKarte z={z}/></section>}
+    {sicherungDa() && <div data-einst-backup><BackupKarte z={z}/></div>}
     <LernberichtKarte z={z}/>
     {/* R9: im Rahmen mit Texterkennung der Hülle wählt die Hülle Genau/Schnell – die Karte entfällt hier. */}
     {!rahmen()?.ocr && <section className="card" data-einst-texterkennung><TexterkennungKarte/></section>}
-    {srDa && <section className="card" data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></section>}
+    {srDa && <div data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></div>}
     {tresor && <section className="card" data-einst-tresor>
       <div className="card-heading"><h3>Pro-Tresor</h3><Info titel="Pro-Tresor" punkte={[
         "Der gemeinsame Tresor aller Pro-Apps. Über ihn gehen Dateien und Sortierung an die Familienakte und die Private Akte.",
@@ -1018,7 +1018,7 @@ export function HilfeSeite({ gehe }: P) {
     </section>
     <section className="card">
       <div className="card-heading"><h2>Wo liegt was?</h2><Info titel="SD-Karte" punkte={["Den Ordner „Datei-Organizer“ neben den Tresor legen, nicht hinein.", "Der Tresor verschlüsselt – dort kann der Organizer nicht lesen."]}/></div>
-      <FesterBaum wurzel={SD_BAUM} label="Ordner auf der SD-Karte"/>
+      <details data-sd-baum><summary>Ordner auf der SD-Karte zeigen</summary><FesterBaum wurzel={SD_BAUM} label="Ordner auf der SD-Karte"/></details>
     </section>
     <section className="card">
       <h2>Häufige Fragen</h2>

@@ -309,7 +309,7 @@ export function BackupKarte({ z }: { z: AppZustand }) {
     setDatei({ name: f.name, text }); setMitNotfall(false); setZugangPw("");
   };
 
-  return <section className="einstellungen" data-backup>
+  return <><section className="card einstellungen backup-karte" data-backup>
     <div className="card-heading"><h3>Backup</h3><Info titel="Backup" punkte={[
       "Das Backup hält deinen Stand fest: Liste, Sortierung, Verlauf, Gelerntes, eigene Kategorien und Lehrfälle. So kannst du morgen – auch auf einem anderen Gerät – weitermachen.",
       "Die Originaldateien sind nicht im Backup. Sie bleiben in deinem Ordner; nach dem Einspielen den Ordner wieder wählen, wenn du sie öffnen willst.",
@@ -351,7 +351,8 @@ export function BackupKarte({ z }: { z: AppZustand }) {
       </div>
     </form>}
 
-    <div className="auto-backup" data-auto-backup>
+    </section>
+    <section className="card einstellungen backup-karte auto-backup" data-auto-backup>
       <div className="card-heading"><h4>Auto-Backup – wohin sicherst du?</h4><Info titel="Auto-Backup" punkte={[
         `Du wählst nur den Speicher (USB-Stick, SSD, zweite Karte). Der Ordner „${BACKUP_ORDNER}“ entsteht darin von selbst – dort und nur dort liegen die Backups des Organizers.`,
         "Ein Gerät, ein Arbeitsplatz – jede Kopie auf einem anderen Datenträger. Ein Backup auf derselben Karte wie der Arbeitsplatz hilft nicht, wenn die Karte kaputtgeht.",
@@ -374,6 +375,5 @@ export function BackupKarte({ z }: { z: AppZustand }) {
           {m.ort && <button type="button" className="text-link" data-auto-aus onClick={() => { merkerAendern((x) => ({ ...x, ort: undefined, autoLetzte: null, autoGelungen: null })); if (m.ort?.art === "browser") { ortHandle = null; void wertMerken(ORT_HANDLE, undefined); } }}>Nicht mehr</button>}
         </div>
       </>}
-    </div>
-  </section>;
+    </section></>;
 }

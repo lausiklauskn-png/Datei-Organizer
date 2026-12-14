@@ -562,3 +562,16 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .grund.unsicher { color: var(--amber); }
 .pruef-zeile.neu-stapel { box-shadow: inset 3px 0 0 var(--teal); }
 .alle-zahl { font-size: 13px; color: var(--muted); }
+/* Einstellungen/Hilfe kompakt (HS2 14.12.: je Karte ≤ 40 % der Handyhöhe): Backup und Auto-Backup, Spracherkennung und Modelle je eigene Karte */
+.backup-karte, .backup-karte.auto-backup { margin-top: 16px; padding: 18px; border-top: 1px solid var(--line); }
+.sr-gruppe.card { margin-top: 16px; padding: 18px; }
+.backup-pw { grid-template-columns: 1fr 1fr; align-items: end; }
+.backup-pw > :not(label) { grid-column: 1 / -1; }
+.backup-pw input { min-width: 0; width: 100%; box-sizing: border-box; }
+[data-sd-baum] summary { cursor: pointer; color: var(--navy); }
+@media (max-width: 600px) {
+  .backup-karte, .backup-karte.auto-backup, .sr-gruppe.card { padding: 14px; }
+  .sr-stufe { padding: 4px 8px; }
+  .sr-name small { display: inline; margin-left: 6px; }
+}
+.sr-geraet { font-size: .8rem; margin: 0; }

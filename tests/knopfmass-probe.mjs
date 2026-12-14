@@ -1,5 +1,6 @@
 // Probe gemeinsames Knopfmaß (HS2/Klaus 10.12.2026): bei 360×740 Knöpfe ≤ 34 px, bei 1280×800 ≤ 38 px, Text in einer Zeile, nichts über den
-// Rand, Knöpfe + Leisten ≤ 25 % der Fensterhöhe (360×740, erster Bildschirm); CSS-Variablen --knopf-* wie in der Familienakte.
+// Rand, Knöpfe + Leisten ≤ 25 % der Fensterhöhe (360×740, erster Bildschirm); CSS-Variablen --knopf-* wie in der Familienakte;
+// Einstellungen und Hilfe: jede Karte ≤ 40 % der Handyhöhe (HS2 14.12.2026).
 // Aufruf: node tests/knopfmass-probe.mjs [--wurzel <Ordner mit app/ und testdaten/>] [--gegenprobe]  (Gegenprobe: alter Stand → ROT)
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -41,6 +42,14 @@ try {
     soll(`${w}: ${alle.length} Knöpfe auf ${SEITEN.length} Seiten höchstens ${grenze} px hoch`, alle.length > 20 && zuHoch.length === 0, zuHoch.slice(0, 4).map((k) => `${k.s}: „${k.t}“ ${Math.round(k.h)} px`).join(" | "));
     soll(`${w}: Text in einer Zeile, nichts abgeschnitten oder über den Rand`, ueber.length === 0 && mehrzeilig.length === 0, ueber.slice(0, 4).map((k) => `${k.s}: „${k.t}“`).join(" | "));
     soll(`${w}: Seite ohne Querscrollen`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (w === 360) { // HS2 14.12.: Einstellungen und Hilfe – jede Karte höchstens 40 % der Handyhöhe
+      for (const s of ["einstellungen", "hilfe"]) {
+        await p.evaluate((s) => { location.hash = s; }, s); await p.waitForTimeout(500);
+        const k = await p.evaluate(() => [...document.querySelectorAll("main section.card")].map((e) => ({ h: e.getBoundingClientRect().height, t: (e.querySelector("h2,h3,h4")?.textContent || "").trim().slice(0, 30) })).filter((x) => x.h > 0));
+        const hoch = k.filter((x) => x.h > 0.4 * h);
+        soll(`360×740: ${s} – ${k.length} Karten, jede ≤ 40 % (${Math.round(0.4 * h)} px)`, k.length >= 2 && hoch.length === 0, hoch.map((x) => `„${x.t}“ ${Math.round(x.h)} px`).join(" | "));
+      }
+    }
   }
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
