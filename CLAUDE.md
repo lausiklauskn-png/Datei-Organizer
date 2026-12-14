@@ -16,6 +16,21 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Stapel-Paket und KI an der Liste (14.12.2026, Bausitzung Strang A für HS2): 0.4.42 (Code 82, Vorrat v63) – PR #153, **nicht veröffentlicht, Merge erst nach HS2-„ok“**
+
+- **Meister-Paket** `stapel-werkzeug/` byte-gleich aus der Familienakte @ `443f46eb` (nur `node tools/stapel-werkzeug-nachziehen.mjs --quelle … --stand <sha>`,
+  `--pruefen` im Bau; `lib/stapel-kern/` und das alte `src/stapel-pruefen.tsx` sind weg, pdf-lib-Pin in `src/public/vendor/pdf-lib-herkunft.json`).
+  Anschluss im Modus „organizer“: `src/stapel-anschluss.tsx` (Dienste, OCR der Hülle oder Lesekern), `src/stapel-fenster.tsx` (Schritt beim Holen,
+  Hintergrund → Teile in die Organizer-Liste, nie in die Akte), Namen nur in `src/stapel-namen.ts` (kein App-Name im Paket). Maske ebenfalls @ `443f46eb`.
+- **Ablauf A2':** Ziel einmal (`src/ziel.tsx`), Holen, Stapeltrennung automatisch bei PDFs („Weiter ohne Trennen“), Sortieren, **ein** Abschluss-Knopf.
+  Rahmen-Haken in `src/rahmen.ts` (alle freiwillig): `ziel`/`zielAendern`, `fortschritt`, `ocr`, `lernen`, `ordnerWaehlen`; Antwort je Datei (`je`, Fehler an der Zeile),
+  übergeben werden nur bestätigte (`nurBestaetigt`). Ordnerwahl mit Unterordnern (`src/ordner-wahl.ts`).
+- **Geholte Dateien überstehen Neuladen:** Kopien in IndexedDB `DateiOrganizerDateien1` (≤ 500 MB, `src/datei-speicher.ts`), Speichern sofort bei `pagehide`.
+- **„Mit KI bearbeiten (n)“:** Mehrfachwahl mit einem Haken oben (`AlleHaken`, „gemischt“), Aufträge in Teilen („Auftrag k von N kopiert …“), „Text erkennen“ für Dateien ohne Text.
+- **Klaus' Testpunkte:** Dateiliste auf der Ordner-Seite, „Weiter: Sortieren ›“ mit Markierung „neu aus Stapel“, leere Bereiche ohne Karte, kleine Meldungen,
+  Abschluss gleich nach den Sieben, Einstellungen/Hilfe ≤ 40 % je Karte (`docs/KNOPFMASS.md`), „Was ist neu“ auf der Hilfe-Seite.
+- **Proben:** dateien, ziel, ordnerwahl, ki-viele, stapel (neu auf das Paket), knopfmass (+ Karten ≤ 40 %), je mit Gegenprobe in der CI; UI 290, Native 110. Am Gerät ungeprüft.
+
 ## Strang A (10.12.2026, Bausitzung für HS2): **0.4.41 veröffentlicht 10.12.** Android, Windows (Release `v0.4.41`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.41.json`, nicht erneut ausgeben
 
 - **Release-Probe (#151):** `tools/native/verify-signed-install.py` liest „Testordner (erfunden) · N“ aus der Bedienhilfe-Ansicht; die Unterzeile der Ablage ist schmal darum nur unsichtbar (sr-only), nie `display:none`. `--selbsttest` (Gegenprobe), `tests/release-stand-probe.mjs` (+ Gegenprobe) in der CI.

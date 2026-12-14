@@ -575,3 +575,4 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
   .sr-name small { display: inline; margin-left: 6px; }
 }
 .sr-geraet { font-size: .8rem; margin: 0; }
+.was-neu { margin: 8px 0 0; padding-left: 18px; font-size: .9rem; display: grid; gap: 4px; } [data-was-neu] summary { cursor: pointer; color: var(--navy); }

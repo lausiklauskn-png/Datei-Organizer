@@ -38,7 +38,7 @@ import { StapelFenster, StapelMeldung, stapelBeimHolen, stapelOffenNachholen } f
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { istFertig } from "./ziel.tsx";
 
-export const FASSUNG = "0.4.41";
+export const FASSUNG = "0.4.42";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string };
 const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben

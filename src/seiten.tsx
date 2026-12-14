@@ -1008,6 +1008,15 @@ function TexterkennungKarte() {
 export function HilfeSeite({ gehe }: P) {
   return <>
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
+    <section className="card" data-was-neu>
+      <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Stapel prüfen wie in der Familienakte: eine PDF mit mehreren Briefen wird beim Holen getrennt. „Weiter ohne Trennen“ lässt sie ganz.</li>
+        <li>Nach dem Holen stehen alle Dateien gleich auf der Ordner-Seite. Geholte Dateien bleiben auch nach dem Neuladen da.</li>
+        <li>„Mit KI bearbeiten (n)“: mehrere Dateien wählen, große Mengen gehen in Teilen. Fehlt der Text, erst „Text erkennen“.</li>
+        <li>Ziel einmal wählen, dann ein Knopf zum Übergeben. Was nicht ankam, steht an der Zeile.</li>
+        <li>Handy: kürzere Knöpfe, kleine Meldungen, Einstellungen in kleinen Karten.</li>
+      </ul></details>
+    </section>
     <section className="card">
       <h2>So geht es</h2>
       <Ablaufbild label="Ablauf" schritte={[

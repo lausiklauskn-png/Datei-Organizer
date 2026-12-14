@@ -26,6 +26,9 @@ Gemeinsam mit der Familienakte (FA). Stand 10.12.2026 (HS2/Klaus).
 - **Eine Aktion, die ein Fenster öffnet, ist ein Link oder Knopf, nie eine eigene Karte:** „Stapel prüfen“ steht in der Linkzeile unter der Ablage.
 - **Keine Karte höher als 40 % des Bildschirms** (Listen rollen und sind ausgenommen). Das Ablaufbild der Siebe ist am Handy eine Zeile:
   Nummernpunkte, Text nur beim aktuellen Sieb, einzeilig mit „…“.
+- **Einstellungen und Hilfe (0.4.42):** Backup und Auto-Backup, Spracherkennung und „Auf dem Gerät · Modelle“ sind je eigene Karten;
+  die Passwortfelder stehen nebeneinander; der SD-Baum in der Hilfe und „Was ist neu“ sind zum Aufklappen. Abschluss-Knopf am Handy „Übergeben“
+  (Zahl in der Hinweiszeile darunter), Meldungen als kleine Zeile (13 px).
 - **ⓘ 22 px** mit unsichtbarem Tipprand (6 px rundum).
 - **Haken ohne eigene Reihe oder Spalte:** in „Bitte prüfen“ steht der Haken nur vor dem Namen, der Grund beginnt links darunter.
 - **Chips** 12–13 px, einzeilig; Kategorien und Hinweise nie als große Schilder. **Pfade** nicht in Monospace, eine Zeile mit „…“.
@@ -36,4 +39,5 @@ Gemeinsam mit der Familienakte (FA). Stand 10.12.2026 (HS2/Klaus).
   kein Knopf über 33 %, keine Aktionszeile über 40 px, Überblick/Siebe ≤ 40 %, Ablaufbild einzeilig, ⓘ 22 px mit Tipprand, Haken ohne Spalte,
   Chips, Pfade, „Stapel prüfen“ genau einmal als Link, der Link öffnet das Fenster; ab 1280 Symbol + Text.
   **Selbst-Gegenprobe:** ein absichtlich fetter Testknopf wird erkannt. **Gegenprobe** gegen main `0a7afa9` in der CI (rot).
+- `tests/knopfmass-probe.mjs` prüft zusätzlich: Einstellungen und Hilfe bei 360 × 740 – jede Karte ≤ 40 % (296 px); Gegenprobe gegen 0a7afa9 rot.
 - Vor dem Merge sichtbarer Änderungen: Fotos 360 × 740 und 1280 × 800 jeder geänderten Ansicht an HS2, Merge erst nach „ok“.
