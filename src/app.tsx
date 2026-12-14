@@ -362,7 +362,7 @@ function useOrganizer() {
   const pcOrdnerWieder = useCallback(async () => {
     const h = await ordnerHolen();
     if (!h || !(await erlaubnisPruefen(h as never))) return false;
-    await einlesenAus(ausHandle(h as never));
+    await einlesenAus(ausHandle(h as never), false, { direkt: true }); // gemerkter Ordner wieder geöffnet: kein neuer Stapel-Schritt
     return true;
   }, [einlesenAus]);
 
@@ -479,6 +479,11 @@ function useOrganizer() {
         const k: Korrektur = { zeit, pfad: d.pfad, feld, von: wert, zu: wert, bestaetigt: true };
         n = vonKi(korrigiereDatei(n, feld, wert), feld, "Vorschlag des Kerns, mit dem Plan der KI übernommen"); r = lernen(r, n, k); neuV.push(k);
       }
+      // Klaus 14.12. (Testpunkt 5c: nach „Alles übernehmen“ hielt das Sieb noch einmal an, „Halt bei Sieb 4“): Felder ohne Wert – weder
+      // die KI noch der Kern kennen einen – gelten als „keine Angabe“ und fragen nicht noch einmal. Nur ein Widerspruch (gelernte Regel)
+      // öffnet ein Feld wieder, dann mit Grund.
+      const leer = offeneFelder(n) as FeldName[];
+      if (leer.length) n = { ...n, bestaetigt: { ...(n.bestaetigt || {}), ...Object.fromEntries(leer.map((f) => [f, true])) } };
       stueck++;
       return n;
     });

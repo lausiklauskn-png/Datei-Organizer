@@ -947,8 +947,9 @@ try {
       rp.on("dialog", (d) => d.accept().catch(() => {}));
       await rp.evaluate(() => { location.hash = "sortieren"; });
       for (let i = 0; i < 8; i++) { if (await rp.locator("[data-alle-uebernehmen]").count()) { await rp.locator("[data-alle-uebernehmen]").click().catch(() => {}); await rp.waitForTimeout(300); } const ds = rp.locator("[data-durchsieben]"); if (await ds.count() && await ds.isEnabled()) { await ds.click().catch(() => {}); await rp.waitForTimeout(400); } else if (!(await rp.locator("[data-alle-uebernehmen]").count())) break; }
-      const w = await rp.locator("button", { hasText: "Weiter zur" }).first().innerText().catch(() => "");
-      soll("Rahmen: nach dem Sortieren „Weiter zur Privaten Akte“ statt „Familienakte“", /Weiter zur Privaten Akte/.test(w), w || "kein Knopf");
+      // 0.4.42 (A2' ⑤): statt „Weiter zur …“ EIN Abschluss-Knopf, der die Akte beim Namen nennt
+      const w = await rp.locator("[data-abschluss-knopf]").first().getAttribute("aria-label").catch(() => "") || "";
+      soll("Rahmen: nach dem Sortieren nennt der Abschluss-Knopf die Private Akte, nicht die Familienakte", /Private Akte/.test(w) && !/Familienakte/.test(w), w || "kein Knopf");
     }
     soll("Rahmen: keine Fehler in der Konsole", rf.length === 0, rf.slice(0, 2).join(" | "));
     await rctx.close();

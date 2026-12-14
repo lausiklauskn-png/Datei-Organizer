@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Check, Share2 } from "lucide-react";
 import { rahmen, aktePartner, AKTE_ADRESSE, type Rahmen } from "./rahmen.ts";
+import { KurzWort } from "./ui.tsx";
 import { tresorPlugin, tresorZiel } from "./pro-tresor.ts";
 import { nativPlattform } from "./quellen.ts";
 import { offeneFelder, gesperrt } from "../lib/siebe.ts";
@@ -69,8 +70,8 @@ export function Abschluss({ z }: { z: AppZustand }) {
   if (!z.dateien.length) return null;
   return <section className="card abschluss" data-abschluss>
     <div className="button-row">
-      <button type="button" className="button primary" disabled={!fertig || z.fortschritt?.phase === "uebergeben"} onClick={los} data-abschluss-knopf><Share2 size={18}/>{ziel.knopf} ({fertig})</button>
+      <button type="button" className="button primary ohne-symbol-handy" disabled={!fertig || z.fortschritt?.phase === "uebergeben"} onClick={los} aria-label={`${ziel.knopf} (${fertig})`} title={`${ziel.knopf} (${fertig})`} data-abschluss-knopf><Share2 size={18}/><KurzWort lang={`${ziel.knopf} (${fertig})`} kurz="Übergeben"/></button>
     </div>
-    <p className="leise" data-abschluss-hinweis>Ziel: {ziel.text}{bestaetigt ? "" : " (noch nicht bestätigt)"}. {offen ? `${offen} noch nicht fertig – bleiben hier.` : "Alles fertig."}</p>
+    <p className="status-zeile" data-abschluss-hinweis>{fertig} fertig · Ziel: {ziel.text}{bestaetigt ? "" : " (noch nicht bestätigt)"}. {offen ? `${offen} noch nicht fertig – bleiben hier.` : "Alles fertig."}</p>
   </section>;
 }

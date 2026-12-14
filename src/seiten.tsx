@@ -190,7 +190,7 @@ export function OrdnerSeite({ z, gehe }: P) {
     // Schreibbarer Ordner: der Scan liegt danach in dessen Unterordner „Scans“. Sonst (oder wenn das Schreiben scheitert) die Kopie.
     if (z.scanZiel && await z.scanAblegen(f)) return;
     if (scanKopie || z.scanZiel) scanSpeichern(f);
-    await z.einlesenAus(ausAuswahl([f], "Scans"), z.dateien.length > 0);
+    await z.einlesenAus(ausAuswahl([f], "Scans"), z.dateien.length > 0, { direkt: true }); // ein Scan ist eine Fotoserie, kein Stapel
   });
   const zahlen = useMemo(() => ({
     gesamt: z.dateien.length, auff: z.dateien.filter((d) => d.auffaellig).length, dopp: z.dateien.filter((d) => d.doppeltVon).length, aehnl: z.dateien.filter((d) => d.aehnlich).length, akte: z.dateien.filter((d) => d.inAkte).length,
@@ -270,6 +270,7 @@ export function OrdnerSeite({ z, gehe }: P) {
       </div>}
       <Meldung z={z} gehe={gehe}/>
     </section>
+    <OrdnerListe z={z} gehe={gehe}/>
     {zahlen.gesamt > 0 && <section className="card" data-ueberblick>
       <div className="card-heading"><h2>Überblick</h2></div>
       <Ablaufbild label="Stand der Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
@@ -311,10 +312,44 @@ function ZeileMehr({ z, d }: { z: AppZustand; d: Datei }) {
   </span>;
 }
 
+/** Klaus 14.12.2026 (Testpunkt 1): die Dateien stehen schon auf der Ordner-Seite, gleich nach dem Holen – je Zeile Haken, Name als
+ *  fetter Textlink (eine Zeile, „…“), darunter klein der Stand (Unsicheres orange), rechts Ansehen/Bearbeiten/Papierkorb als Symbole.
+ *  Oben EIN Haken wie im Mail-Programm und „Mit KI bearbeiten (n)“. Was zuletzt aus dem Stapel kam, ist markiert (Testpunkt 2). */
+function OrdnerListe({ z, gehe }: P) {
+  const [wahl, setWahl] = useState<Set<string>>(new Set());
+  const [alle, setAlle] = useState(false);
+  const liste = z.dateien;
+  const sichtbar = alle ? liste : liste.slice(0, 8);
+  const gewaehlt = liste.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad);
+  if (!liste.length) return null;
+  return <section className="card" data-ordner-liste>
+    <div className="listen-leiste">
+      <AlleHaken gesamt={liste.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(liste.map((d) => d.pfad)) : new Set())} data="data-ordner-alle"/>
+      <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
+      <button type="button" className="text-link" onClick={() => gehe("sortieren")} data-ordner-sortieren>Weiter: Sortieren ›</button>
+    </div>
+    {sichtbar.map((d) => <OrdnerZeile key={d.pfad} z={z} d={d} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
+    {liste.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 6 }} onClick={() => setAlle(true)} data-ordner-alle-zeigen>Alle {liste.length} zeigen</button>}
+  </section>;
+}
+function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gewaehlt: boolean; waehlen: (an: boolean) => void }) {
+  const [auge, setAuge] = useState(false), [stift, setStift] = useState(false);
+  const offen = offeneFelder(d), neu = stapelNeu(d.pfad);
+  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length ? `bitte prüfen: ${offen.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}` : kurzfassung(d);
+  return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}`} data-ordner-zeile={d.pfad}>
+    <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
+    <div className="zeile-text"><strong title={d.name}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={d.name}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
+      <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand}>{stand}</span></div>
+    <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
+    {stift && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
+    {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
+  </div>;
+}
+
 function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const [auge, setAuge] = useState(false);
   const [stift, setStift] = useState(false);
-  return <div className="pruef-zeile sicher" data-sicher={d.pfad}>
+  return <div className={`pruef-zeile sicher${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad}>
     <div className="zeile-text"><strong title={d.name} className="mit-mitte"><Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }}/><MitteName name={d.name}/></strong><span className="grund">{kurzfassung(d)}</span>{z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><ZeileMehr z={z} d={d}/><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
@@ -360,7 +395,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
   const w = d.felder[feld];
   return <div className={`pruef-zeile mit-wahl${aendern ? " aendert" : ""}`} data-pruef={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`} data-pruef-wahl/>
-    <div className="zeile-text"><strong title={d.name}><span className="name"><MitteName name={d.name}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}</strong>
+    <div className="zeile-text"><strong title={d.name}><span className="name"><MitteName name={d.name}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}{stapelNeu(d.pfad) && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
       <span className="grund" title={w?.grund}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
       {felder.length > 1 && <span className="grund noch-offen">Noch offen: {felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}</span>}
       {z.uebergabeFehler[d.pfad] && <span className="zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]}>{z.uebergabeFehler[d.pfad]}</span>}
@@ -507,31 +542,31 @@ export function SortierenSeite({ z, gehe }: P) {
       </div>
       <Meldung z={z} gehe={gehe}/>
     </section>
-    <section className="card" data-pruefliste>
+    <Abschluss z={z}/>
+    {offen.length === 0 ? <p className="status-zeile" data-nichts-offen>Bitte prüfen: nichts{z.stufe >= 5 ? " – alles sortiert." : "."}</p>
+    : <section className="card" data-pruefliste>
       <div className="card-heading"><h2>Bitte prüfen <span className="badge pruefen">{offen.length}</span>{neuZahl > 0 && neuZahl < offen.length && <span className="leise" style={{ marginLeft: 8, fontWeight: 400 }} data-neu-zahl>davon {neuZahl} neu aus Sieb {z.stufe}</span>}</h2>
         <Info titel="Prüfen" punkte={["„Stimmt“ bestätigt den Vorschlag.", "Der Stift setzt einen eigenen Wert.", "Keine Zeit zum Prüfen? „Alle übernehmen“ bestätigt alle Vorschläge auf einmal – mit Haken nur die gewählten.", "Beides merkt sich der Organizer und lernt daraus.", "Rückgängig unter „Verlauf“."]}/></div>
-      {offen.length === 0 ? <p className="leise" data-nichts-offen>Nichts zu prüfen{z.stufe >= 5 ? " – alles sortiert." : "."}</p>
-        : <><div className="listen-leiste" data-pruef-leiste>
+      {<><div className="listen-leiste" data-pruef-leiste>
             <AlleHaken gesamt={offen.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(offen.map((d) => d.pfad)) : new Set())} data="data-pruef-alle"/>
             <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
             <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
           </div>
           {sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
           {offen.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlle(true)}>Alle {offen.length} zeigen</button>}</>}
-    </section>
-    <section className="card" data-sicherliste>
+    </section>}
+    {sicher.length > 0 && <section className="card" data-sicherliste>
       <div className="card-heading"><h2>{z.stufe >= 5 ? "Fertig" : "Sicher bis hierher"} <span className="badge gut">{sicher.length}</span></h2>
         <Info titel="Grün" punkte={["Hier steht, was durch alle bisherigen Siebe gefallen ist: nichts mehr zu prüfen.", "Nach dem letzten Sieb heißt das: fertig sortiert.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
       {sicher.length === 0 ? <p className="leise">Noch nichts.</p>
         : <>{(alleSicher ? sicher : sicher.slice(0, 8)).map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}
           {sicher.length > 8 && !alleSicher && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlleSicher(true)}>Alle {sicher.length} zeigen</button>}</>}
       {liegen > 0 && <p className="leise" style={{ marginTop: 10 }}>{liegen} gesperrt oder doppelt – sie bleiben liegen und werden nicht weitergegeben.</p>}
-    </section>
+    </section>}
     <KiSortierenKarte z={z}/>
     <DoppelteKarte z={z}/>
     <AkteKarte z={z}/>
     <FotosOhneTextKarte z={z}/>
-    <Abschluss z={z}/>
   </>;
 }
 

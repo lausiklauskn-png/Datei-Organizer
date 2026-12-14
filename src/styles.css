@@ -77,9 +77,10 @@ a { color: var(--teal); }
 .button.primary { border-color: var(--navy); color: white; background: var(--navy); }
 .button.klein { min-height: 34px; padding: 5px 10px; border-radius: 9px; font-size: .86rem; }
 .text-link { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0; color: var(--teal); background: transparent; font-weight: 800; }
-.meldung { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--navy); font-weight: 700; }
-.meldung.halt { background: var(--amber-soft); color: var(--amber); }
-.meldung.fehler { background: var(--red-soft); color: var(--red); }
+/* Statusmeldung als kleine Zeile (Klaus 14.12.2026, Testpunkt 4): 13 px, normale Schrift, kein fetter Kasten; Farbe nur für Halt/Fehler. */
+.meldung { margin: 8px 0 0; padding: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; }
+.meldung.halt { color: var(--amber); }
+.meldung.fehler { color: var(--red); font-weight: 600; }
 .raster-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 @media (max-width: 860px) { .raster-2 { grid-template-columns: minmax(0,1fr); } }
 .fortschritt { height: 8px; border-radius: 999px; background: var(--blue-soft); overflow: hidden; margin-top: 10px; }
@@ -556,3 +557,8 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .ziel-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-size: 13px; }
 /* R5: Grund je Zeile, wenn die Hülle eine Datei nicht angenommen hat – eine Zeile mit „…“, ganzer Grund im Hinweis. */
 .zeile-fehler { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #9b2c2c; }
+/* Ordner-Seite: Dateiliste gleich nach dem Holen (Klaus 14.12.2026, Testpunkt 1) und Marke „neu aus Stapel“ (Testpunkt 2). */
+.name-link { font-weight: 700; color: var(--navy); text-decoration: underline; text-underline-offset: 2px; padding: 0; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.grund.unsicher { color: var(--amber); }
+.pruef-zeile.neu-stapel { box-shadow: inset 3px 0 0 var(--teal); }
+.alle-zahl { font-size: 13px; color: var(--muted); }
