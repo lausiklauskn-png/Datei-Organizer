@@ -37,7 +37,7 @@ try {
   console.log("Ohne Hülle (eigenständig): unverändert, Ziel und ein Abschluss-Knopf");
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage(); const f = []; p.on("pageerror", (e) => f.push(String(e)));
     await p.goto(basis + "#ordner");
-    soll("Ziel-Zeile oben: „Ziel: Private Akte (in diesem Browser)“ mit „Ziel bestätigen?“", /Ziel:\s*Private Akte \(in diesem Browser\)/.test(await p.locator("[data-ziel-zeile]").innerText()) && await p.locator("[data-ziel-bestaetigen]").count() === 1);
+    soll("Ziel-Zeile oben: „Ziel: Private Akte (in diesem Browser)“ mit „Bestätigen?“", /Ziel:\s*Private Akte \(in diesem Browser\)/.test(await p.locator("[data-ziel-zeile]").innerText()) && await p.locator("[data-ziel-bestaetigen]").count() === 1);
     await p.locator("[data-ziel-bestaetigen]").click();
     soll("Bestätigt: Haken + „bestätigt“ statt Knopf", await p.locator("[data-ziel-bestaetigt]").count() === 1 && await p.locator("[data-ziel-bestaetigen]").count() === 0);
     await p.reload(); await p.waitForTimeout(500);
@@ -55,8 +55,8 @@ try {
     const z = p.locator("[data-abschluss] [data-ziel-zeile]");
     const frage = await p.evaluate(() => { const b = document.querySelector("[data-abschluss] [data-ziel-bestaetigen]"); if (!b) return null;
       const rgb = (c) => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number), lum = (c) => { const [r, g, bb] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bb; };
-      const cs = getComputedStyle(b), a = lum(cs.color), h = lum(cs.backgroundColor), [r, g] = rgb(cs.color); return { text: b.textContent, kontrast: (Math.max(a, h) + 0.05) / (Math.min(a, h) + 0.05), rot: r > g + 60 }; });
-    soll(`Neu: „Ziel bestätigen?“ in Warnfarbe, Kontrast ≥ 4,5 (${frage ? frage.kontrast.toFixed(1) : "fehlt"}), kein ✓`, !!frage && frage.text === "Ziel bestätigen?" && frage.kontrast >= 4.5 && frage.rot && await z.locator("[data-ziel-bestaetigt]").count() === 0);
+      const cs = getComputedStyle(b), a = lum(cs.color), h = lum(cs.backgroundColor), [r, g] = rgb(cs.backgroundColor); return { text: b.textContent, kontrast: (Math.max(a, h) + 0.05) / (Math.min(a, h) + 0.05), rot: r > g + 60, knopf: b.classList.contains("button") }; });
+    soll(`Neu: roter Knopf „Bestätigen?“, Kontrast ≥ 4,5 (${frage ? frage.kontrast.toFixed(1) : "fehlt"}), kein ✓`, !!frage && frage.text === "Bestätigen?" && frage.kontrast >= 4.5 && frage.rot && frage.knopf && await z.locator("[data-ziel-bestaetigt]").count() === 0);
     const k = p.locator("[data-abschluss-knopf]");
     soll(`Neu: Übergeben gesperrt und nennt den Grund („${await k.getAttribute("title")}“)`, /Erst das Ziel bestätigen/.test(await k.getAttribute("data-gesperrt") || "") && /Erst das Ziel bestätigen/.test(await k.getAttribute("title") || ""));
     await k.click({ force: true }); await p.waitForTimeout(150); // aria-disabled: Playwright klickt sonst nicht, ein Finger schon
@@ -65,6 +65,22 @@ try {
     soll("Nach dem Bestätigen: grün ✓ „bestätigt“, Übergeben frei", await z.getAttribute("data-ziel-stand") === "bestaetigt" && /bestätigt/.test(await z.locator("[data-ziel-bestaetigt]").innerText()) && !(await k.getAttribute("data-gesperrt")));
     await p.reload(); await p.waitForTimeout(600); await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(400);
     soll("Nach dem Neuladen bleibt es bestätigt", await p.locator("[data-abschluss] [data-ziel-zeile]").getAttribute("data-ziel-stand") === "bestaetigt");
+    // Übergabe an die Private Akte im neuen Fenster: nie still warten (Klaus 14.12.)
+    await p.evaluate(() => { window.open = () => null; });
+    const t0 = Date.now(); await p.locator("[data-abschluss-knopf]").click();
+    const gesperrt = await p.waitForSelector("[data-akte-gesperrt]", { timeout: 2000 }).then(() => true).catch(() => false);
+    soll(`Pop-up gesperrt → Meldung mit Grund und Link innerhalb 2 s (${Date.now() - t0} ms)`, gesperrt && /Pop-up gesperrt/.test(await p.locator("[data-akte-gesperrt]").innerText()) && await p.locator("[data-akte-gesperrt] a").count() === 1);
+    const vorher = await bestand(p);
+    await p.evaluate(() => { window.__doAkteWarteMs = 3000; window.open = () => ({ postMessage() {}, closed: false }); });
+    await p.locator("[data-abschluss-knopf]").click();
+    const laeuft = await p.waitForSelector("[data-akte-warten]", { timeout: 2000 }).then(() => true).catch(() => false);
+    soll(`Warten sichtbar am Knopf: „Private Akte wird geöffnet … (n s)“ mit Abbrechen`, laeuft && /Private Akte wird geöffnet … \(\d+ s\)/.test(await p.locator("[data-akte-warten]").innerText()) && await p.locator("[data-akte-abbrechen]").count() === 1);
+    await p.waitForSelector("[data-akte-warten]", { state: "detached", timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500);
+    const nachher = await bestand(p), mld = (await p.locator("[data-meldung]").allInnerTexts()).join(" ");
+    soll(`Keine Antwort → „nicht geantwortet – nochmal versuchen“, Dateien bleiben (${vorher} → ${nachher})`, /nicht geantwortet – nochmal versuchen/.test(mld) && nachher === vorher, mld.slice(0, 120));
+    await p.locator("[data-abschluss-knopf]").click(); await p.waitForSelector("[data-akte-abbrechen]", { timeout: 2000 }); await p.locator("[data-akte-abbrechen]").click(); await p.waitForTimeout(400);
+    const nachAb = { w: await p.locator("[data-akte-warten]").count(), b: await bestand(p), m: (await p.locator("[data-meldung]").allInnerTexts()).join(" ").slice(0, 120) };
+    soll("Abbrechen → sofort zu Ende, Dateien bleiben", nachAb.w === 0 && nachAb.b === vorher && /abgebrochen/.test(nachAb.m), JSON.stringify(nachAb));
     soll("Neues Gerät: keine Fehler", f.length === 0, f.join(" | "));
     await ctx.close(); }
 

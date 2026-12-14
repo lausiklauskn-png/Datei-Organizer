@@ -2,7 +2,7 @@
 // ⑤ unten auf „Sortieren“ EIN Knopf, der das Fertige dorthin übergibt. Nur Fertiges geht (alle Felder sicher oder bestätigt) –
 // Unbestätigtes bleibt im Organizer. Im Rahmen nennt die Hülle das Ziel (DO_RAHMEN.ziel); eigenständig gilt ab Werk
 // „Familienakte (über Pro-Tresor)“, wo es den Pro-Tresor gibt.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Share2 } from "lucide-react";
 import { rahmen, aktePartner, AKTE_ADRESSE, type Rahmen } from "./rahmen.ts";
 import { KurzWort } from "./ui.tsx";
@@ -55,7 +55,7 @@ export function ZielZeile({ neu: aussen }: { neu?: () => void } = {}) {
     {aendern && <button type="button" className="text-link ziel-pfeil" aria-label="Ziel ändern" title="Ziel ändern" aria-expanded={l.length > 1 ? wahl : undefined} data-ziel-aendern onClick={aendern}><ChevronDown size={16} aria-hidden="true"/></button>}
     <span className="ziel-punkt" aria-hidden="true">·</span>
     {bestaetigt ? <span className="ziel-ok" data-ziel-bestaetigt><Check size={15} aria-hidden="true"/>bestätigt</span>
-      : <button type="button" className="ziel-frage" onClick={() => { zielBestaetigen(ziel); neu(); }} aria-label={`Ziel ${ziel.text} bestätigen`} data-ziel-bestaetigen>Ziel bestätigen?</button>}
+      : <button type="button" className="button ziel-frage" onClick={() => { zielBestaetigen(ziel); neu(); }} aria-label={`Ziel ${ziel.text} bestätigen`} data-ziel-bestaetigen>Bestätigen?</button>}
     {wahl && <div className="ziel-liste" role="listbox" aria-label="Ziel wählen" data-ziel-wahl>
       {l.map((x) => <button key={x.id} type="button" role="option" aria-selected={x.id === ziel.id} className="text-link" data-ziel-option={x.id}
         onClick={() => { wahlSchreiben({ id: x.id, bestaetigt: "" }); setWahl(false); neu(); }}>{x.id === ziel.id ? <Check size={14} aria-hidden="true"/> : null}{x.text}</button>)}
@@ -66,6 +66,9 @@ export function ZielZeile({ neu: aussen }: { neu?: () => void } = {}) {
 /** ⑤ Ein Abschluss-Knopf: Fertiges an das Ziel – keine Karte, eine Zeile mit kleinem Hinweis. Gesperrt nennt er den Grund. */
 export function Abschluss({ z }: { z: AppZustand }) {
   const [, setN] = useState(0);
+  const [warten, setWarten] = useState<{ seit: number; ab: AbortController } | { gesperrt: true } | null>(null);
+  const [sek, setSek] = useState(0); const uhr = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  useEffect(() => { clearInterval(uhr.current); if (warten && "seit" in warten) { setSek(0); uhr.current = setInterval(() => setSek(Math.round((Date.now() - warten.seit) / 1000)), 1000); } return () => clearInterval(uhr.current); }, [warten]);
   const { ziel, bestaetigt } = zielJetzt();
   const fertig = z.dateien.filter(istFertig).length, offen = z.dateien.filter((d) => !istFertig(d) && !gesperrt(d) && !d.doppeltVon).length;
   const laeuft = z.fortschritt?.phase === "uebergeben";
@@ -78,6 +81,13 @@ export function Abschluss({ z }: { z: AppZustand }) {
       return;
     }
     if (grund) return;
+    if (ziel.id === "web-private-akte") { // neues Fenster: nie still warten (Klaus 14.12.)
+      const fenster = window.open(AKTE_ADRESSE, "private-akte");
+      if (!fenster) { setWarten({ gesperrt: true }); return; }
+      const ab = new AbortController(); setWarten({ seit: Date.now(), ab });
+      void z.uebergeben(true, aktePartner(fenster, { signal: ab.signal }), { nurFertig: true }).finally(() => setWarten(null));
+      return;
+    }
     const w = ziel.weg();
     if (w === "index") void z.indexSichern(true, "In der Familienakte diesen Ordner als Eingangsordner wählen – sie übernimmt die Sortierung.");
     else void z.uebergeben(true, w, { nurFertig: true });
@@ -87,7 +97,9 @@ export function Abschluss({ z }: { z: AppZustand }) {
   return <div className="abschluss" data-abschluss>
     <ZielZeile neu={() => setN((n) => n + 1)}/>
     <div className="abschluss-zeile">
-      <button type="button" className="button primary haupt ohne-symbol-handy abschluss-knopf" aria-disabled={!!grund} disabled={laeuft} onClick={los} aria-label={grund ? `${lang} – ${grund}` : lang} title={grund || lang} data-abschluss-knopf data-gesperrt={grund || undefined}><Share2 size={18}/><KurzWort lang={lang} kurz={<>Übergeben <span className="knopf-zahl">{fertig}</span></>}/></button>
+      <button type="button" className="button primary haupt ohne-symbol-handy abschluss-knopf" aria-disabled={!!grund} disabled={laeuft || !!(warten && "seit" in warten)} onClick={los} aria-label={grund ? `${lang} – ${grund}` : lang} title={grund || lang} data-abschluss-knopf data-gesperrt={grund || undefined}><Share2 size={18}/><KurzWort lang={lang} kurz={<>Übergeben <span className="knopf-zahl">{fertig}</span></>}/></button>
+      {warten && "seit" in warten && <span className="status-zeile akte-warten" role="status" aria-live="polite" data-akte-warten>Private Akte wird geöffnet … ({sek} s) <button type="button" className="text-link" onClick={() => { warten.ab.abort(); setWarten(null); }} data-akte-abbrechen>Abbrechen</button></span>}
+      {warten && "gesperrt" in warten && <span className="status-zeile zeile-fehler" role="alert" data-akte-gesperrt>Pop-up gesperrt: für diese Seite erlauben oder <a href={AKTE_ADRESSE} target="private-akte" onClick={() => setWarten(null)}>Private Akte öffnen</a>, dann noch einmal „Übergeben“.</span>}
       <span className="status-zeile" data-abschluss-hinweis>{grund && grund !== "Wird übergeben …" ? `${grund}. ` : ""}{offen ? `${offen} noch nicht fertig – bleiben hier` : "Alles fertig"}</span>
     </div>
   </div>;

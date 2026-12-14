@@ -865,6 +865,10 @@ Prüfen?“, im Verlauf versehentlich 25 Dateien zurücksortiert. Nur Oberfläch
   · **Kein Symbol darf einen anderen Zustand vortäuschen** (z. B. geschlossenes Schloss, solange die Seite offen ist; ☑-Haken, solange nichts
     aktiv ist).
   · Schiebeschalter und Auswahlreihen mit hervorgehobener aktiver Wahl (z. B. Genau · Schnell, Google · Android · Auf dem Gerät) bleiben, wie sie sind.
+- **Zustände (Klaus 14.12.2026, Dauerregel):** Offenes oder Unbestätigtes ist ein **roter Knopf mit Fragezeichen** („Bestätigen?“), nie in der
+  grünen Link- oder Erfolgsfarbe; erst Erledigtes ist grün mit ✓ („✓ bestätigt“). Ein gesperrter Knopf nennt den Grund; ein Tipp darauf führt
+  zur Stelle, die fehlt. Nichts wartet still: wartet etwas (z. B. auf ein anderes Fenster), steht am Knopf ein benannter Fortschritt mit
+  Sekunden und „Abbrechen“; scheitert es, sagt eine Meldung Grund und Lösung. Wenig Text. (Ziel-Zeile und Abschluss: `src/ziel.tsx`, Probe `tests/ziel-probe.mjs`.)
 - **Keine echten Dokumente, keine personenbezogenen Daten im Repo** – nur erfundene Beispiele (Kennzeichen ungültig, Firmen erfunden).
   Das Repo ist öffentlich lesbar (Pages).
 - Keine Schlüssel, PINs, Passwörter im Repo oder im Chat. Der Claude-Schlüssel liegt nur auf dem Server.
