@@ -947,8 +947,9 @@ try {
       rp.on("dialog", (d) => d.accept().catch(() => {}));
       await rp.evaluate(() => { location.hash = "sortieren"; });
       for (let i = 0; i < 8; i++) { if (await rp.locator("[data-alle-uebernehmen]").count()) { await rp.locator("[data-alle-uebernehmen]").click().catch(() => {}); await rp.waitForTimeout(300); } const ds = rp.locator("[data-durchsieben]"); if (await ds.count() && await ds.isEnabled()) { await ds.click().catch(() => {}); await rp.waitForTimeout(400); } else if (!(await rp.locator("[data-alle-uebernehmen]").count())) break; }
-      const w = await rp.locator("button", { hasText: "Weiter zur" }).first().innerText().catch(() => "");
-      soll("Rahmen: nach dem Sortieren „Weiter zur Privaten Akte“ statt „Familienakte“", /Weiter zur Privaten Akte/.test(w), w || "kein Knopf");
+      // 0.4.42 (A2' ⑤): statt „Weiter zur …“ EIN Abschluss-Knopf, der die Akte beim Namen nennt
+      const w = await rp.locator("[data-abschluss-knopf]").first().getAttribute("aria-label").catch(() => "") || "";
+      soll("Rahmen: nach dem Sortieren nennt der Abschluss-Knopf die Private Akte, nicht die Familienakte", /Private Akte/.test(w) && !/Familienakte/.test(w), w || "kein Knopf");
     }
     soll("Rahmen: keine Fehler in der Konsole", rf.length === 0, rf.slice(0, 2).join(" | "));
     await rctx.close();
@@ -988,12 +989,12 @@ try {
     await sp.evaluate(() => { location.hash = "sortieren"; });
     await sp.locator("[data-durchsieben]").click(); await sp.waitForTimeout(200);
     const offen1 = await offenZahl();
-    soll("Prüfliste: Haken „Alle auswählen“ und Knopf „Alle übernehmen“ stehen darüber", offen1 > 1 && await sp.locator("[data-pruef-leiste] [data-pruef-alle]").isVisible() && (await sp.locator("[data-alle-uebernehmen]").innerText()).trim() === "Alle übernehmen", `offen ${offen1}`);
+    soll("Prüfliste: Haken „Alle auswählen“ und Knopf „Alle übernehmen“ stehen darüber", offen1 > 1 && await sp.locator("[data-pruef-leiste] [data-pruef-alle]").isVisible() && (await sp.locator("[data-alle-uebernehmen]").getAttribute("aria-label")) === "Alle übernehmen", `offen ${offen1}`);
     { const h = await hoehen("[data-pruef]"); soll("Prüfliste schmal: Zeilen höchstens 64 px hoch, Knöpfe rechts in der Zeile", h.length > 0 && Math.max(...h) <= 64 && await inZeile("[data-pruef]", "[data-auge]") && await inZeile("[data-pruef]", "[data-korrigieren]"), `höchste ${Math.max(...h)}px von ${h.length}`); }
     // eine einzelne Zeile über den Haken
     const pfad1 = await sp.locator("[data-pruef]").first().getAttribute("data-pruef"), feld1 = await sp.locator("[data-pruef]").first().locator(".grund").first().innerText();
     await sp.locator("[data-pruef]").first().locator("[data-pruef-wahl]").check();
-    soll("Prüfliste: mit einem Haken heißt der Knopf „Auswahl übernehmen (1)“", (await sp.locator("[data-alle-uebernehmen]").innerText()).trim() === "Auswahl übernehmen (1)");
+    soll("Prüfliste: mit einem Haken heißt der Knopf „Auswahl übernehmen (1)“", (await sp.locator("[data-alle-uebernehmen]").getAttribute("aria-label")) === "Auswahl übernehmen (1)");
     await sp.locator("[data-alle-uebernehmen]").click(); await sp.waitForTimeout(150);
     const z1 = sp.locator(`[data-pruef="${pfad1}"]`);
     soll("… und übernimmt nur diese Datei (ohne Rückfrage)", fragen.length === 0 && await offenZahl() < offen1 && await offenZahl() >= offen1 - 12 && (await z1.count() === 0 || await z1.locator(".grund").first().innerText() !== feld1), `offen ${await offenZahl()} statt ${offen1}`);
@@ -1010,7 +1011,7 @@ try {
       const m = await sp.locator("[data-meldung]").first().innerText();
       soll("Prüfliste: anderes Feld übernommen – Meldung nennt den Wert und was noch offen ist", /übernommen\. Noch offen: /.test(m) && m.includes(offen), m); }
     await sp.locator("[data-pruef-alle]").check();
-    soll("Prüfliste: „Alle auswählen“ setzt die Haken aller Zeilen", await sp.locator("[data-pruef-wahl]:not(:checked)").count() === 0 && (await sp.locator("[data-alle-uebernehmen]").innerText()).trim() === "Alle übernehmen");
+    soll("Prüfliste: „Alle auswählen“ setzt die Haken aller Zeilen", await sp.locator("[data-pruef-wahl]:not(:checked)").count() === 0 && (await sp.locator("[data-alle-uebernehmen]").getAttribute("aria-label")) === "Alle übernehmen");
     // alles übernehmen, Sieb für Sieb, bis nichts mehr offen ist
     let rundenA = 0, hand = 1; // 1: das andere Feld oben ist eine Änderung von Hand
     while (rundenA++ < 30) {

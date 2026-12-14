@@ -1,4 +1,4 @@
-import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../lib/stapel-kern/unsicher.ts";
+import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../stapel-werkzeug/kern/unsicher.ts";
 import type { BildLeser, KernLeser } from "../lib/einlesen.ts";
 import type { DateiArt } from "../lib/typen.ts";
 import { lesekernAnbinden } from "./lesekern.ts";
@@ -90,12 +90,12 @@ export const bildLeser: BildLeser = async (bytes: Uint8Array) => {
 };
 
 /** Zeile der Texterkennung mit Lage in % der Seite (oben = 0) und unsicheren Wörtern (Anfang, Länge im Zeilentext) –
- *  dieselbe Form wie Zeile im Stapel-Kern (lib/stapel-kern/erkennung.ts) und ocrZeilen der Familienakte. */
+ *  dieselbe Form wie Zeile im Stapel-Kern (stapel-werkzeug/kern/erkennung.ts) und ocrZeilen der Familienakte. */
 export type OcrZeile = { text: string; y: number; x: number; w: number; h: number; unsicher?: Array<{ s: number; l: number; b?: { x: number; y: number; w: number; h: number } }> };
 /** Unter dieser Sicherheit (0–100) gilt ein Wort als unsicher (wie die Familienakte, UNSICHER_UNTER). */
 export const UNSICHER_UNTER = 70;
 /** Wie ocrZeilen der Familienakte (app/wfpdf-kern.ts @ 2.28.115): Seiten-Wörterbuch (sicher erkannte Wörter der Seite gelten bei mittlerer
- *  Sicherheit als bekannt), O/0 und T/1 im Zahl-/Wort-Zusammenhang berichtigen, „VV“ → „W“ (zeichenBerichtigen, lib/stapel-kern/unsicher.ts,
+ *  Sicherheit als bekannt), O/0 und T/1 im Zahl-/Wort-Zusammenhang berichtigen, „VV“ → „W“ (zeichenBerichtigen, stapel-werkzeug/kern/unsicher.ts,
  *  byte-gleich), Wort-Box der Erkennung für die Markierung. `__unsicherFilterAus` (Probe) schaltet Berichtigung und Wörterbuch ab. */
 export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
   const r = await mitArbeiter((w) => w.recognize(c, {}, { blocks: true, text: false }), 120000);

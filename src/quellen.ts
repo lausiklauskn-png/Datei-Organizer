@@ -14,6 +14,10 @@ export type QuellDatei = {
   pfad: string; name: string; geaendert: number; lesen: () => Promise<Uint8Array>;
   /** Große Ordner (0.4.3): Größe vorab, Dateikopf und Prüfsumme ohne die ganze Datei zu laden. Fehlt das, wird ganz gelesen. */
   groesse?: number; kopf?: (n: number) => Promise<Uint8Array>; pruefsumme?: () => Promise<string>;
+  /** Text aus der Stapeltrennung (0.4.42): dann liest der Organizer die Datei nicht noch einmal. */
+  text?: string;
+  /** Liegt schon als Kopie im Gerätespeicher (datei-speicher.ts) – nicht noch einmal kopieren. */
+  gemerkt?: boolean;
 };
 /** Eine Browser-Datei (File) als Quelldatei: Kopf und Prüfsumme über Stücke (file.slice), nie die ganze Datei auf einmal. */
 function ausFile(pfad: string, f: File): QuellDatei {
@@ -239,8 +243,9 @@ export function ausAuswahl(liste: FileList | File[], name: string): Quelle {
     art: "auswahl", name,
     async dateien() {
       return dateien.filter((f) => !UEBERSPRINGEN(f.name)).map((f) => {
-        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath;
-        const pfad = rel ? rel.split("/").slice(1).join("/") || f.name : f.name;
+        // Weg im Ordner: aus der Ordnerwahl der Hülle (ordnerWeg) oder des Browsers (webkitRelativePath, ohne den Ordnernamen)
+        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath, weg = (f as File & { ordnerWeg?: string }).ordnerWeg;
+        const pfad = weg || (rel ? rel.split("/").slice(1).join("/") || f.name : f.name);
         return ausFile(pfad, f);
       }).sort((a, b) => a.pfad.localeCompare(b.pfad, "de"));
     },

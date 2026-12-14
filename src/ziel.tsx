@@ -1,0 +1,88 @@
+// Ziel und Abschluss (Strang A2', 10.12.2026): ① oben auf „Ordner“ steht, wohin es am Ende geht („Ziel: … ▾“), einmal bestätigt;
+// ⑤ unten auf „Sortieren“ EIN Knopf, der das Fertige dorthin übergibt. Nur Fertiges geht (alle Felder sicher oder bestätigt) –
+// Unbestätigtes bleibt im Organizer. Im Rahmen nennt die Hülle das Ziel (DO_RAHMEN.ziel); eigenständig gilt ab Werk
+// „Familienakte (über Pro-Tresor)“, wo es den Pro-Tresor gibt.
+import { useState } from "react";
+import { Check, ChevronDown, Share2 } from "lucide-react";
+import { rahmen, aktePartner, AKTE_ADRESSE, type Rahmen } from "./rahmen.ts";
+import { KurzWort } from "./ui.tsx";
+import { tresorPlugin, tresorZiel } from "./pro-tresor.ts";
+import { nativPlattform } from "./quellen.ts";
+import { offeneFelder, gesperrt } from "../lib/siebe.ts";
+import type { Datei } from "../lib/typen.ts";
+import type { AppZustand } from "./app.tsx";
+
+export type Ziel = { id: string; text: string; knopf: string; weg: () => Rahmen | "index" };
+export function ziele(): Ziel[] {
+  const r = rahmen();
+  if (r) return [{ id: "rahmen", text: r.ziel?.name || r.name, knopf: `An die ${r.name} übergeben`, weg: () => r }];
+  const l: Ziel[] = [];
+  if (tresorPlugin()) {
+    l.push({ id: "tresor-familienakte", text: "Familienakte (über Pro-Tresor)", knopf: "An die Familienakte übergeben", weg: () => tresorZiel("familienakte") });
+    l.push({ id: "tresor-private-akte", text: "Private Akte (über Pro-Tresor)", knopf: "An die Private Akte übergeben", weg: () => tresorZiel("private-akte") });
+  } else if (nativPlattform() && nativPlattform() !== "web") {
+    l.push({ id: "index-familienakte", text: "Familienakte (Sortierung im Ordner)", knopf: "Sortierung für die Familienakte speichern", weg: () => "index" });
+  } else {
+    l.push({ id: "web-private-akte", text: "Private Akte (in diesem Browser)", knopf: "An die Private Akte übergeben", weg: () => aktePartner(window.open(AKTE_ADRESSE, "private-akte")) });
+  }
+  return l;
+}
+const MERKER = "do-ziel-v1";
+type Wahl = { id: string; bestaetigt: string };
+const wahlLesen = (): Wahl | null => { try { return JSON.parse(localStorage.getItem(MERKER) || "null"); } catch { return null; } };
+const wahlSchreiben = (w: Wahl) => { try { localStorage.setItem(MERKER, JSON.stringify(w)); } catch { /* nur diese Sitzung */ } };
+/** Gewähltes Ziel (sonst das erste) und ob es – mit genau diesem Text – bestätigt ist. */
+export function zielJetzt(): { ziel: Ziel; bestaetigt: boolean } {
+  const l = ziele(), w = wahlLesen();
+  const ziel = l.find((z) => z.id === w?.id) || l[0];
+  return { ziel, bestaetigt: !!w && w.id === ziel.id && w.bestaetigt === ziel.text };
+}
+export const zielBestaetigen = (z: Ziel) => wahlSchreiben({ id: z.id, bestaetigt: z.text });
+/** Fertig = gesiebt und kein Feld mehr offen. Nur das geht beim Abschluss hinaus. */
+export const istFertig = (d: Datei) => d.stufe >= 2 && offeneFelder(d).length === 0 && !gesperrt(d) && !d.doppeltVon;
+
+/** ① Ziel zeigen und bestätigen: eine schmale Zeile „Ziel: … ▾ · Bestätigen“ (auf „Ordner“ und über dem Abschluss auf „Sortieren“).
+ *  ▾ ändert das Ziel (Liste, wenn es mehrere gibt; im Rahmen fragt die Hülle). Nach „Bestätigen“ ✓, dauerhaft gemerkt (E4). */
+export function ZielZeile({ neu: aussen }: { neu?: () => void } = {}) {
+  const [, setN] = useState(0); const neu = () => { setN((n) => n + 1); aussen?.(); };
+  const [wahl, setWahl] = useState(false);
+  const l = ziele(); const { ziel, bestaetigt } = zielJetzt();
+  const huelle = ziel.id === "rahmen" ? rahmen()?.zielAendern : undefined;
+  const aendern = l.length > 1 ? () => setWahl(!wahl) : huelle ? () => void huelle().then((n) => { if (n) { wahlSchreiben({ id: ziel.id, bestaetigt: "" }); neu(); } }) : null;
+  return <div className="ziel-zeile" data-ziel-zeile data-ziel={ziel.id}>
+    <span className="ziel-wort">Ziel:</span>
+    <b data-ziel-text>{ziel.text}</b>
+    {aendern && <button type="button" className="text-link ziel-pfeil" aria-label="Ziel ändern" title="Ziel ändern" aria-expanded={l.length > 1 ? wahl : undefined} data-ziel-aendern onClick={aendern}><ChevronDown size={16} aria-hidden="true"/></button>}
+    <span className="ziel-punkt" aria-hidden="true">·</span>
+    {bestaetigt ? <span className="ziel-ok" data-ziel-bestaetigt><Check size={15} aria-hidden="true"/>bestätigt</span>
+      : <button type="button" className="text-link ziel-bestaetigen" onClick={() => { zielBestaetigen(ziel); neu(); }} data-ziel-bestaetigen>Bestätigen</button>}
+    {wahl && <div className="ziel-liste" role="listbox" aria-label="Ziel wählen" data-ziel-wahl>
+      {l.map((x) => <button key={x.id} type="button" role="option" aria-selected={x.id === ziel.id} className="text-link" data-ziel-option={x.id}
+        onClick={() => { wahlSchreiben({ id: x.id, bestaetigt: "" }); setWahl(false); neu(); }}>{x.id === ziel.id ? <Check size={14} aria-hidden="true"/> : null}{x.text}</button>)}
+    </div>}
+  </div>;
+}
+
+/** ⑤ Ein Abschluss-Knopf: Fertiges an das Ziel – keine Karte, eine Zeile mit kleinem Hinweis. Gesperrt nennt er den Grund. */
+export function Abschluss({ z }: { z: AppZustand }) {
+  const [, setN] = useState(0);
+  const { ziel, bestaetigt } = zielJetzt();
+  const fertig = z.dateien.filter(istFertig).length, offen = z.dateien.filter((d) => !istFertig(d) && !gesperrt(d) && !d.doppeltVon).length;
+  const laeuft = z.fortschritt?.phase === "uebergeben";
+  const grund = !bestaetigt ? "Erst das Ziel bestätigen" : !fertig ? "Noch nichts fertig – erst sortieren" : laeuft ? "Wird übergeben …" : "";
+  const los = () => {
+    if (grund) return;
+    const w = ziel.weg();
+    if (w === "index") void z.indexSichern(true, "In der Familienakte diesen Ordner als Eingangsordner wählen – sie übernimmt die Sortierung.");
+    else void z.uebergeben(true, w, { nurFertig: true });
+  };
+  if (!z.dateien.length) return null;
+  const lang = `${ziel.knopf} (${fertig})`;
+  return <div className="abschluss" data-abschluss>
+    <ZielZeile neu={() => setN((n) => n + 1)}/>
+    <div className="abschluss-zeile">
+      <button type="button" className="button primary ohne-symbol-handy abschluss-knopf" aria-disabled={!!grund} disabled={laeuft} onClick={los} aria-label={grund ? `${lang} – ${grund}` : lang} title={grund || lang} data-abschluss-knopf data-gesperrt={grund || undefined}><Share2 size={18}/><KurzWort lang={lang} kurz={<>Übergeben <span className="knopf-zahl">{fertig}</span></>}/></button>
+      <span className="status-zeile" data-abschluss-hinweis>{grund && grund !== "Wird übergeben …" ? `${grund}. ` : ""}{offen ? `${offen} noch nicht fertig – bleiben hier` : "Alles fertig"}</span>
+    </div>
+  </div>;
+}
