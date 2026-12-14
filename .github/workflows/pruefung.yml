@@ -76,6 +76,10 @@ jobs:
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)
         run: node tests/ordnerwahl-probe.mjs --wurzel "$RUNNER_TEMP/dat-alt" --gegenprobe
+      - name: Mit KI bearbeiten – 100 Dateien in Teilen, ein Haken oben
+        run: node tests/ki-viele-probe.mjs
+      - name: Mit KI bearbeiten – Gegenprobe gegen main 0a7afa9 (muss rot werden)
+        run: node tests/ki-viele-probe.mjs --wurzel "$RUNNER_TEMP/dat-alt" --gegenprobe
       - name: Release-Stand-Probe (Zahl der Dateien für die APK-Probe, 360 px)
         run: python3 tools/native/verify-signed-install.py --selbsttest && node tests/release-stand-probe.mjs
       - name: Release-Stand-Gegenprobe (app/ aus main 3cede34 muss rot sein)

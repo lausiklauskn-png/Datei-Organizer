@@ -62,6 +62,7 @@ export type AppZustand = ReturnType<typeof useOrganizer>;
 
 function useOrganizer() {
   const [dateien, setDateien] = useState<Datei[]>([]);
+  const dateienRef = useRef<Datei[]>([]); dateienRef.current = dateien;
   const [stufe, setStufe] = useState(0);
   const [verlauf, setVerlauf] = useState<Korrektur[]>([]);
   const [regeln, setRegeln] = useState<Lernregel[]>([]);
@@ -565,6 +566,18 @@ function useOrganizer() {
     const a = teile.find((t) => t.pfad === pfad);
     return a ? new Blob([a.daten as BlobPart]) : null;
   }, [quelleArt, ordnerName]);
+  /** Text neu erkennen (Klaus 14.12., „Mit KI bearbeiten“: Dateien ohne lesbaren Text erst lesen). Gibt zurück, bei wie vielen danach Text da ist. */
+  const textNeuErkennen = useCallback(async (pfade: string[], fortschritt: (n: number) => void): Promise<{ mitText: number }> => {
+    const neu: QuellDatei[] = [];
+    for (const [i, p] of pfade.entries()) {
+      const d = dateienRef.current.find((x) => x.pfad === p); const b = d ? await original(p).catch(() => null) : null;
+      if (d && b) { const bytes = new Uint8Array(await b.arrayBuffer()); neu.push({ pfad: p, name: d.name, geaendert: d.geaendert, groesse: bytes.length, lesen: async () => bytes, gemerkt: true }); }
+      fortschritt(i + 1);
+    }
+    if (neu.length) await einlesenAus({ art: "auswahl", name: ordnerName || "Ausgewählte Dateien", dateien: async () => neu }, true, { direkt: true });
+    await new Promise((ok) => setTimeout(ok, 120));
+    return { mitText: pfade.filter((p) => ((dateienRef.current.find((x) => x.pfad === p)?.volltext || dateienRef.current.find((x) => x.pfad === p)?.kopfText || "").trim().length > 20)).length };
+  }, [original, einlesenAus, ordnerName]);
 
   // Im Rahmen einer anderen App (src/rahmen.ts): der sortierte Stapel geht samt Index und Originalen direkt an die Hülle.
   // Gesperrtes und Doppeltes gibt der Organizer nicht weiter; Anhänge aus Mails reisen als eigene Dateien mit.
@@ -690,7 +703,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { umbenennen, uebergabeFehler, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { textNeuErkennen, umbenennen, uebergabeFehler, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
