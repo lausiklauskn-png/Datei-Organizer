@@ -22,7 +22,7 @@ import { kopieHolen, kopienMerken, kopienSchutz } from "./datei-speicher.ts";
 import { TEIL_ORDNER } from "./stapel-namen.ts";
 import type { QuellDatei, Quelle } from "./quellen.ts";
 import type { AppZustand, SeitenId } from "./app.tsx";
-import { rahmen } from "./rahmen.ts";
+import { rahmenVorgang } from "./rahmen.ts";
 
 type Auftrag = { art: "eingang"; q: Quelle; liste: QuellDatei[]; dazu: boolean } | { art: "bestand" };
 let auftrag: Auftrag | null = null;
@@ -120,10 +120,10 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
       if (a.art === "bestand") { const s = await standHolen().catch(() => null); if (!aus) setStart(s); return; }
       const pdfs = a.liste.filter(fuerStapel), quellen: StapelStand<File>["quellen"] = [];
       for (const [i, d] of pdfs.entries()) {
-        if (aus) return; setHolen({ i: i + 1, n: pdfs.length }); rahmen()?.fortschritt?.({ text: `PDFs werden geholt · ${i + 1} von ${pdfs.length}`, wert: i + 1, max: pdfs.length });
+        if (aus) return; setHolen({ i: i + 1, n: pdfs.length }); rahmenVorgang("do-stapel-holen", { text: `PDFs werden geholt · ${i + 1} von ${pdfs.length}`, wert: i + 1, max: pdfs.length });
         try { quellen.push({ key: d.pfad, name: d.name, datei: new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }), source: "Datei" }); } catch { /* geht ungetrennt weiter */ }
       }
-      rahmen()?.fortschritt?.(null);
+      rahmenVorgang("do-stapel-holen", null);
       const jetzt = new Date().toISOString();
       if (!aus) setStart({ fassung: STAND_FASSUNG, id: globalThis.crypto?.randomUUID?.() ?? `stand-${Date.now()}`, angelegt: jetzt, geaendert: jetzt, schritt: 0, quellen, k: 0, plaene: [], trennen: null, briefe: [], herkunft: {} });
     })();
@@ -170,7 +170,7 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
         for (const [i, q] of mitDatei.entries()) {
           const file = q.file!, pfad = q.itemId || q.key, vor = mitDatei.length > 1 ? `Stapel ${i + 1} von ${mitDatei.length} · ` : "";
           try {
-            const analyse = await d.stapelLesen(file, (t, st) => { if (!job) return; job = { ...job, text: vor + t, briefe }; jobMelden(); rahmen()?.fortschritt?.({ text: `Stapel wird vorbereitet · ${vor}${t}`, ...(st ? { wert: st.seite, max: st.n } : {}) }); });
+            const analyse = await d.stapelLesen(file, (t, st) => { if (!job) return; job = { ...job, text: vor + t, briefe }; jobMelden(); rahmenVorgang("do-stapel", { text: `Stapel wird vorbereitet · ${vor}${t}`, ...(st ? { wert: st.seite, max: st.n } : {}) }); });
             const teile = analyse.teile, ganz = teile.length === 1 && teile[0].length === analyse.seiten.length;
             const seitenJe = ganz ? [analyse.seiten.map((_, x) => x)] : teile;
             const dateien = ganz ? [file] : await d.stapelTeilen(file, analyse, teile, (nr, anz) => teilName(q.name, nr, anz));
@@ -190,7 +190,7 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
           }
           wartetWeg(pfad);
         }
-        rahmen()?.fortschritt?.(null);
+        rahmenVorgang("do-stapel-holen", null);
         job = fehler.length ? { laeuft: false, text: "", briefe: 0, fehler: fehler.join(" · ") } : null; jobMelden();
         if (fehler.length) zJetzt?.setMeldung({ text: `Stapel im Hintergrund: ${fehler.join(" · ")} – ungetrennt in der Liste.`, art: "halt" });
         job = null; if (alleNeu.length) bereitMelden(alleNeu, true); else melden();

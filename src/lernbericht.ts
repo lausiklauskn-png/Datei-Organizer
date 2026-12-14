@@ -4,6 +4,7 @@
 import type { Datei, FeldName, Korrektur, Quelle } from "../lib/typen.ts";
 import { KATEGORIEN } from "../lib/kategorien.ts";
 import { fehlermuster } from "../lib/lehrmodell.ts";
+import { rahmen } from "./rahmen.ts";
 
 const MERKER = "do-lernzaehler-v1";
 export const BERICHT_HOECHST = 16 * 1024; // Bytes – Größenbegrenzung
@@ -17,7 +18,14 @@ function lesen(): Zaehler { try { const x = JSON.parse(localStorage.getItem(MERK
 /** Einen Klickweg/Vorgang zählen. Nur feste Kurzwörter (z. B. „seite.sortieren“, „sieb.weiter“); alles andere wird verworfen. */
 export function zaehlen(schluessel: string, n = 1) {
   if (!SCHLUESSEL.test(schluessel) || !Number.isFinite(n) || n <= 0) return;
-  try { const x = lesen(); if (!(schluessel in x.z) && Object.keys(x.z).length >= HOECHST_SCHLUESSEL) return; x.z[schluessel] = (x.z[schluessel] || 0) + Math.round(n); localStorage.setItem(MERKER, JSON.stringify(x)); } catch { /* ohne Speicher: nicht gezählt */ }
+  try { const x = lesen(); if (!(schluessel in x.z) && Object.keys(x.z).length >= HOECHST_SCHLUESSEL) return; x.z[schluessel] = (x.z[schluessel] || 0) + Math.round(n); localStorage.setItem(MERKER, JSON.stringify(x)); huelleMelden(); } catch { /* ohne Speicher: nicht gezählt */ }
+}
+/** Im Rahmen (Vertrag Punkt 6): der ganze Stand der Zählwerte an die Hülle, 2 s nach der letzten Änderung. Nur Schlüssel und Zahlen. */
+let anHuelle: ReturnType<typeof setTimeout> | undefined;
+function huelleMelden() {
+  const h = rahmen()?.lernen; if (!h) return;
+  clearTimeout(anHuelle);
+  anHuelle = setTimeout(() => { try { h(Object.entries(lesen().z).filter(([k]) => SCHLUESSEL.test(k)).map(([schluessel, anzahl]) => ({ abschnitt: "Sortieren (Organizer)" as const, schluessel, anzahl: zahl(anzahl) }))); } catch { /* die Hülle soll nichts anhalten */ } }, 2000);
 }
 export function lernzaehlerZuruecksetzen() { try { localStorage.removeItem(MERKER); } catch { /* nichts */ } }
 const zahl = (n: number) => Math.max(0, Math.round(n));

@@ -549,3 +549,10 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .status-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0 0 8px; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--muted); }
 .status-zeile .text-link { font-size: 13px; }
 .status-zeile .status-weg { margin-left: auto; padding: 0 6px; text-decoration: none; }
+/* ① Ziel (A2', 0.4.42): eine schmale Zeile oben auf „Ordner“; ⑤ ein Abschluss-Knopf unten auf „Sortieren“. */
+.ziel-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 10px; font-size: 14px; }
+.ziel-zeile select { min-width: 0; max-width: 100%; }
+.ziel-wort { color: var(--muted); }
+.ziel-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-size: 13px; }
+/* R5: Grund je Zeile, wenn die Hülle eine Datei nicht angenommen hat – eine Zeile mit „…“, ganzer Grund im Hinweis. */
+.zeile-fehler { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #9b2c2c; }

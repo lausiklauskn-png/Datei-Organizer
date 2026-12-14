@@ -6,30 +6,61 @@
  *    (organizer-index.json als Text) und den Originalen als Dateien direkt an die Hülle – ohne Ordnerwahl, ohne Download.
  * Ohne `DO_RAHMEN` (Web-App, Android, Windows) ändert sich nichts.
  */
-export type RahmenPaket = { ordner: string; index: string; dateien: Array<{ pfad: string; datei: File }>; fehlen: string[] };
+export type RahmenPaket = { ordner: string; index: string;
+  /** kennung = SHA-256 der Datei, sonst der Pfad; steht auch im Index je Eintrag */
+  dateien: Array<{ kennung: string; pfad: string; datei: File }>;
+  /** Kennungen der Dateien, die nicht mehr lesbar waren */
+  fehlen: string[];
+  /** Abschluss (E5): nur Fertiges (alle Felder sicher oder bestätigt, nicht gesperrt, nicht doppelt) */
+  nurBestaetigt?: boolean };
 export type RahmenZeile = { text: string; y: number; x: number; w: number; h: number; unsicher?: Array<{ s: number; l: number }> };
-/** Antwort der Hülle; `fehler` je Datei (Pfad → Text) steht danach an der Zeile in „Sortieren“. */
-export type RahmenAntwort = { ok: boolean; text?: string; fehler?: Array<{ pfad: string; text: string }> };
+/** Antwort je Brief (R5): ok → verlässt den Organizer; Fehler → Grund an der Zeile. `fehler` ist die alte Form (übergangsweise gelesen). */
+export type RahmenJe = { kennung: string; ok: true } | { kennung: string; ok: false; grund: string };
+export type RahmenAntwort = { ok: boolean; text?: string; je?: RahmenJe[]; fehler?: Array<{ pfad: string; text: string }> };
+export type RahmenZiel = { name: string; art?: "eingang" | "akte" };
+export type RahmenVorgang = { id: string; name: string; n: number; gesamt: number } | { id: string; ende: true };
+export type LernWert = { abschnitt: "Sortieren (Organizer)"; schluessel: string; anzahl: number };
+/** Vertrag mit der Hülle (abgestimmt mit dem Hauptstrang der Familienakte, 14.12.2026). Pflicht: name, uebergeben. */
 export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<RahmenAntwort>;
-  // ---- optionale Haken (A2', 0.4.42); fehlen sie, ändert sich nichts ----
-  /** Ziel der Übergabe, wie die Hülle es nennt (wird oben gezeigt und bestätigt), z. B. „Private Akte · Eingang“. */
-  ziel?: string;
-  /** Fortschritt an die Hülle (ein Vorgang, benannt); null = fertig. */
-  fortschritt?: (f: { text: string; wert?: number; max?: number } | null) => void;
-  /** Texterkennung der Hülle: dann nutzt der Organizer sie, und seine Karte „Texterkennung“ entfällt. */
+  // ---- optionale Haken (0.4.42); fehlen sie oder haben sie die falsche Art, verhält sich der Organizer wie eigenständig ----
+  /** 1 Ziel (E4): wird gezeigt und einmal bestätigt (gemerkt je Name). Eine Zeichenkette wird als Name gelesen. */
+  ziel?: RahmenZiel;
+  /** 1 Ziel ändern: öffnet die Wahl der Hülle. Ohne Haken gibt es im Organizer kein „ändern“. */
+  zielAendern?: () => Promise<RahmenZiel | null>;
+  /** 2 Fortschritt (R6): je Vorgang ein benannter Balken; gesamt 0 = unbestimmt; Ende mit `ende: true`. */
+  fortschritt?: (v: RahmenVorgang) => void;
+  /** 3 Texterkennung der Hülle (R9; Genau/Schnell wählt die Hülle). Dann entfällt die Karte „Texterkennung“ im Organizer. */
   ocr?: (c: HTMLCanvasElement) => Promise<RahmenZeile[]>;
-  /** Ordnerwahl der Hülle (0.4.42, Android im Rahmen: dort gibt es im Fenster des Organizers keine echte Ordnerwahl): alle Dateien des
-   *  gewählten Ordners samt Unterordnern. null = abgebrochen. Fehlt der Haken, nimmt der Organizer seine eigene Ordnerwahl. */
+  /** 6 Lernbericht: ganzer Stand der Zählwerte, entprellt. Nur feste Schlüssel, keine Texte, Namen, Dateinamen. */
+  lernen?: (werte: LernWert[]) => void;
+  /** 7 Ordnerwahl der Hülle (Android): alle Dateien samt Unterordnern; null = abgebrochen. */
   ordnerWaehlen?: () => Promise<{ name: string; dateien: File[] } | null>;
 };
 
+const zielLesen = (z: unknown): RahmenZiel | undefined => {
+  if (typeof z === "string" && z.trim()) return { name: z.trim() };
+  if (z && typeof z === "object" && typeof (z as RahmenZiel).name === "string" && (z as RahmenZiel).name.trim()) { const a = (z as RahmenZiel).art; return { name: (z as RahmenZiel).name.trim(), ...(a === "eingang" || a === "akte" ? { art: a } : {}) }; }
+  return undefined;
+};
 export function rahmen(): Rahmen | null {
-  const r = typeof window !== "undefined" ? (window as Window & { DO_RAHMEN?: Partial<Rahmen> }).DO_RAHMEN : undefined;
+  const r = typeof window !== "undefined" ? (window as Window & { DO_RAHMEN?: Record<string, unknown> }).DO_RAHMEN : undefined;
   if (!(r && typeof r.name === "string" && r.name && typeof r.uebergeben === "function")) return null;
+  const f = (k: string) => (typeof r[k] === "function" ? { [k]: (r[k] as (...a: unknown[]) => unknown).bind(r) } : {});
+  const ziel = zielLesen(r.ziel);
   // Haken nur, wenn sie die richtige Art haben – sonst so, als gäbe es sie nicht.
-  return { name: r.name, uebergeben: r.uebergeben.bind(r), ...(typeof r.ziel === "string" && r.ziel.trim() ? { ziel: r.ziel.trim() } : {}),
-    ...(typeof r.fortschritt === "function" ? { fortschritt: r.fortschritt.bind(r) } : {}), ...(typeof r.ocr === "function" ? { ocr: r.ocr.bind(r) } : {}),
-    ...(typeof r.ordnerWaehlen === "function" ? { ordnerWaehlen: r.ordnerWaehlen.bind(r) } : {}) };
+  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen") } as Rahmen;
+}
+/** Fortschritt an die Hülle (R6), wenn sie ihn haben will. text/wert/max wie im Ladebalken; null = Ende. */
+export function rahmenVorgang(id: string, v: { text: string; wert?: number; max?: number } | null) {
+  const h = rahmen()?.fortschritt; if (!h) return;
+  try { h(v ? { id, name: v.text, n: v.wert || 0, gesamt: v.max || 0 } : { id, ende: true }); } catch { /* die Hülle soll den Organizer nicht anhalten */ }
+}
+/** Antwort der Hülle je Datei: Kennung → Grund (nur Fehler). Liest die neue Form `je` und die alte `fehler`. */
+export function antwortFehler(a: RahmenAntwort, pfadVon: (kennung: string) => string | undefined): Record<string, string> {
+  const fz: Record<string, string> = {};
+  for (const j of Array.isArray(a.je) ? a.je : []) if (j && typeof j.kennung === "string" && j.ok === false) { const p = pfadVon(j.kennung); if (p) fz[p] = String((j as { grund?: unknown }).grund || "nicht angenommen"); }
+  for (const x of Array.isArray(a.fehler) ? a.fehler : []) if (x && typeof x.pfad === "string") fz[x.pfad] = String(x.text || "nicht angenommen");
+  return fz;
 }
 
 /**

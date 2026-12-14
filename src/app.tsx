@@ -27,7 +27,7 @@ import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt,
 import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
-import { rahmen, type Rahmen } from "./rahmen.ts";
+import { rahmen, rahmenVorgang, antwortFehler, type Rahmen } from "./rahmen.ts";
 import { zaehlen } from "./lernbericht.ts";
 import { verlernen } from "./verlauf.ts";
 import { Seitenleiste } from "./seitenleiste.tsx";
@@ -576,23 +576,26 @@ function useOrganizer() {
       // Ladeanzeige (0.4.18, Klaus 18.11.: „hat lange gedauert, kein Ladebalken zu sehen“): Datei für Datei, dann das Übergeben selbst.
       // Abgleich mit der Familienakte (S2): „schon in der Akte“ und noch nicht entschiedenes „ähnlich“ gehen nicht an die Familienakte.
       const nachFa = r.name === "Familienakte", akteZurueck = nachFa ? dateien.filter((d) => !d.auffaellig && !d.doppeltVon && haeltAkteZurueck(d)).length : 0;
-      const paket: Array<{ pfad: string; datei: File }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
+      const paket: Array<{ kennung: string; pfad: string; datei: File }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: mit.length });
       for (const [i, d] of mit.entries()) {
         if (i % 5 === 0) { setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); await luft(); }
         const b = await original(d.pfad).catch(() => null);
-        if (b) paket.push({ pfad: d.pfad, datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }) }); else fehlen.push(d.pfad);
+        if (b) paket.push({ kennung: d.sha256 || d.pfad, pfad: d.pfad, datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }) }); else fehlen.push(d.sha256 || d.pfad);
       }
       if (!paket.length) { setMeldung({ text: akteZurueck && !fehlen.length ? `Nichts Neues für die Familienakte: ${akteZurueck} ${akteZurueck === 1 ? "Datei liegt" : "Dateien liegen"} schon dort oder ähnlich – siehe „In der Familienakte“ auf der Seite Sortieren.` : fehlen.length ? "Die Originale sind nicht mehr erreichbar. Bitte den Ordner noch einmal wählen." : "Nichts zum Übergeben.", art: "fehler" }); return; }
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: 0, name: r.name }); await luft();
-      const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexText(mitText), dateien: paket, fehlen });
+      const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexText(mitText), dateien: paket, fehlen, ...(o.nurFertig ? { nurBestaetigt: true } : {}) });
       setFortschritt(null);
       // Abschluss (E5/R5): Fehler je Zeile zurück; was angenommen ist, verlässt den Organizer, Unfertiges und Fehlerhaftes bleibt.
-      const fz = Object.fromEntries((a.fehler || []).filter((f) => f && typeof f.pfad === "string").map((f) => [f.pfad, String(f.text || "nicht angenommen")]));
+      const fz = antwortFehler(a, (k) => paket.find((x) => x.kennung === k)?.pfad);
       setUebergabeFehler(fz);
       if (a.ok && o.nurFertig) { const weg = paket.map((x) => x.pfad).filter((x) => !fz[x]); if (weg.length) { setDateien((alt) => alt.filter((d) => !weg.includes(d.pfad) && !weg.includes(d.pfad.split(" › ")[0]))); void kopienVergessen(weg); } }
       const zurueckText = akteZurueck ? ` ${akteZurueck} schon in der Familienakte oder ähnlich wie dort – nicht mitgegeben.` : "";
-      setMeldung(a.ok ? { text: (a.text || `${paket.length} ${paket.length === 1 ? "Datei" : "Dateien"} an die ${r.name} übergeben.${fehlen.length ? ` ${fehlen.length} nicht erreichbar.` : ""}`) + zurueckText } : { text: a.text || "Die Übergabe wurde nicht angenommen.", art: "fehler" });
+      const gruende = Object.values(fz).reduce<Record<string, number>>((m, g) => { m[g] = (m[g] || 0) + 1; return m; }, {});
+      const fehlerText = Object.entries(gruende).map(([g, n]) => `${n}× ${g}`).join(" · ");
+      if (fehlerText) setMeldung({ text: `${paket.length - Object.keys(fz).length} von ${paket.length} angenommen. Nicht angenommen: ${fehlerText} – steht an der Zeile.`, art: "halt" });
+      else setMeldung(a.ok ? { text: (a.text || `${paket.length} ${paket.length === 1 ? "Datei" : "Dateien"} an die ${r.name} übergeben.${fehlen.length ? ` ${fehlen.length} nicht erreichbar.` : ""}`) + zurueckText } : { text: a.text || "Die Übergabe wurde nicht angenommen.", art: "fehler" });
     } catch (e) { setMeldung({ text: `Übergabe nicht möglich: ${(e as Error).message}`, art: "fehler" }); } finally { setFortschritt((f) => (f?.phase === "uebergeben" ? null : f)); }
   }, [dateien, indexText, original, ordnerName]);
 
@@ -803,7 +806,11 @@ export function App() {
   const zRef = useRef(z); zRef.current = z;
   useEffect(() => { if (z.geladen) void stapelOffenNachholen(zRef.current); }, [z.geladen]);
   // Im Rahmen: Fortschritt an die Hülle (R6: je Vorgang ein benannter Balken); ohne Haken passiert nichts.
-  useEffect(() => { const h = rahmen()?.fortschritt; if (!h) return; h(z.fortschritt ? { text: ladeText(z.fortschritt), wert: z.fortschritt.fertig, max: z.fortschritt.gesamt || undefined } : null); }, [z.fortschritt]);
+  // Ein Vorgang je Art: Einlesen, Übergeben, gemerkter Stand – jeder mit eigenem Namen (R6).
+  const vorgang = useRef("");
+  useEffect(() => { const f = z.fortschritt, id = f ? `do-${f.phase}` : "";
+    if (vorgang.current && vorgang.current !== id) rahmenVorgang(vorgang.current, null);
+    vorgang.current = id; if (f) rahmenVorgang(id, { text: ladeText(f), wert: f.fertig, max: f.gesamt || undefined }); }, [z.fortschritt]);
   // Leiste oben einklappbar (Klaus 18.11.2026, Organizer in der Privaten Akte: „die Navi-Leiste mit einem Klick einklappbar; im Handyformat
   // nur das Flying Widget“). Nur im Rahmen einer anderen App: ab Werk am Handy (unter 700 px) zu – die Seiten stehen in der Seitenleiste –,
   // am breiten Bildschirm offen; die eigene Wahl wird gemerkt (`do-nav-zu`). Zu: nur ein kleiner Pfeil oben rechts holt die Leiste zurück.

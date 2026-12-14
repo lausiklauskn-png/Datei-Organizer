@@ -14,7 +14,7 @@ import type { AppZustand } from "./app.tsx";
 export type Ziel = { id: string; text: string; knopf: string; weg: () => Rahmen | "index" };
 export function ziele(): Ziel[] {
   const r = rahmen();
-  if (r) return [{ id: "rahmen", text: r.ziel || r.name, knopf: `An die ${r.name} übergeben`, weg: () => r }];
+  if (r) return [{ id: "rahmen", text: r.ziel?.name || r.name, knopf: `An die ${r.name} übergeben`, weg: () => r }];
   const l: Ziel[] = [];
   if (tresorPlugin()) {
     l.push({ id: "tresor-familienakte", text: "Familienakte (über Pro-Tresor)", knopf: "An die Familienakte übergeben", weg: () => tresorZiel("familienakte") });
@@ -49,6 +49,7 @@ export function ZielZeile() {
     {l.length > 1 ? <select value={ziel.id} onChange={(e) => { wahlSchreiben({ id: e.target.value, bestaetigt: "" }); neu((n) => n + 1); }} aria-label="Ziel wählen" data-ziel-wahl>
       {l.map((z) => <option key={z.id} value={z.id}>{z.text}</option>)}</select>
       : <b data-ziel-text>{ziel.text}</b>}
+    {ziel.id === "rahmen" && rahmen()?.zielAendern && <button type="button" className="text-link" data-ziel-aendern onClick={() => void rahmen()!.zielAendern!().then((n) => { if (n) neu((x) => x + 1); })}>ändern</button>}
     {bestaetigt ? <span className="ziel-ok" data-ziel-bestaetigt><Check size={15} aria-hidden="true"/>bestätigt</span>
       : <button type="button" className="button klein" onClick={() => { zielBestaetigen(ziel); neu((n) => n + 1); }} data-ziel-bestaetigen>Bestätigen</button>}
   </div>;

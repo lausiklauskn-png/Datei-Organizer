@@ -68,6 +68,10 @@ jobs:
           git fetch -q --depth 1 origin 0a7afa953269247488657dc541a00c786a676a57
           mkdir -p "$RUNNER_TEMP/dat-alt" && git archive 0a7afa953269247488657dc541a00c786a676a57 app testdaten | tar -x -C "$RUNNER_TEMP/dat-alt"
           node tests/dateien-probe.mjs --wurzel "$RUNNER_TEMP/dat-alt" --gegenprobe
+      - name: Ziel, Abschluss und Rahmen-Vertrag (A2')
+        run: node tests/ziel-probe.mjs
+      - name: Rahmen-Vertrag – Gegenprobe (Hülle ohne neue Haken muss rot werden)
+        run: node tests/ziel-probe.mjs --gegenprobe
       - name: Release-Stand-Probe (Zahl der Dateien für die APK-Probe, 360 px)
         run: python3 tools/native/verify-signed-install.py --selbsttest && node tests/release-stand-probe.mjs
       - name: Release-Stand-Gegenprobe (app/ aus main 3cede34 muss rot sein)
