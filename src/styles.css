@@ -680,3 +680,7 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .nacht-zeile[data-nachtlauf="fertig"] .status-weg { margin-left: 0; }
 .nacht-zeile[data-nachtlauf="fertig"] .status-weg { flex: none; margin-left: .5rem; position: relative; z-index: 1; }
 .nacht-zeile > .stapel-aktiv-zeile { flex: none; display: inline-flex; align-items: center; gap: .375rem; margin-top: .3rem; }
+
+
+/* 2.28.121 (HS2 A2/A3): pausierter automatischer Lauf (Speicher) */
+.nacht-zeile.pausiert { color: #8a3b00; }

@@ -90,10 +90,22 @@ export const offenBei = (d: Datei) => offeneFelder(d).length > 0;
 /** Belegung der Kopien im Gerätespeicher (0.4.42): Zahl, Größe, Grenze – eine kleine Zeile, Erklärung hinter ⓘ. */
 function KopienStand({ z }: { z: AppZustand }) {
   const [s, setS] = useState<{ zahl: number; bytes: number; grenze: number } | null>(null);
-  useEffect(() => { let aus = false; const t = setTimeout(() => void kopienStand().then((x) => { if (!aus) setS(x); }), 600); return () => { aus = true; clearTimeout(t); }; }, [z.dateien]);
+  useEffect(() => { let aus = false; const t = setTimeout(() => void kopienStand().then((x) => { if (!aus) setS(x); }), 600); return () => { aus = true; clearTimeout(t); }; }, [z.dateien, z.kopienTakt]);
+  const [frei, setFrei] = useState(false);
   if (!s?.zahl) return null;
+  // 2.28.121 (HS2 A4): solange etwas gemerkt ist, steht hier „Freigeben“ – auch wenn die Liste schon leer ist (verwaiste Kopien).
+  const freigeben = async () => {
+    setFrei(true);
+    try {
+      const v = await z.speicherFreigeben(true);
+      const frage = v.verlieren.length ? `${mbKopie(v.bytes)} freigeben? ${v.verlieren.length} ${v.verlieren.length === 1 ? "Datei lag" : "Dateien lagen"} nur hier und ${v.verlieren.length === 1 ? "kommt" : "kommen"} dabei aus der Liste. Die Originale bleiben, wo sie waren.`
+        : `${mbKopie(v.bytes)} freigeben? Alles in der Liste bleibt lesbar (aus dem gewählten Ordner).`;
+      if (confirm(frage)) await z.speicherFreigeben(false);
+    } finally { setFrei(false); }
+  };
   return <p className="status-zeile" data-kopien-stand>In der App gemerkt: {s.zahl} {s.zahl === 1 ? "Datei" : "Dateien"} · {mbKopie(s.bytes)} von {mbKopie(s.grenze)}
-    <Info titel="In der App gemerkt" punkte={["Einzeln gewählte, hineingezogene und geteilte Dateien liegen als Kopie in der App – sie bleiben lesbar, auch nach einem Neustart, bis sie übergeben oder entfernt sind.", "Aus einem gewählten Ordner wird nichts kopiert: den öffnet die App wieder.", `Höchstens ${mbKopie(s.grenze)} zusammen. Was darüber liegt, bitte über einen Ordner holen.`]}/></p>;
+    <button type="button" className="text-link" disabled={frei} onClick={() => void freigeben()} data-kopien-freigeben>{frei ? "Gibt frei …" : "Freigeben"}</button>
+    <Info titel="In der App gemerkt" punkte={["Einzeln gewählte, hineingezogene und geteilte Dateien liegen als Kopie in der App – sie bleiben lesbar, auch nach einem Neustart, bis sie übergeben oder entfernt sind.", "Aus einem gewählten Ordner wird nichts kopiert: den öffnet die App wieder. Getrennte Briefe liegen dort im Unterordner „_Organizer-Arbeit“, wo der Ordner beschreibbar ist.", `Höchstens ${mbKopie(s.grenze)} zusammen. „Freigeben“ macht den Platz wieder frei.`]}/></p>;
 }
 
 function Meldung({ z }: P) {
@@ -241,7 +253,8 @@ export function OrdnerSeite({ z, gehe }: P) {
           // 0.4.42 (Klaus am Tablet: „Ordner hochladen“ ließ nur einzelne Dateien zu): echte Ordnerwahl mit Unterordnern über den Baustein
           // der Familienakte (ordner-waehlen.ts) – im Rahmen die der Hülle. In der App bleibt die Quelle der App (liest Datei für Datei nach Bedarf,
           // auch große Ordner ohne alles in den Speicher zu holen; Unterordner hat sie schon immer).
-          if (nativ && !rahmen()?.ordnerWaehlen) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); });
+          // 2.28.121 (HS2 A1): mit Ordnerzugriff der App (auch im Rahmen der Familienakte) immer dieser Weg – dann wird nie kopiert, die App öffnet den Ordner wieder.
+          if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); });
           else void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); }}><FolderTree size={15}/><span className="knopf-wort">Ordner hochladen</span></button>
         <button type="button" className="text-link weg" disabled={laeuft} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/><span className="knopf-wort">Testordner</span></button>
         <button type="button" className="text-link weg" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/><span className="knopf-wort">Stapel prüfen</span></button>
@@ -1030,11 +1043,9 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
-        <li>Stapel prüfen wie in der Familienakte: eine PDF mit mehreren Briefen wird beim Holen getrennt. „Weiter ohne Trennen“ lässt sie ganz.</li>
-        <li>Nach dem Holen stehen alle Dateien gleich auf der Ordner-Seite. Geholte Dateien bleiben auch nach dem Neuladen da.</li>
-        <li>„Mit KI bearbeiten (n)“: mehrere Dateien wählen, große Mengen gehen in Teilen. Fehlt der Text, erst „Text erkennen“.</li>
-        <li>Ziel einmal wählen, dann ein Knopf zum Übergeben. Was nicht ankam, steht an der Zeile.</li>
-        <li>Handy: kürzere Knöpfe, kleine Meldungen, Einstellungen in kleinen Karten.</li>
+        <li>Große Ordner: getrennte Briefe liegen im Unterordner „_Organizer-Arbeit“ des gewählten Ordners, nicht mehr im Speicher der App.</li>
+        <li>Aus einem gewählten Ordner wird nichts kopiert. Ist der Speicher fast voll, pausiert das automatische Verarbeiten mit „Weitermachen“.</li>
+        <li>„In der App gemerkt“ hat den Knopf „Freigeben“; Leeren und Verwerfen geben den Speicher mit frei.</li>
       </ul></details>
     </section>
     <section className="card">

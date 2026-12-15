@@ -16,6 +16,8 @@ import { STAPEL_SPEICHER, TEIL_ORDNER } from "./stapel-namen.ts";
 import { rahmen, rahmenVorgang } from "./rahmen.ts";
 import { leserWaehlen, leserWahl } from "./lesekern.ts";
 import { ausAuswahl } from "./quellen.ts";
+import { kopienStand, mb } from "./datei-speicher.ts";
+import { arbeitMoeglich, haeppchenBytes, SPEICHER_PAUSE_AB, speicherAnteil } from "./arbeit-ablage.ts";
 import { nachtlauf, type Nachtlauf, type NachtlaufSpeicher, type NachtlaufStand } from "../stapel-werkzeug/nachtlauf.ts";
 import type { StapelQuelle, StapelTeil } from "../stapel-werkzeug/anschluss";
 import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
@@ -37,6 +39,9 @@ export type NachtStand = {
   laeuft: boolean; fertig?: string; text?: string;
   /** Zeit der letzten Bewegung (für „hängt?“), „Anhalten“ getippt, beim letzten Schließen noch gelaufen (dann von selbst weiter) */
   bewegt?: number; haltWunsch?: boolean; unterbrochen?: boolean;
+  /** 2.28.121 (HS2 A2/A3): Pause wegen Speicher – „haeppchen“ (ohne Schreibrecht ≥ 300 MB Kopien, geht nach der Übergabe von selbst
+   *  weiter), „speicher“ (Gerät ≥ 85 % voll), „abbruch“ (z. B. es lief schon ein Lauf). */
+  pause?: "haeppchen" | "speicher" | "abbruch";
 };
 let stand: NachtStand | null = lesen();
 const hoerer = new Set<() => void>();
@@ -91,8 +96,8 @@ async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt:
   const belegt = new Set((zAktuell() || z).dateien.map((x) => x.pfad));
   let neu: QuellDatei[] = [];
   if (!aufgeteilt && teile.length === 1) {
-    if (!inListe(pfad)) neu = [d ? { ...d, ...(teile[0].text.trim() ? { text: teile[0].text } : {}) } : await alsQuellDatei(teile[0], belegt, "")];
-  } else for (const t of teile) neu.push(await alsQuellDatei(t, belegt));
+    if (!inListe(pfad)) neu = [d ? { ...d, ...(teile[0].text.trim() ? { text: teile[0].text } : {}) } : await alsQuellDatei(teile[0], belegt, "", schub.q)];
+  } else for (const t of teile) neu.push(await alsQuellDatei(t, belegt, TEIL_ORDNER, schub.q));
   if (neu.length) { await (zAktuell() || z).einlesenAus({ ...schub.q, dateien: async () => neu }, true, { direkt: true }); await tick(); (zAktuell() || z).setMeldung(null); }
   if (aufgeteilt && inListe(pfad)) { (zAktuell() || z).entfernen([pfad], "Der getrennte Stapel wurde"); await tick(); }
   const ids = neu.length ? neu.map((x) => x.pfad) : [pfad];
@@ -105,10 +110,13 @@ let neuStarten = false;
 const basis = (name: string) => name.replace(/\.pdf$/i, "");
 
 /** Ob der Organizer einen Nachtlauf anbieten kann: angefangener Stand, unfertiger Nachtlauf oder ein gewählter Ordner mit PDFs. */
+const WIEDER = ["nativ", "ordner", "test"];
 export function nachtMoeglich(z: AppZustand): boolean {
   if (stand && !stand.fertig) return true;
   if (z.angefangen) return true;
-  return !!z.quelle && z.dateien.some((d) => d.art === "pdf" && !d.pfad.startsWith(`${TEIL_ORDNER}/`));
+  // auch nach einem Neustart (dann ist nur der Name des Ordners gemerkt – die App öffnet ihn wieder, HS2 C12)
+  const ordner = !!z.quelle || (!!z.ordnerName && WIEDER.includes(z.quelleArt));
+  return ordner && z.dateien.some((d) => d.art === "pdf" && !d.pfad.startsWith(`${TEIL_ORDNER}/`));
 }
 
 /** Nachtlauf starten bzw. fortsetzen. Kein erneutes Ordnerwählen, wo die App die Quelle still wieder öffnen kann. */
@@ -118,7 +126,8 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
   const offen = stand && !stand.fertig ? stand : null;
   const was = offen ? { quelleName: offen.quelleName, quelleArt: offen.quelleArt, merkId: offen.merkId }
     : lauf ? { quelleName: lauf.quelleName, quelleArt: lauf.quelleArt, merkId: lauf.merkId }
-    : z.quelle ? { quelleName: z.quelle.name, quelleArt: z.quelle.art, merkId: z.quelle.merkId } : null;
+    : z.quelle ? { quelleName: z.quelle.name, quelleArt: z.quelle.art, merkId: z.quelle.merkId }
+    : z.ordnerName && WIEDER.includes(z.quelleArt) ? { quelleName: z.ordnerName, quelleArt: z.quelleArt } : null;
   if (!was) { z.setMeldung({ text: "Zum automatischen Verarbeiten erst einen Ordner wählen.", art: "halt" }); return; }
   let q: Quelle | null = await z.quelleWieder(was).catch(() => null);
   if (!q && z.quelle && z.quelle.name === was.quelleName) q = z.quelle;
@@ -135,13 +144,13 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
   stand = { fassung: 1, quelleName: q.name, quelleArt: q.art, merkId: q.merkId || was.merkId, gesamt: liste.length, stapel: pdfs.length,
     erledigt: offen?.erledigt || [], pfade: offen?.pfade || [], unlesbar: offen?.unlesbar || [], keinPdf: andere.length - zuGross - ausTeilen, zuGross, ausTeilen,
     bilder: offen?.bilder || bilder, sonstige: keinPdfListe.length - bilder.length,
-    laeuft: true, haltWunsch: false, bewegt: Date.now(), text: `Datei ${andere.length + (offen?.erledigt.length || 0) + 1} von ${liste.length} wird gelesen …` };
+    laeuft: true, haltWunsch: false, pause: undefined, bewegt: Date.now(), text: `Datei ${andere.length + (offen?.erledigt.length || 0) + 1} von ${liste.length} wird gelesen …` };
   melden();
   const jetztZ = () => zAktuell() || z;
   const inListe = (p: string) => jetztZ().dateien.some((d) => d.pfad === p);
   const schonGetrennt = (name: string) => jetztZ().dateien.some((d) => d.pfad.startsWith(`${TEIL_ORDNER}/${basis(name)} – Brief`));
   const dazuLegen = async (neu: QuellDatei[]) => { if (!neu.length) return; await jetztZ().einlesenAus({ ...q!, dateien: async () => neu }, true, { direkt: true }); await tick(); jetztZ().setMeldung(null); }; // die eine Zeile sagt den Stand, keine Meldung je Stapel
-  let angehalten = false;
+  let angehalten = false, pause: NachtStand["pause"];
   try {
     // Alles, was kein Stapel ist (Fotos, Word, Mails …), kommt gleich dazu.
     await dazuLegen(andere.filter((d) => !inListe(d.pfad)));
@@ -155,7 +164,9 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
         catch { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name }); } // ohne Datei: der Motor meldet „nicht erreichbar“
       }
       schub = { q, orig: new Map(teil.map((d) => [d.pfad, d])), basis: stand!.gesamt - stand!.stapel + stand!.erledigt.length, erledigt: new Set() };
-      const lauf = motor().starten(quellen, q.name); if (lauf === false) break; await lauf;
+      const lauf = motor().starten(quellen, q.name);
+      if (lauf === false) { pause = "abbruch"; angehalten = true; break; } // Motor belegt = Abbruch, nicht „fertig“ (HS2 C11)
+      await lauf;
       const m = motor().stand();
       // Nicht lesbar: die PDF kommt ungetrennt in die Liste (nichts geht verloren, zählt als ein Brief)
       for (const f of m?.fehler || []) { const d = teil.find((x) => x.name === f.name); if (!d) continue; stand = { ...stand!, unlesbar: [...stand!.unlesbar, d.name], pfade: [...stand!.pfade, d.pfad] }; if (!inListe(d.pfad)) await dazuLegen([d]); }
@@ -164,6 +175,11 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
       for (const d of fertig) { if (schub.erledigt.has(d.pfad) || (m?.fehler || []).some((f) => f.name === d.name)) continue; if (!inListe(d.pfad)) await dazuLegen([d]); stand = { ...stand!, pfade: [...stand!.pfade, d.pfad] }; }
       stand = { ...stand!, erledigt: [...stand!.erledigt, ...fertig.map((d) => d.pfad)] }; melden();
       if (m?.angehalten) { angehalten = true; break; }
+      // Speicher (HS2 A2/A3): ohne Arbeitsordner höchstens HAEPPCHEN_BYTES als Kopie, dann prüfen und übergeben; Gerät ab 85 % voll: Pause.
+      if (a + SCHUB < rest.length) {
+        if (!arbeitMoeglich(q) && (await kopienStand()).bytes >= haeppchenBytes()) { pause = "haeppchen"; angehalten = true; break; }
+        const anteil = await speicherAnteil(); if (anteil !== null && anteil >= SPEICHER_PAUSE_AB) { pause = "speicher"; angehalten = true; break; }
+      }
     }
     if (!angehalten) {
       // Alle Siebe ohne Halt: Unsicheres bleibt als „bitte prüfen“ stehen, nichts geht von selbst weiter.
@@ -171,7 +187,14 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
       stand = { ...stand!, laeuft: false, fertig: new Date().toISOString(), text: undefined };
       motor().quittieren();
       await jetztZ().angefangenWeg().catch(() => {});
-    } else stand = { ...stand!, laeuft: false, text: `Angehalten bei Datei ${stand!.gesamt - stand!.stapel + stand!.erledigt.length} von ${stand!.gesamt}. „Automatisch weitermachen“ macht dort weiter.` };
+    } else {
+      const bei = `Datei ${stand!.gesamt - stand!.stapel + stand!.erledigt.length} von ${stand!.gesamt}`;
+      const text = pause === "haeppchen" ? `Pausiert bei ${bei}: ${mb((await kopienStand()).bytes)} in der App gemerkt. Bitte prüfen und übergeben, dann geht es von selbst weiter.`
+        : pause === "speicher" ? `Speicher fast voll – pausiert bei ${bei}.`
+        : pause === "abbruch" ? `Abgebrochen bei ${bei}: es lief schon ein Lauf.`
+        : `Angehalten bei ${bei}.`;
+      stand = { ...stand!, laeuft: false, pause, text };
+    }
   } finally {
     rahmenVorgang("do-nachtlauf", null); schub = null;
     if (stand) stand = { ...stand, laeuft: false, haltWunsch: false, unterbrochen: false };
@@ -186,6 +209,13 @@ const nachtNeu = () => { if (!stand?.laeuft) return; neuStarten = true; stand = 
 /** Beim Start der App: ein Lauf, der beim Schließen noch lief (nicht angehalten), macht von selbst weiter. */
 export function NachtlaufWeiter({ z }: { z: AppZustand }) {
   useEffect(() => { if (stand?.unterbrochen && !stand.laeuft) { stand = { ...stand, unterbrochen: false }; void nachtStarten(z); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Häppchen (HS2 A2): nach dem Prüfen und Übergeben (die Kopien sind wieder unter der Hälfte) geht es von selbst weiter.
+  useEffect(() => {
+    if (stand?.pause !== "haeppchen" || stand.laeuft || stand.fertig) return;
+    let aus = false;
+    void kopienStand().then((k) => { if (!aus && stand?.pause === "haeppchen" && !stand.laeuft && k.bytes < haeppchenBytes() / 2) void nachtStarten(z); });
+    return () => { aus = true; };
+  }, [z.dateien]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
@@ -240,7 +270,8 @@ export function NachtlaufZeile({ z, nurPruefen }: { z: AppZustand; nurPruefen: (
     {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}</p>;
   const meine = new Set(s.pfade), briefe = z.dateien.filter((d) => meine.has(d.pfad));
   const pruefen = z.dateien.filter(bittePruefen).length; // wie der Filter „Nur bitte prüfen“: die ganze Liste
-  if (!s.fertig) return <p className="status-zeile nacht-zeile" role="status" data-nachtlauf="angehalten"><span>{s.text}</span></p>;
+  if (!s.fertig) return <p className={`status-zeile nacht-zeile${s.pause ? " pausiert" : ""}`} role="status" data-nachtlauf="angehalten" data-nacht-pause={s.pause || undefined}><span>{s.text}</span>
+    <button type="button" className="text-link" onClick={() => void nachtStarten(z)} data-nacht-weiter>Weitermachen</button></p>;
   const u = unterschied(s), anh = z.dateien.filter((d) => d.pfad.includes(" › ")).length;
   const nb = (s.bilder || []).filter((p) => z.dateien.some((d) => d.pfad === p)).length;
   const punkte = [u ? `${u}.` : "", "Aus jedem Stapel werden ein oder mehrere Briefe; ein unlesbarer Stapel bleibt ungetrennt ein Brief.",
