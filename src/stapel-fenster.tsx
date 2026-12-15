@@ -82,9 +82,22 @@ export async function alsQuellDatei(t: StapelTeil, belegt: Set<string>, ordner =
   const pfad = freierPfad(t.datei.name, belegt, ordner);
   const geaendert = t.datei.lastModified || Date.now(), name = pfad.split("/").pop()!;
   const imOrdner = await arbeitAblegen(ziel, pfad, bytes);
-  if (imOrdner && ziel) { const q = ziel; return { pfad, name, geaendert, groesse: bytes.length, lesen: async () => (await arbeitLesen(q, pfad)) || new Uint8Array(), text: t.text, gemerkt: true }; }
+  // Von Hand an der Trennlinie gesetzt (Paket FA #384): Titel/Datum reisen mit und gelten als „von dir“
+  const vorgabe = t.titel?.trim() || (t.datum && /^\d{4}-\d{2}-\d{2}$/.test(t.datum)) ? { vorgabe: { ...(t.titel?.trim() ? { titel: t.titel.trim() } : {}), ...(t.datum && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) ? { datum: t.datum } : {}) } } : {};
+  if (imOrdner && ziel) { const q = ziel; return { pfad, name, geaendert, groesse: bytes.length, lesen: async () => (await arbeitLesen(q, pfad)) || new Uint8Array(), text: t.text, gemerkt: true, ...vorgabe }; }
   const r = await kopienMerken([{ pfad, bytes }]);
-  return { pfad, name, geaendert, groesse: bytes.length, lesen: async () => bytes, text: t.text, gemerkt: r.gemerkt === 1 };
+  return { pfad, name, geaendert, groesse: bytes.length, lesen: async () => bytes, text: t.text, gemerkt: r.gemerkt === 1, ...vorgabe };
+}
+/** Lernpaare „Vorschlag → von Hand“ für Brieftitel an der Trennlinie (Paket FA #384, `an.titelLernen`): nur auf dem Gerät, höchstens 200,
+ *  gleiche Paare nur einmal. Grundlage für bessere Titelvorschläge (noch nicht ausgewertet). */
+export const TITEL_LERNEN = "do-titel-lernpaare-v1";
+export function titelLernen(alt: string, neu: string) {
+  const a = alt.trim().slice(0, 200), n = neu.trim().slice(0, 200); if (!a || !n || a === n) return;
+  try {
+    const l: Array<{ alt: string; neu: string; zeit: number }> = JSON.parse(localStorage.getItem(TITEL_LERNEN) || "[]");
+    const rest = l.filter((x) => !(x.alt === a && x.neu === n));
+    localStorage.setItem(TITEL_LERNEN, JSON.stringify([...rest, { alt: a, neu: n, zeit: Date.now() }].slice(-200)));
+  } catch { /* ohne Speicher wird nichts gemerkt */ }
 }
 const belegtJetzt = () => new Set((zJetzt?.dateien || []).map((d) => d.pfad));
 /** Aktueller Zustand der App (für den Nachtlauf, der außerhalb des Fensters läuft). */
@@ -213,7 +226,7 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
   const an = useMemo(() => stapelAnschluss({
     dateiVon: async (id) => { const d = zJetzt?.dateien.find((x) => x.pfad === id); const b = await zJetzt?.original(id).catch(() => null); if (!b) throw new Error(`„${d?.name || id}“ ist nicht erreichbar.`); return new File([b], d?.name || id.split("/").pop() || id, { type: "application/pdf", lastModified: d?.geaendert || 0 }); },
     textVon: async (id) => zJetzt?.dateien.find((x) => x.pfad === id)?.volltext || "",
-    uebergeben, hintergrund,
+    uebergeben, hintergrund, titelLernen,
   }), [a]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Schließen (Fertig, ×, Später, Im Hintergrund): beim Eingang kommt jetzt alles in die Liste, was nicht auf den Hintergrund wartet. */

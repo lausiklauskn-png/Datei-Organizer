@@ -161,15 +161,23 @@ try {
   await page.locator("[data-stapel-weiter]").click();
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 60000 });
   soll("ohne Trennblatt: Vorschlag, 3 Briefe, gestrichelte Linien", await page.locator("[data-stapel-art]").getAttribute("data-stapel-art") === "vorschlag" && await briefeZahl() === 3 && await page.locator("[data-schnitt-art=vorschlag]").count() >= 2);
-  soll("Brief-Kopf an der Linie nennt Absender und Datum (Vorschlag aus dem Sortier-Kern des Organizers)", /Beispiel Versicherung AG · 05\.11\.2026/.test(await page.locator("[data-schnitt='2']").innerText()), await page.locator("[data-schnitt='2']").innerText());
+  soll("Brief-Kopf an der Linie nennt Absender und Datum (Vorschlag aus dem Sortier-Kern des Organizers)", /Beispiel Versicherung AG · 05\.11\.2026/.test(await page.locator("[data-stapel-kopf-aendern='2']").innerText()), await page.locator("[data-stapel-kopf-aendern='2']").innerText()); // Paket FA #384: Kopf als antippbarer Text neben der Linie
   await page.locator("[data-schnitt='2']").click();
   soll("abgewählter Schnitt → weniger Teile (2)", await briefeZahl() === 2);
   await page.locator("[data-schnitt='2']").click();
   soll("Schnitt wieder gesetzt → 3", await briefeZahl() === 3);
+  // Paket FA #384: Titel und Datum an der Trennlinie von Hand → kommen als Name und Datum „von dir“ in die Liste, Lernpaar auf dem Gerät
+  await page.locator("[data-stapel-kopf-aendern='2']").click({ timeout: 20000 }).catch(() => {});
+  await page.locator("[data-stapel-kopf-titel]").fill("Beitrag Hausrat 2026").catch(() => {});
+  await page.locator("[data-stapel-kopf-datum]").fill("2026-11-06").catch(() => {});
+  await page.locator("[data-stapel-kopf-speichern]").click().catch(() => {}); await page.waitForTimeout(300);
   const vorher = (await bestand()).length;
   await page.locator("[data-stapel-weiter]").click();
   await fertigKlicken();
   const nachher = await bestand(); const teile = nachher.filter((d) => d.pfad.startsWith("Stapel/"));
+  { const h = nachher.find((d) => d.name === "Beitrag Hausrat 2026.pdf"), paare = await page.evaluate(() => JSON.parse(localStorage.getItem("do-titel-lernpaare-v1") || "[]"));
+    soll(`Titel/Datum von Hand an der Trennlinie: Name „Beitrag Hausrat 2026.pdf“, Datum 2026-11-06 „von dir“ (${h ? `${h.name} · ${h.felder?.datum?.wert} · ${h.felder?.datum?.quelle}` : "fehlt"})`, !!h && h.felder?.datum?.wert === "2026-11-06" && h.felder?.datum?.quelle === "du");
+    soll(`Lernpaar „Vorschlag → Beitrag Hausrat 2026“ auf dem Gerät gemerkt (${paare.length})`, paare.some((x) => x.neu === "Beitrag Hausrat 2026" && x.alt)); }
   soll(`Übergeben: 3 Teile unter „Stapel/“ in der Liste (${teile.map((d) => d.pfad).join(", ")})`, teile.length === 3 && nachher.length === vorher + 3);
   soll("Text je Teil aus dem Werkzeug (keine zweite Texterkennung)", teile.every((d) => (d.volltext || "").length > 40) && teile.some((d) => /Beispiel Versicherung AG/.test(d.volltext || "")), JSON.stringify(teile.map((d) => [(d.volltext || "").length, d.felder?.absender?.wert])));
   soll("Meldung „Weiter: Sortieren ›“ und die Teile sind in „Sortieren“ markiert", await page.locator("[data-stapel-ansehen]").count() === 1);
