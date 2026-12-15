@@ -22,7 +22,7 @@ try {
   // Im Rahmen der Familienakte (Hülle mit Zähler): so testet Klaus, und so lässt sich „nichts geht ohne Klick an die Akte“ zählen.
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   await ctx.addInitScript(() => { window.__uebergeben = 0; window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => { window.__uebergeben++; return { ok: true }; } }; });
-  const p = await ctx.newPage(); const fehler = []; p.on("pageerror", (e) => fehler.push(String(e)));
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000); const fehler = []; // kurze Wartezeit: gegen den alten Stand fehlen Knöpfe, die Gegenprobe soll schnell rot werden p.on("pageerror", (e) => fehler.push(String(e)));
   let waehler = 0; p.on("filechooser", () => { waehler++; });
   await p.goto(basis + "#ordner");
 
@@ -110,7 +110,7 @@ try {
   console.log("Handy 360 (Android): Ordner auf dem Gerät, Wege in EINER Zeile");
   { const hc = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
     await hc.addInitScript(() => { window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }) }; });
-    const h = await hc.newPage(); const hf = []; h.on("pageerror", (e) => hf.push(String(e)));
+    const h = await hc.newPage(); h.setDefaultTimeout(8000); const hf = []; h.on("pageerror", (e) => hf.push(String(e)));
     await h.goto(basis + "#ordner"); await h.locator("[data-testordner]").click();
     await h.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 120000 }).catch(() => {}); await h.waitForTimeout(500);
     soll("Ablage-Fläche sagt „Ordner auf dem Gerät wählen“", /Ordner auf dem Gerät wählen/.test(await h.locator("[data-ablage]").innerText()));
