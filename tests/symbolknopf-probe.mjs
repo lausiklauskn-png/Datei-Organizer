@@ -62,9 +62,10 @@ try {
     await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(500);
     const mld = await p.locator("main [data-meldung]:visible").count();
     soll(`360 px: Seite Familienakte – Meldung höchstens einmal (${mld})`, mld <= 1);
+    // Ausnahme (docs/KNOPFMASS.md): Hauptknopf „Automatisch“ (data-nachtlauf-starten) bis 50 %.
     // Klaus „Handy kompakt“: kein Knopf breiter als 33 %, keine Aktionszeile höher als 40 px, Haken ohne eigene Spalte, ⓘ 22 px mit Tipprand
     const pruefe = () => p.evaluate(() => { const sicht = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
-      const breit = [...document.querySelectorAll("main .button")].filter((e) => sicht(e) && e.getBoundingClientRect().width > innerWidth * 0.33).map((e) => `${e.innerText.trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().width)}`);
+      const breit = [...document.querySelectorAll("main .button")].filter((e) => sicht(e) && e.getBoundingClientRect().width > innerWidth * (e.matches("[data-nachtlauf-starten]") ? 0.5 : 0.33)).map((e) => `${e.innerText.trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().width)}`);
       const hoch = [...document.querySelectorAll("main .button-row")].filter((e) => sicht(e) && e.getBoundingClientRect().height > 40).map((e) => `${e.innerText.trim().replace(/\s+/g, " ").slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`);
       return { breit, hoch }; });
     const fehler = [];

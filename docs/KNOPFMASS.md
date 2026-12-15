@@ -61,6 +61,7 @@ oder „Wird abgelegt …“ ersetzt dann den Grund, „Noch offen: …“ steht
 | ⓘ (`.info-knopf`) | 22 px (Handy) bzw. 32 px | eigenes Maß seit 10.12. mit unsichtbarem Tipprand |
 | Stapel-Fenster (`stapel-werkzeug/`) | Maße des Pakets | byte-gleich aus der Familienakte, dort gepflegt |
 | Discovery (`discovery.html`) | eigene Seite | Film- und 3D-Ansicht, nicht Teil der Bedienung |
+| „Alles automatisch verarbeiten“ / „Automatisch weitermachen“ (`[data-nachtlauf-starten]`, Ordner) | bis 50 % statt 33 % bei 360 px | Name von HS2/Klaus 15.12.; der eine Hauptknopf der Seite, schmal gekürzt auf „Automatisch (n)“ |
 
 ## Proben
 

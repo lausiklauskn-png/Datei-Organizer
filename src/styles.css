@@ -651,6 +651,17 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .nacht-zeile[data-nachtlauf="fertig"] { flex-wrap: wrap; }
 .nacht-zeile [data-nacht-ergebnis] { flex: 1 1 0; }
 .nacht-zeile .status-weg { order: 2; }
-.nacht-zeile [data-nacht-unterschied] { order: 3; flex: 1 1 100%; padding-left: 1.375rem; }
+.nacht-zeile [data-nacht-unterschied] { order: 3; flex: 1 1 100%; }
 .chip-knopf { height: var(--chip-hoehe); padding: 0 .5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--canvas); color: var(--ink); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; }
 .chip-knopf.an { background: var(--amber-soft); border-color: #d6b15a; color: var(--amber); }
+.auto-erklaert { margin: .25rem 0 .375rem; font-size: .75rem; line-height: 1.35; color: var(--muted); }
+.weiter-kasten .auto-erklaert { margin-bottom: 0; }
+.ablage-wege .button.haupt { margin-right: .25rem; }
+.text-link.klein { font-size: .8125rem; font-weight: 400; }
+.punkte { display: inline-flex; gap: 3px; align-items: center; margin-top: .45rem; flex: 0 0 auto; }
+.punkte i { width: 5px; height: 5px; border-radius: 50%; background: var(--navy); animation: punkt 1.2s infinite ease-in-out; }
+.punkte i:nth-child(2) { animation-delay: .2s; } .punkte i:nth-child(3) { animation-delay: .4s; }
+@keyframes punkt { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .punkte i { animation: none; opacity: .6; } }
+.nacht-zeile > span { text-align: left; }
+.nacht-zeile > span.punkte { flex: 0 0 auto; }

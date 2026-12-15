@@ -761,7 +761,7 @@ export function Ladebalken({ f, oben, anhalten }: { f: Fortschritt | null; oben?
     <div className={`fortschritt ${offen ? "offen" : ""}`} role="progressbar" aria-label="Laden" {...(offen ? {} : { "aria-valuemin": 0, "aria-valuemax": f.gesamt, "aria-valuenow": f.fertig })}><span style={offen ? undefined : { width: `${pz}%` }}/></div>
     <p className="leise" aria-live="polite"><span>{text}</span>{f.phase === "lesen" && f.name && <span className="lade-name">{f.name}</span>}</p>
     {anhalten && f.phase === "lesen" && (f.haelt
-      ? <p className="status-zeile" role="status" data-haelt-an>Hält nach dieser Datei an. Der Stand bleibt gemerkt – auch nach einem Neustart oder Update. „Weitermachen“ oder „Nachtlauf starten“ liest nur den Rest, ohne den Ordner neu zu wählen.</p>
+      ? <p className="status-zeile" role="status" data-haelt-an>Hält nach dieser Datei an. Der Stand bleibt gemerkt – auch nach einem Neustart oder Update. „Automatisch weitermachen“ liest nur den Rest, ohne den Ordner neu zu wählen.</p>
       : <button type="button" className="button" data-anhalten title="Nach der aktuellen Datei anhalten. Der Stand bleibt gemerkt." onClick={anhalten}>Anhalten</button>)}
   </div>;
 }

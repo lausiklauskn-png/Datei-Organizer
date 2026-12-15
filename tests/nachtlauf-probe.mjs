@@ -46,23 +46,36 @@ try {
 
   console.log("Neustart (Seite neu geladen): Nachtlauf übernimmt den Stand, ohne den Ordner neu zu wählen");
   await p.reload(); await p.waitForSelector("[data-angefangen]", { timeout: 10000 }).catch(() => {});
-  soll(`Nach dem Neustart: „Einlesen angefangen“ (${gelesen} von 101) mit Knopf „Nachtlauf starten“`, gelesen > 0 && await p.locator("[data-angefangen] [data-nachtlauf-starten]").count() === 1);
+  const auto = (await p.locator("[data-angefangen] [data-nachtlauf-starten]").innerText().catch(() => "")) || "";
+  soll(`Nach dem Neustart: „Einlesen angefangen“ (${gelesen} von 101) mit „Automatisch weitermachen (k übrig)“ („${auto.trim()}“)`, gelesen > 0 && /Automatisch weitermachen \(\d+ übrig\)/.test(auto));
+  soll("Darunter die Erklärzeile (Einlesen, Trennen … mit einem Klick an die Akte)", /ohne Rückfragen.*einem Klick an die Akte/.test(await p.locator("[data-angefangen] .auto-erklaert").innerText().catch(() => "")));
+  soll("„Weitermachen“ (nur einlesen) bleibt als kleiner Link", await p.locator("[data-angefangen] [data-weitermachen].text-link").count() === 1);
+  soll("Das Wort „Nachtlauf“ steht nirgends in der Oberfläche", !/Nachtlauf/i.test(await p.locator("body").innerText()));
   const t0 = Date.now();
   const geklickt = await p.locator("[data-nachtlauf-starten]").first().click({ timeout: 5000 }).then(() => true, () => false);
   await p.waitForTimeout(800);
   const laeuft = await p.locator("[data-nachtlauf]").innerText().catch(() => "");
-  soll("Nachtlauf läuft mit einer Zeile und „Anhalten“", /Stapel \d+ von \d+/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
+  soll("Läuft mit EINER Zeile „Datei k von 101 · …“ und „Anhalten“", /Datei \d+ von 101/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
   await p.waitForSelector("[data-nacht-ergebnis]", { timeout: geklickt ? 900000 : 1000 }).catch(() => {});
   const erg = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || "";
   console.log(`    (${Math.round((Date.now() - t0) / 1000)} s) ${erg.replace(/\s+/g, " ")}`);
   soll("Kein Auswahl-Fenster (Ordner nicht neu gewählt)", waehler === 0, `${waehler}`);
   soll("Ergebniszeile „N Dateien → n Briefe · k bitte prüfen · u unlesbar“", /\d+ Dateien → \d+ Briefe? · \d+ bitte prüfen · \d+ unlesbar/.test(erg), erg);
   const unt = (await p.locator("[data-nacht-unterschied]").innerText().catch(() => "")) || "";
-  soll("Erklärt, warum es weniger Stapel als Dateien sind („= … Stapel + … keine PDF“)", /Stapel/.test(unt) && /keine PDF/.test(unt), unt);
+  soll("Erklärt den Unterschied, Nicht-PDF nach Art („= … Stapel + n Bilder + m sonstige“)", /= \d+ Stapel \+ \d+ Bilder? \+ \d+ sonstige/.test(unt), unt);
+  const nBild = Number(unt.match(/(\d+) Bilder?/)?.[1] || 0);
+  const vorPdf = await p.evaluate(() => (window.__z = 0, 0));
+  soll(`Angebot „Bilder als PDF übernehmen (${nBild})“`, nBild > 0 && /Bilder als PDF übernehmen \(\d+\)/.test(unt));
+  await p.locator("[data-bilder-pdf]").click().catch(() => {});
+  await p.waitForFunction(() => /holt die Bilder wieder/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
+  const bm = (await p.locator("[data-meldung]").innerText().catch(() => "")) || "";
+  const k = Number(bm.match(/(\d+) Bilder? als PDF/)?.[1] || 0);
+  soll(`Bilder als PDF übernommen (${k} von ${nBild}), Angebot danach weg`, k > 0 && k >= nBild - 2 && await p.locator("[data-bilder-pdf]").count() === 0, bm); void vorPdf;
   soll("Nichts ist an die Akte gegangen (Hülle nie gerufen)", await p.evaluate(() => window.__uebergeben) === 0);
-  const nPruefen = Number(erg.match(/(\d+) bitte prüfen/)?.[1] ?? -1);
+  let nPruefen = Number(erg.match(/(\d+) bitte prüfen/)?.[1] ?? -1);
 
   console.log("Liste: Alle-Haken und Filter „nur bitte prüfen“");
+  { const e2 = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || ""; nPruefen = Number(e2.match(/(\d+) bitte prüfen/)?.[1] ?? -1); }
   soll("Liste hat den Alle-Haken", await p.locator("[data-ordner-alle]").count() === 1);
   if (nPruefen > 0) {
     await p.locator("[data-nur-pruefen]").click().catch(() => {});

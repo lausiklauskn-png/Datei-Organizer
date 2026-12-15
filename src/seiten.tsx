@@ -1,7 +1,7 @@
 import { innenKurz } from "../lib/innen.ts";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Camera, Moon, Sparkles, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Play, Sparkles, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
@@ -25,7 +25,8 @@ import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx"
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
-import { NachtlaufZeile, nachtMoeglich, nachtStarten, useNacht } from "./nachtlauf.tsx";
+import { NachtlaufZeile, nachtMoeglich, nachtStarten, uebrig, useNacht } from "./nachtlauf.tsx";
+const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { Abschluss, ZielZeile } from "./ziel.tsx";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
@@ -172,6 +173,8 @@ function ArbeitKarte({ z, laeuft, los }: { z: AppZustand; laeuft: boolean; los: 
 export function OrdnerSeite({ z, gehe }: P) {
   const [nurPruefen, setNurPruefen] = useState(false);
   const nacht = useNacht();
+  const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
+  const autoKnopf = !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig);
   const dateiWahl = useRef<HTMLInputElement>(null);
   const [laeuft, setLaeuft] = useState(false);
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
@@ -227,6 +230,9 @@ export function OrdnerSeite({ z, gehe }: P) {
           <small>{z.ordnerName ? `Jetzt: ${z.ordnerName} · ${z.dateien.length} Dateien` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
       </button>
       <div className="ablage-wege" data-ablage-wege>
+        {autoKnopf && <button type="button" className="button primary haupt" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/>{nacht && !nacht.fertig
+          ? <KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/>
+          : <KurzWort lang={`Alles automatisch verarbeiten (${ordnerZahl} Dateien)`} kurz={`Automatisch (${ordnerZahl})`}/>}</button>}
         {nurWeb && <button type="button" className="text-link" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/>Foto / Scan</button>}
         <button type="button" className="text-link" disabled={laeuft} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/>Einzelne Dateien</button>
         <button type="button" className="text-link" disabled={laeuft} data-ordner-hochladen onClick={() => {
@@ -263,18 +269,17 @@ export function OrdnerSeite({ z, gehe }: P) {
           <button type="button" className="button" disabled={laeuft} data-scan-verwerfen onClick={scanWeg}>Verwerfen</button>
         </div>
       </div>}
+      {autoKnopf && <p className="auto-erklaert">{AUTO_ERKLAERT}</p>}
       <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>
       <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)}/>
-      {!z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig) && <div className="button-row">
-        <button type="button" className="button" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title="Alle Stapel im Ordner nacheinander trennen und sortieren – ohne neue Ordnerwahl. In die Akte geht erst etwas nach deinem Klick auf „Übergeben“."><Moon size={16}/>{nacht && !nacht.fertig ? <KurzWort lang="Nachtlauf fortsetzen" kurz="Fortsetzen"/> : <KurzWort lang="Nachtlauf starten" kurz="Nachtlauf"/>}</button>
-      </div>}
       {z.angefangen && !z.fortschritt && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
         <div className="button-row">
-          <button type="button" className="button primary" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} aria-label="Nachtlauf starten" title="Alle Stapel nacheinander trennen und sortieren – ohne neue Ordnerwahl. In die Akte geht erst etwas nach deinem Klick auf „Übergeben“."><Moon size={16}/><KurzWort lang="Nachtlauf starten" kurz="Nachtlauf"/></button>
-          <button type="button" className="button" disabled={laeuft} data-weitermachen onClick={() => los(() => z.weitermachen())}>Weitermachen</button>
+          <button type="button" className="button primary haupt" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/><KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/></button>
           <button type="button" className="button" disabled={laeuft} data-lauf-verwerfen onClick={() => los(() => z.laufVerwerfen())}>Verwerfen</button>
+          <button type="button" className="text-link klein" disabled={laeuft} data-weitermachen onClick={() => los(() => z.weitermachen())} title="Nur weiter einlesen, ohne Trennen und Einordnen">Weitermachen (nur einlesen)</button>
         </div>
+        <p className="auto-erklaert">{AUTO_ERKLAERT}</p>
       </div>}
       <Meldung z={z} gehe={gehe}/>
     </section>
