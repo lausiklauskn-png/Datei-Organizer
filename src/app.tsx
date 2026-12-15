@@ -38,12 +38,20 @@ import { StapelFenster, StapelMeldung, stapelBeimHolen, stapelOffenNachholen, st
 import { NachtlaufWeiter } from "./nachtlauf.tsx";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
-import { istFertig, zuBestaetigen } from "./ziel.tsx";
+import { istFertig, mitHaken, zuBestaetigen } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 
 export const FASSUNG = "0.4.43";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string; haelt?: boolean };
+// Mail-Anhänge für die Familienakte: „Mail.eml › Anhang.pdf“ ↔ „Mail.eml/Anhang.pdf“ (die Akte liest den Namen nach dem letzten „/“).
+const akteRueck = new Map<string, string>();
+const zuAkte = (p: string) => { if (!p.includes(" › ")) return p; const n = p.split(" › ").join("/"); akteRueck.set(n, p); return n; };
+const vonAkte = (p: string) => akteRueck.get(p) || p;
+const indexFuerAkte = (text: string) => { try { const o = JSON.parse(text) as { dateien?: Array<Record<string, unknown>> };
+  if (!Array.isArray(o.dateien) || !o.dateien.some((e) => typeof e.pfad === "string" && e.pfad.includes(" › "))) return text;
+  o.dateien = o.dateien.map((e) => ({ ...e, ...(typeof e.pfad === "string" ? { pfad: zuAkte(e.pfad) } : {}), ...(typeof e.doppeltVon === "string" ? { doppeltVon: zuAkte(e.doppeltVon) } : {}) }));
+  return JSON.stringify(o, null, 1); } catch { return text; } };
 const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben
 export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | "hilfe" | "landkarte" | "einstellungen";
 /** Sprungziel für „Finden“: eine Sicht und darin ein Ordner (Titel im Baum). Kommt vom Dashboard. */
@@ -515,6 +523,13 @@ function useOrganizer() {
   // Lernen. Originale bleiben unberührt. Klaus 29.11.: wer der KI das Sortieren übergibt, will danach „fertig“ sehen, nicht „bitte prüfen“ –
   // darum laufen vorher alle Siebe durch, und was die KI nicht genannt hat, gilt mit dem Vorschlag des Kerns als bestätigt.
   const vonKi = (n: Datei, feld: FeldName, grund: string): Datei => ({ ...n, felder: { ...n.felder, [feld]: { ...n.felder[feld]!, quelle: "ki", grund } } });
+  /** Haken „bestätigt“ setzen/abnehmen (Klaus 15.12.: ein Kasten oben, darunter nur Kästen) – ändert keine Felder, nur den Haken. */
+  const hakenSetzen = useCallback((pfade: string[], an: boolean) => {
+    const wahl = new Set(pfade); if (!wahl.size) return;
+    setDateien((alt) => { const n = alt.map((d) => wahl.has(d.pfad) ? { ...d, haken: an } : d); dateienRef.current = n; return n; });
+    if (an) setUebergabeFehler((f) => { const n = { ...f }; for (const x of pfade) delete n[x]; return n; });
+    zaehlen(an ? "pruef.haken-an" : "pruef.haken-aus");
+  }, []);
   /** „Alle bestätigen (n)“ (2.28.121, HS2 B7): bei jeder gewählten Datei jedes Feld, das die Familienakte noch als unbestätigt sähe, mit
    *  seinem jetzigen Wert bestätigen (Quelle „du“, „von dir bestätigt“). Felder ohne Wert bleiben offen und werden gezählt. */
   const alleBestaetigen = useCallback((pfade: string[]) => { zaehlen("pruef.alle-bestaetigen");
@@ -632,7 +647,7 @@ function useOrganizer() {
     setMeldung({ text: r.neu ? `${r.neu} Archivnummern vergeben.` : "Keine neue Datei bereit." });
   }, [dateien]);
 
-  const indexText = useCallback((mitText: boolean) => JSON.stringify(organizerIndex(dateien, regeln, verlauf, heute(), `Datei-Organizer ${FASSUNG}`, mitText), null, 1), [dateien, regeln, verlauf]);
+  const indexText = useCallback((mitText: boolean) => JSON.stringify(organizerIndex(dateien.map(mitHaken), regeln, verlauf, heute(), `Datei-Organizer ${FASSUNG}`, mitText), null, 1), [dateien, regeln, verlauf]);
   // `dazu`: ein Satz, der nach dem Speichern angehängt wird (Knopf „An die Familienakte übergeben“, 0.4.19).
   const indexSichern = useCallback(async (mitText: boolean, dazu = "") => { zaehlen("uebergabe.index");
     const text = indexText(mitText), d = dazu ? " " + dazu : "";
@@ -689,6 +704,8 @@ function useOrganizer() {
     return { mitText: pfade.filter((p) => ((dateienRef.current.find((x) => x.pfad === p)?.volltext || dateienRef.current.find((x) => x.pfad === p)?.kopfText || "").trim().length > 20)).length };
   }, [original, einlesenAus, ordnerName]);
 
+  // Mail-Anhänge („Mail.eml › Anhang.pdf“): die Familienakte nimmt als Namen das Stück nach dem letzten „/“ und fände den Anhang
+  // sonst nie (121 B, am Gerät wäre jeder Anhang abgelehnt worden) – darum reisen sie als „Mail.eml/Anhang.pdf“, die Antwort kommt zurück.
   // Im Rahmen einer anderen App (src/rahmen.ts): der sortierte Stapel geht samt Index und Originalen direkt an die Hülle.
   // Gesperrtes und Doppeltes gibt der Organizer nicht weiter; Anhänge aus Mails reisen als eigene Dateien mit.
   // Fehler je Datei aus der letzten Übergabe (Hülle oder Tresor), angezeigt an der Zeile (R5).
@@ -698,7 +715,7 @@ function useOrganizer() {
   useEffect(() => {
     const brief = (e: Event) => {
       const a = (e as CustomEvent<{ pfad?: unknown; stand?: BriefStand; text?: unknown }>).detail; if (!a || typeof a.pfad !== "string") return;
-      const pfad = a.pfad;
+      const pfad = vonAkte(a.pfad);
       setUnterwegs((u) => { if (!(pfad in u)) return u; const n = { ...u }; delete n[pfad]; return n; });
       if (a.stand === "abgelegt") { zaehlen("dateien.uebergeben"); setUebergabeFehler((f) => { const n = { ...f }; delete n[pfad]; return n; }); setDateien((alt) => alt.filter((d) => d.pfad !== pfad && d.pfad.split(" › ")[0] !== pfad)); void kopienVergessen([pfad]); void arbeitRaeumen([pfad], arbeitOeffnenRef.current); }
       else if (a.stand && a.stand !== "angenommen") setUebergabeFehler((f) => ({ ...f, [pfad]: String(a.text || "nicht abgelegt") }));
@@ -717,18 +734,19 @@ function useOrganizer() {
       for (const [i, d] of mit.entries()) {
         if (i % 5 === 0) { setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); await luft(); }
         const b = await original(d.pfad).catch(() => null);
-        if (b) paket.push({ kennung: d.sha256 || d.pfad, pfad: d.pfad, datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }) }); else fehlen.push(d.sha256 || d.pfad);
+        if (b) paket.push({ kennung: d.sha256 || d.pfad, pfad: zuAkte(d.pfad), datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }) }); else fehlen.push(d.sha256 || d.pfad);
       }
       if (!paket.length) { setMeldung({ text: akteZurueck && !fehlen.length ? `Nichts Neues für die Familienakte: ${akteZurueck} ${akteZurueck === 1 ? "Datei liegt" : "Dateien liegen"} schon dort oder ähnlich – siehe „In der Familienakte“ auf der Seite Sortieren.` : fehlen.length ? "Die Originale sind nicht mehr erreichbar. Bitte den Ordner noch einmal wählen." : "Nichts zum Übergeben.", art: "fehler" }); return; }
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: 0, name: r.name }); await luft();
-      const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexText(mitText), dateien: paket, fehlen, ...(o.nurFertig ? { nurBestaetigt: true } : {}) });
+      const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexFuerAkte(indexText(mitText)), dateien: paket, fehlen, ...(o.nurFertig ? { nurBestaetigt: true } : {}) });
       setFortschritt(null);
       // Abschluss (E5/R5): Fehler je Zeile zurück; was angenommen ist, verlässt den Organizer, Unfertiges und Fehlerhaftes bleibt.
-      const fz = antwortFehler(a, (k) => paket.find((x) => x.kennung === k)?.pfad), unterwegs = antwortUnterwegs(a);
+      const fz0 = antwortFehler(a, (k) => paket.find((x) => x.kennung === k)?.pfad), unterwegs = antwortUnterwegs(a).map(vonAkte);
+      const fz = Object.fromEntries(Object.entries(fz0).map(([k, v]) => [vonAkte(k), v]));
       setUebergabeFehler(fz);
       // Familienakte: „angenommen“ = unterwegs, die Zeile bleibt mit Hinweis, bis „abgelegt“ oder „fehler“ als Ereignis kommt.
       if (unterwegs.length) setUnterwegs((u) => { const n = { ...u }; for (const x of unterwegs) n[x] = "Wird in die Familienakte abgelegt …"; return n; });
-      if (a.ok && o.nurFertig) { const weg = paket.map((x) => x.pfad).filter((x) => !fz[x] && !unterwegs.includes(x)); if (weg.length) { zaehlen("dateien.uebergeben", weg.length); setDateien((alt) => alt.filter((d) => !weg.includes(d.pfad) && !weg.includes(d.pfad.split(" › ")[0]))); void kopienVergessen(weg); void arbeitRaeumen(weg, arbeitOeffnen); } }
+      if (a.ok && o.nurFertig) { const weg = paket.map((x) => vonAkte(x.pfad)).filter((x) => !fz[x] && !unterwegs.includes(x)); if (weg.length) { zaehlen("dateien.uebergeben", weg.length); setDateien((alt) => alt.filter((d) => !weg.includes(d.pfad) && !weg.includes(d.pfad.split(" › ")[0]))); void kopienVergessen(weg); void arbeitRaeumen(weg, arbeitOeffnen); } }
       const zurueckText = akteZurueck ? ` ${akteZurueck} schon in der Familienakte oder ähnlich wie dort – nicht mitgegeben.` : "";
       const gruende = Object.values(fz).reduce<Record<string, number>>((m, g) => { m[g] = (m[g] || 0) + 1; return m; }, {});
       const fehlerText = Object.entries(gruende).map(([g, n]) => `${n}× ${g}`).join(" · ");
@@ -839,7 +857,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {

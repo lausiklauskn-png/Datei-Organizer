@@ -28,7 +28,7 @@ import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { bittePruefen, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
-import { Abschluss, ZielZeile, istFertig, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
+import { Abschluss, ZielZeile, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -40,8 +40,6 @@ export type P = { z: AppZustand; gehe: (s: SeitenId) => void; oeffne?: (sicht: s
 export const FELD_NAMEN: Record<FeldName, string> = { schriftstueck: "Art", kategorie: "Bereich", absender: "Absender", betrifft: "Person (betrifft)", datum: "Datum", frist: "Frist" };
 /** Namen der sieben Felder, die die Familienakte prüft (mit Betrag). */
 export const AKTE_NAMEN: Record<AkteFeld, string> = { ...FELD_NAMEN, betrag: "Betrag" };
-/** „Bereich bestätigen?“ bzw. „Bereich, Datum bestätigen?“ (höchstens zwei Namen, sonst „3 Felder bestätigen?“). */
-export const bestaetigenText = (f: AkteFeld[]) => `${f.length <= 2 ? f.map((x) => AKTE_NAMEN[x]).join(", ") : `${f.length} Felder`} bestätigen?`;
 export const AUSWAHL: Partial<Record<FeldName, string[]>> = { kategorie: [...KATEGORIEN, FOTOS, UNKLAR], schriftstueck: [...SCHRIFTSTUECKE] };
 
 // Eigene Kategorien (Klaus 16.11.): überall, wo ein Bereich gewählt wird, steht am Ende „Neue Kategorie erstellen“. Der Name wird
@@ -369,32 +367,30 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
   // Derselbe Sortierstand wie auf „Sortieren“ (HS2 B8): bitte prüfen → zu bestätigen (wie die Familienakte es verlangt) → fertig ✓
   const fehlt = zuBestaetigen(d);
   const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `bitte prüfen: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
-    : fehlt.length ? bestaetigenText(fehlt) : `✓ ${kurzfassung(d)}`;
+    : istFertig(d) ? `✓ ${kurzfassung(d)}` : kurzfassung(d);
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
     <div className="zeile-text"><strong title={d.name}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={d.name}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
-      <span className={`grund${offen.length || gesperrt(d) || fehlt.length ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span></div>
+      <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span></div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
   </div>;
 }
 
-function SicherZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gewaehlt?: boolean; waehlen?: (an: boolean) => void }) {
+function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const [auge, setAuge] = useState(false);
   const [stift, setStift] = useState(false);
-  // 2.28.121 (HS2 B6, Zustände-Regel): grün ✓ nur, was die Familienakte so annimmt; sonst ein roter Knopf „<Feld> bestätigen?“, der zur Stelle führt.
-  const fehlt = zuBestaetigen(d), fertig = fehlt.length === 0, fehler = z.uebergabeFehler[d.pfad];
-  return <div className={`pruef-zeile sicher${waehlen ? " mit-wahl" : ""}${fertig ? "" : " zu-bestaetigen"}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
-    {waehlen && <input type="checkbox" className="zeilen-wahl" checked={!!gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`} data-sicher-wahl/>}
-    <div className="zeile-text"><strong title={d.name} className="mit-mitte">{fertig && <Check size={15} style={{ verticalAlign: "-2px", marginRight: 6, flex: "0 0 auto" }} data-gruen/>}<MitteName name={d.name}/></strong>
-      {fehler ? <button type="button" className="text-link zeile-fehler" data-zeile-fehler title={fehler} onClick={() => setStift(true)}>{fehler}</button>
-        : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>
-        : <span className="grund" title={kurzfassung(d)}>{kurzfassung(d)}</span>}</div>
-    <div className="pruef-aktionen">
-      {!fertig && !stift && <button type="button" className="button klein frage-knopf" onClick={() => setStift(true)} title={`Noch zu bestätigen: ${fehlt.map((f) => AKTE_NAMEN[f]).join(", ")}`} aria-label={bestaetigenText(fehlt)} data-bestaetigen-frage><KurzWort lang={bestaetigenText(fehlt)} kurz="?"/></button>}
-      <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
-    </div>
+  // 2.28.121 (Klaus 15.12.): Haken · Name · Auge · Stift · Papierkorb – nichts Rotes, kein Text. Haken an = bestätigt = geht bei der Übergabe
+  // in die Akte. Unsichere (ein Feld „bitte prüfen“) nur mit einem dezenten Strich links; was unsicher ist, steht hinter dem Stift.
+  // Bewusste Ausnahme von der „?“-Regel (Zustände) für diese Liste – Klaus: „ein Fragezeichen statt eines Hakens gibt Rätsel auf“.
+  const fertig = istFertig(d), unsicher = !fertig && istUnsicherFeld(d);
+  const fehler = z.uebergabeFehler[d.pfad] && !/nicht von dir bestätigt/i.test(z.uebergabeFehler[d.pfad]) ? z.uebergabeFehler[d.pfad] : "";
+  return <div className={`pruef-zeile sicher mit-wahl haken-zeile${unsicher ? " unsicher-strich" : ""}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
+    <input type="checkbox" className="zeilen-wahl" checked={fertig} onChange={(e) => z.hakenSetzen([d.pfad], e.target.checked)} aria-label={`${d.name} bestätigen`} title={fertig ? "Bestätigt – geht bei der Übergabe in die Akte" : "Bestätigen"} data-sicher-haken/>
+    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={d.name}/></button></strong>
+      {fehler ? <span className="grund" data-zeile-fehler title={fehler}>{fehler}</span> : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span> : null}</div>
+    <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
   </div>;
@@ -425,7 +421,7 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
   const gleich = wert.trim() === wertVon(d, feld), nameNeu = !!name.trim() && name.trim() !== ohneEndung(d.name);
   const offenHier = offen.includes(feld);
   // Der Knopf sagt, was mit dem Feld geschieht (der vorgeschlagene Name geht beim selben Tipp mit): gleicher Wert = bestätigen.
-  const knopf = gleich && wert.trim() ? (offenHier ? "Bestätigen?" : "Bestätigen") : "Übernehmen";
+  const knopf = gleich && wert.trim() ? "Bestätigen" : "Übernehmen"; void offenHier;
   const los = () => {
     // erst das Feld (rechnet mit der Datei, wie sie jetzt ist), dann der Name – sonst überschriebe das Feld den neuen Namen
     if (wert.trim()) { uebernimm(z, d.pfad, feld as FeldName, wert); nachher?.(feld, wert); }
@@ -438,10 +434,10 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
     {info && <span className="leise feld-info" data-feld-info>{info}</span>}
     <label className="feld-name"><span className="leise">Name</span><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Name (Titel bei der Übergabe)" data-name-eingabe/></label>
     <span className="leise" style={{ fontWeight: 600 }}>Was ändern?</span>
-    <select value={feld} onChange={(e) => waehle(e.target.value as AkteFeld)} aria-label="Welches Feld" data-feld-wahl>{ALLE_FELDER.map((f) => <option key={f} value={f}>{offen.includes(f) ? "? " : ""}{AKTE_NAMEN[f]}{wertVon(d, f) ? `: ${wertVon(d, f)}` : ""}</option>)}</select>
+    <select value={feld} onChange={(e) => waehle(e.target.value as AkteFeld)} aria-label="Welches Feld" data-feld-wahl>{ALLE_FELDER.map((f) => <option key={f} value={f}>{AKTE_NAMEN[f]}{wertVon(d, f) ? `: ${wertVon(d, f)}` : ""}</option>)}</select>
     {feld === "betrag" ? <input value={wert} onChange={(e) => setWert(e.target.value)} aria-label="Betrag" placeholder="z. B. 12,50 €" data-wert/>
       : <WertWahl feld={feld as FeldName} wert={wert} setWert={setWert} namen={feld === "betrifft" ? personen(z) : undefined}/>}
-    <button type="button" className={`button klein ${knopf === "Bestätigen?" ? "frage-knopf" : "primary"}`} disabled={!wert.trim() && !nameNeu} onClick={los} data-uebernehmen data-name-ok>{knopf}</button>
+    <button type="button" className="button klein primary" disabled={!wert.trim() && !nameNeu} onClick={los} data-uebernehmen data-name-ok>{knopf}</button>
     <button type="button" className="button klein" onClick={fertig}>Abbrechen</button>
     <ZeileMehr d={d}/>
   </div>;
@@ -577,16 +573,9 @@ export function SortierenSeite({ z, gehe }: P) {
   const liegen = z.dateien.length - offen.length - sicher.length;
   const [alle, setAlle] = useState(false);
   const [alleSicher, setAlleSicher] = useState(false);
-  // 2.28.121 (HS2 B6/B7): „Fertig“ heißt, die Familienakte nimmt es so an; der Rest der grünen Liste wartet auf „Bestätigen?“.
+  // 2.28.121 (Klaus 15.12.): oben EIN Haken „Bestätigen (n)“ wie im Mail-Programm (Tipp = alle bestätigt, noch ein Tipp = alle zurück,
+  // Teilauswahl = Strich), darunter nur Haken. Haken an = die Familienakte nimmt die Datei so an.
   const fertigZahl = useMemo(() => sicher.filter(istFertig).length, [sicher]);
-  const zuBest = useMemo(() => sicher.filter((d) => !istFertig(d)), [sicher]);
-  const [wahlB, setWahlB] = useState<Set<string>>(() => new Set());
-  const gewaehltB = zuBest.filter((d) => wahlB.has(d.pfad)).map((d) => d.pfad);
-  const alleBest = () => {
-    const l = gewaehltB.length ? gewaehltB : zuBest.map((d) => d.pfad);
-    if (l.length > 1 && !confirm(`Bei ${l.length} Dateien alle noch offenen Felder so bestätigen, wie sie jetzt stehen? Zurücknehmen geht unter „Verlauf“.`)) return;
-    z.alleBestaetigen(l); setWahlB(new Set());
-  };
   // Alles auf einmal (Klaus 18.11.): Haken je Zeile, „Alle auswählen“, ein Knopf übernimmt die Vorschläge – ohne Haken für alle offenen.
   const [wahl, setWahl] = useState<Set<string>>(() => new Set());
   const gewaehlt = useMemo(() => offen.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad), [offen, wahl]);
@@ -629,14 +618,13 @@ export function SortierenSeite({ z, gehe }: P) {
           {offen.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlle(true)}>Alle {offen.length} zeigen</button>}</>}
     </section>}
     {sicher.length > 0 && <section className="card" data-sicherliste>
-      <div className="card-heading"><h2>{z.stufe >= 5 ? "Fertig" : "Sicher bis hierher"} <span className="badge gut" data-fertig-zahl>{fertigZahl}</span>{zuBest.length > 0 && <span className="badge pruefen" data-zu-bestaetigen-zahl style={{ marginLeft: 6 }}>{zuBest.length} zu bestätigen</span>}</h2>
-        <Info titel="Grün" punkte={["Hier steht, was durch alle bisherigen Siebe gefallen ist: nichts mehr zu prüfen.", "Nach dem letzten Sieb heißt das: fertig sortiert.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
+      <div className="card-heading"><h2>{z.stufe >= 5 ? "Fertig" : "Sicher bis hierher"} <span className="badge gut" data-fertig-zahl>{fertigZahl}</span></h2>
+        <Info titel="Bestätigen" punkte={["Haken an = bestätigt: geht bei der Übergabe so in die Akte. Der Haken oben bestätigt alle, noch ein Tipp nimmt alle zurück.", "Ein Strich links: ein Feld ist unsicher – der Stift zeigt welches.", "Hier steht, was durch alle bisherigen Siebe gefallen ist.", "Nach dem letzten Sieb heißt das: fertig sortiert.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
       {sicher.length === 0 ? <p className="leise">Noch nichts.</p>
-        : <>{zuBest.length > 0 && <div className="listen-leiste" data-bestaetigen-leiste>
-            <AlleHaken gesamt={zuBest.length} gewaehlt={gewaehltB.length} setzen={(an) => setWahlB(an ? new Set(zuBest.map((d) => d.pfad)) : new Set())} data="data-bestaetigen-alle-haken"/>
-            <button type="button" className="button klein frage-knopf" onClick={alleBest} title="Alle noch offenen Felder so bestätigen, wie sie stehen" aria-label={`Alle bestätigen (${gewaehltB.length || zuBest.length})`} data-alle-bestaetigen><KurzWort lang={`Alle bestätigen (${gewaehltB.length || zuBest.length})`} kurz={`Alle (${gewaehltB.length || zuBest.length})?`}/></button>
-          </div>}
-          {(alleSicher ? sicher : sicher.slice(0, 8)).map((d) => <SicherZeile key={d.pfad} z={z} d={d} {...(!istFertig(d) ? { gewaehlt: wahlB.has(d.pfad), waehlen: (an: boolean) => setWahlB((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; }) } : {})}/>)}
+        : <><div className="listen-leiste" data-bestaetigen-leiste>
+            <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
+          </div>
+          {(alleSicher ? sicher : sicher.slice(0, 8)).map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}
           {sicher.length > 8 && !alleSicher && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlleSicher(true)}>Alle {sicher.length} zeigen</button>}</>}
       {liegen > 0 && <p className="leise" style={{ marginTop: 10 }}>{liegen} gesperrt oder doppelt – sie bleiben liegen und werden nicht weitergegeben.</p>}
     </section>}
@@ -1090,7 +1078,8 @@ export function HilfeSeite({ gehe }: P) {
         <li>Große Ordner: getrennte Briefe liegen im Unterordner „_Organizer-Arbeit“ des gewählten Ordners, nicht mehr im Speicher der App.</li>
         <li>Aus einem gewählten Ordner wird nichts kopiert. Ist der Speicher fast voll, pausiert das automatische Verarbeiten mit „Weitermachen“.</li>
         <li>„In der App gemerkt“ hat den Knopf „Freigeben“; Leeren und Verwerfen geben den Speicher mit frei.</li>
-        <li>Grün „fertig“ ist nur, was die Familienakte so annimmt. Sonst steht ein roter Knopf „Bereich bestätigen?“ an der Zeile; „Alle bestätigen“ für viele.</li>
+        <li>Bestätigen mit einem Haken je Zeile, oben ein Haken „Bestätigen (n)“ für alle. Mit Haken geht die Datei in die Akte.</li>
+        <li>Mail-Anhänge kommen jetzt in der Familienakte an. Beim Betrag zählt der Bruttobetrag („zu zahlen“), nicht netto.</li>
         <li>Stift: Name und Feld in einem Formular; bei gleichem Wert heißt der Knopf „Bestätigen“. Betrag lässt sich ändern.</li>
         <li>„Alles übernehmen“ aus der großen KI gilt als deine Bestätigung und gibt den Namen „Vorgang · Absender · Datum“.</li>
       </ul></details>

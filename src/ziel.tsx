@@ -53,8 +53,13 @@ export function zuBestaetigen(d: Datei): AkteFeld[] {
   for (const k of AKTE_FELDER.slice(1)) if (sicherheitWie(f[k]) === "bitte prüfen") aus.push(k);
   return aus;
 }
-/** Fertig = so, wie die Familienakte es annimmt. Nur das geht beim Abschluss hinaus und ist grün. */
-export const istFertig = (d: Datei) => d.stufe >= 2 && !gesperrt(d) && !d.doppeltVon && zuBestaetigen(d).length === 0;
+/** Fertig = so, wie die Familienakte es annimmt. Nur das geht beim Abschluss hinaus. Der Haken in der Liste (Klaus 15.12.) bestätigt alle
+ *  Felder auf einmal (`haken: true`); ohne ausdrücklichen Haken entscheiden die Felder; `haken: false` = ausdrücklich nicht bestätigt. */
+export const istFertig = (d: Datei) => d.stufe >= 2 && !gesperrt(d) && !d.doppeltVon && !!d.felder.kategorie?.wert && d.haken !== false && (d.haken === true || zuBestaetigen(d).length === 0);
+/** Unsicher = ein Feld steht noch auf „bitte prüfen“ (nur ein dezenter Strich in der Liste, Einzelheiten hinter dem Stift). */
+export const istUnsicherFeld = (d: Datei) => zuBestaetigen(d).some((f) => f !== "kategorie" || !d.felder.kategorie?.wert);
+/** Für den Index: mit Haken gelten alle Felder als von dir bestätigt (so nimmt die Familienakte die Datei an). */
+export const mitHaken = (d: Datei): Datei => d.haken !== true ? d : { ...d, felder: Object.fromEntries(Object.entries(d.felder).map(([k, v]) => [k, v && typeof v === "object" && "wert" in v && (v as { quelle?: string }).quelle !== "du" && (v as { quelle?: string }).quelle !== "ki" ? { ...v, sicher: true, quelle: "du" } : v])) as Datei["felder"] };
 
 
 /** ① Ziel zeigen und bestätigen: eine schmale Zeile „Ziel: … ▾ · Bestätigen“ (auf „Ordner“ und über dem Abschluss auf „Sortieren“).

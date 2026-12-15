@@ -1,4 +1,4 @@
-// Probe „Bestätigen“ (2.28.121, HS2 Block B): „fertig“ im Organizer heißt genau, was die Familienakte annimmt. Gegen die gebaute App und die
+// Probe „Bestätigen“ (2.28.121, HS2 Block B, Klaus 15.12.: Haken-Liste): „fertig“ im Organizer heißt genau, was die Familienakte annimmt. Gegen die gebaute App und die
 // ECHTE Regel der Familienakte (tests/fa/, byte-gleich mit Pin: node tools/fa-regel-nachziehen.mjs). Nur erfundene Dateien (Testordner).
 //   node tests/bestaetigen-probe.mjs                      → grün
 //   node tests/bestaetigen-probe.mjs --wurzel <alter Stand> → Gegenprobe (vor Block B): muss ROT werden
@@ -39,6 +39,7 @@ function familienakte(index, dateien) {
   const s = plan.index ? organizerUebernahme(plan.index, dateien.map((d) => ({ name: d.name, size: d.size })), KATEGORIEN) : null;
   const fertig = dateien.filter((d) => !plan.mehrdeutig.includes(d.name.toLocaleLowerCase("de")) && !!s?.vorschlaege.get(organizerSchluessel(d))?.fertig);
   uebergaben.push({ gesendet: dateien.length, fertig: fertig.length });
+  if (process.env.DO_DEBUG) { const idx = JSON.parse(index); for (const d of dateien) if (!fertig.includes(d)) { const e = idx.dateien.find((x) => x.pfad === d.pfad); if (e?.sicherheit?.kategorie === "von dir") console.log("abgelehnt trotz von dir:", d.name, d.pfad, d.size, JSON.stringify(e.sicherheit), e.kategorie, e.pruefstand, e.doppeltVon, plan.mehrdeutig.includes(d.name.toLocaleLowerCase("de")), JSON.stringify(s?.vorschlaege.get(organizerSchluessel(d))?.vorschlag)); } }
   const je = dateien.map((d) => fertig.includes(d) ? { pfad: d.pfad, name: d.name, stand: "abgelegt" } : { pfad: d.pfad, name: d.name, stand: "unbestaetigt", text: "Noch nicht von dir bestätigt – bleibt im Organizer." });
   return { ok: fertig.length > 0, text: `${fertig.length} von ${dateien.length} angenommen.`, je };
 }
@@ -57,56 +58,66 @@ try {
   for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(700); }
   await p.locator("[data-sicherliste] button:has-text('zeigen')").click().catch(() => {}); await p.waitForTimeout(400);
 
-  console.log("Kern-sicher ist nicht „fertig“: rot „Bestätigen?“ statt grün ✓");
-  const z0 = await p.evaluate(() => ({ fertig: Number(document.querySelector("[data-fertig-zahl]")?.textContent ?? -1), offen: Number((document.querySelector("[data-zu-bestaetigen-zahl]")?.textContent || "").match(/\d+/)?.[0] ?? 0),
-    gruen: document.querySelectorAll('[data-sicher][data-fertig="ja"]').length, rot: document.querySelectorAll("[data-bestaetigen-frage]").length, zeilen: document.querySelectorAll("[data-sicher]").length,
-    farbe: (() => { const b = document.querySelector("[data-bestaetigen-frage]"); return b ? getComputedStyle(b).backgroundColor : ""; })(), text: document.querySelector("[data-bestaetigen-frage]")?.getAttribute("aria-label") || "" }));
-  await foto(p, "b1-bestaetigen-frage", "[data-sicherliste]");
-  soll(`Nach dem Sieben: „Fertig“ 0, ${z0.offen} zu bestätigen (${z0.zeilen} Kern-sichere Zeilen)`, z0.fertig === 0 && z0.offen >= 10 && z0.gruen === 0, JSON.stringify(z0));
-  soll(`Jede solche Zeile hat einen roten Knopf mit Fragezeichen („${z0.text}“, ${z0.farbe})`, z0.rot === z0.zeilen && /bestätigen\?$/.test(z0.text) && z0.farbe === "rgb(180, 35, 24)");
-  // Gegen die echte Regel: alles an die Akte → sie nimmt keine einzige an
+  const rotes = () => p.evaluate(() => [...document.querySelectorAll("[data-sicherliste] *")].filter((e) => { const c = getComputedStyle(e); return e.offsetParent && /rgb\(1[6-9]\d, 3\d, 2\d\)|rgb\(180, 35, 24\)/.test(`${c.color} ${c.backgroundColor}`); }).length);
+  const stand = () => p.evaluate(() => ({ fertig: Number(document.querySelector("[data-fertig-zahl]")?.textContent ?? -1), an: document.querySelectorAll('[data-sicher-haken]:checked').length,
+    zeilen: document.querySelectorAll("[data-sicher]").length, fragen: document.querySelectorAll("[data-sicherliste] [data-bestaetigen-frage]").length,
+    oben: document.querySelector("[data-bestaetigen-leiste] .alle-zahl")?.textContent || "", text: document.querySelectorAll("[data-sicher] .grund").length,
+    hoch: [...document.querySelectorAll("[data-sicher]")].map((e) => Math.round(e.getBoundingClientRect().height)).reduce((m, x) => Math.max(m, x), 0) }));
+
+  console.log("Klaus 15.12.: oben ein Haken „Bestätigen (n)“, darunter nur Haken – nichts Rotes, kein „?“");
+  const z0 = await stand();
+  await foto(p, "b1-haken-vorher", "[data-bestaetigen-leiste]");
+  soll(`Nach dem Sieben: „Fertig“ 0, kein Haken gesetzt (${z0.zeilen} Kern-sichere Zeilen)`, z0.fertig === 0 && z0.an === 0 && z0.zeilen >= 10, JSON.stringify(z0));
+  soll(`Oben EIN Haken „Bestätigen (n)“ („${z0.oben}“)`, /^Bestätigen \(\d+\)$/.test(z0.oben) && await p.locator("[data-bestaetigen-alle]").count() === 1);
+  soll("Keine roten Knöpfe, kein „?“, keine Unterzeile in den Zeilen", z0.fragen === 0 && z0.text === 0 && z0.hoch <= 40 && await rotes() === 0, JSON.stringify(z0));
+  // Gegen die echte Regel: alles an die Akte → sie nimmt keine einzige an (nichts bestätigt)
   await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(400);
   await p.locator("[data-uebergeben]").click().catch(() => {}); await p.waitForTimeout(1500);
   const u0 = uebergaben.at(-1);
-  soll(`Familienakte (echte Regel) nimmt davon nichts an (${u0?.fertig ?? "?"} von ${u0?.gesendet ?? "?"})`, !!u0 && u0.gesendet >= 10 && u0.fertig === 0);
+  soll(`Ohne Haken nimmt die Familienakte (echte Regel) nichts an (${u0?.fertig ?? "?"} von ${u0?.gesendet ?? "?"})`, !!u0 && u0.gesendet >= 10 && u0.fertig === 0);
   await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500);
   await p.locator("[data-sicherliste] button:has-text('zeigen')").click().catch(() => {}); await p.waitForTimeout(300);
-  const fz = await p.locator('[data-sicher] [data-zeile-fehler]').first().innerText().catch(() => "");
-  const fzFarbe = await p.locator('[data-sicher] [data-zeile-fehler]').first().evaluate((e) => getComputedStyle(e).color).catch(() => "");
-  soll(`Abgelehnte Zeile steht rot mit dem Grund der Akte („${fz.slice(0, 50)}“)`, /Noch nicht von dir bestätigt/.test(fz) && fzFarbe === "rgb(180, 35, 24)");
+  soll("Auch nach der Ablehnung durch die Akte: nichts Rotes in der Liste", await rotes() === 0);
 
-  console.log("„Alle bestätigen (n)“ für 10 gewählte → 10 grün → die Akte nimmt alle 10");
-  const haken = p.locator("[data-sicher-wahl]");
+  console.log("10 Haken → 10 bestätigt → die Akte nimmt genau diese 10");
+  const haken = p.locator("[data-sicher-haken]");
   for (let i = 0; i < 10; i++) await haken.nth(i).check().catch(() => {});
-  const knopf = await p.locator("[data-alle-bestaetigen]").innerText().catch(() => "");
-  soll(`Sammelknopf „Alle bestätigen (10)“ („${knopf}“)`, knopf === "Alle bestätigen (10)");
-  await p.locator("[data-alle-bestaetigen]").click().catch(() => {}); await p.waitForTimeout(800);
-  const z1 = await p.evaluate(() => ({ fertig: Number(document.querySelector("[data-fertig-zahl]")?.textContent ?? -1), gruen: document.querySelectorAll('[data-sicher][data-fertig="ja"]').length }));
-  await foto(p, "b3-zehn-gruen", "[data-sicherliste]");
-  soll(`Danach 10 grün ✓ („Fertig“ ${z1.fertig})`, z1.fertig === 10 && z1.gruen === 10, JSON.stringify(z1));
-  soll("Der alte Grund der Akte verschwindet mit dem Bestätigen", await p.locator('[data-sicher][data-fertig="ja"] [data-zeile-fehler]').count() === 0);
+  const z1 = await stand();
+  soll(`10 Haken gesetzt → „Fertig“ 10, oben ein Strich (teils) („${z1.oben}“)`, z1.fertig === 10 && z1.an === 10 && await p.locator("[data-bestaetigen-alle]").evaluate((e) => e.indeterminate).catch(() => false), JSON.stringify(z1));
   await p.locator("[data-ziel-bestaetigen]").first().click().catch(() => {});
   await p.locator("[data-abschluss-knopf]").click().catch(() => {}); await p.waitForTimeout(1500);
   const u1 = uebergaben.at(-1);
   soll(`Abschluss: genau die 10 gehen hinaus, die Familienakte nimmt alle 10 (${u1?.fertig ?? "?"} von ${u1?.gesendet ?? "?"})`, !!u1 && u1 !== u0 && u1.gesendet === 10 && u1.fertig === 10);
 
-  console.log("Stift: gleicher Wert = „Bestätigen“, springt zum nächsten offenen Feld; Betrag wählbar; Name vorbefüllt");
-  const zeile = p.locator('[data-sicher][data-fertig="nein"]').first();
+  console.log("Oben-Haken: Tipp = alle bestätigt, noch ein Tipp = alle zurück");
+  await p.waitForTimeout(500); await p.locator("[data-sicherliste] button:has-text('zeigen')").click().catch(() => {}); await p.waitForTimeout(300);
+  await p.locator("[data-bestaetigen-alle]").click().catch(() => {}); await p.waitForTimeout(400);
+  const z2 = await stand();
+  await foto(p, "b2-haken-alle", "[data-bestaetigen-leiste]");
+  soll(`Ein Tipp oben: alle bestätigt (${z2.an} von ${z2.zeilen})`, z2.zeilen > 0 && z2.an === z2.zeilen && z2.fertig === z2.zeilen, JSON.stringify(z2));
+  await p.locator("[data-bestaetigen-alle]").click().catch(() => {}); await p.waitForTimeout(400);
+  const z3 = await stand();
+  soll(`Noch ein Tipp: alle zurück (${z3.an} gesetzt)`, z3.an === 0 && z3.fertig === 0, JSON.stringify(z3));
+  await p.locator("[data-bestaetigen-alle]").click().catch(() => {}); await p.waitForTimeout(400);
+  const z4 = await stand();
+  await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(400);
+  await p.locator("[data-uebergeben]").click().catch(() => {}); await p.waitForTimeout(1500);
+  const u2 = uebergaben.at(-1);
+  soll(`Alle per Haken bestätigt → die Familienakte nimmt jede mit Haken (${u2?.fertig ?? "?"} von ${z4.fertig} mit Haken; ${u2?.gesendet ?? "?"} gesendet samt „Bitte prüfen“)`, !!u2 && u2 !== u1 && z4.fertig > 0 && z4.an === z4.fertig && u2.fertig === z4.fertig);
+  await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500);
+
+  console.log("Stift: gleicher Wert = „Bestätigen“ (aktiv, ohne „?“); Betrag wählbar; Name vorbefüllt");
+  const zeile = p.locator("[data-sicher]").first();
   const pfad = await zeile.getAttribute("data-sicher").catch(() => "");
-  await zeile.locator("[data-bestaetigen-frage]").click().catch(() => {});
+  await zeile.locator("[data-stift]").click().catch(() => {});
   const form = p.locator(`[data-feld-aendern="${pfad}"]`);
-  await foto(p, "b2-stift-bestaetigen", `[data-feld-aendern="${pfad}"]`);
   const k1 = await form.locator("[data-uebernehmen]").innerText().catch(() => "");
-  const aktiv = await form.locator("[data-uebernehmen]").isEnabled().catch(() => false);
-  soll(`Gleicher Wert: Knopf heißt „Bestätigen?“ und ist aktiv („${k1}“)`, k1 === "Bestätigen?" && aktiv);
+  soll(`Gleicher Wert: Knopf heißt „Bestätigen“ und ist aktiv („${k1}“)`, k1 === "Bestätigen" && await form.locator("[data-uebernehmen]").isEnabled().catch(() => false));
   const optionen = await form.locator("[data-feld-wahl] option").allInnerTexts().catch(() => []);
-  soll("„Betrag“ steht in „Was ändern?“", optionen.some((o) => /Betrag/.test(o)));
+  soll("„Betrag“ steht in „Was ändern?“, kein „?“ vor den Feldern", optionen.some((o) => /Betrag/.test(o)) && !optionen.some((o) => /^\?/.test(o)));
   const name = await form.locator("[data-name-eingabe]").inputValue().catch(() => "");
   soll(`Namensfeld vorbefüllt mit Vorschlag „<Art> · <Absender> · <Datum>“ („${name}“)`, / · /.test(name));
   soll("Infozeile (Absender, Datum, Betrag) bleibt beim Bearbeiten sichtbar", await form.locator("[data-feld-info]").isVisible().catch(() => false));
-  for (let i = 0; i < 8 && await form.count(); i++) { await form.locator("[data-uebernehmen]").click().catch(() => {}); await p.waitForTimeout(400); }
-  const nachher = await p.locator(`[data-sicher="${pfad}"]`).getAttribute("data-fertig").catch(() => "");
-  soll("Nach dem Bestätigen aller offenen Felder ist die Zeile grün", nachher === "ja");
   soll("Keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 3).join(" | "));
   await ctx.close();
 } finally { await browser.close(); server.close(); }

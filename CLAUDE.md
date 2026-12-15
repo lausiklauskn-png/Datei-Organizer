@@ -32,14 +32,16 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - **Anlass:** FA 2.28.120 lehnte 0 von 10 ab („Noch nicht von dir bestätigt“), der Organizer zeigte sie grün ✓. Die FA legt nur ab, wenn der Bereich
   „von dir“ (oder von der großen KI) ist und keines von Bereich, Art, Absender, Datum, Frist, Betrag, Person „bitte prüfen“ ist.
-- **`istFertig`/`zuBestaetigen`** (`src/ziel.tsx`) = genau diese Regel. Sonst roter Knopf „<Feld> bestätigen?“ (schmal „?“) statt ✓, Zeile ohne Grün;
-  „Alle bestätigen (n)“ (gewählte oder alle, `z.alleBestaetigen`); abgelehnte Zeilen rot mit dem Grund der Akte, Tipp öffnet den Stift.
-  Überblick und Ordner-Seite zählen/zeigen denselben Stand.
+- **`istFertig`/`zuBestaetigen`** (`src/ziel.tsx`) = genau diese Regel, dazu `d.haken` (Klaus 15.12.): **Haken-Liste** statt roter Knöpfe – oben EIN Haken
+  „Bestätigen (n)“ (Tipp = alle, noch ein Tipp = alle zurück, gemischt = Strich), je Zeile Haken · Name · Auge · Stift · Papierkorb, keine Unterzeile, nichts Rotes,
+  kein „?“ (Klaus: „ein Fragezeichen statt eines Hakens gibt Rätsel auf“ – **bewusste Ausnahme von der „?“-Regel nur für diese Liste**). Haken an (`z.hakenSetzen`) =
+  alle sieben Felder bestätigt (`mitHaken` im Index), geht in die Akte; Unsicheres ohne Haken mit dezentem Strich links (`istUnsicherFeld`), Einzelheiten hinter dem Stift.
+  Mail-Anhänge reisen zur Akte als „Mail.eml/Anhang.pdf“ (`zuAkte`/`vonAkte` in `src/app.tsx`; mit „ › “ fand die Akte sie nie). Betrag = brutto (`erkenneBetrag`, wie FA #383).
 - **Stift (`FeldAendern`):** Name (vorbefüllt mit `namensVorschlag`, `src/namens-vorschlag.ts`) und Feld in EINEM Formular, EIN Knopf; gleicher Wert =
   „Bestätigen“ (Quelle „du“), danach das nächste offene Feld; Betrag wählbar; Infozeile (Absender · Datum · Betrag) bleibt stehen.
 - **KI-Plan „Alles übernehmen“** bestätigt auch Datum/Frist/Betrag (Quelle „ki“ = im Index „von dir“) und setzt den Namen „<Vorgang> · <Absender kurz> · <Datum>“.
 - **Probe** `tests/bestaetigen-probe.mjs` gegen die ECHTE Regel der FA (`tests/fa/`, byte-gleich mit Pin, `node tools/fa-regel-nachziehen.mjs`):
-  Kern-sicher → 0 grün, die FA nimmt 0; nach „Alle bestätigen“ 10 grün, die FA nimmt 10. Gegenprobe gegen 31ac475 ROT (FA nahm dort 0 von 73).
+  Kern-sicher → kein Haken, die FA nimmt 0; 10 Haken → die FA nimmt 10; oben alle → die FA nimmt jede mit Haken (auch Mail-Anhänge). Gegenprobe gegen 31ac475 ROT (FA nahm dort 0 von 73).
 
 ## Speicher (2.28.121 Block A, HS2/Klaus 15.12.2026): 0.4.43 (Code 83, Vorrat v64), nicht veröffentlicht, Merge erst nach HS2-„ok“
 
@@ -924,7 +926,9 @@ Prüfen?“, im Verlauf versehentlich 25 Dateien zurücksortiert. Nur Oberfläch
 - **Zustände (Klaus 14.12.2026, Dauerregel):** Offenes oder Unbestätigtes ist ein **roter Knopf mit Fragezeichen** („Bestätigen?“), nie in der
   grünen Link- oder Erfolgsfarbe; erst Erledigtes ist grün mit ✓ („✓ bestätigt“). Ein gesperrter Knopf nennt den Grund; ein Tipp darauf führt
   zur Stelle, die fehlt. Nichts wartet still: wartet etwas (z. B. auf ein anderes Fenster), steht am Knopf ein benannter Fortschritt mit
-  Sekunden und „Abbrechen“; scheitert es, sagt eine Meldung Grund und Lösung. Wenig Text. (Ziel-Zeile und Abschluss: `src/ziel.tsx`, Probe `tests/ziel-probe.mjs`.)
+  Sekunden und „Abbrechen“; scheitert es, sagt eine Meldung Grund und Lösung. Wenig Text.
+  **Roter Faden (Klaus über HS2, 15.12.):** ein roter Hinweis „…?“ und der rote Knopf am Ziel tragen denselben Text; ein Tipp auf den Hinweis springt zum Knopf
+  und hebt ihn hervor; danach ist der Knopf normal (✓) und der Hinweis weg. Ausnahme: die Haken-Liste „Bestätigen“ (siehe Block B). (Ziel-Zeile und Abschluss: `src/ziel.tsx`, Probe `tests/ziel-probe.mjs`.)
 - **Keine echten Dokumente, keine personenbezogenen Daten im Repo** – nur erfundene Beispiele (Kennzeichen ungültig, Firmen erfunden).
   Das Repo ist öffentlich lesbar (Pages).
 - Keine Schlüssel, PINs, Passwörter im Repo oder im Chat. Der Claude-Schlüssel liegt nur auf dem Server.

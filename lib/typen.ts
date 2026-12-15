@@ -46,6 +46,9 @@ export type Felder = {
 export type FeldName = "schriftstueck" | "kategorie" | "absender" | "betrifft" | "datum" | "frist";
 
 export type Datei = {
+  /** 2.28.121 (Klaus 15.12.): Haken „bestätigt“ in der Liste – alle Felder gelten als von dir bestätigt (true), ausdrücklich nicht (false),
+   *  sonst entscheiden die Felder. Nur Oberfläche und Index, der Kern sortiert nicht danach. */
+  haken?: boolean;
   /** Pfad im Ordner, z. B. „Eingang/scan_0412.pdf“. Eindeutig. */
   pfad: string;
   name: string;

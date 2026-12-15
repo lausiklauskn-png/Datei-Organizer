@@ -5,12 +5,12 @@ import type { BaumKnoten } from "../lib/sichten.ts";
 
 /** EIN Haken oben an einer Liste wie im Mail-Programm (Klaus 14.12.2026): antippen = alle an, nochmal = alle aus; sind nur einige gewählt,
  *  zeigt er den Zwischenzustand (Strich, aria-checked „mixed“), der nächste Tipp wählt alle. Daneben „(n gewählt)“. */
-export function AlleHaken({ gesamt, gewaehlt, setzen, data }: { gesamt: number; gewaehlt: number; setzen: (alle: boolean) => void; data?: string }) {
+export function AlleHaken({ gesamt, gewaehlt, setzen, data, text }: { gesamt: number; gewaehlt: number; setzen: (alle: boolean) => void; data?: string; text?: string }) {
   const alle = gesamt > 0 && gewaehlt === gesamt, teil = gewaehlt > 0 && !alle;
   return <label className="alle-wahl" title={alle ? "Alle abwählen" : "Alle auswählen"}>
     <input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle} aria-label={alle ? "Alle abwählen" : "Alle auswählen"}
       ref={(e) => { if (e) e.indeterminate = teil; }} onChange={() => setzen(!alle)} {...(data ? { [data]: "" } : {})}/>
-    <span className="alle-zahl" data-gewaehlt-zahl={gewaehlt}>{gewaehlt ? `(${gewaehlt} gewählt)` : "Alle"}</span></label>;
+    <span className="alle-zahl" data-gewaehlt-zahl={gewaehlt}>{text ?? (gewaehlt ? `(${gewaehlt} gewählt)` : "Alle")}</span></label>;
 }
 
 /** Wort bis 600 px gekürzt (Knopf höchstens 33 % breit, Klaus „Handy kompakt“); der Knopf trägt das lange Wort als aria-label/title. */

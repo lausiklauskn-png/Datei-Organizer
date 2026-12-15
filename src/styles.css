@@ -327,6 +327,9 @@ a { color: var(--teal); }
   .pruef-zeile.mit-wahl.aendert { grid-template-areas: "wahl name name" "grund grund grund" "akt akt akt"; }
   .pruef-zeile.mit-wahl.aendert > .pruef-aktionen { flex-wrap: wrap; justify-content: flex-start; padding-top: 4px; }
   .pruef-zeile.sicher .pruef-aktionen { flex-wrap: nowrap; gap: 0; }
+  /* Haken-Liste (Klaus 15.12.): auch schmal EINE Zeile – Haken · Name · Auge · Stift · Papierkorb */
+  .pruef-zeile.mit-wahl.haken-zeile { grid-template-areas: "wahl name akt"; }
+  .pruef-zeile.mit-wahl.haken-zeile .zeile-text > .grund { grid-area: auto; grid-column: 2 / -1; }
   /* Finden schmal: Name oben, darunter der Pfad und klein der Zustand. */
   .datei-zeile { grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "ico name name" "ico pfad marke"; gap: 0 8px; padding: 4px 8px; }
   .datei-zeile > .ico { grid-area: ico; }
@@ -689,8 +692,12 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .button.frage-knopf { background: #b42318; border-color: #b42318; color: #fff; height: var(--knopf-hoehe); min-height: var(--knopf-hoehe); box-sizing: border-box; }
 .button.frage-knopf:hover, .button.frage-knopf:focus-visible { background: #912018; outline: 2px solid #b42318; outline-offset: 2px; }
 .pruef-aktionen .button.klein.frage-knopf { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); }
-.pruef-zeile.sicher.zu-bestaetigen { border-left: 3px solid #b42318; background: #fff; border-color: var(--line); border-left-color: #b42318; }
 .pruef-zeile .zeile-fehler.text-link { color: #b42318; text-align: left; padding: 0; }
 .feld-aendern .feld-info { flex: 1 1 100%; }
 .feld-aendern .feld-name { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 14rem; min-width: 0; }
 .feld-aendern .feld-name input { flex: 1 1 auto; min-width: 0; height: 1.75rem; }
+
+/* 2.28.121 (Klaus 15.12.): Bestätigen-Liste nur mit Haken – neutrale Zeile, unsichere mit einem dezenten Strich links */
+.pruef-zeile.sicher.haken-zeile { background: #fff; border-color: var(--line); }
+.pruef-zeile.sicher.haken-zeile.unsicher-strich { box-shadow: inset 3px 0 0 #d9a33a; }
+.pruef-zeile.sicher.haken-zeile .name-link { font-weight: 600; color: inherit; text-align: left; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

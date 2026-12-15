@@ -24,7 +24,8 @@ const laden = async (p) => { await p.locator("[data-testordner]").click(); await
 const bestand = (p) => p.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => { r.result.close(); ok((t.result?.dateien || []).length); }; }; }));
 const siebe = async (p) => { await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(300); for (let i = 0; i < 5; i++) { const k = p.locator("[data-durchsieben]"); if (await k.count() && await k.isEnabled()) { await k.click(); await p.waitForTimeout(400); } }
   // 2.28.121 (HS2 B6): fertig = von dir bestätigt (Regel der Familienakte) – also alles einmal bestätigen, wie Klaus es tut
-  const b = p.locator("[data-alle-bestaetigen]"); if (await b.count()) { p.once("dialog", (d) => { d.accept().catch(() => {}); }); await b.click(); await p.waitForTimeout(500); } };
+  // Klaus 15.12.: oben EIN Haken „Bestätigen (n)“ bestätigt alle
+  const b = p.locator("[data-bestaetigen-alle]"); if (await b.count() && !(await b.isChecked())) { await b.click(); await p.waitForTimeout(500); } };
 const scanPdf = (p) => p.evaluate(async () => {
   await new Promise((ok, nein) => { const t = document.createElement("script"); t.src = "vendor/pdf-lib/pdf-lib.min.js"; t.onload = ok; t.onerror = nein; document.head.appendChild(t); });
   const c = document.createElement("canvas"); c.width = 600; c.height = 840; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 600, 840); x.fillStyle = "#000"; x.font = "28px sans-serif";
