@@ -76,7 +76,7 @@ function motor(): Nachtlauf {
     ...((STAPEL_SPEICHER as { kleingedruckt?: string }).kleingedruckt ? { kleingedruckt: (STAPEL_SPEICHER as { kleingedruckt?: string }).kleingedruckt } : {}),
   });
   motorObj.hoeren((m) => {
-    if (!stand?.laeuft || !m || !schub) return;
+    if (!stand?.laeuft || !m || !schub || !m.aktuell?.name) return; // zwischen zwei Dateien bleibt die letzte Zeile stehen
     const nr = schub.basis + Math.max(1, m.nr), seite = m.aktuell?.seiten ? ` · Seite ${m.aktuell.seite} von ${m.aktuell.seiten}` : "";
     stand = { ...stand, bewegt: m.bewegt, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : `Datei ${nr} von ${stand.gesamt}${seite}${m.aktuell?.name ? ` · ${m.aktuell.name}` : ""}` };
     melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: nr, max: stand.gesamt });

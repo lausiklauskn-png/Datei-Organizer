@@ -274,7 +274,7 @@ export function OrdnerSeite({ z, gehe }: P) {
       {autoKnopf && <p className="auto-erklaert">{AUTO_ERKLAERT}</p>}
       {!nacht?.laeuft && <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>}{/* während des automatischen Laufs zeigt nur dessen Zeile den Fortschritt */}
       <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)}/>
-      {z.angefangen && !z.fortschritt && <div className="weiter-kasten" data-angefangen role="status">
+      {z.angefangen && !z.fortschritt && !nacht?.laeuft && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
         <div className="button-row">
           <button type="button" className="button primary haupt" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/><KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/></button>
