@@ -8,7 +8,7 @@ import { rahmen, aktePartner, AKTE_ADRESSE, type Rahmen } from "./rahmen.ts";
 import { KurzWort } from "./ui.tsx";
 import { tresorPlugin, tresorZiel } from "./pro-tresor.ts";
 import { nativPlattform } from "./quellen.ts";
-import { offeneFelder, gesperrt } from "../lib/siebe.ts";
+import { gesperrt } from "../lib/siebe.ts";
 import type { Datei } from "../lib/typen.ts";
 import type { AppZustand } from "./app.tsx";
 
@@ -38,8 +38,29 @@ export function zielJetzt(): { ziel: Ziel; bestaetigt: boolean } {
   return { ziel, bestaetigt: !!w && w.id === ziel.id && w.bestaetigt === ziel.text };
 }
 export const zielBestaetigen = (z: Ziel) => wahlSchreiben({ id: z.id, bestaetigt: z.text });
-/** Fertig = gesiebt und kein Feld mehr offen. Nur das geht beim Abschluss hinaus. */
-export const istFertig = (d: Datei) => d.stufe >= 2 && offeneFelder(d).length === 0 && !gesperrt(d) && !d.doppeltVon;
+/** Die sieben Felder, die die Familienakte vor dem Ablegen prüft (FA lib/organizer-uebernahme.ts, FELD_NAME), in dieser Reihenfolge. */
+export const AKTE_FELDER = ["kategorie", "schriftstueck", "absender", "datum", "frist", "betrag", "betrifft"] as const;
+export type AkteFeld = (typeof AKTE_FELDER)[number];
+type W = { wert?: string; quelle?: string; sicher?: boolean } | undefined;
+/** Wie der Index die Sicherheit eines Felds nennt (lib/index-format.ts) – die Familienakte entscheidet danach. */
+const sicherheitWie = (v: W) => !v ? undefined : v.quelle === "du" || v.quelle === "ki" ? "von dir" : v.quelle === "gelernt" ? "gelernt" : v.sicher ? "sicher" : "bitte prüfen";
+/** 2.28.121 (HS2 B6): was vor der Übergabe noch zu bestätigen ist – genau die Regel der Familienakte: Bereich „von dir“ (oder von der
+ *  großen KI), kein Feld „bitte prüfen“, nicht gesperrt, nicht doppelt. Leer = fertig. */
+export function zuBestaetigen(d: Datei): AkteFeld[] {
+  if (gesperrt(d) || d.doppeltVon) return [];
+  const f = d.felder as Record<string, W>, aus: AkteFeld[] = [];
+  if (!f.kategorie?.wert || sicherheitWie(f.kategorie) !== "von dir") aus.push("kategorie");
+  for (const k of AKTE_FELDER.slice(1)) if (sicherheitWie(f[k]) === "bitte prüfen") aus.push(k);
+  return aus;
+}
+/** Fertig = so, wie die Familienakte es annimmt. Nur das geht beim Abschluss hinaus. Der Haken in der Liste (Klaus 15.12.) bestätigt alle
+ *  Felder auf einmal (`haken: true`); ohne ausdrücklichen Haken entscheiden die Felder; `haken: false` = ausdrücklich nicht bestätigt. */
+export const istFertig = (d: Datei) => d.stufe >= 2 && !gesperrt(d) && !d.doppeltVon && !!d.felder.kategorie?.wert && d.haken !== false && (d.haken === true || zuBestaetigen(d).length === 0);
+/** Unsicher = ein Feld steht noch auf „bitte prüfen“ (nur ein dezenter Strich in der Liste, Einzelheiten hinter dem Stift). */
+export const istUnsicherFeld = (d: Datei) => zuBestaetigen(d).some((f) => f !== "kategorie" || !d.felder.kategorie?.wert);
+/** Für den Index: mit Haken gelten alle Felder als von dir bestätigt (so nimmt die Familienakte die Datei an). */
+export const mitHaken = (d: Datei): Datei => d.haken !== true ? d : { ...d, felder: Object.fromEntries(Object.entries(d.felder).map(([k, v]) => [k, v && typeof v === "object" && "wert" in v && (v as { quelle?: string }).quelle !== "du" && (v as { quelle?: string }).quelle !== "ki" ? { ...v, sicher: true, quelle: "du" } : v])) as Datei["felder"] };
+
 
 /** ① Ziel zeigen und bestätigen: eine schmale Zeile „Ziel: … ▾ · Bestätigen“ (auf „Ordner“ und über dem Abschluss auf „Sortieren“).
  *  ▾ ändert das Ziel (Liste, wenn es mehrere gibt; im Rahmen fragt die Hülle). Nach „Bestätigen“ ✓, dauerhaft gemerkt (E4). */
