@@ -180,7 +180,7 @@ try {
   { // Klaus 16.11.: in der Prüfliste lässt sich jedes Feld wählen, auch der Bereich mit „Neue Kategorie“ – nicht nur das offene.
     const z0 = page.locator("[data-pruef]").first(); await z0.locator("[data-korrigieren]").click();
     const fw = z0.locator("[data-feld-wahl]");
-    soll("Prüfliste: beim Ändern ist jedes Feld wählbar", await fw.evaluate((e) => e.options.length) === 6);
+    soll("Prüfliste: beim Ändern ist jedes Feld wählbar (mit Betrag, 2.28.121)", await fw.evaluate((e) => e.options.length) === 7);
     await fw.selectOption("kategorie");
     soll("… beim Bereich mit dem Knopf „Neue Kategorie“", await z0.locator("[data-neue-kategorie-knopf]").isVisible());
     await z0.getByText("Abbrechen").click();

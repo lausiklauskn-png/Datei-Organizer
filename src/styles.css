@@ -684,3 +684,13 @@ html.im-rahmen main { padding-bottom: 4rem; }
 
 /* 2.28.121 (HS2 A2/A3): pausierter automatischer Lauf (Speicher) */
 .nacht-zeile.pausiert { color: #8a3b00; }
+
+/* 2.28.121 (HS2 B6/B7, Zustände): Unbestätigtes ist ein roter Knopf mit Fragezeichen, nie grün. */
+.button.frage-knopf { background: #b42318; border-color: #b42318; color: #fff; height: var(--knopf-hoehe); min-height: var(--knopf-hoehe); box-sizing: border-box; }
+.button.frage-knopf:hover, .button.frage-knopf:focus-visible { background: #912018; outline: 2px solid #b42318; outline-offset: 2px; }
+.pruef-aktionen .button.klein.frage-knopf { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); }
+.pruef-zeile.sicher.zu-bestaetigen { border-left: 3px solid #b42318; background: #fff; border-color: var(--line); border-left-color: #b42318; }
+.pruef-zeile .zeile-fehler.text-link { color: #b42318; text-align: left; padding: 0; }
+.feld-aendern .feld-info { flex: 1 1 100%; }
+.feld-aendern .feld-name { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 14rem; min-width: 0; }
+.feld-aendern .feld-name input { flex: 1 1 auto; min-width: 0; height: 1.75rem; }

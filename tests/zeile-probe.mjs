@@ -32,8 +32,9 @@ try {
     soll("A3: lange Namen als Anfang…Ende (Endung sichtbar)", await p.locator("[data-pruef] .mitte-ende").count() > 3);
     const s1 = p.locator("[data-sicher]").first(); const pfad = await s1.getAttribute("data-sicher");
     await versuch(() => s1.locator("[data-stift]").click({ timeout: 5000 }));
-    soll("A3: Stift öffnet „Name ändern“ und „Mit KI einordnen“", await s1.locator("[data-name-aendern]").count() === 1 && await s1.locator("[data-ki-je-zeile]").count() === 1);
-    await versuch(async () => { await s1.locator("[data-name-aendern]").click({ timeout: 5000 }); await p.locator("[data-name-eingabe]").fill("Probe-Titel Mietvertrag"); await p.locator("[data-name-ok]").click(); });
+    // 2.28.121 (HS2 B7): Name und Feld in EINEM Formular mit EINEM Knopf
+    soll("A3: Stift öffnet Name (Titel) und „Mit KI einordnen“", await s1.locator("[data-name-eingabe]").count() === 1 && await s1.locator("[data-ki-je-zeile]").count() === 1);
+    await versuch(async () => { await s1.locator("[data-name-eingabe]").fill("Probe-Titel Mietvertrag"); await s1.locator("[data-name-ok]").click(); });
     soll("A3: neuer Name steht an der Zeile", /Probe-Titel Mietvertrag/.test(await p.locator(`[data-sicher="${pfad}"] strong`).getAttribute("title").catch(() => "") || ""));
     const p1 = p.locator("[data-pruef]").first();
     await versuch(async () => { await p1.locator("[aria-label='Ändern']").click({ timeout: 5000 }); await p1.locator("[data-ki-je-zeile]").click({ timeout: 5000 }); });

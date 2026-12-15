@@ -28,6 +28,19 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
 
+## Bestätigen (2.28.121 Block B, HS2/Klaus 15.12.2026): fertig = was die Familienakte annimmt, nicht veröffentlicht, Merge erst nach HS2-„ok“
+
+- **Anlass:** FA 2.28.120 lehnte 0 von 10 ab („Noch nicht von dir bestätigt“), der Organizer zeigte sie grün ✓. Die FA legt nur ab, wenn der Bereich
+  „von dir“ (oder von der großen KI) ist und keines von Bereich, Art, Absender, Datum, Frist, Betrag, Person „bitte prüfen“ ist.
+- **`istFertig`/`zuBestaetigen`** (`src/ziel.tsx`) = genau diese Regel. Sonst roter Knopf „<Feld> bestätigen?“ (schmal „?“) statt ✓, Zeile ohne Grün;
+  „Alle bestätigen (n)“ (gewählte oder alle, `z.alleBestaetigen`); abgelehnte Zeilen rot mit dem Grund der Akte, Tipp öffnet den Stift.
+  Überblick und Ordner-Seite zählen/zeigen denselben Stand.
+- **Stift (`FeldAendern`):** Name (vorbefüllt mit `namensVorschlag`, `src/namens-vorschlag.ts`) und Feld in EINEM Formular, EIN Knopf; gleicher Wert =
+  „Bestätigen“ (Quelle „du“), danach das nächste offene Feld; Betrag wählbar; Infozeile (Absender · Datum · Betrag) bleibt stehen.
+- **KI-Plan „Alles übernehmen“** bestätigt auch Datum/Frist/Betrag (Quelle „ki“ = im Index „von dir“) und setzt den Namen „<Vorgang> · <Absender kurz> · <Datum>“.
+- **Probe** `tests/bestaetigen-probe.mjs` gegen die ECHTE Regel der FA (`tests/fa/`, byte-gleich mit Pin, `node tools/fa-regel-nachziehen.mjs`):
+  Kern-sicher → 0 grün, die FA nimmt 0; nach „Alle bestätigen“ 10 grün, die FA nimmt 10. Gegenprobe gegen 31ac475 ROT (FA nahm dort 0 von 73).
+
 ## Speicher (2.28.121 Block A, HS2/Klaus 15.12.2026): 0.4.43 (Code 83, Vorrat v64), nicht veröffentlicht, Merge erst nach HS2-„ok“
 
 - **Anlass (Klaus' Gerätetest FA 2.28.120):** 94 PDFs füllten die 500 MB des App-Speichers mit Kopien; die Akte startete danach nicht sauber.

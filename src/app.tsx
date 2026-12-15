@@ -38,7 +38,8 @@ import { StapelFenster, StapelMeldung, stapelBeimHolen, stapelOffenNachholen, st
 import { NachtlaufWeiter } from "./nachtlauf.tsx";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
-import { istFertig } from "./ziel.tsx";
+import { istFertig, zuBestaetigen } from "./ziel.tsx";
+import { namensVorschlag } from "./namens-vorschlag.ts";
 
 export const FASSUNG = "0.4.43";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
@@ -484,6 +485,7 @@ function useOrganizer() {
     setRegeln(neueRegeln);
     setVerlauf((v) => [...v, k]);
     setDateien((alle) => regelnAufAlle(alle.map((x) => x.pfad === pfad ? neu : x), neueRegeln));
+    setUebergabeFehler((f) => { if (!(pfad in f)) return f; const n = { ...f }; delete n[pfad]; return n; }); // geändert/bestätigt: der alte Grund der Akte gilt nicht mehr
   }, [dateien, regeln]);
 
   // Alles auf einmal übernehmen (Klaus 18.11.: „Was ist, wenn man keine Zeit hat zum Prüfen?“): für jede gewählte Datei wird in jedem
@@ -513,7 +515,31 @@ function useOrganizer() {
   // Lernen. Originale bleiben unberührt. Klaus 29.11.: wer der KI das Sortieren übergibt, will danach „fertig“ sehen, nicht „bitte prüfen“ –
   // darum laufen vorher alle Siebe durch, und was die KI nicht genannt hat, gilt mit dem Vorschlag des Kerns als bestätigt.
   const vonKi = (n: Datei, feld: FeldName, grund: string): Datei => ({ ...n, felder: { ...n.felder, [feld]: { ...n.felder[feld]!, quelle: "ki", grund } } });
-  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string }>) => { zaehlen("ki.plan-uebernommen"); zaehlen("ki.uebernommen", liste.length);
+  /** „Alle bestätigen (n)“ (2.28.121, HS2 B7): bei jeder gewählten Datei jedes Feld, das die Familienakte noch als unbestätigt sähe, mit
+   *  seinem jetzigen Wert bestätigen (Quelle „du“, „von dir bestätigt“). Felder ohne Wert bleiben offen und werden gezählt. */
+  const alleBestaetigen = useCallback((pfade: string[]) => { zaehlen("pruef.alle-bestaetigen");
+    const wahl = new Set(pfade), zeit = new Date().toISOString(), neuV: Korrektur[] = [];
+    let r = regeln, stueck = 0, ohne = 0;
+    const alle = dateien.map((d) => {
+      if (!wahl.has(d.pfad)) return d;
+      let n = d, etwas = false;
+      for (const feld of zuBestaetigen(d)) {
+        const wert = (d.felder as Record<string, { wert?: string } | undefined>)[feld]?.wert;
+        if (!wert) { ohne++; continue; }
+        const k: Korrektur = { zeit, pfad: d.pfad, feld: feld as FeldName, von: wert, zu: wert, bestaetigt: true };
+        n = korrigiereDatei(n, feld as FeldName, wert); r = lernen(r, n, k); neuV.push(k); etwas = true;
+      }
+      if (etwas) { stueck++; if (istFertig(n) && !istFertig(d)) zaehlen("dateien.sortiert"); }
+      return n;
+    });
+    if (!neuV.length) { setMeldung({ text: ohne ? `Nichts zu bestätigen: ${ohne} ${ohne === 1 ? "Feld hat" : "Felder haben"} noch keinen Wert – Stift.` : "Schon alles bestätigt.", art: "halt" }); return 0; }
+    setRegeln(r); setVerlauf((v) => [...v, ...neuV]); setDateien(regelnAufAlle(alle, r));
+    setUebergabeFehler((f) => { const n = { ...f }; for (const x of pfade) delete n[x]; return n; });
+    setMeldung({ text: `Bestätigt bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}${ohne ? ` · ${ohne} ${ohne === 1 ? "Feld ohne Wert bleibt" : "Felder ohne Wert bleiben"} offen` : ""}. Zurücknehmen geht unter „Verlauf“.` });
+    return stueck;
+  }, [dateien, regeln]);
+
+  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string; vorgang?: string }>) => { zaehlen("ki.plan-uebernommen"); zaehlen("ki.uebernommen", liste.length);
     const nach = new Map(liste.map((x) => [x.pfad, x])), zeit = new Date().toISOString();
     const neuV: Korrektur[] = [];
     let r = regeln, stueck = 0, basis = dateien;
@@ -549,6 +575,15 @@ function useOrganizer() {
       // öffnet ein Feld wieder, dann mit Grund.
       const leer = offeneFelder(n) as FeldName[];
       if (leer.length) n = { ...n, bestaetigt: { ...(n.bestaetigt || {}), ...Object.fromEntries(leer.map((f) => [f, true])) } };
+      // 2.28.121 (HS2 B8): „Alles übernehmen“ mit Haken ist deine Bestätigung – auch Datum, Frist, Betrag, die der Kern unsicher fand,
+      // gehen als bestätigt hinaus (sonst nähme die Familienakte die Datei nicht an). Name „<Vorgang> · <Absender kurz> · <Datum>“.
+      for (const feld of zuBestaetigen(n)) {
+        const wert = (n.felder as Record<string, { wert?: string } | undefined>)[feld]?.wert; if (!wert) continue;
+        const k: Korrektur = { zeit, pfad: d.pfad, feld: feld as FeldName, von: wert, zu: wert, bestaetigt: true };
+        n = vonKi(korrigiereDatei(n, feld as FeldName, wert), feld as FeldName, "mit dem Plan der KI von dir übernommen"); r = lernen(r, n, k); neuV.push(k);
+      }
+      const nv = namensVorschlag(n, x.vorgang);
+      if (nv) { const endung = /\.[a-z0-9]{2,5}$/i.exec(n.name)?.[0] || ""; n = { ...n, name: nv + endung }; }
       stueck++;
       return n;
     });
@@ -804,7 +839,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
