@@ -16,6 +16,8 @@ export type QuellDatei = {
   groesse?: number; kopf?: (n: number) => Promise<Uint8Array>; pruefsumme?: () => Promise<string>;
   /** Text aus der Stapeltrennung (0.4.42): dann liest der Organizer die Datei nicht noch einmal. */
   text?: string;
+  /** 2.28.121 (Paket FA #384): an der Trennlinie von Hand gesetzter Titel / Datum (JJJJ-MM-TT) – gilt als „von dir“, die Siebe ändern ihn nicht. */
+  vorgabe?: { titel?: string; datum?: string };
   /** Liegt schon als Kopie im Gerätespeicher (datei-speicher.ts) – nicht noch einmal kopieren. */
   gemerkt?: boolean;
 };

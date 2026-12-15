@@ -52,6 +52,14 @@ const indexFuerAkte = (text: string) => { try { const o = JSON.parse(text) as { 
   if (!Array.isArray(o.dateien) || !o.dateien.some((e) => typeof e.pfad === "string" && e.pfad.includes(" › "))) return text;
   o.dateien = o.dateien.map((e) => ({ ...e, ...(typeof e.pfad === "string" ? { pfad: zuAkte(e.pfad) } : {}), ...(typeof e.doppeltVon === "string" ? { doppeltVon: zuAkte(e.doppeltVon) } : {}) }));
   return JSON.stringify(o, null, 1); } catch { return text; } };
+/** Titel/Datum, die an der Trennlinie von Hand gesetzt wurden (Paket FA #384): Name = Titel (Endung bleibt), Datum „von dir“ und vor den Sieben geschützt. */
+function mitVorgabe(d: Datei, v: { titel?: string; datum?: string }): Datei {
+  const roh = (v.titel || "").replace(/[/\\:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
+  const endung = /\.[a-z0-9]{2,5}$/i.exec(d.name)?.[0] || "";
+  const name = roh ? (endung && !roh.toLowerCase().endsWith(endung.toLowerCase()) ? roh + endung : roh) : d.name;
+  if (!v.datum) return { ...d, name };
+  return { ...d, name, felder: { ...d.felder, datum: { wert: v.datum, sicher: true, grund: "von dir beim Trennen gesetzt", quelle: "du" } }, bestaetigt: { ...(d.bestaetigt || {}), datum: true } };
+}
 const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben
 export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | "hilfe" | "landkarte" | "einstellungen";
 /** Sprungziel für „Finden“: eine Sicht und darin ein Ordner (Titel im Baum). Kommt vom Dashboard. */
@@ -218,6 +226,7 @@ function useOrganizer() {
           if (kopien && !qd.gemerkt) await kopien.merken(qd.pfad, bytes);
           ganzGeladen++;
         }
+        if (qd.vorgabe) teile = teile.map((t) => mitVorgabe(t, qd.vorgabe!));
         originale.current.set(qd.pfad, qd);
         // C: mit Arbeitsordner bleibt im Speicher nur der Anfang langer Texte; der ganze Text kommt in den Arbeitsordner.
         if (ar) teile = teile.map((t) => { const s = schlank(t); if (s.lang) blockTexte[t.pfad] = s.lang; return s.d; });

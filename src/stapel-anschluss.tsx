@@ -86,6 +86,8 @@ export type AnschlussWege = {
   dateiVon: (id: string) => Promise<File>; textVon: (id: string) => Promise<string>;
   uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean) => Promise<string[]>;
   hintergrund?: StapelHintergrund;
+  /** Paket FA #384: von Hand geänderter Brieftitel als Lernpaar (Vorschlag → neu) */
+  titelLernen?: (alt: string, neu: string) => void;
 };
 export function stapelAnschluss(w: AnschlussWege): StapelAnschluss {
   return {
