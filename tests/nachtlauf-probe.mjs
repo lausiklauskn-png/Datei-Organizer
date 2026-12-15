@@ -1,0 +1,89 @@
+// Probe Nachtlauf (2.28.120, Teil Organizer) gegen die gebaute App. Nur erfundene Dateien (Testordner).
+// Grundsatz (Klaus): der Nachtlauf läuft ganz im Organizer; nichts geht an die Akte ohne den einen Klick.
+//   node tests/nachtlauf-probe.mjs                     → grün
+//   node tests/nachtlauf-probe.mjs --wurzel <alter Stand> → Gegenprobe (Stand vor dem Nachtlauf): muss ROT werden
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { join, extname, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const WURZEL = process.argv.includes("--wurzel") ? process.argv[process.argv.indexOf("--wurzel") + 1] : fileURLToPath(new URL("..", import.meta.url));
+const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".pdf": "application/pdf", ".png": "image/png", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
+const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(WURZEL, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end(); } });
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const basis = `http://127.0.0.1:${server.address().port}/app/`;
+let gruen = 0, rot = 0; const roteNamen = [];
+const soll = (name, bed, mehr = "") => { if (bed) { gruen++; console.log(`  ✓ ${name}`); } else { rot++; roteNamen.push(name); console.log(`  ✗ ROT: ${name}${mehr ? ` – ${mehr}` : ""}`); } };
+const wert = (p) => p.evaluate(() => Number(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow") || -1));
+
+const browser = await chromium.launch();
+try {
+  // Im Rahmen der Familienakte (Hülle mit Zähler): so testet Klaus, und so lässt sich „nichts geht ohne Klick an die Akte“ zählen.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  await ctx.addInitScript(() => { window.__uebergeben = 0; window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => { window.__uebergeben++; return { ok: true }; } }; });
+  const p = await ctx.newPage(); const fehler = []; p.on("pageerror", (e) => fehler.push(String(e)));
+  let waehler = 0; p.on("filechooser", () => { waehler++; });
+  await p.goto(basis + "#ordner");
+
+  console.log("Leiste im Rahmen schlank, Platz für den KI-Knopf");
+  { const m = await p.evaluate(() => { const b = [...document.querySelectorAll(".main-navigation button")].filter((x) => x.offsetParent); const cs = b[0] && getComputedStyle(b[0]);
+      return { n: b.length, hoch: Math.max(0, ...b.map((x) => x.getBoundingClientRect().height)), gross: cs?.textTransform, unten: parseFloat(getComputedStyle(document.querySelector("main")).paddingBottom) }; });
+    soll(`Leiste oben: eine Zeile, normale Schrift, ≤ 32 px (${m.hoch.toFixed(0)} px, ${m.gross})`, m.n > 0 && m.hoch <= 32.5 && m.gross === "none", JSON.stringify(m));
+    soll(`Unten Platz für den runden KI-Knopf der Hülle (${m.unten} px ≥ 60)`, m.unten >= 60); }
+
+  console.log("Einlesen anhalten: sichtbare Zeile, Fortschritt nur einmal");
+  await p.locator("[data-testordner]").click();
+  await p.waitForFunction(() => Number(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 30, null, { timeout: 120000 }).catch(() => {});
+  const balken = await p.locator("[data-ladeanzeige]").count();
+  soll(`Fortschritt auf der Ordner-Seite nur einmal (${balken})`, balken === 1);
+  await p.locator("[data-anhalten]").click().catch(() => {});
+  const zeile = await p.locator("[data-haelt-an]").innerText({ timeout: 3000 }).catch(() => "");
+  soll("Nach „Anhalten“ steht eine sichtbare Zeile (nicht nur ein Hinweis beim Darüberfahren)", /Stand bleibt gemerkt/.test(zeile), zeile);
+  await p.waitForSelector("[data-angefangen]", { timeout: 60000 }).catch(() => {});
+  const stand = (await p.locator("[data-angefangen]").innerText().catch(() => "")) || "";
+  const gelesen = Number(stand.match(/(\d+) von 101/)?.[1] || 0);
+
+  console.log("Neustart (Seite neu geladen): Nachtlauf übernimmt den Stand, ohne den Ordner neu zu wählen");
+  await p.reload(); await p.waitForSelector("[data-angefangen]", { timeout: 10000 }).catch(() => {});
+  soll(`Nach dem Neustart: „Einlesen angefangen“ (${gelesen} von 101) mit Knopf „Nachtlauf starten“`, gelesen > 0 && await p.locator("[data-angefangen] [data-nachtlauf-starten]").count() === 1);
+  const t0 = Date.now();
+  const geklickt = await p.locator("[data-nachtlauf-starten]").first().click({ timeout: 5000 }).then(() => true, () => false);
+  await p.waitForTimeout(800);
+  const laeuft = await p.locator("[data-nachtlauf]").innerText().catch(() => "");
+  soll("Nachtlauf läuft mit einer Zeile und „Anhalten“", /Stapel \d+ von \d+/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
+  await p.waitForSelector("[data-nacht-ergebnis]", { timeout: geklickt ? 900000 : 1000 }).catch(() => {});
+  const erg = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || "";
+  console.log(`    (${Math.round((Date.now() - t0) / 1000)} s) ${erg.replace(/\s+/g, " ")}`);
+  soll("Kein Auswahl-Fenster (Ordner nicht neu gewählt)", waehler === 0, `${waehler}`);
+  soll("Ergebniszeile „N Dateien → n Briefe · k bitte prüfen · u unlesbar“", /\d+ Dateien → \d+ Briefe? · \d+ bitte prüfen · \d+ unlesbar/.test(erg), erg);
+  const unt = (await p.locator("[data-nacht-unterschied]").innerText().catch(() => "")) || "";
+  soll("Erklärt, warum es weniger Stapel als Dateien sind („= … Stapel + … keine PDF“)", /Stapel/.test(unt) && /keine PDF/.test(unt), unt);
+  soll("Nichts ist an die Akte gegangen (Hülle nie gerufen)", await p.evaluate(() => window.__uebergeben) === 0);
+  const nPruefen = Number(erg.match(/(\d+) bitte prüfen/)?.[1] ?? -1);
+
+  console.log("Liste: Alle-Haken und Filter „nur bitte prüfen“");
+  soll("Liste hat den Alle-Haken", await p.locator("[data-ordner-alle]").count() === 1);
+  if (nPruefen > 0) {
+    await p.locator("[data-nur-pruefen]").click().catch(() => {});
+    await p.waitForTimeout(300);
+    const zeilen = await p.locator("[data-ordner-liste] [data-ordner-zeile], [data-ordner-liste] .ordner-zeile").count();
+    const alleText = (await p.locator("[data-ordner-alle-zeigen]").innerText().catch(() => "")) || "";
+    const n = Number(alleText.match(/\d+/)?.[0] || zeilen);
+    soll(`Filter zeigt nur die ${nPruefen} zu prüfenden`, n === nPruefen && await p.locator("[data-nur-pruefen]").getAttribute("aria-pressed") === "true", `${n} / ${zeilen}`);
+  } else soll("Filter „nur bitte prüfen“ (kein Fall zu prüfen – Knopf entfällt)", await p.locator("[data-nur-pruefen]").count() === 0);
+
+  console.log("Übersteht Neuladen; Übergabe erst nach Bestätigen");
+  await p.reload(); await p.waitForTimeout(800);
+  soll("Ergebniszeile steht nach dem Neuladen noch da", await p.locator("[data-nacht-ergebnis]").count() === 1);
+  await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(600);
+  const ab = p.locator("[data-abschluss-knopf]");
+  const gesperrt = (await ab.getAttribute("aria-disabled").catch(() => null)) === "true" || await ab.isDisabled().catch(() => false);
+  soll("Abschluss-Knopf gesperrt, solange das Ziel nicht bestätigt ist („Bestätigen?“ rot)", await ab.count() === 1 && gesperrt && await p.locator("[data-abschluss] [data-ziel-bestaetigen]").count() === 1);
+  await ab.click({ force: true }).catch(() => {}); await p.waitForTimeout(500);
+  soll("Tipp auf den gesperrten Knopf übergibt nichts", await p.evaluate(() => window.__uebergeben) === 0);
+  soll("keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 3).join(" | "));
+  await ctx.close();
+} finally { await browser.close(); server.close(); }
+console.log(`\nNachtlauf-Probe: ${gruen} grün · ${rot} rot`);
+if (rot) { console.log("ROT: " + roteNamen.join(" · ")); process.exit(1); }

@@ -28,6 +28,19 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
 
+## Nachtlauf im Organizer (15.12.2026, Bausitzung Strang A für HS2, Auftrag 2.28.120): auf Zweig `claude/nachtlauf-organizer`, nicht veröffentlicht, Merge erst nach HS2-„ok“
+
+- **Grundsatz (Klaus, verbindlich):** der Nachtlauf läuft ganz im Organizer; Ergebnis = getrennte, sortierte Briefe in der Liste, Unsicheres „bitte prüfen“.
+  In die Akte geht nichts ohne den einen Klick (Alle-Haken → Übergeben, vorher rotes „Bestätigen?“).
+- **„Nachtlauf starten“** (`src/nachtlauf.tsx`, Stand in `localStorage` `do-nachtlauf-v1`): im Kasten „Einlesen angefangen“ und unter der Ordner-Karte; übernimmt den
+  angefangenen Stand ohne neue Ordnerwahl (`quelleWieder` in `src/app.tsx`; Android über `merkId` aus `nativWaehlen`), trennt jeden PDF-Stapel
+  (`stapelZuBriefen` in `src/stapel-fenster.tsx`), überspringt erledigte, siebt am Ende ohne Halt (`naechstes(5, { ohneHalt })`). Übersteht Neuladen/Update.
+- **Eine Zeile** mit Anhalten, danach „N Dateien → n Briefe · k bitte prüfen · u unlesbar“ und „(N Dateien = s Stapel + x keine PDF …)“; Filter „Nur bitte prüfen“ an der Liste.
+  Stapel-Fenster: „Stapel k: n Briefe im Organizer · m weitere in Arbeit“, Briefe gehen bei „Trennung stimmt“ sofort in die Liste.
+- **Fortschritt nur einmal** (auf der Ordner-Seite nur in der Karte), „Anhalten“ zeigt eine sichtbare Zeile; im Rahmen Leiste schlank (≤ 32 px, normale Schrift),
+  unten Platz für den runden KI-Knopf der Hülle. Offen: gemeinsamer Punkte-Baustein und Motor des Hauptstrangs, sobald das Paket kommt.
+- **Probe** `tests/nachtlauf-probe.mjs` (16, Gegenprobe gegen 6f45476 11 ROT) in der CI.
+
 ## Stapel-Paket und KI an der Liste (14.12.2026, Bausitzung Strang A für HS2): 0.4.42 (Code 82, Vorrat v63) – PR #153, **nicht veröffentlicht, Merge erst nach HS2-„ok“**
 
 - **G (14.12., PR #154):** Paket und Maske auf FA `ff56266a` („Paket 119“); „Ordner hochladen“ (Browser, Rahmen) und „Ordner wählen“ im Stapel-Fenster

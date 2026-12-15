@@ -637,3 +637,20 @@ main input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=ran
 @keyframes ziel-hervor { 0%, 40% { background: #fde68a; box-shadow: 0 0 0 4px #fde68a; } 100% { background: transparent; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .ziel-zeile.hervor { animation: none; background: #fde68a; } }
 .akte-warten { margin: 0; }
+/* Im Rahmen (Klaus/HS2 14.12. abends): Seitenleiste schlank wie der Kopf der Familienakte – eine Zeile, normale Schreibweise, ≤ 32 px */
+.im-rahmen .main-navigation button { height: 2rem; padding: 0 .625rem; font-size: .8125rem; letter-spacing: 0; text-transform: none; border-bottom-width: 2px; }
+/* Der ✦-Knopf der Hülle (rechts unten, 46 px) darf keine Knöpfe verdecken: rechts unten Platz lassen */
+html.im-rahmen .modal-actions, html.im-rahmen .abschluss-zeile { padding-right: 3.75rem; }
+html.im-rahmen main { padding-bottom: 4rem; }
+/* Nachtlauf (2.28.120): eine Zeile für Fortschritt bzw. Ergebnis; Filter „Nur bitte prüfen“ als kleiner Schalter */
+.nacht-zeile { align-items: center; gap: .25rem .5rem; margin: .375rem 0; }
+.nacht-zeile svg { color: var(--navy); flex: 0 0 auto; }
+.nacht-zeile { flex-wrap: nowrap; align-items: flex-start; }
+.nacht-zeile > svg { margin-top: .15rem; }
+.nacht-zeile > span { flex: 1 1 0; min-width: 0; }
+.nacht-zeile[data-nachtlauf="fertig"] { flex-wrap: wrap; }
+.nacht-zeile [data-nacht-ergebnis] { flex: 1 1 0; }
+.nacht-zeile .status-weg { order: 2; }
+.nacht-zeile [data-nacht-unterschied] { order: 3; flex: 1 1 100%; padding-left: 1.375rem; }
+.chip-knopf { height: var(--chip-hoehe); padding: 0 .5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--canvas); color: var(--ink); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; }
+.chip-knopf.an { background: var(--amber-soft); border-color: #d6b15a; color: var(--amber); }

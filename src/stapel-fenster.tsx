@@ -43,7 +43,7 @@ export function stapelPruefenOeffnen() { auftrag = { art: "bestand" }; melden();
 const zu = () => { auftrag = null; melden(); };
 
 // ---------- Was zuletzt aus dem Stapel in die Liste kam (Zeile „Weiter: Sortieren ›“, Marke an den Zeilen) ----------
-type Bereit = { zahl: number; hintergrund: boolean };
+type Bereit = { zahl: number; hintergrund: boolean; stapel?: { nr: number; briefe: number; rest: number } };
 let bereit: Bereit | null = null;
 const neuePfade = new Set<string>();
 /** Pfade, die zuletzt aus dem Stapel kamen – „Sortieren“ hebt sie hervor. */
@@ -78,6 +78,25 @@ async function alsQuellDatei(t: StapelTeil, belegt: Set<string>, ordner = TEIL_O
   return { pfad, name: pfad.split("/").pop()!, geaendert: t.datei.lastModified || Date.now(), groesse: bytes.length, lesen: async () => bytes, text: t.text, gemerkt: r.gemerkt === 1 };
 }
 const belegtJetzt = () => new Set((zJetzt?.dateien || []).map((d) => d.pfad));
+/** Aktueller Zustand der App (für den Nachtlauf, der außerhalb des Fensters läuft). */
+export const zAktuell = () => zJetzt;
+export { fuerStapel, STAPEL_BIS };
+
+/** Einen PDF-Stapel lesen, nach dem Vorschlag trennen und als Quelldateien liefern (Nachtlauf). Ganz = das Original mit seinem Text. */
+export async function stapelZuBriefen(file: File, name: string, pfad: string, belegt: Set<string>, melde?: (t: string) => void, signal?: AbortSignal): Promise<{ neu: QuellDatei[]; ganz: boolean }> {
+  const d = stapelDiensteDo;
+  const analyse = await d.stapelLesen(file, (t) => melde?.(t), { signal });
+  const teile = analyse.teile, ganz = teile.length === 1 && teile[0].length === analyse.seiten.length;
+  const seitenJe = ganz ? [analyse.seiten.map((_, x) => x)] : teile;
+  const neu: QuellDatei[] = [];
+  if (ganz) { const text = teilText(analyse, seitenJe[0]); neu.push({ pfad, name, geaendert: file.lastModified || Date.now(), groesse: file.size, lesen: async () => new Uint8Array(await file.arrayBuffer()), ...(text.trim() ? { text } : {}) }); }
+  else {
+    const dateien = await d.stapelTeilen(file, analyse, teile, (nr, anz) => teilName(name, nr, anz));
+    for (const [x, datei] of dateien.entries()) neu.push(await alsQuellDatei({ datei, text: teilText(analyse, seitenJe[x] || []), seiten: seitenJe[x] || [] }, belegt));
+  }
+  void d.stapelVergessen(file);
+  return { neu, ganz };
+}
 
 /** Teile sofort in die Liste (Fenster über „Stapel prüfen“, fortgesetzter Stand, Hintergrund): der getrennte Stapel verlässt die Liste. */
 async function sofortInDieListe(pfad: string, neu: QuellDatei[], ersetzt: boolean, dazu = true, q?: Quelle): Promise<void> {
@@ -144,7 +163,16 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
   const uebergeben = async (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean): Promise<string[]> => {
     const r = await teileAls(q, teile, aufgeteilt);
     if (r.schonDa) return [r.pfad];
-    if (a.art === "eingang" && nachPfad.has(r.pfad)) { ergebnis.set(r.pfad, r.neu); return r.neu.map((d) => d.pfad); }
+    if (a.art === "eingang" && nachPfad.has(r.pfad)) {
+      // Sofort in die Liste (Klaus 14.12.: „wusste nicht, wo meine Briefe gelandet sind“) – mit Zeile „Stapel n: k Briefe im Organizer · m weitere in Arbeit“.
+      const dazu = a.dazu || ergebnis.size > 0 || wurdeGeliefert;
+      await sofortInDieListe(r.pfad, r.neu, false, dazu, dazu ? undefined : a.q);
+      ergebnis.set(r.pfad, []); wurdeGeliefert = true;
+      const stapelZahl = a.liste.filter(fuerStapel).length;
+      bereit = { ...(bereit || { zahl: 0, hintergrund: false }), stapel: { nr: ergebnis.size, briefe: r.neu.length, rest: Math.max(0, stapelZahl - ergebnis.size) } };
+      bereitMelden(r.neu.map((d) => d.pfad), false);
+      return r.neu.map((d) => d.pfad);
+    }
     await sofortInDieListe(r.pfad, r.neu, r.ersetzt);
     bereitMelden(r.neu.map((d) => d.pfad), false);
     return r.neu.map((d) => d.pfad);
@@ -181,6 +209,7 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
               const dazu = ersteDazu === null ? true : ersteDazu || !!zJetzt?.dateien.length && wurdeGeliefert; ersteDazu = null;
               await sofortInDieListe(r.pfad, r.neu, r.ersetzt, dazu, dazu ? undefined : eingangQ);
               wurdeGeliefert = true; alleNeu.push(...r.neu.map((x) => x.pfad)); briefe += r.neu.length;
+              job = { ...job!, text: `Stapel ${i + 1}: ${r.neu.length} ${r.neu.length === 1 ? "Brief" : "Briefe"} im Organizer · ${mitDatei.length - i - 1} weitere in Arbeit`, briefe }; jobMelden();
             }
             void d.stapelVergessen(file);
           } catch (e) {
@@ -216,7 +245,7 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
       const e = ergebnis.get(d.pfad);
       if (e) { neu.push(...e); if (e.length !== 1 || e[0].pfad !== d.pfad) teile.push(...e.map((x) => x.pfad)); } else neu.push(d);
     }
-    if (neu.length) { wurdeGeliefert = true; void z.einlesenAus({ ...a.q, dateien: async () => neu }, a.dazu, { direkt: true }).then(() => { if (teile.length) bereitMelden(teile, false); }); }
+    if (neu.length) { const dazu = a.dazu || ergebnis.size > 0; wurdeGeliefert = true; void z.einlesenAus({ ...a.q, dateien: async () => neu }, dazu, { direkt: true }).then(() => { if (teile.length) bereitMelden(teile, false); }); }
   };
 
   const vorhanden: VorhandenesPdf[] = useMemo(() => a.art === "bestand" ? (zJetzt?.dateien || []).filter((d) => d.art === "pdf" && !d.doppeltVon && !d.auffaellig && !d.pfad.includes(" › ") && !d.pfad.startsWith(`${TEIL_ORDNER}/`)).map((d) => ({ id: d.pfad, name: d.name, source: "Organizer" })) : [], [a]);
@@ -230,12 +259,13 @@ let wurdeGeliefert = false;
 /** Schmale Zeile über der Seite: Hintergrund-Lauf mit Fortschritt, danach „Im Organizer ansehen“ bzw. „Weiter: Sortieren ›“. */
 export function StapelMeldung({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId) => void }) {
   void z;
-  const stand = useSyncExternalStore(abo, () => `${job?.laeuft ? `l|${job.text}` : ""}#${bereit ? `${bereit.zahl}|${bereit.hintergrund}` : ""}`);
+  const stand = useSyncExternalStore(abo, () => `${job?.laeuft ? `l|${job.text}` : ""}#${bereit ? `${bereit.zahl}|${bereit.hintergrund}|${bereit.stapel?.nr ?? ""}` : ""}`);
   if (!stand || stand === "#") return null;
-  if (job?.laeuft) return <p className="status-zeile" role="status" data-stapel-laeuft>Stapel wird im Hintergrund vorbereitet · {job.text}</p>;
+  if (job?.laeuft) return <p className="status-zeile" role="status" data-stapel-laeuft>{/^Stapel \d+:/.test(job.text) ? job.text : `Stapel wird im Hintergrund vorbereitet · ${job.text}`}</p>;
   if (!bereit) return null;
   const n = bereit.zahl;
-  return <p className="status-zeile" role="status" data-stapel-bereit={n}>✓ {n} {n === 1 ? "Teil" : "Teile"} aus dem Stapel in der Liste ·{" "}
+  const st = bereit.stapel;
+  return <p className="status-zeile" role="status" data-stapel-bereit={n}>{st ? `✓ Stapel ${st.nr}: ${st.briefe} ${st.briefe === 1 ? "Brief" : "Briefe"} im Organizer${st.rest ? ` · ${st.rest} weitere in Arbeit` : ""} ·` : `✓ ${n} ${n === 1 ? "Teil" : "Teile"} aus dem Stapel in der Liste ·`}{" "}
     <button type="button" className="text-link" onClick={() => { bereit = null; melden(); gehe("sortieren"); }} data-stapel-ansehen>{bereit.hintergrund ? "Im Organizer ansehen ›" : "Weiter: Sortieren ›"}</button>
     <button type="button" className="text-link status-weg" aria-label="Meldung schließen" title="Meldung schließen" onClick={() => { bereit = null; melden(); }}>×</button></p>;
 }

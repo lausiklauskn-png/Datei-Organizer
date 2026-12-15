@@ -40,7 +40,7 @@ import { istFertig } from "./ziel.tsx";
 
 export const FASSUNG = "0.4.42";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
-export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string };
+export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string; haelt?: boolean };
 const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben
 export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | "hilfe" | "landkarte" | "einstellungen";
 /** Sprungziel für „Finden“: eine Sicht und darin ein Ordner (Titel im Baum). Kommt vom Dashboard. */
@@ -216,7 +216,7 @@ function useOrganizer() {
       }
       // Ein Schub geht nie über das Ende eines Blocks hinaus: Merken und Speicherprüfung bleiben je Block wie bisher.
       const schub = offen.slice(i, i + Math.max(1, Math.min(leistung.gleichzeitig, leistung.block - seitBlock)));
-      if (performance.now() - gezeichnet > 80) { setFortschritt({ phase: "lesen", fertig: erledigt.size, gesamt: liste.length, name: schub[0].name }); await luft(); gezeichnet = performance.now(); }
+      if (performance.now() - gezeichnet > 80) { setFortschritt({ phase: "lesen", fertig: erledigt.size, gesamt: liste.length, name: schub[0].name, haelt: anhaltenRef.current }); await luft(); gezeichnet = performance.now(); }
       const ergebnisse = await Promise.all(schub.map(leseEine));
       for (const [k, qd] of schub.entries()) {
         neu.push(...ergebnisse[k]);
@@ -254,7 +254,7 @@ function useOrganizer() {
       eingelesenZaehlen(alle.filter((d) => pfade.has(d.pfad)));
       setDateien(alle); setFortschritt(null); if (!ordnerName) { setOrdnerName(q.name); setQuelleArt(q.art); if (!stufe) setStufe(1); }
       const dopp = alle.filter((d) => pfade.has(d.pfad) && d.doppeltVon).length;
-      setMeldung({ text: `${frisch.length} Dateien hinzugefügt – jetzt ${alle.length} im Eingang${dopp ? ` · ${dopp} davon doppelt (gleicher Inhalt liegt schon da)` : ""}${weiter}.`, art: dopp ? "halt" : undefined });
+      setMeldung({ text: `${frisch.length} ${frisch.length === 1 ? "Datei" : "Dateien"} hinzugefügt – jetzt ${alle.length} im Eingang${dopp ? ` · ${dopp} davon doppelt (gleicher Inhalt liegt schon da)` : ""}${weiter}.`, art: dopp ? "halt" : undefined });
       return;
     }
     let fertig = markieren(neu);
@@ -311,8 +311,19 @@ function useOrganizer() {
   }, [geladen]);
 
   /** Laufendes Einlesen nach der aktuellen Datei anhalten; der Stand bleibt gemerkt. */
-  const anhalten = useCallback(() => { anhaltenRef.current = true; }, []);
+  const anhalten = useCallback(() => { anhaltenRef.current = true; setFortschritt((f) => (f ? { ...f, haelt: true } : f)); }, []);
   /** Angefangenes Einlesen fortsetzen: dieselbe Quelle ohne Auswahl-Fenster, wo das geht – sonst die Bitte, sie noch einmal zu wählen. */
+  /** Quelle eines gemerkten Laufs ohne Auswahl-Fenster wieder öffnen, wo das geht (Testordner, PC-Ordner mit Erlaubnis, App-Ordner). */
+  const quelleWieder = useCallback(async (l: Pick<Lauf, "quelleArt" | "quelleName" | "merkId">): Promise<Quelle | null> => {
+    let q: Quelle | null = null;
+    if (l.quelleArt === "test") q = testOrdner();
+    else if (l.quelleArt === "ordner") { const h = await ordnerHolen(); if (h && (await erlaubnisPruefen(h as never))) { const k = ausHandle(h as never); if (k.name === l.quelleName) q = k; } }
+    else if (l.quelleArt === "nativ") {
+      const id = l.merkId || (await nativGemerkt()).find((g) => g.da && g.name === l.quelleName)?.id;
+      if (id) q = await nativWieder(id).catch(() => null);
+    }
+    return q;
+  }, []);
   const weitermachen = useCallback(async () => {
     const l = angefangen ?? (await laufHolen());
     if (!l) return;
@@ -386,7 +397,7 @@ function useOrganizer() {
     return true;
   }, [quelle, quelleArt, ordnerName, einlesenAus]);
 
-  const naechstes = useCallback((bis?: number) => { zaehlen("sieb.weiter");
+  const naechstes = useCallback((bis?: number, o: { ohneHalt?: boolean } = {}) => { zaehlen("sieb.weiter");
     let s = stufe, d = dateien;
     const ziel = bis ?? Math.min(5, stufe + 1);
     while (s < ziel) {
@@ -397,11 +408,12 @@ function useOrganizer() {
       // Nach jedem Sieb neu: gleicher Beleg wird erst mit Absender und Nummer sichtbar.
       d = aehnlicheFinden(d);
       const offen = d.filter((x) => istUnsicher(x, s)).length;
-      if (bis !== undefined && offen) { setDateien(d); setStufe(s); setMeldung({ text: `Halt bei Sieb ${s}: ${offen} ${offen === 1 ? "Datei" : "Dateien"} bitte prüfen. Danach geht es weiter.`, art: "halt" }); return; }
+      if (bis !== undefined && offen && !o.ohneHalt) { setDateien(d); setStufe(s); setMeldung({ text: `Halt bei Sieb ${s}: ${offen} ${offen === 1 ? "Datei" : "Dateien"} bitte prüfen. Danach geht es weiter.`, art: "halt" }); return; }
       if (bis === undefined) { const gesamt = d.filter((x) => offeneFelder(x).length > 0).length; setMeldung(offen ? { text: `Sieb Nr. ${s} ist durchgelaufen: ${offen} neu zu prüfen${gesamt > offen ? `, zusammen mit den früheren ${gesamt} offen` : ""}. Die neuen stehen unten zuerst.`, art: "halt" } : gesamt ? { text: `Sieb Nr. ${s} ist durchgelaufen: nichts Neues zu prüfen, ${gesamt} von früher noch offen.`, art: "halt" } : { text: `Sieb Nr. ${s} ist durchgelaufen: alles sicher.` }); }
     }
     setDateien(d); setStufe(s);
-    if (bis !== undefined) setMeldung({ text: "Ganz durchgesiebt. Alles sicher oder von dir bestätigt." });
+    if (bis !== undefined) { const rest = d.filter((x) => offeneFelder(x).length > 0).length;
+      setMeldung(rest ? { text: `Ganz durchgesiebt: ${rest} ${rest === 1 ? "Datei" : "Dateien"} bitte prüfen, der Rest ist sicher.`, art: "halt" } : { text: "Ganz durchgesiebt. Alles sicher oder von dir bestätigt." }); }
   }, [stufe, dateien, regeln]);
 
   const zurueck = useCallback(() => {
@@ -726,7 +738,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { textNeuErkennen, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { quelleWieder, angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
@@ -748,7 +760,9 @@ export function Ladebalken({ f, oben, anhalten }: { f: Fortschritt | null; oben?
   return <div className={`ladeanzeige ${oben ? "oben" : ""}`} data-ladeanzeige={f.phase}>
     <div className={`fortschritt ${offen ? "offen" : ""}`} role="progressbar" aria-label="Laden" {...(offen ? {} : { "aria-valuemin": 0, "aria-valuemax": f.gesamt, "aria-valuenow": f.fertig })}><span style={offen ? undefined : { width: `${pz}%` }}/></div>
     <p className="leise" aria-live="polite"><span>{text}</span>{f.phase === "lesen" && f.name && <span className="lade-name">{f.name}</span>}</p>
-    {anhalten && f.phase === "lesen" && <button type="button" className="button" data-anhalten title="Nach der aktuellen Datei anhalten. Der Stand bleibt gemerkt; „Weitermachen“ liest später nur den Rest." onClick={anhalten}>Anhalten</button>}
+    {anhalten && f.phase === "lesen" && (f.haelt
+      ? <p className="status-zeile" role="status" data-haelt-an>Hält nach dieser Datei an. Der Stand bleibt gemerkt – auch nach einem Neustart oder Update. „Weitermachen“ oder „Nachtlauf starten“ liest nur den Rest, ohne den Ordner neu zu wählen.</p>
+      : <button type="button" className="button" data-anhalten title="Nach der aktuellen Datei anhalten. Der Stand bleibt gemerkt." onClick={anhalten}>Anhalten</button>)}
   </div>;
 }
 
@@ -893,7 +907,7 @@ export function App() {
           <s.symbol size={16}/>{s.name}{s.id === "sortieren" && offen > 0 && <span className="zahl" aria-label={`${offen} bitte prüfen`}>{offen}</span>}
         </button>)}
       </nav>
-      <Ladebalken f={z.fortschritt} oben/>
+      {seite !== "ordner" && !rahmen()?.fortschritt && <Ladebalken f={z.fortschritt} oben/>}
     </header>
     {upd.hinweis && <div className="update-meldung" role="status" data-update-meldung>{upd.hinweis}</div>}
     <main className="site-main" id="inhalt">

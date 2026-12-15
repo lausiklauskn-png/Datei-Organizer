@@ -1,7 +1,7 @@
 import { innenKurz } from "../lib/innen.ts";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Camera, Sparkles, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Moon, Sparkles, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
@@ -25,6 +25,7 @@ import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx"
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
+import { NachtlaufZeile, nachtMoeglich, nachtStarten, useNacht } from "./nachtlauf.tsx";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { Abschluss, ZielZeile } from "./ziel.tsx";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
@@ -169,6 +170,8 @@ function ArbeitKarte({ z, laeuft, los }: { z: AppZustand; laeuft: boolean; los: 
 }
 
 export function OrdnerSeite({ z, gehe }: P) {
+  const [nurPruefen, setNurPruefen] = useState(false);
+  const nacht = useNacht();
   const dateiWahl = useRef<HTMLInputElement>(null);
   const [laeuft, setLaeuft] = useState(false);
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
@@ -261,16 +264,21 @@ export function OrdnerSeite({ z, gehe }: P) {
         </div>
       </div>}
       <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>
+      <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)}/>
+      {!z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig) && <div className="button-row">
+        <button type="button" className="button" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title="Alle Stapel im Ordner nacheinander trennen und sortieren – ohne neue Ordnerwahl. In die Akte geht erst etwas nach deinem Klick auf „Übergeben“."><Moon size={16}/>{nacht && !nacht.fertig ? <KurzWort lang="Nachtlauf fortsetzen" kurz="Fortsetzen"/> : <KurzWort lang="Nachtlauf starten" kurz="Nachtlauf"/>}</button>
+      </div>}
       {z.angefangen && !z.fortschritt && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
         <div className="button-row">
-          <button type="button" className="button primary" disabled={laeuft} data-weitermachen onClick={() => los(() => z.weitermachen())}>Weitermachen</button>
+          <button type="button" className="button primary" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} aria-label="Nachtlauf starten" title="Alle Stapel nacheinander trennen und sortieren – ohne neue Ordnerwahl. In die Akte geht erst etwas nach deinem Klick auf „Übergeben“."><Moon size={16}/><KurzWort lang="Nachtlauf starten" kurz="Nachtlauf"/></button>
+          <button type="button" className="button" disabled={laeuft} data-weitermachen onClick={() => los(() => z.weitermachen())}>Weitermachen</button>
           <button type="button" className="button" disabled={laeuft} data-lauf-verwerfen onClick={() => los(() => z.laufVerwerfen())}>Verwerfen</button>
         </div>
       </div>}
       <Meldung z={z} gehe={gehe}/>
     </section>
-    <OrdnerListe z={z} gehe={gehe}/>
+    <OrdnerListe z={z} gehe={gehe} nurPruefen={nurPruefen} setNurPruefen={setNurPruefen}/>
     {zahlen.gesamt > 0 && <section className="card" data-ueberblick>
       <div className="card-heading"><h2>Überblick</h2></div>
       <Ablaufbild label="Stand der Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
@@ -315,17 +323,19 @@ function ZeileMehr({ z, d }: { z: AppZustand; d: Datei }) {
 /** Klaus 14.12.2026 (Testpunkt 1): die Dateien stehen schon auf der Ordner-Seite, gleich nach dem Holen – je Zeile Haken, Name als
  *  fetter Textlink (eine Zeile, „…“), darunter klein der Stand (Unsicheres orange), rechts Ansehen/Bearbeiten/Papierkorb als Symbole.
  *  Oben EIN Haken wie im Mail-Programm und „Mit KI bearbeiten (n)“. Was zuletzt aus dem Stapel kam, ist markiert (Testpunkt 2). */
-function OrdnerListe({ z, gehe }: P) {
+function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: boolean; setNurPruefen: (b: boolean) => void }) {
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const [alle, setAlle] = useState(false);
-  const liste = z.dateien;
+  const zuPruefen = z.dateien.filter((d) => offeneFelder(d).length > 0).length;
+  const liste = nurPruefen ? z.dateien.filter((d) => offeneFelder(d).length > 0) : z.dateien;
   const sichtbar = alle ? liste : liste.slice(0, 8);
   const gewaehlt = liste.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad);
-  if (!liste.length) return null;
+  if (!z.dateien.length) return null;
   return <section className="card" data-ordner-liste>
     <div className="listen-leiste">
       <AlleHaken gesamt={liste.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(liste.map((d) => d.pfad)) : new Set())} data="data-ordner-alle"/>
       <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
+      {(zuPruefen > 0 || nurPruefen) && <button type="button" className={`chip-knopf${nurPruefen ? " an" : ""}`} aria-pressed={nurPruefen} onClick={() => setNurPruefen(!nurPruefen)} data-nur-pruefen>{nurPruefen ? "Alle zeigen" : `Nur bitte prüfen (${zuPruefen})`}</button>}
       <button type="button" className="text-link" onClick={() => gehe("sortieren")} data-ordner-sortieren>Weiter: Sortieren ›</button>
     </div>
     {sichtbar.map((d) => <OrdnerZeile key={d.pfad} z={z} d={d} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
