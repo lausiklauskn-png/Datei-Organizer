@@ -6,6 +6,7 @@ import { rahmen, schriftAnwenden } from "./rahmen.ts";
 import "./styles.css";
 
 schriftAnwenden();
+if (rahmen()) document.documentElement.classList.add("im-rahmen");
 createRoot(document.getElementById("root")!).render(<StrictMode><App/></StrictMode>);
 
 document.title = APP_NAME;

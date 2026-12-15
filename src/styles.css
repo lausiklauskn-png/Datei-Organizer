@@ -637,3 +637,45 @@ main input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=ran
 @keyframes ziel-hervor { 0%, 40% { background: #fde68a; box-shadow: 0 0 0 4px #fde68a; } 100% { background: transparent; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .ziel-zeile.hervor { animation: none; background: #fde68a; } }
 .akte-warten { margin: 0; }
+/* Im Rahmen (Klaus/HS2 14.12. abends): Seitenleiste schlank wie der Kopf der Familienakte – eine Zeile, normale Schreibweise, ≤ 32 px */
+.im-rahmen .main-navigation button { height: 2rem; padding: 0 .625rem; font-size: .8125rem; letter-spacing: 0; text-transform: none; border-bottom-width: 2px; }
+/* Der ✦-Knopf der Hülle (rechts unten, 46 px) darf keine Knöpfe verdecken: rechts unten Platz lassen */
+html.im-rahmen .modal-actions, html.im-rahmen .abschluss-zeile { padding-right: 3.75rem; }
+html.im-rahmen main { padding-bottom: 4rem; }
+/* Nachtlauf (2.28.120): eine Zeile für Fortschritt bzw. Ergebnis; Filter „Nur bitte prüfen“ als kleiner Schalter */
+.nacht-zeile { align-items: center; gap: .25rem .5rem; margin: .375rem 0; }
+.nacht-zeile svg { color: var(--navy); flex: 0 0 auto; }
+.nacht-zeile { flex-wrap: nowrap; align-items: flex-start; }
+.nacht-zeile > svg { margin-top: .15rem; }
+.nacht-zeile > span { flex: 1 1 0; min-width: 0; }
+.nacht-zeile[data-nachtlauf="fertig"] { flex-wrap: wrap; }
+.nacht-zeile [data-nacht-ergebnis] { flex: 1 1 0; }
+.nacht-zeile .status-weg { order: 2; }
+.nacht-zeile [data-nacht-unterschied] { order: 3; flex: 1 1 100%; }
+.chip-knopf { height: var(--chip-hoehe); padding: 0 .5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--canvas); color: var(--ink); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; }
+.chip-knopf.an { background: var(--amber-soft); border-color: #d6b15a; color: var(--amber); }
+.auto-erklaert { margin: .25rem 0 .375rem; font-size: .75rem; line-height: 1.35; color: var(--muted); }
+.weiter-kasten .auto-erklaert { margin-bottom: 0; }
+.ablage-wege .button.haupt { margin-right: .25rem; }
+.text-link.klein { font-size: .8125rem; font-weight: 400; }
+.punkte { display: inline-flex; gap: 3px; align-items: center; margin-top: .45rem; flex: 0 0 auto; }
+.punkte i { width: 5px; height: 5px; border-radius: 50%; background: var(--navy); animation: punkt 1.2s infinite ease-in-out; }
+.punkte i:nth-child(2) { animation-delay: .2s; } .punkte i:nth-child(3) { animation-delay: .4s; }
+@keyframes punkt { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .punkte i { animation: none; opacity: .6; } }
+.nacht-zeile > span { text-align: left; }
+.nacht-zeile > span.punkte { flex: 0 0 auto; }
+/* Handy kompakt (HS2 15.12.): die Wege unter der Ablage als Symbolknöpfe in EINER Zeile, „Automatisch“ als einziger Hauptknopf */
+@media (max-width: 600px) {
+  .ablage-wege { flex-wrap: nowrap; gap: 6px; align-items: center; }
+  .ablage-wege .text-link.weg { flex: none; width: 1.75rem; height: 1.75rem; padding: 0; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .ablage-wege .text-link.weg > svg { width: 1rem; height: 1rem; }
+  .ablage-wege .weg > .knopf-wort { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+}
+.punkte { gap: 4px; margin-top: .3rem; }
+.punkte i { width: 6px; height: 6px; background: var(--teal); }
+.nacht-zeile .info-knopf { flex: none; }
+.nacht-zeile[data-nachtlauf="fertig"] { flex-wrap: nowrap; }
+.nacht-zeile[data-nachtlauf="fertig"] > [data-nacht-ergebnis] { flex: 1 1 auto; min-width: 0; }
+.nacht-zeile[data-nachtlauf="fertig"] .status-weg { margin-left: 0; }
+.nacht-zeile[data-nachtlauf="fertig"] .status-weg { flex: none; margin-left: .5rem; position: relative; z-index: 1; }

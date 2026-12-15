@@ -7,7 +7,7 @@ permissions:
 jobs:
   pruefung:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,6 +77,13 @@ jobs:
           git fetch -q --depth 1 origin 68aa7335632636137ce59d681726a26fd1a9906a
           mkdir -p "$RUNNER_TEMP/alt-68" && git archive 68aa7335632636137ce59d681726a26fd1a9906a app testdaten | tar -x -C "$RUNNER_TEMP/alt-68"
           if node tests/ziel-probe.mjs --wurzel "$RUNNER_TEMP/alt-68"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Nachtlauf-Probe (2.28.120 – ganz im Organizer, nichts an die Akte ohne Klick)
+        run: node tests/nachtlauf-probe.mjs
+      - name: Nachtlauf-Probe – Gegenprobe gegen 6f45476 (vor dem Nachtlauf) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 6f4547639eb30a8ae54dbc6bf6efdacfe31a032c
+          mkdir -p "$RUNNER_TEMP/alt-6f" && git archive 6f4547639eb30a8ae54dbc6bf6efdacfe31a032c app testdaten | tar -x -C "$RUNNER_TEMP/alt-6f"
+          if node tests/nachtlauf-probe.mjs --wurzel "$RUNNER_TEMP/alt-6f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Ordnerwahl mit Unterordnern (2 PDFs + Unterordner 1 PDF = 3)
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)

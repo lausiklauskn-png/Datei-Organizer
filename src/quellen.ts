@@ -190,7 +190,8 @@ export async function nativWaehlen(): Promise<Quelle | null> {
   if (!p) return null;
   const r = await p.ordnerWaehlen({ titel: "Ordner „Datei-Organizer“ wählen (z. B. auf der SD-Karte)" });
   if (r.cancelled || !r.token) return null;
-  return nativeQuelle(p, r.token, r.name || "Ordner");
+  const id = (r as { id?: unknown }).id;
+  return { ...nativeQuelle(p, r.token, r.name || "Ordner"), ...(typeof id === "string" && id ? { merkId: id } : {}) };
 }
 /** Zuletzt gewählte Ordner (dauerhafte Freigabe), neueste zuerst; leer, wo die App das nicht kann. */
 export async function nativGemerkt(): Promise<GemerkterOrdner[]> {

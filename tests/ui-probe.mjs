@@ -43,7 +43,7 @@ const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
-  await page.addInitScript(() => { addEventListener("DOMContentLoaded", () => new MutationObserver(() => { const e = document.querySelector(".site-header [data-ladeanzeige]"); if (e) sessionStorage.setItem("probe-lade", (sessionStorage.getItem("probe-lade") || "") + " " + e.getAttribute("data-ladeanzeige")); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true })); });
+  await page.addInitScript(() => { addEventListener("DOMContentLoaded", () => new MutationObserver(() => { const e = document.querySelector("[data-ladeanzeige]"); if (e) sessionStorage.setItem("probe-lade", (sessionStorage.getItem("probe-lade") || "") + " " + e.getAttribute("data-ladeanzeige")); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true })); });
   const fehler = [];
   page.on("pageerror", (e) => fehler.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" && !TESS_INFO.test(m.text())) fehler.push(m.text()); });
@@ -82,7 +82,8 @@ try {
   await page.locator("[data-testordner]").click();
   await page.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 });
   const meldung = await page.locator("[data-meldung]").innerText();
-  const gesamt = Number(meldung.match(/(\d+) Dateien im Eingang/)?.[1]);
+  const imOrdner = Number(meldung.match(/(\d+) Dateien im Eingang/)?.[1]); // Dateien im Ordner; Mail-Anhänge stehen eigens dahinter
+  const gesamt = imOrdner + Number(meldung.match(/\(\+(\d+) Anh/)?.[1] || 0);
   soll("Alle Testdateien (mit Mail-Anhängen) im Eingang", gesamt >= 101, meldung);
   soll("Sieb 1 meldet 3 gesperrte und 3 doppelte (eine als Mail-Anhang)", /3 auffällig, 3 doppelt/.test(meldung), meldung);
   soll("Kopf nennt den Ordner", (await page.locator("[data-ordner-pill]").innerText()).includes("Testordner"));
@@ -446,7 +447,7 @@ try {
     await page.waitForTimeout(600);
     soll("… und bleibt nach dem Neuladen leer", await page.locator("[data-ordner-pill]").count() === 0);
   } else soll("Knopf „Organizer leeren“ steht auf der Seite Familienakte", false);
-  { const l = (await page.evaluate(() => sessionStorage.getItem("probe-lade") || "")).split(" "); soll("Ladebalken im Kopf lief beim Einlesen (durchsehen, dann Datei für Datei)", l.includes("suchen") && l.includes("lesen"), JSON.stringify([...new Set(l)])); }
+  { const l = (await page.evaluate(() => sessionStorage.getItem("probe-lade") || "")).split(" "); soll("Ladebalken lief beim Einlesen (durchsehen, dann Datei für Datei; auf der Ordner-Seite nur einmal, in der Karte)", l.includes("suchen") && l.includes("lesen"), JSON.stringify([...new Set(l)])); }
   soll("Web-App heißt „Datei-Organizer Basic“ (Kopf, Seitentitel), kein langer Text unter dem Namen", (await page.locator("[data-app-name]").innerText()).replace(/\s+/g, " ") === "Datei-Organizer Basic" && (await page.title()) === "Datei-Organizer Basic" && await page.locator(".site-brand small").count() === 0);
   // Datei-Organizer Pro (Android-App) gestellt: Capacitor-Brücke mit Update-Plugin DoUpdates. Kein echtes Android, kein echter Server.
   {
@@ -679,10 +680,10 @@ try {
     const bp = await bctx.newPage();
     const bfehler = []; bp.on("pageerror", (e) => bfehler.push(String(e)));
     const gelesen = []; bctx.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.includes("/testdaten/") && !u.pathname.endsWith("dateien.json")) gelesen.push(decodeURIComponent(u.pathname)); });
-    const wert = () => bp.evaluate(() => Number(document.querySelector(".site-header [role=progressbar]")?.getAttribute("aria-valuenow") || -1));
+    const wert = () => bp.evaluate(() => Number(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow") || -1));
     await bp.goto(basis + "#ordner");
     await bp.locator("[data-testordner]").click();
-    await bp.waitForFunction(() => Number(document.querySelector(".site-header [role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 62, null, { timeout: 120000 }).catch(() => {});
+    await bp.waitForFunction(() => Number(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 62, null, { timeout: 120000 }).catch(() => {});
     const vorAbsturz = await wert();
     // Absturz: Seite weg mitten im zweiten Block, ohne „Anhalten“.
     await bp.reload();
@@ -691,7 +692,7 @@ try {
     soll("Nach Absturz mitten im 2. Block: „Einlesen angefangen“ mit 50 von 101 (erster Block gemerkt)", vorAbsturz >= 62 && /\b50 von 101 Dateien/.test(k1), `${vorAbsturz} · ${k1}`);
     gelesen.length = 0;
     await bp.locator("[data-weitermachen]").click();
-    await bp.waitForFunction(() => Number(document.querySelector(".site-header [role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 75, null, { timeout: 120000 }).catch(() => {});
+    await bp.waitForFunction(() => Number(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 75, null, { timeout: 120000 }).catch(() => {});
     await bp.locator("[data-anhalten]").click().catch(() => {});
     await bp.waitForFunction(() => /Angehalten/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 60000 }).catch(() => {});
     const m2 = (await bp.locator("[data-meldung]").innerText().catch(() => "")) || "";
@@ -702,12 +703,12 @@ try {
     await bp.locator("[data-weitermachen]").click();
     await bp.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
     const m3 = (await bp.locator("[data-meldung]").innerText().catch(() => "")) || "";
-    soll("Fortgesetzt fertig: dasselbe Ergebnis wie in einem Zug (Anzahl, 3 auffällig, 3 doppelt)", m3.includes(`${gesamt} Dateien im Eingang`) && /3 auffällig, 3 doppelt/.test(m3) && m3.includes(`fortgesetzt: ${n2} schon gelesen`), m3);
+    soll("Fortgesetzt fertig: dasselbe Ergebnis wie in einem Zug (Anzahl, 3 auffällig, 3 doppelt)", m3.includes(`${imOrdner} Dateien im Eingang`) && /3 auffällig, 3 doppelt/.test(m3) && m3.includes(`fortgesetzt: ${n2} schon gelesen`), m3);
     soll("Zweites Weitermachen holt nur die restlichen Dateien", gelesen.length === 101 - n2, `${gelesen.length} statt ${101 - n2}`);
     soll("Nach dem Ende ist kein Lauf mehr angefangen", await bp.locator("[data-angefangen]").count() === 0);
     // Verwerfen: anhalten, verwerfen – der nächste Lauf beginnt von vorn.
     await bp.locator("[data-testordner]").click();
-    await bp.waitForFunction(() => Number(document.querySelector(".site-header [role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 5, null, { timeout: 60000 }).catch(() => {});
+    await bp.waitForFunction(() => Number(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 5, null, { timeout: 60000 }).catch(() => {});
     await bp.locator("[data-anhalten]").click().catch(() => {});
     await bp.waitForSelector("[data-lauf-verwerfen]", { timeout: 30000 }).catch(() => {});
     await bp.locator("[data-lauf-verwerfen]").click().catch(() => {});
