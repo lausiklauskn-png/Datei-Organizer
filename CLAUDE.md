@@ -9,7 +9,7 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); **0.4.41 ist veröffentlicht** (10.12., Code 81, Vorrat v62, Nachweis `docs/VEROEFFENTLICHUNG-0.4.41.json`, enthält 0.4.40, das nie einzeln ausgegeben wurde); nächste Fassung 0.4.42 (Code 82).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); **0.4.41 ist veröffentlicht** (10.12., Code 81, Vorrat v62, Nachweis `docs/VEROEFFENTLICHUNG-0.4.41.json`, enthält 0.4.40, das nie einzeln ausgegeben wurde); 0.4.42 kam nur mit der FA (2.28.119/2.28.120); nächste Fassung 0.4.43 (Code 83).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
@@ -27,6 +27,23 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Abweichungen** nur mit Begründung und Eintrag in der Ausnahmeliste (`docs/KNOPFMASS.md`, Abschnitt „Ausnahmen“).
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
+
+## Speicher (2.28.121 Block A, HS2/Klaus 15.12.2026): 0.4.43 (Code 83, Vorrat v64), nicht veröffentlicht, Merge erst nach HS2-„ok“
+
+- **Anlass (Klaus' Gerätetest FA 2.28.120):** 94 PDFs füllten die 500 MB des App-Speichers mit Kopien; die Akte startete danach nicht sauber.
+- **Nie Originale aus einem gewählten Ordner kopieren** (nativ/Ordner am PC/Testordner): die App öffnet ihn wieder (`quelleWieder`, `original()`);
+  „Ordner hochladen“ nimmt in der App (auch im Rahmen der FA) den Ordnerzugriff der App (`nativWaehlen`); der alte Hintergrundweg kopiert dann nicht.
+- **Arbeitsordner `<Quelle>/_Organizer-Arbeit/`** (`ARBEIT_ORDNER`, `Quelle.arbeit` in `src/quellen.ts`, Index `do-arbeitsablage-v1` in `src/arbeit-ablage.ts`):
+  getrennte Briefe gehen dorthin (`alsQuellDatei(…, ziel)`), gelesen wird von dort; der Ordner wird beim Einlesen nie mitgelesen. Nach Übergabe
+  („abgelegt“), Leeren, Neu beginnen und beim Start (verwaist) werden die Dateien entfernt (`arbeitRaeumen`; FA-Hülle braucht dafür
+  `FamilyFolders.arbeitEntfernen` – ohne bleiben sie liegen und werden vergessen). Ohne Schreibrecht: Kopien, aber **Häppchen ≤ 300 MB** (`HAEPPCHEN_BYTES`),
+  dann Pause „Bitte prüfen und übergeben, dann geht es von selbst weiter“ (geht weiter, sobald die Kopien unter die Hälfte fallen).
+- **Gerät ≥ 85 % voll** (`navigator.storage.estimate` nach jedem Schub): Pause „Speicher fast voll – pausiert · Weitermachen“. „Motor belegt“ ist Abbruch, nicht fertig.
+- **„In der App gemerkt“** hat immer (wenn > 0) „Freigeben“ (`speicherFreigeben`: was nur hier lag, kommt nach Rückfrage aus der Liste); verwaiste Kopien
+  beim Start weg (`speicherAufraeumen`), „Verwerfen“ räumt mit, Leeren/Neu beginnen sagen „Speicher freigegeben: X MB → 0 MB“.
+- **Liste nie überschrieben:** `einlesenAus` (dazu) und `entfernen` rechnen mit `dateienRef` (neuester Stand) – vorher fielen bei schnellen Lieferungen Briefe heraus.
+- „Alles automatisch verarbeiten“ auch nach einem Neustart (nur der Ordnername gemerkt, `nachtMoeglich`/`nachtStarten`).
+- **Probe** `tests/speicher-probe.mjs` (94 erfundene Stapel ≈ 600 MB, Ordner der App in Node nachgestellt; eigener CI-Lauf `speicher`, Gegenprobe gegen 3231e03 ROT).
 
 ## Nachtlauf im Organizer (15.12.2026, Bausitzung Strang A für HS2, Auftrag 2.28.120): auf Zweig `claude/nachtlauf-organizer`, nicht veröffentlicht, Merge erst nach HS2-„ok“
 

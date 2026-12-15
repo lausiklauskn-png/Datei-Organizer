@@ -19,6 +19,7 @@ import { teilName } from "../stapel-werkzeug/kern/erkennung.ts";
 import { teilText } from "../stapel-werkzeug/kern/index.ts";
 import { stapelAnschluss, stapelDiensteDo, standHolen } from "./stapel-anschluss.tsx";
 import { kopieHolen, kopienMerken, kopienSchutz } from "./datei-speicher.ts";
+import { arbeitAblegen, arbeitLesen } from "./arbeit-ablage.ts";
 import { TEIL_ORDNER } from "./stapel-namen.ts";
 import type { QuellDatei, Quelle } from "./quellen.ts";
 import type { AppZustand, SeitenId } from "./app.tsx";
@@ -60,6 +61,9 @@ const WARTET = "do-stapel-wartet-v1";
 type Wartend = { pfad: string; name: string; geaendert: number };
 const wartetLesen = (): Wartend[] => { try { const l = JSON.parse(localStorage.getItem(WARTET) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
 const wartetSchreiben = (l: Wartend[]) => { try { if (l.length) localStorage.setItem(WARTET, JSON.stringify(l)); else localStorage.removeItem(WARTET); } catch { /* nur diese Sitzung */ } };
+/** Für das Aufräumen des Speichers (2.28.121): diese Kopien gehören zu Stapeln, die noch auf den Hintergrund warten. */
+export const stapelWartetPfade = (): string[] => wartetLesen().map((w) => w.pfad);
+export const stapelWartetLeeren = () => { wartetSchreiben([]); kopienSchutz.clear(); };
 const wartetWeg = (pfad: string) => { kopienSchutz.delete(pfad); wartetSchreiben(wartetLesen().filter((w) => w.pfad !== pfad)); };
 
 let zJetzt: AppZustand | null = null;
@@ -70,12 +74,16 @@ function freierPfad(name: string, belegt: Set<string>, ordner = TEIL_ORDNER) {
   for (let i = 2; belegt.has(p); i++) p = `${basis}${name.replace(/\.pdf$/i, "")}_${i}.pdf`;
   belegt.add(p); return p;
 }
-/** Ein Teil als Quelldatei: Kopie im Gerätespeicher, Text aus dem Werkzeug. */
-export async function alsQuellDatei(t: StapelTeil, belegt: Set<string>, ordner = TEIL_ORDNER): Promise<QuellDatei> {
+/** Ein Teil als Quelldatei, Text aus dem Werkzeug. 2.28.121 (HS2 A2): in den Arbeitsordner neben der Quelle („_Organizer-Arbeit“), gelesen wird
+ *  von dort, wenn nötig (nichts bleibt im Arbeitsspeicher); nur wo der Ordner nicht beschreibbar ist, als Kopie im Gerätespeicher. */
+export async function alsQuellDatei(t: StapelTeil, belegt: Set<string>, ordner = TEIL_ORDNER, ziel: Quelle | null | undefined = zJetzt?.quelle): Promise<QuellDatei> {
   const bytes = new Uint8Array(await t.datei.arrayBuffer());
   const pfad = freierPfad(t.datei.name, belegt, ordner);
+  const geaendert = t.datei.lastModified || Date.now(), name = pfad.split("/").pop()!;
+  const imOrdner = await arbeitAblegen(ziel, pfad, bytes);
+  if (imOrdner && ziel) { const q = ziel; return { pfad, name, geaendert, groesse: bytes.length, lesen: async () => (await arbeitLesen(q, pfad)) || new Uint8Array(), text: t.text, gemerkt: true }; }
   const r = await kopienMerken([{ pfad, bytes }]);
-  return { pfad, name: pfad.split("/").pop()!, geaendert: t.datei.lastModified || Date.now(), groesse: bytes.length, lesen: async () => bytes, text: t.text, gemerkt: r.gemerkt === 1 };
+  return { pfad, name, geaendert, groesse: bytes.length, lesen: async () => bytes, text: t.text, gemerkt: r.gemerkt === 1 };
 }
 const belegtJetzt = () => new Set((zJetzt?.dateien || []).map((d) => d.pfad));
 /** Aktueller Zustand der App (für den Nachtlauf, der außerhalb des Fensters läuft). */
@@ -113,8 +121,10 @@ export async function stapelOffenNachholen(z: AppZustand): Promise<void> {
   const offen = wartetLesen(); if (!offen.length || job?.laeuft) return;
   wartetSchreiben([]);
   const neu: QuellDatei[] = [];
-  for (const w of offen) { const b = await kopieHolen(w.pfad); if (!b || z.dateien.some((d) => d.pfad === w.pfad)) continue; const bytes = new Uint8Array(await b.arrayBuffer()); neu.push({ pfad: w.pfad, name: w.name, geaendert: w.geaendert, groesse: bytes.length, lesen: async () => bytes, gemerkt: true }); }
-  if (neu.length) await z.einlesenAus({ art: "auswahl", name: z.ordnerName || TEIL_ORDNER, dateien: async () => neu }, z.dateien.length > 0, { direkt: true });
+  for (const w of offen) { const b = (await kopieHolen(w.pfad)) || (await z.original(w.pfad).catch(() => null)); if (!b || z.dateien.some((d) => d.pfad === w.pfad)) continue; const bytes = new Uint8Array(await b.arrayBuffer()); neu.push({ pfad: w.pfad, name: w.name, geaendert: w.geaendert, groesse: bytes.length, lesen: async () => bytes, gemerkt: true }); }
+  // Art des gewählten Ordners behalten (sonst ließe er sich nach dem nächsten Neustart nicht mehr still öffnen).
+  const art = (["nativ", "ordner", "test"].includes(z.quelleArt) ? z.quelleArt : "auswahl") as Quelle["art"];
+  if (neu.length) await z.einlesenAus({ art, name: z.ordnerName || TEIL_ORDNER, dateien: async () => neu }, z.dateien.length > 0, { direkt: true });
 }
 
 export function StapelFenster({ z }: { z: AppZustand }) {
@@ -150,15 +160,17 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
     return () => { aus = true; };
   }, [a]);
 
+  /** Arbeitsordner der Briefe: der Ordner, aus dem geholt wird (Eingang), sonst der zuletzt gewählte. */
+  const zielQ = a.art === "eingang" ? a.q : zJetzt?.quelle;
   /** Teile eines Stapels: ganz = das Original (mit Text), sonst neue Dateien unter „Stapel/“. */
   const teileAls = async (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean): Promise<{ neu: QuellDatei[]; pfad: string; ersetzt: boolean; schonDa: boolean }> => {
     const pfad = q.itemId || q.key, qd = nachPfad.get(pfad), inListe = !!zJetzt?.dateien.some((d) => d.pfad === pfad);
     if (!aufgeteilt && teile.length === 1) {
       if (qd) return { neu: [teile[0].text.trim() ? { ...qd, text: teile[0].text } : qd], pfad, ersetzt: false, schonDa: false };
       if (inListe) return { neu: [], pfad, ersetzt: false, schonDa: true };
-      return { neu: [await alsQuellDatei(teile[0], belegt, "")], pfad, ersetzt: false, schonDa: false }; // im Fenster gewählte PDF
+      return { neu: [await alsQuellDatei(teile[0], belegt, "", zielQ)], pfad, ersetzt: false, schonDa: false }; // im Fenster gewählte PDF
     }
-    const neu: QuellDatei[] = []; for (const t of teile) neu.push(await alsQuellDatei(t, belegt));
+    const neu: QuellDatei[] = []; for (const t of teile) neu.push(await alsQuellDatei(t, belegt, TEIL_ORDNER, zielQ));
     return { neu, pfad, ersetzt: true, schonDa: false };
   };
   const uebergeben = async (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean): Promise<string[]> => {
@@ -191,9 +203,12 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
       // Eingang: diese PDFs kommen erst mit ihren Teilen in die Liste – bis dahin als Kopie gemerkt (übersteht einen Neustart)
       let ersteDazu: boolean | null = a.art === "eingang" ? a.dazu : null; const eingangQ = a.art === "eingang" ? a.q : undefined;
       const warten: Wartend[] = [];
-      for (const q of mitDatei) { const pfad = q.itemId || q.key; if (nachPfad.has(pfad)) { imHintergrund.add(pfad); kopienSchutz.add(pfad); warten.push({ pfad, name: q.name, geaendert: q.file!.lastModified || Date.now() }); } }
+      // 2.28.121 (HS2 A1): aus einem Ordner, den die App wieder öffnen kann, nie die Originale kopieren – nach einem Neustart liest sie dort.
+      const wiederOeffenbar = !!eingangQ && (eingangQ.art === "nativ" || eingangQ.art === "ordner" || eingangQ.art === "test");
+      for (const q of mitDatei) { const pfad = q.itemId || q.key; if (nachPfad.has(pfad)) { imHintergrund.add(pfad); if (!wiederOeffenbar) kopienSchutz.add(pfad); warten.push({ pfad, name: q.name, geaendert: q.file!.lastModified || Date.now() }); } }
       void (async () => {
-        if (warten.length) { await kopienMerken(mitDatei.filter((q) => kopienSchutz.has(q.itemId || q.key)).map((q) => ({ pfad: q.itemId || q.key, bytes: q.file! }))); wartetSchreiben([...wartetLesen(), ...warten]); }
+        if (warten.length && wiederOeffenbar) wartetSchreiben([...wartetLesen(), ...warten]);
+        else if (warten.length) { await kopienMerken(mitDatei.filter((q) => kopienSchutz.has(q.itemId || q.key)).map((q) => ({ pfad: q.itemId || q.key, bytes: q.file! }))); wartetSchreiben([...wartetLesen(), ...warten]); }
         jobMelden();
         const d = stapelDiensteDo, fehler: string[] = []; let briefe = 0; const alleNeu: string[] = [];
         for (const [i, q] of mitDatei.entries()) {
