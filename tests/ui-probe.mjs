@@ -690,21 +690,18 @@ try {
     await bp.waitForSelector("[data-angefangen]", { timeout: 8000 }).catch(() => {});
     const k1 = (await bp.locator("[data-angefangen]").innerText().catch(() => "")) || "";
     soll("Nach Absturz mitten im 2. Block: „Einlesen angefangen“ mit 50 von 101 (erster Block gemerkt)", vorAbsturz >= 62 && /\b50 von 101 Dateien/.test(k1), `${vorAbsturz} · ${k1}`);
-    gelesen.length = 0;
-    await bp.locator("[data-weitermachen]").click();
-    await bp.waitForFunction(() => Number(document.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow") || 0) >= 75, null, { timeout: 120000 }).catch(() => {});
-    await bp.locator("[data-anhalten]").click().catch(() => {});
-    await bp.waitForFunction(() => /Angehalten/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 60000 }).catch(() => {});
-    const m2 = (await bp.locator("[data-meldung]").innerText().catch(() => "")) || "";
-    const n2 = Number(m2.match(/Angehalten: (\d+) von 101/)?.[1]);
-    soll("„Weitermachen“ ohne Auswahl-Fenster liest nur den Rest (erste 50 nicht noch einmal geholt)", gelesen.length > 0 && gelesen.length === n2 - 50, `${gelesen.length} geholt, Stand ${n2}`);
-    soll("„Anhalten“ hält an und merkt den Stand", n2 >= 75 && n2 < 101 && await bp.locator("[data-angefangen]").isVisible().catch(() => false), m2);
-    gelesen.length = 0;
-    await bp.locator("[data-weitermachen]").click();
-    await bp.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
-    const m3 = (await bp.locator("[data-meldung]").innerText().catch(() => "")) || "";
-    soll("Fortgesetzt fertig: dasselbe Ergebnis wie in einem Zug (Anzahl, 3 auffällig, 3 doppelt)", m3.includes(`${imOrdner} Dateien im Eingang`) && /3 auffällig, 3 doppelt/.test(m3) && m3.includes(`fortgesetzt: ${n2} schon gelesen`), m3);
-    soll("Zweites Weitermachen holt nur die restlichen Dateien", gelesen.length === 101 - n2, `${gelesen.length} statt ${101 - n2}`);
+    // 2.28.121 (HS2 C10): EIN Weg weiter – „Automatisch weitermachen“. Das schon Gelesene kommt so in die Liste (nichts wird neu eingelesen);
+    // nur PDFs öffnet der Lauf noch einmal, um sie zu trennen.
+    const erste = new Set((await bp.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").getAllKeys(); t.onsuccess = () => ok(t.result.map(String)); }; }))));
+    void erste; gelesen.length = 0;
+    soll("Ein Weg: im Kasten kein zweites „Weitermachen“", await bp.locator("[data-angefangen] [data-weitermachen]").count() === 0);
+    await bp.locator("[data-angefangen] [data-nachtlauf-starten]").click();
+    await bp.waitForSelector('[data-nachtlauf="fertig"]', { timeout: 600000 }).catch(() => {});
+    const keinPdf = gelesen.filter((x) => !/\.pdf$/i.test(x));
+    const n2 = 50;
+    soll(`„Automatisch weitermachen“ liest keine schon gelesene Datei ohne PDF noch einmal (${keinPdf.length} Nicht-PDF geholt, höchstens ${101 - n2})`, keinPdf.length <= 101 - n2 && gelesen.length > 0, `${gelesen.length} geholt`);
+    const erg = await bp.locator("[data-nachtlauf]").innerText().catch(() => "");
+    soll(`Fortgesetzt fertig: Ergebniszeile „${erg.split("\n")[0].trim().slice(0, 50)}“`, /101 Dateien →/.test(erg), erg);
     soll("Nach dem Ende ist kein Lauf mehr angefangen", await bp.locator("[data-angefangen]").count() === 0);
     // Verwerfen: anhalten, verwerfen – der nächste Lauf beginnt von vorn.
     await bp.locator("[data-testordner]").click();

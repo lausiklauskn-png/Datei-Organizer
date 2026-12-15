@@ -701,3 +701,6 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .pruef-zeile.sicher.haken-zeile { background: #fff; border-color: var(--line); }
 .pruef-zeile.sicher.haken-zeile.unsicher-strich { box-shadow: inset 3px 0 0 #d9a33a; }
 .pruef-zeile.sicher.haken-zeile .name-link { font-weight: 600; color: inherit; text-align: left; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 2.28.121 (HS2 C14): EINE Fortschrittszeile, fest oben, solange der automatische Lauf arbeitet */
+.nacht-zeile[data-nachtlauf="laeuft"] { position: sticky; top: 2.25rem; z-index: 40; background: var(--card, #fff); box-shadow: 0 2px 8px rgba(9, 38, 63, .08); padding: .25rem .5rem; border-radius: 8px; }
+.im-rahmen .nacht-zeile[data-nachtlauf="laeuft"] { top: 2rem; }

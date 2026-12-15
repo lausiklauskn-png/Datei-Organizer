@@ -20,6 +20,7 @@ import { teilText } from "../stapel-werkzeug/kern/index.ts";
 import { stapelAnschluss, stapelDiensteDo, standHolen } from "./stapel-anschluss.tsx";
 import { kopieHolen, kopienMerken, kopienSchutz } from "./datei-speicher.ts";
 import { arbeitAblegen, arbeitLesen } from "./arbeit-ablage.ts";
+import { laufAktiv, nachtStarten } from "./nachtlauf.tsx";
 import { TEIL_ORDNER } from "./stapel-namen.ts";
 import type { QuellDatei, Quelle } from "./quellen.ts";
 import type { AppZustand, SeitenId } from "./app.tsx";
@@ -40,7 +41,7 @@ export function stapelBeimHolen(q: Quelle, liste: QuellDatei[], dazu: boolean): 
   auftrag = { art: "eingang", q, liste, dazu }; melden(); return true;
 }
 /** „Stapel prüfen“ (Link unter der Ablage): PDFs wählen oder solche, die schon in der Liste stehen; ein gemerkter Stand geht weiter. */
-export function stapelPruefenOeffnen() { auftrag = { art: "bestand" }; melden(); }
+export function stapelPruefenOeffnen() { if (laufAktiv()) return; auftrag = { art: "bestand" }; melden(); }
 const zu = () => { auftrag = null; melden(); };
 
 // ---------- Was zuletzt aus dem Stapel in die Liste kam (Zeile „Weiter: Sortieren ›“, Marke an den Zeilen) ----------
@@ -196,50 +197,15 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
     hoeren: (f) => { jobHoerer.add(f); return () => { jobHoerer.delete(f); }; },
     stand: () => job,
     uebernehmen: () => null, // die Teile kommen von selbst in die Liste des Organizers
+    // 2.28.121 (HS2 C13): „Im Hintergrund vorbereiten“ läuft über den Motor des automatischen Laufs (src/nachtlauf.tsx: Wachhalten, Fortsetzen,
+    // „bitte prüfen“, Arbeitsordner) – kein eigener Lesekreis mehr, nie zwei Läufe zugleich, nichts wird doppelt gelesen.
     starten: (quellen) => {
-      if (job?.laeuft) return false;
-      const mitDatei = quellen.filter((q) => q.file);
-      job = { laeuft: true, text: "wird gelesen …", briefe: 0 };
-      // Eingang: diese PDFs kommen erst mit ihren Teilen in die Liste – bis dahin als Kopie gemerkt (übersteht einen Neustart)
-      let ersteDazu: boolean | null = a.art === "eingang" ? a.dazu : null; const eingangQ = a.art === "eingang" ? a.q : undefined;
-      const warten: Wartend[] = [];
-      // 2.28.121 (HS2 A1): aus einem Ordner, den die App wieder öffnen kann, nie die Originale kopieren – nach einem Neustart liest sie dort.
-      const wiederOeffenbar = !!eingangQ && (eingangQ.art === "nativ" || eingangQ.art === "ordner" || eingangQ.art === "test");
-      for (const q of mitDatei) { const pfad = q.itemId || q.key; if (nachPfad.has(pfad)) { imHintergrund.add(pfad); if (!wiederOeffenbar) kopienSchutz.add(pfad); warten.push({ pfad, name: q.name, geaendert: q.file!.lastModified || Date.now() }); } }
-      void (async () => {
-        if (warten.length && wiederOeffenbar) wartetSchreiben([...wartetLesen(), ...warten]);
-        else if (warten.length) { await kopienMerken(mitDatei.filter((q) => kopienSchutz.has(q.itemId || q.key)).map((q) => ({ pfad: q.itemId || q.key, bytes: q.file! }))); wartetSchreiben([...wartetLesen(), ...warten]); }
-        jobMelden();
-        const d = stapelDiensteDo, fehler: string[] = []; let briefe = 0; const alleNeu: string[] = [];
-        for (const [i, q] of mitDatei.entries()) {
-          const file = q.file!, pfad = q.itemId || q.key, vor = mitDatei.length > 1 ? `Stapel ${i + 1} von ${mitDatei.length} · ` : "";
-          try {
-            const analyse = await d.stapelLesen(file, (t, st) => { if (!job) return; job = { ...job, text: vor + t, briefe }; jobMelden(); rahmenVorgang("do-stapel", { text: `Stapel wird vorbereitet · ${vor}${t}`, ...(st ? { wert: st.seite, max: st.n } : {}) }); });
-            const teile = analyse.teile, ganz = teile.length === 1 && teile[0].length === analyse.seiten.length;
-            const seitenJe = ganz ? [analyse.seiten.map((_, x) => x)] : teile;
-            const dateien = ganz ? [file] : await d.stapelTeilen(file, analyse, teile, (nr, anz) => teilName(q.name, nr, anz));
-            const fertig: StapelTeil[] = dateien.map((datei, x) => ({ datei, text: teilText(analyse, seitenJe[x] || []), seiten: seitenJe[x] || [] }));
-            const r = await teileAls(q, fertig, !ganz);
-            if (!r.schonDa) {
-              // Erste Lieferung eines Eingangs, der die Liste ersetzen sollte und sonst nichts brachte: ersetzt; danach kommt alles dazu.
-              const dazu = ersteDazu === null ? true : ersteDazu || !!zJetzt?.dateien.length && wurdeGeliefert; ersteDazu = null;
-              await sofortInDieListe(r.pfad, r.neu, r.ersetzt, dazu, dazu ? undefined : eingangQ);
-              wurdeGeliefert = true; alleNeu.push(...r.neu.map((x) => x.pfad)); briefe += r.neu.length;
-              job = { ...job!, text: `Stapel ${i + 1}: ${r.neu.length} ${r.neu.length === 1 ? "Brief" : "Briefe"} im Organizer · ${mitDatei.length - i - 1} weitere in Arbeit`, briefe }; jobMelden();
-            }
-            void d.stapelVergessen(file);
-          } catch (e) {
-            fehler.push(`„${q.name}“: ${e instanceof Error ? e.message : "nicht lesbar"}`);
-            // Nicht lesbar: die PDF kommt ungetrennt in die Liste (nichts geht verloren)
-            const qd = nachPfad.get(pfad); if (qd && !zJetzt?.dateien.some((x) => x.pfad === pfad)) { await sofortInDieListe(pfad, [qd], false, wurdeGeliefert || !!zJetzt?.dateien.length); wurdeGeliefert = true; }
-          }
-          wartetWeg(pfad);
-        }
-        rahmenVorgang("do-stapel-holen", null);
-        job = fehler.length ? { laeuft: false, text: "", briefe: 0, fehler: fehler.join(" · ") } : null; jobMelden();
-        if (fehler.length) zJetzt?.setMeldung({ text: `Stapel im Hintergrund: ${fehler.join(" · ")} – ungetrennt in der Liste.`, art: "halt" });
-        job = null; if (alleNeu.length) bereitMelden(alleNeu, true); else melden();
-      })();
+      const z = zJetzt; if (!z || laufAktiv()) return false;
+      const pfade = new Set(quellen.map((q) => q.itemId || q.key));
+      const q: Quelle = a.art === "eingang"
+        ? { ...a.q, dateien: async () => a.liste.filter((d) => !fuerStapel(d) || pfade.has(d.pfad)) }
+        : { art: "auswahl", name: z.ordnerName || TEIL_ORDNER, dateien: async () => quellen.filter((x) => x.file).map((x) => ({ pfad: x.itemId || x.key, name: x.name, geaendert: x.file!.lastModified || Date.now(), groesse: x.file!.size, lesen: async () => new Uint8Array(await x.file!.arrayBuffer()), gemerkt: true })) };
+      zu(); void nachtStarten(z, q);
       return true;
     },
   }), [a]); // eslint-disable-line react-hooks/exhaustive-deps

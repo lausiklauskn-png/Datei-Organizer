@@ -336,6 +336,9 @@ export async function ausZiehen(dt: DataTransfer): Promise<Quelle | null> {
 }
 
 // ---------- 4 Testordner ----------
+/** Gibt es den erfundenen Testordner hier? (HS2 121 C16: der Link steht nur, wo er da ist.) Der Klon in der Familienakte-App bringt ihn nicht
+ *  mit – dort läuft der Organizer im Rahmen UND in der App. Ohne Netzanfrage (keine Fehlermeldung in der Konsole, auch offline). */
+export const testordnerDa = (imRahmen: boolean): boolean => !(imRahmen && !!nativPlattform() && nativPlattform() !== "web");
 export function testOrdner(vorgabe?: string): Quelle {
   // Im Repo liegt der Testordner neben app/ (../testdaten/), in einer Vorschau neben der Seite (./testdaten/).
   let basis = vorgabe || "";

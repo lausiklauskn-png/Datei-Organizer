@@ -85,10 +85,14 @@ const kopien = (p) => p.evaluate(() => new Promise((ok) => { const r = indexedDB
   r.onerror = () => ok({ zahl: -1, bytes: 0, schluessel: [] }); }));
 const waise = (p, mb) => p.evaluate((mb) => new Promise((ok) => { const r = indexedDB.open("DateiOrganizerDateien1", 1); r.onupgradeneeded = () => r.result.createObjectStore("dateien");
   r.onsuccess = () => { const t = r.result.transaction("dateien", "readwrite"); const b = new Blob([new Uint8Array(mb * 1048576)]); t.objectStore("dateien").put({ blob: b, groesse: b.size, zeit: Date.now() }, "Verwaist/alt.pdf"); t.oncomplete = () => ok(true); }; }), mb);
-async function einlesen(p) {
+async function einlesen(p, pruefen = false) {
   await p.locator("[data-ablage]").click();
-  const fenster = await p.waitForSelector("[data-stapel-ohne-trennen]", { timeout: 20000 }).then(() => true, () => false);
-  if (fenster) { await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click({ timeout: 20000 }).catch(() => {}); }
+  // 2.28.121 C12: ein Ordner der App mit PDFs ist erst nur gewählt – vorn „▶ Alles automatisch verarbeiten“, kein Stapel-Fenster
+  const was = await Promise.race([p.waitForSelector("[data-gewaehlt-einlesen]", { timeout: 20000 }).then(() => "gewaehlt"), p.waitForSelector("[data-stapel-ohne-trennen]", { timeout: 20000 }).then(() => "fenster")]).catch(() => "");
+  if (pruefen) await foto(p, "c0-ordner-gewaehlt", "[data-ablage-wege]");
+  if (pruefen) soll("Ordner gewählt: sofort „▶ Alles automatisch verarbeiten“, ohne Umweg über das Stapel-Fenster", was === "gewaehlt" && await p.locator("[data-nachtlauf-starten]").count() === 1 && await p.locator("[data-stapel-ohne-trennen]").count() === 0);
+  if (was === "gewaehlt") await p.locator("[data-gewaehlt-einlesen]").click();
+  if (was === "fenster") { await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click({ timeout: 20000 }).catch(() => {}); }
   await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]") && /Jetzt: Scans/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
 }
 const zeile = (p) => p.locator("[data-nachtlauf]").innerText().catch(() => "");
@@ -112,7 +116,7 @@ try {
   const p = await ctx.newPage(); p.setDefaultTimeout(GEGEN ? 4000 : 10000);
   const fehler = []; p.on("pageerror", (e) => fehler.push(String(e))); p.on("dialog", (d) => void d.accept());
   await p.goto(basis + "#ordner");
-  await einlesen(p);
+  await einlesen(p, true);
   // A4: verwaiste Kopie (z. B. aus einem abgebrochenen Hintergrundlauf) wird beim Start aufgeräumt
   await p.waitForTimeout(1500); // gemerkter Stand ist geschrieben
   await waise(p, 8); await p.reload(); await p.waitForTimeout(2500);
