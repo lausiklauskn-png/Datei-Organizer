@@ -5,7 +5,8 @@
 // schon erledigte Stapel werden übersprungen. Der eigentliche Motor (Textschicht, Name, Absender, Datum, unsichere Wörter) kommt aus dem
 // Stapel-Werkzeug der Familienakte; hier nur der Anschluss.
 import { useSyncExternalStore } from "react";
-import { FileImage, X } from "lucide-react";
+import { X } from "lucide-react";
+import { Info } from "./ui.tsx";
 import { fotoAufbereiten, pdfAusSeiten } from "./scan.ts";
 import { offeneFelder } from "../lib/siebe.ts";
 import { fuerStapel, stapelZuBriefen, zAktuell } from "./stapel-fenster.tsx";
@@ -87,20 +88,21 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
       if (signal.aborted) break;
       const nr: number = stand.erledigt.length + 1, noch: number = rest.length - i - 1;
       const dnr: number = stand.gesamt - stand.stapel + nr; // Datei-Zähler über ALLE Dateien (Klaus: „Stapel 2 von 94“ gegen „97 Dateien“)
-      const text = (t: string) => { const seite = /Seite \d+ von \d+/.exec(t)?.[0]; stand = { ...stand!, text: `Datei ${dnr} von ${stand!.gesamt}${seite ? ` · ${seite}` : ""} · ${d.name}` }; melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: dnr, max: stand.gesamt }); };
+      let seite = "";
+      const text = (_t: string, st?: { seite: number; n: number }) => { if (st) seite = ` · Seite ${st.seite} von ${st.n}`; stand = { ...stand!, text: `Datei ${dnr} von ${stand!.gesamt}${seite} · ${d.name}` }; melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: dnr, max: stand.gesamt }); };
       text("wird gelesen …");
       let neu: QuellDatei[] = [];
       try {
         const file = new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert });
         const belegt = new Set(jetztZ().dateien.map((x) => x.pfad));
-        const r = await stapelZuBriefen(file, d.name, d.pfad, belegt, (t) => text(t), signal);
+        const r = await stapelZuBriefen(file, d.name, d.pfad, belegt, text, signal);
         neu = r.neu;
         await dazuLegen(neu.filter((x) => !inListe(x.pfad) || r.ganz));
         if (!r.ganz && inListe(d.pfad)) { jetztZ().entfernen([d.pfad], "Der getrennte Stapel wurde"); await tick(); }
       } catch (e) {
         if (signal.aborted) break;
         stand = { ...stand!, unlesbar: [...stand!.unlesbar, d.name] };
-        if (!inListe(d.pfad)) { neu = [d]; await dazuLegen(neu); } // nichts geht verloren: ungetrennt in die Liste
+        neu = [d]; if (!inListe(d.pfad)) await dazuLegen(neu); // nichts geht verloren: ungetrennt in die Liste (zählt als ein Brief)
         void e;
       }
       stand = { ...stand!, erledigt: [...stand!.erledigt, d.pfad], pfade: [...stand!.pfade, ...neu.map((x) => x.pfad)],
@@ -109,7 +111,7 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
     }
     if (!signal.aborted) {
       // Alle Siebe ohne Halt: Unsicheres bleibt als „bitte prüfen“ stehen, nichts geht von selbst weiter.
-      jetztZ().naechstes(5, { ohneHalt: true }); await tick();
+      jetztZ().naechstes(5, { ohneHalt: true }); await tick(); jetztZ().setMeldung(null); // das Ergebnis steht in der einen Zeile
       stand = { ...stand!, laeuft: false, fertig: new Date().toISOString(), text: undefined };
       await jetztZ().angefangenWeg().catch(() => {});
     } else stand = { ...stand!, laeuft: false, text: `Angehalten bei Datei ${stand!.gesamt - stand!.stapel + stand!.erledigt.length} von ${stand!.gesamt}. „Automatisch weitermachen“ macht dort weiter.` };
@@ -172,10 +174,13 @@ export function NachtlaufZeile({ z, nurPruefen }: { z: AppZustand; nurPruefen: (
   const meine = new Set(s.pfade), briefe = z.dateien.filter((d) => meine.has(d.pfad));
   const pruefen = z.dateien.filter((d) => offeneFelder(d).length > 0).length; // wie der Filter „Nur bitte prüfen“: die ganze Liste
   if (!s.fertig) return <p className="status-zeile nacht-zeile" role="status" data-nachtlauf="angehalten"><span>{s.text}</span></p>;
-  const u = unterschied(s);
+  const u = unterschied(s), anh = z.dateien.filter((d) => d.pfad.includes(" › ")).length;
   const nb = (s.bilder || []).filter((p) => z.dateien.some((d) => d.pfad === p)).length;
+  const punkte = [u ? `${u}.` : "", "Aus jedem Stapel werden ein oder mehrere Briefe; ein unlesbarer Stapel bleibt ungetrennt ein Brief.",
+    anh ? `Dazu ${anh === 1 ? "steht 1 Anhang" : `stehen ${anh} Anhänge`} aus Mails in der Liste (${s.gesamt + anh} Einträge).` : "",
+    "In die Akte geht erst etwas nach deinem Klick auf „Übergeben“."].filter(Boolean);
   return <p className="status-zeile nacht-zeile" role="status" data-nachtlauf="fertig">
-    <span data-nacht-ergebnis>{s.gesamt} Dateien → {briefe.length} {briefe.length === 1 ? "Brief" : "Briefe"} · {pruefen ? <button type="button" className="text-link" onClick={nurPruefen} data-nacht-pruefen>{pruefen} bitte prüfen</button> : "0 bitte prüfen"} · {s.unlesbar.length} unlesbar</span>
-    {u && <span className="leise" data-nacht-unterschied>({u}){nb > 0 && <> · <button type="button" className="text-link" onClick={() => void bilderAlsPdf(z)} data-bilder-pdf><FileImage size={14}/>Bilder als PDF übernehmen ({nb})</button></>}</span>}
+    <span data-nacht-ergebnis>{s.gesamt} Dateien → {briefe.length} {briefe.length === 1 ? "Brief" : "Briefe"} · {pruefen ? <button type="button" className="text-link" onClick={nurPruefen} data-nacht-pruefen>{pruefen} bitte prüfen</button> : "0 bitte prüfen"} · {s.unlesbar.length} unlesbar{nb > 0 && <> · <button type="button" className="text-link" onClick={() => void bilderAlsPdf(z)} data-bilder-pdf>Bilder als PDF ({nb})</button></>}</span>
+    <Info titel="So setzt sich das zusammen" punkte={punkte} label="Erklärung zum Ergebnis"/>
     <button type="button" className="text-link status-weg" aria-label="Ergebnis schließen" title="Ergebnis schließen" onClick={nachtSchliessen}><X size={14}/></button></p>;
 }

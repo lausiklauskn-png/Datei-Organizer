@@ -665,3 +665,17 @@ html.im-rahmen main { padding-bottom: 4rem; }
 @media (prefers-reduced-motion: reduce) { .punkte i { animation: none; opacity: .6; } }
 .nacht-zeile > span { text-align: left; }
 .nacht-zeile > span.punkte { flex: 0 0 auto; }
+/* Handy kompakt (HS2 15.12.): die Wege unter der Ablage als Symbolknöpfe in EINER Zeile, „Automatisch“ als einziger Hauptknopf */
+@media (max-width: 600px) {
+  .ablage-wege { flex-wrap: nowrap; gap: 6px; align-items: center; }
+  .ablage-wege .text-link.weg { flex: none; width: 1.75rem; height: 1.75rem; padding: 0; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .ablage-wege .text-link.weg > svg { width: 1rem; height: 1rem; }
+  .ablage-wege .weg > .knopf-wort { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+}
+.punkte { gap: 4px; margin-top: .3rem; }
+.punkte i { width: 6px; height: 6px; background: var(--teal); }
+.nacht-zeile .info-knopf { flex: none; }
+.nacht-zeile[data-nachtlauf="fertig"] { flex-wrap: nowrap; }
+.nacht-zeile[data-nachtlauf="fertig"] > [data-nacht-ergebnis] { flex: 1 1 auto; min-width: 0; }
+.nacht-zeile[data-nachtlauf="fertig"] .status-weg { margin-left: 0; }
+.nacht-zeile[data-nachtlauf="fertig"] .status-weg { flex: none; margin-left: .5rem; position: relative; z-index: 1; }

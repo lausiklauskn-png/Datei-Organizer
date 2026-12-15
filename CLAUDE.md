@@ -43,7 +43,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Stapel-Fenster: „Stapel k: n Briefe im Organizer · m weitere in Arbeit“, Briefe gehen bei „Trennung stimmt“ sofort in die Liste.
 - **Fortschritt nur einmal** (auf der Ordner-Seite nur in der Karte), „Anhalten“ zeigt eine sichtbare Zeile; im Rahmen Leiste schlank (≤ 32 px, normale Schrift),
   unten Platz für den runden KI-Knopf der Hülle. Offen: gemeinsamer Punkte-Baustein und Motor des Hauptstrangs, sobald das Paket kommt.
-- **Probe** `tests/nachtlauf-probe.mjs` (21, Gegenprobe gegen 6f45476 ROT) in der CI.
+- **HS2-Runde 2 (15.12.):** eine Dateizahl überall (Mail-Anhänge eigens: „101 Dateien im Eingang (+3 Anhänge aus Mails)“), Ergebnis EINE Zeile, Aufschlüsselung hinter ⓘ;
+  unlesbarer Stapel zählt als ein Brief (Briefe ≥ Stapel); Laufzeile mit „Seite i von n“, Punkte 6 px; am Handy „Ordner auf dem Gerät wählen“, Wege als Symbolknöpfe in einer Zeile.
+- **Probe** `tests/nachtlauf-probe.mjs` (30, Gegenprobe gegen 6f45476 ROT) in der CI.
 
 ## Stapel-Paket und KI an der Liste (14.12.2026, Bausitzung Strang A für HS2): 0.4.42 (Code 82, Vorrat v63) – PR #153, **nicht veröffentlicht, Merge erst nach HS2-„ok“**
 

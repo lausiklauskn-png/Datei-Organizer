@@ -188,6 +188,8 @@ export function OrdnerSeite({ z, gehe }: P) {
   // macht das Bild, die Seiten sammeln sich im Scan-Kasten, „Fertig“ übernimmt sie als ein Dokument.
   const kamera = useRef<HTMLInputElement>(null);
   const nurWeb = !nativPlattform() || nativPlattform() === "web";
+  // Handy/Tablet (auch im Rahmen der Familienakte-App): Ordner auf dem Gerät über den Baustein ordner-waehlen (Hülle → App → Auswahl)
+  const handy = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   const [scan, setScan] = useState<ScanSeite[]>([]);
   const [scanKopie, setScanKopie] = useState(() => { try { return localStorage.getItem("do-scan-kopie") !== "nein"; } catch { return true; } });
   const scanWeg = () => { scanFreigeben(scan); setScan([]); };
@@ -222,27 +224,27 @@ export function OrdnerSeite({ z, gehe }: P) {
         ]}/></div>
       {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)} · <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>ändern</button></p>}
       <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
-        onClick={() => { if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); }); else if (pc) void los(async () => { const q = await ordnerWaehlen(); if (q) await z.einlesenAus(q); }); else dateiWahl.current?.click(); }}
+        onClick={() => { if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); }); else if (handy) void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); else if (pc) void los(async () => { const q = await ordnerWaehlen(); if (q) await z.einlesenAus(q); }); else dateiWahl.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setZiehtDrueber(true); }} onDragLeave={() => setZiehtDrueber(false)}
         onDrop={(e) => { e.preventDefault(); setZiehtDrueber(false); const dt = e.dataTransfer; void los(async () => { const q = await ausZiehen(dt); if (q) await z.einlesenAus(q, z.dateien.length > 0); else z.setMeldung({ text: "Darin war keine Datei.", art: "halt" }); }); }}>
         <Upload size={24}/>
-        <span><strong>{ziehtDrueber ? "Loslassen zum Einfügen" : nativ ? (amPc ? "Ordner am PC wählen oder hierher ziehen" : "Ordner auf dem Gerät wählen oder hierher ziehen") : pc ? "Ordner am PC wählen oder hierher ziehen" : "Dateien wählen oder hierher ziehen"}</strong>
-          <small>{z.ordnerName ? `Jetzt: ${z.ordnerName} · ${z.dateien.length} Dateien` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
+        <span><strong>{ziehtDrueber ? "Loslassen zum Einfügen" : nativ ? (amPc ? "Ordner am PC wählen oder hierher ziehen" : "Ordner auf dem Gerät wählen oder hierher ziehen") : handy ? "Ordner auf dem Gerät wählen" : pc ? "Ordner am PC wählen oder hierher ziehen" : "Dateien wählen oder hierher ziehen"}</strong>
+          <small>{z.ordnerName ? `Jetzt: ${z.ordnerName} · ${ordnerZahl} Dateien` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
       </button>
       <div className="ablage-wege" data-ablage-wege>
         {autoKnopf && <button type="button" className="button primary haupt" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/>{nacht && !nacht.fertig
           ? <KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/>
-          : <KurzWort lang={`Alles automatisch verarbeiten (${ordnerZahl} Dateien)`} kurz={`Automatisch (${ordnerZahl})`}/>}</button>}
-        {nurWeb && <button type="button" className="text-link" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/>Foto / Scan</button>}
-        <button type="button" className="text-link" disabled={laeuft} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/>Einzelne Dateien</button>
-        <button type="button" className="text-link" disabled={laeuft} data-ordner-hochladen onClick={() => {
+          : <KurzWort lang={`Alles automatisch verarbeiten (${ordnerZahl} Dateien)`} kurz="Automatisch"/>}</button>}
+        {nurWeb && <button type="button" className="text-link weg" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/><span className="knopf-wort">Foto / Scan</span></button>}
+        <button type="button" className="text-link weg" disabled={laeuft} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/><span className="knopf-wort">Einzelne Dateien</span></button>
+        <button type="button" className="text-link weg" disabled={laeuft} data-ordner-hochladen onClick={() => {
           // 0.4.42 (Klaus am Tablet: „Ordner hochladen“ ließ nur einzelne Dateien zu): echte Ordnerwahl mit Unterordnern über den Baustein
           // der Familienakte (ordner-waehlen.ts) – im Rahmen die der Hülle. In der App bleibt die Quelle der App (liest Datei für Datei nach Bedarf,
           // auch große Ordner ohne alles in den Speicher zu holen; Unterordner hat sie schon immer).
           if (nativ && !rahmen()?.ordnerWaehlen) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); });
-          else void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); }}><FolderTree size={15}/>Ordner hochladen</button>
-        <button type="button" className="text-link" disabled={laeuft} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/>Testordner</button>
-        <button type="button" className="text-link" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/>Stapel prüfen</button>
+          else void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); }}><FolderTree size={15}/><span className="knopf-wort">Ordner hochladen</span></button>
+        <button type="button" className="text-link weg" disabled={laeuft} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/><span className="knopf-wort">Testordner</span></button>
+        <button type="button" className="text-link weg" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/><span className="knopf-wort">Stapel prüfen</span></button>
       </div>
       <KopienStand z={z}/>
       {gemerkt.some((g) => g.da && g.id !== z.arbeit?.id) && <div className="chips" data-gemerkt style={{ marginTop: 10 }}>
@@ -270,7 +272,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         </div>
       </div>}
       {autoKnopf && <p className="auto-erklaert">{AUTO_ERKLAERT}</p>}
-      <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>
+      {!nacht?.laeuft && <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>}{/* während des automatischen Laufs zeigt nur dessen Zeile den Fortschritt */}
       <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)}/>
       {z.angefangen && !z.fortschritt && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
@@ -281,7 +283,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         </div>
         <p className="auto-erklaert">{AUTO_ERKLAERT}</p>
       </div>}
-      <Meldung z={z} gehe={gehe}/>
+      {!nacht?.laeuft && <Meldung z={z} gehe={gehe}/>}
     </section>
     <OrdnerListe z={z} gehe={gehe} nurPruefen={nurPruefen} setNurPruefen={setNurPruefen}/>
     {zahlen.gesamt > 0 && <section className="card" data-ueberblick>

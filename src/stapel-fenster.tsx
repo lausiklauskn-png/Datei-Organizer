@@ -83,9 +83,10 @@ export const zAktuell = () => zJetzt;
 export { fuerStapel, STAPEL_BIS };
 
 /** Einen PDF-Stapel lesen, nach dem Vorschlag trennen und als Quelldateien liefern (Nachtlauf). Ganz = das Original mit seinem Text. */
-export async function stapelZuBriefen(file: File, name: string, pfad: string, belegt: Set<string>, melde?: (t: string) => void, signal?: AbortSignal): Promise<{ neu: QuellDatei[]; ganz: boolean }> {
+export async function stapelZuBriefen(file: File, name: string, pfad: string, belegt: Set<string>, melde?: (t: string, st?: { seite: number; n: number }) => void, signal?: AbortSignal): Promise<{ neu: QuellDatei[]; ganz: boolean }> {
   const d = stapelDiensteDo;
-  const analyse = await d.stapelLesen(file, (t) => melde?.(t), { signal });
+  const analyse = await d.stapelLesen(file, (t, st) => melde?.(t, st), { signal });
+  melde?.("", { seite: analyse.seiten.length, n: analyse.seiten.length }); // auch wenn die Seiten schon gelesen waren
   const teile = analyse.teile, ganz = teile.length === 1 && teile[0].length === analyse.seiten.length;
   const seitenJe = ganz ? [analyse.seiten.map((_, x) => x)] : teile;
   const neu: QuellDatei[] = [];

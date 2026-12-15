@@ -82,7 +82,8 @@ try {
   await page.locator("[data-testordner]").click();
   await page.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 });
   const meldung = await page.locator("[data-meldung]").innerText();
-  const gesamt = Number(meldung.match(/(\d+) Dateien im Eingang/)?.[1]);
+  const imOrdner = Number(meldung.match(/(\d+) Dateien im Eingang/)?.[1]); // Dateien im Ordner; Mail-Anhänge stehen eigens dahinter
+  const gesamt = imOrdner + Number(meldung.match(/\(\+(\d+) Anh/)?.[1] || 0);
   soll("Alle Testdateien (mit Mail-Anhängen) im Eingang", gesamt >= 101, meldung);
   soll("Sieb 1 meldet 3 gesperrte und 3 doppelte (eine als Mail-Anhang)", /3 auffällig, 3 doppelt/.test(meldung), meldung);
   soll("Kopf nennt den Ordner", (await page.locator("[data-ordner-pill]").innerText()).includes("Testordner"));
@@ -702,7 +703,7 @@ try {
     await bp.locator("[data-weitermachen]").click();
     await bp.waitForFunction(() => /Dateien im Eingang/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
     const m3 = (await bp.locator("[data-meldung]").innerText().catch(() => "")) || "";
-    soll("Fortgesetzt fertig: dasselbe Ergebnis wie in einem Zug (Anzahl, 3 auffällig, 3 doppelt)", m3.includes(`${gesamt} Dateien im Eingang`) && /3 auffällig, 3 doppelt/.test(m3) && m3.includes(`fortgesetzt: ${n2} schon gelesen`), m3);
+    soll("Fortgesetzt fertig: dasselbe Ergebnis wie in einem Zug (Anzahl, 3 auffällig, 3 doppelt)", m3.includes(`${imOrdner} Dateien im Eingang`) && /3 auffällig, 3 doppelt/.test(m3) && m3.includes(`fortgesetzt: ${n2} schon gelesen`), m3);
     soll("Zweites Weitermachen holt nur die restlichen Dateien", gelesen.length === 101 - n2, `${gelesen.length} statt ${101 - n2}`);
     soll("Nach dem Ende ist kein Lauf mehr angefangen", await bp.locator("[data-angefangen]").count() === 0);
     // Verwerfen: anhalten, verwerfen – der nächste Lauf beginnt von vorn.

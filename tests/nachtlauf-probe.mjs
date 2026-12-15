@@ -53,19 +53,29 @@ try {
   soll("Das Wort „Nachtlauf“ steht nirgends in der Oberfläche", !/Nachtlauf/i.test(await p.locator("body").innerText()));
   const t0 = Date.now();
   const geklickt = await p.locator("[data-nachtlauf-starten]").first().click({ timeout: 5000 }).then(() => true, () => false);
-  await p.waitForTimeout(800);
+  await p.waitForFunction(() => /Seite \d+ von \d+/.test(document.querySelector("[data-nachtlauf]")?.textContent || ""), null, { timeout: geklickt ? 60000 : 500 }).catch(() => {});
   const laeuft = await p.locator("[data-nachtlauf]").innerText().catch(() => "");
-  soll("Läuft mit EINER Zeile „Datei k von 101 · …“ und „Anhalten“", /Datei \d+ von 101/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
+  soll("Läuft mit EINER Zeile „Datei k von 101 · Seite i von n · Name“ und „Anhalten“", /Datei \d+ von 101 · Seite \d+ von \d+ · \S/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
+  let doppelt = 0; for (let i = 0; i < 15; i++) { if (await p.locator("[data-ladeanzeige]:visible").count()) doppelt++; await p.waitForTimeout(150); }
+  soll(`Während des Laufs nur EINE Fortschrittsanzeige (zweiter Balken ${doppelt}× gesehen)`, doppelt === 0);
+  const pkt = await p.evaluate(() => { const i = document.querySelector("[data-nachtlauf] .punkte i"); return i ? i.getBoundingClientRect().width : 0; });
+  soll(`Punkte gut sichtbar (${pkt} px ≥ 6)`, pkt >= 6);
   await p.waitForSelector("[data-nacht-ergebnis]", { timeout: geklickt ? 900000 : 1000 }).catch(() => {});
   const erg = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || "";
   console.log(`    (${Math.round((Date.now() - t0) / 1000)} s) ${erg.replace(/\s+/g, " ")}`);
   soll("Kein Auswahl-Fenster (Ordner nicht neu gewählt)", waehler === 0, `${waehler}`);
   soll("Ergebniszeile „N Dateien → n Briefe · k bitte prüfen · u unlesbar“", /\d+ Dateien → \d+ Briefe? · \d+ bitte prüfen · \d+ unlesbar/.test(erg), erg);
-  const unt = (await p.locator("[data-nacht-unterschied]").innerText().catch(() => "")) || "";
-  soll("Erklärt den Unterschied, Nicht-PDF nach Art („= … Stapel + n Bilder + m sonstige“)", /= \d+ Stapel \+ \d+ Bilder? \+ \d+ sonstige/.test(unt), unt);
+  const nStapel = 77; // Testordner: 77 PDF-Stapel
+  const nBriefe = Number(erg.match(/(\d+) Briefe?/)?.[1] || 0);
+  soll(`Plausibel: Briefe ≥ Stapel (${nBriefe} ≥ ${nStapel})`, nBriefe >= nStapel);
+  soll("EINE Ergebniszeile: keine zweite Meldung „Ganz durchgesiebt …“", !/durchgesiebt/i.test(await p.locator("[data-ordner-wahl]").innerText()));
+  await p.locator("[data-nachtlauf=fertig] .info-knopf").click().catch(() => {});
+  const unt = (await p.locator("[data-info-fenster]").innerText().catch(() => "")) || "";
+  await p.keyboard.press("Escape");
+  soll("ⓘ erklärt den Unterschied, Nicht-PDF nach Art („= … Stapel + n Bilder + m sonstige“, Anhänge aus Mails)", /= \d+ Stapel \+ \d+ Bilder? \+ \d+ sonstige/.test(unt) && /Anhänge aus Mails/.test(unt), unt);
   const nBild = Number(unt.match(/(\d+) Bilder?/)?.[1] || 0);
   const vorPdf = await p.evaluate(() => (window.__z = 0, 0));
-  soll(`Angebot „Bilder als PDF übernehmen (${nBild})“`, nBild > 0 && /Bilder als PDF übernehmen \(\d+\)/.test(unt));
+  soll(`Angebot „Bilder als PDF (${nBild})“ in der Ergebniszeile`, nBild > 0 && new RegExp(`Bilder als PDF \\(${nBild}\\)`).test(erg), erg);
   await p.locator("[data-bilder-pdf]").click().catch(() => {});
   await p.waitForFunction(() => /holt die Bilder wieder/.test(document.querySelector("[data-meldung]")?.textContent || ""), null, { timeout: 120000 }).catch(() => {});
   const bm = (await p.locator("[data-meldung]").innerText().catch(() => "")) || "";
@@ -97,6 +107,22 @@ try {
   soll("Tipp auf den gesperrten Knopf übergibt nichts", await p.evaluate(() => window.__uebergeben) === 0);
   soll("keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 3).join(" | "));
   await ctx.close();
+  console.log("Handy 360 (Android): Ordner auf dem Gerät, Wege in EINER Zeile");
+  { const hc = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    await hc.addInitScript(() => { window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }) }; });
+    const h = await hc.newPage(); const hf = []; h.on("pageerror", (e) => hf.push(String(e)));
+    await h.goto(basis + "#ordner"); await h.locator("[data-testordner]").click();
+    await h.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 120000 }).catch(() => {}); await h.waitForTimeout(500);
+    soll("Ablage-Fläche sagt „Ordner auf dem Gerät wählen“", /Ordner auf dem Gerät wählen/.test(await h.locator("[data-ablage]").innerText()));
+    const r = await h.evaluate(() => { const w = document.querySelector("[data-ablage-wege]"); const k = [...w.children].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect());
+      const haupt = [...document.querySelectorAll("main .button.haupt")].filter((e) => e.getBoundingClientRect().width > 0);
+      return { tops: Math.max(...k.map((b) => b.top)) < Math.min(...k.map((b) => b.bottom)) ? 1 : 2, n: k.length, rechts: Math.max(...k.map((b) => b.right)) <= w.getBoundingClientRect().right + 1, haupt: haupt.map((e) => e.textContent.trim()) }; });
+    soll(`Wege in EINER Zeile (${r.n} Knöpfe, ${r.tops} Zeile[n]), nichts über den Rand`, r.tops === 1 && r.rechts, JSON.stringify(r));
+    soll(`„Automatisch“ ist der einzige Hauptknopf (${r.haupt.join(" | ")})`, r.haupt.length === 1 && /Automatisch/.test(r.haupt[0]));
+    const zahlen = [...(await h.locator("[data-ordner-wahl]").innerText()).matchAll(/(\d+) Dateien/g)].map((m) => m[1]);
+    soll(`Überall dieselbe Dateizahl (${zahlen.join(", ")})`, zahlen.length > 0 && zahlen.every((x) => x === "101"));
+    soll("Handy: keine Fehler", hf.length === 0, hf.join(" | "));
+    await hc.close(); }
 } finally { await browser.close(); server.close(); }
 console.log(`\nNachtlauf-Probe: ${gruen} grün · ${rot} rot`);
 if (rot) { console.log("ROT: " + roteNamen.join(" · ")); process.exit(1); }

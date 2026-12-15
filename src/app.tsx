@@ -284,7 +284,8 @@ function useOrganizer() {
     eingelesenZaehlen(fertig);
     setQuelle(q); setOrdnerName(q.name); setQuelleArt(q.art); setDateien(fertig); setStufe(1); setRegeln(alteRegeln); setVerlauf(alterVerlauf); setFortschritt(null);
     const auff = fertig.filter((d) => d.auffaellig).length, dopp = fertig.filter((d) => d.doppeltVon).length;
-    setMeldung({ text: `${fertig.length} Dateien im Eingang · Sieb 1 fertig: ${auff} auffällig, ${dopp} doppelt${ausIndex ? ` · ${ausIndex} aus dem gespeicherten Index wiedererkannt` : ""}${weiter}.`, art: auff ? "halt" : undefined });
+    { const anh = fertig.filter((d) => d.pfad.includes(" › ")).length; // eine Zahl überall: Dateien im Ordner, Mail-Anhänge eigens (HS2 15.12.)
+    setMeldung({ text: `${fertig.length - anh} Dateien im Eingang${anh ? ` (+${anh} ${anh === 1 ? "Anhang" : "Anhänge"} aus Mails)` : ""} · Sieb 1 fertig: ${auff} auffällig, ${dopp} doppelt${ausIndex ? ` · ${ausIndex} aus dem gespeicherten Index wiedererkannt` : ""}${weiter}.`, art: auff ? "halt" : undefined }); }
     // Kopien, die zu keiner Datei der neuen Liste gehören, gehen weg (wartende Stapel sind geschützt).
     void kopienPfade().then((alle) => kopienVergessen(alle.filter((k) => !kopienSchutz.has(k) && !fertig.some((d) => d.pfad === k || d.pfad.startsWith(`${k} › `)))));
   }, [dateien, stufe, regeln, ordnerName, leistung, laufHolen, laufMerken, laufWeg]);
