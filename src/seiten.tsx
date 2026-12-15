@@ -192,8 +192,8 @@ export function OrdnerSeite({ z, gehe }: P) {
   const autoKnopf = !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!z.gewaehlt);
   // Während eines Laufs: Ordnerwahl, Chip und Stapel-Fenster gesperrt, mit Grund (HS2 C11 – nie zwei Läufe, die Liste eines Laufs wird nie ersetzt)
   const aktiv = useLaufAktiv(), sperre = !!nacht?.laeuft || aktiv, sperrGrund = sperre ? LAUF_GESPERRT : undefined;
-  // HS3 15.12.: „Testordner“ nur, solange keine echten Daten da sind (leer oder schon der Testordner)
-  const testDa = testordnerDa(!!rahmen()) && !z.gewaehlt && !nacht?.laeuft && !z.angefangen && (!z.dateien.length || z.quelleArt === "test");
+  // HS3 15.12.: „Testordner“ nicht, sobald ein echter Ordner gewählt ist oder läuft (dort sind keine Testdaten gemeint)
+  const testDa = testordnerDa(!!rahmen()) && !z.gewaehlt && !nacht?.laeuft && !z.angefangen && z.quelleArt !== "nativ" && z.quelleArt !== "ordner";
   const dateiWahl = useRef<HTMLInputElement>(null);
   const [laeuft, setLaeuft] = useState(false);
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
@@ -240,6 +240,7 @@ export function OrdnerSeite({ z, gehe }: P) {
           "Darunter: einzelne Dateien wählen, einen Ordner hochladen oder den Testordner mit 101 erfundenen Dateien.",
           "Datei-Organizer Pro merkt sich den Ordner: beim nächsten Mal reicht ein Tipp unter „Zuletzt“.",
           "Die Originale bleiben, wo sie sind. Der Organizer liest nur.",
+          `„Alles automatisch verarbeiten“: ${AUTO_ERKLAERT}`,
         ]}/></div>
       {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)} · <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>ändern</button></p>}
       <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft || sperre} title={sperrGrund} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
@@ -254,7 +255,6 @@ export function OrdnerSeite({ z, gehe }: P) {
         {autoKnopf && <button type="button" className="button primary haupt" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/>{nacht && !nacht.fertig
           ? <KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/>
           : <KurzWort lang={`Alles automatisch verarbeiten (${dn(z.gewaehlt ? z.gewaehlt.liste.length : ordnerZahl)})`} kurz="Automatisch"/>}</button>}
-        {autoKnopf && <Info titel="Automatisch verarbeiten" punkte={[AUTO_ERKLAERT]} label="Was „automatisch“ macht"/>}
         {nurWeb && <button type="button" className="text-link weg" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/><span className="knopf-wort">Foto / Scan</span></button>}
         <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/><span className="knopf-wort">Einzelne Dateien</span></button>
         <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-ordner-hochladen onClick={() => {
