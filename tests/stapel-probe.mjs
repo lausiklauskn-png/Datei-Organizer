@@ -216,8 +216,9 @@ try {
     await p2.waitForSelector("[data-stapel-hintergrund]", { timeout: 20000 });
     await p2.locator("[data-stapel-hintergrund]").click();
     soll("„Im Hintergrund vorbereiten“: Fenster zu, man kann weiterarbeiten", await p2.waitForSelector("[data-stapel-pruefen]", { state: "detached", timeout: 10000 }).then(() => true).catch(() => false));
-    await p2.waitForSelector("[data-stapel-ansehen]", { timeout: 120000 }).catch(() => {});
-    soll("Lauf fertig: die Meldung sagt „Im Organizer ansehen“", /Im Organizer ansehen/.test(await p2.locator("[data-stapel-bereit]").innerText().catch(() => "")));
+    // 2.28.121 (HS2 C13): „Im Hintergrund“ läuft über den Motor des automatischen Laufs – am Ende dessen Ergebniszeile mit „Prüfen ›“
+    await p2.waitForSelector('[data-nachtlauf="fertig"]', { timeout: 120000 }).catch(() => {});
+    soll("Lauf fertig: Ergebniszeile des automatischen Laufs mit „Prüfen ›“", await p2.locator('[data-nachtlauf="fertig"] [data-nacht-weiter-pruefen]').count() === 1, await p2.locator("[data-nachtlauf]").innerText().catch(() => ""));
     await p2.waitForTimeout(900);
     const l = await p2.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const t = r.result.transaction("kv", "readonly").objectStore("kv").get("zustand"); t.onsuccess = () => { r.result.close(); ok((t.result?.dateien || []).map((d) => d.pfad)); }; }; }));
     soll(`3 Teile → 3 Einträge in der Organizer-Liste, 0 in der Akte (${l.join(", ")}; Akte ${await p2.evaluate(() => window.__akte)})`, l.length === 3 && await p2.evaluate(() => window.__akte) === 0);

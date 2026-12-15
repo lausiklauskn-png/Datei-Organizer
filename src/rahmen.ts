@@ -49,6 +49,9 @@ export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<Rah
   /** 10 (2.28.120) Texterkennung Genau/Schnell der Hülle (nachts „Genau“, danach die Wahl von vorher). */
   lesart?: { lesen: () => "genau" | "schnell"; waehlen: (w: "genau" | "schnell") => void; hoeren: (f: () => void) => () => void; hilfe: string };
   /** 11 (2.28.120) gemerkter Ordner der Hülle (dauerhafte Freigabe): Fortsetzen ohne Neuwahl. */
+  /** 9 (2.28.121, FA-Hauptstrang): nach „Freigeben“/Leeren gerufen – die Hülle gibt ihren Speicher mit frei. Ihr Knopf „Organizer leeren“
+   *  schickt umgekehrt das Ereignis „do-rahmen-leeren“ an das Fenster des Organizers; der leert dann wie sein eigener Knopf. */
+  speicherFrei?: () => unknown;
   stapelOrdner?: { gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] } | null>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
 };
 const schriftOk = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0.75 && x <= 2;
@@ -65,6 +68,9 @@ const zielLesen = (z: unknown): RahmenZiel | undefined => {
   if (z && typeof z === "object" && typeof (z as RahmenZiel).name === "string" && (z as RahmenZiel).name.trim()) { const a = (z as RahmenZiel).art; return { name: (z as RahmenZiel).name.trim(), ...(a === "eingang" || a === "akte" ? { art: a } : {}) }; }
   return undefined;
 };
+export const RAHMEN_LEEREN = "do-rahmen-leeren";
+/** Die Hülle gibt ihren Speicher mit frei (Haken 9), wenn sie das kann; Fehler der Hülle halten den Organizer nicht auf. */
+export function rahmenSpeicherFrei() { try { void Promise.resolve(rahmen()?.speicherFrei?.()).catch(() => {}); } catch { /* Hülle ohne Haken */ } }
 export function rahmen(): Rahmen | null {
   const r = typeof window !== "undefined" ? (window as Window & { DO_RAHMEN?: Record<string, unknown> }).DO_RAHMEN : undefined;
   if (!(r && typeof r.name === "string" && r.name && typeof r.uebergeben === "function")) return null;
@@ -72,7 +78,7 @@ export function rahmen(): Rahmen | null {
   const ziel = zielLesen(r.ziel);
   const objekt = (k: string, fn: string[]) => { const o = r[k] as Record<string, unknown> | undefined; return o && typeof o === "object" && fn.every((x) => typeof o[x] === "function") ? { [k]: o } : {}; };
   // Haken nur, wenn sie die richtige Art haben – sonst so, als gäbe es sie nicht.
-  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...f("wach"), ...objekt("lesart", ["lesen", "waehlen"]), ...objekt("stapelOrdner", ["gemerkt", "wieder"]), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
+  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...f("wach"), ...f("speicherFrei"), ...objekt("lesart", ["lesen", "waehlen"]), ...objekt("stapelOrdner", ["gemerkt", "wieder"]), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
 }
 /** Fortschritt an die Hülle (R6), wenn sie ihn haben will. text/wert/max wie im Ladebalken; null = Ende. */
 export function rahmenVorgang(id: string, v: { text: string; wert?: number; max?: number } | null) {

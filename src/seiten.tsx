@@ -1,7 +1,7 @@
 import { innenKurz } from "../lib/innen.ts";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Camera, Play, Sparkles, Check, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Play, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
@@ -16,7 +16,7 @@ import { stichprobe, anteilText } from "../lib/stichprobe.ts";
 import { deutsch, kurzfassung, INDEX_DATEI } from "../lib/index-format.ts";
 import { verlaufOrdnen, type VerlaufOrdnung } from "./verlauf.ts";
 import { Ablaufbild, AlleHaken, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
-import { ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
+import { testordnerDa, ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
@@ -25,7 +25,7 @@ import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx"
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
-import { bittePruefen, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
+import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { Abschluss, ZielZeile, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
@@ -188,8 +188,12 @@ function ArbeitKarte({ z, laeuft, los }: { z: AppZustand; laeuft: boolean; los: 
 export function OrdnerSeite({ z, gehe }: P) {
   const [nurPruefen, setNurPruefen] = useState(false);
   const nacht = useNacht();
-  const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
-  const autoKnopf = !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig);
+  const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length, dn = (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
+  const autoKnopf = !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!z.gewaehlt);
+  // Während eines Laufs: Ordnerwahl, Chip und Stapel-Fenster gesperrt, mit Grund (HS2 C11 – nie zwei Läufe, die Liste eines Laufs wird nie ersetzt)
+  const aktiv = useLaufAktiv(), sperre = !!nacht?.laeuft || aktiv, sperrGrund = sperre ? LAUF_GESPERRT : undefined;
+  // HS3 15.12.: „Testordner“ nicht, sobald ein echter Ordner gewählt ist oder läuft (dort sind keine Testdaten gemeint)
+  const testDa = testordnerDa(!!rahmen()) && !z.gewaehlt && !nacht?.laeuft && !z.angefangen && z.quelleArt !== "nativ" && z.quelleArt !== "ordner";
   const dateiWahl = useRef<HTMLInputElement>(null);
   const [laeuft, setLaeuft] = useState(false);
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
@@ -229,44 +233,45 @@ export function OrdnerSeite({ z, gehe }: P) {
     ]} mehr={<FesterBaum wurzel={SD_BAUM} label="Wo der Ordner auf der SD-Karte liegt"/>}/>}/>
     <ZielZeile/>
     <section className="card" data-ordner-wahl>
-      <div className="card-heading mit-knoepfen"><h2 data-ordner-pfad>{z.ordnerName ? `Ordner: ${z.ordnerName}` : "Ordner oder Dateien einfügen"}</h2>
+      <div className="card-heading info-dicht"><h2 data-ordner-pfad>{nacht?.laeuft ? `Ordner: ${nacht.quelleName}` : z.gewaehlt ? `Ordner: ${z.gewaehlt.q.name}` : z.ordnerName ? `Ordner: ${z.ordnerName}` : "Ordner oder Dateien einfügen"}</h2>
         <Info titel="So kommen Dateien hinein" punkte={[
           "Antippen: einen Ordner auf dem Gerät wählen – auch SD-Karte. Am PC mit Chrome oder Edge: „Ordner am PC“.",
           "Oder Dateien und ganze Ordner auf die Fläche ziehen. Sie kommen zu dem dazu, was schon da ist; gleicher Inhalt wird als doppelt angezeigt.",
           "Darunter: einzelne Dateien wählen, einen Ordner hochladen oder den Testordner mit 101 erfundenen Dateien.",
           "Datei-Organizer Pro merkt sich den Ordner: beim nächsten Mal reicht ein Tipp unter „Zuletzt“.",
           "Die Originale bleiben, wo sie sind. Der Organizer liest nur.",
+          `„Alles automatisch verarbeiten“: ${AUTO_ERKLAERT}`,
         ]}/></div>
       {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)} · <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>ändern</button></p>}
-      <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
+      <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft || sperre} title={sperrGrund} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
         onClick={() => { if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); }); else if (handy) void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); else if (pc) void los(async () => { const q = await ordnerWaehlen(); if (q) await z.einlesenAus(q); }); else dateiWahl.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setZiehtDrueber(true); }} onDragLeave={() => setZiehtDrueber(false)}
         onDrop={(e) => { e.preventDefault(); setZiehtDrueber(false); const dt = e.dataTransfer; void los(async () => { const q = await ausZiehen(dt); if (q) await z.einlesenAus(q, z.dateien.length > 0); else z.setMeldung({ text: "Darin war keine Datei.", art: "halt" }); }); }}>
         <Upload size={24}/>
         <span><strong>{ziehtDrueber ? "Loslassen zum Einfügen" : nativ ? (amPc ? "Ordner am PC wählen oder hierher ziehen" : "Ordner auf dem Gerät wählen oder hierher ziehen") : handy ? "Ordner auf dem Gerät wählen" : pc ? "Ordner am PC wählen oder hierher ziehen" : "Dateien wählen oder hierher ziehen"}</strong>
-          <small>{z.ordnerName ? `Jetzt: ${z.ordnerName} · ${ordnerZahl} Dateien` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
+          <small>{nacht?.laeuft ? `Jetzt: ${nacht.quelleName} · ${dn(nacht.gesamt)}` : z.gewaehlt ? `Jetzt: ${z.gewaehlt.q.name} · ${dn(z.gewaehlt.liste.length)}` : z.ordnerName ? `Jetzt: ${z.ordnerName} · ${dn(ordnerZahl)}` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
       </button>
       <div className="ablage-wege" data-ablage-wege>
         {autoKnopf && <button type="button" className="button primary haupt" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/>{nacht && !nacht.fertig
           ? <KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/>
-          : <KurzWort lang={`Alles automatisch verarbeiten (${ordnerZahl} Dateien)`} kurz="Automatisch"/>}</button>}
+          : <KurzWort lang={`Alles automatisch verarbeiten (${dn(z.gewaehlt ? z.gewaehlt.liste.length : ordnerZahl)})`} kurz="Automatisch"/>}</button>}
         {nurWeb && <button type="button" className="text-link weg" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/><span className="knopf-wort">Foto / Scan</span></button>}
-        <button type="button" className="text-link weg" disabled={laeuft} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/><span className="knopf-wort">Einzelne Dateien</span></button>
-        <button type="button" className="text-link weg" disabled={laeuft} data-ordner-hochladen onClick={() => {
+        <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/><span className="knopf-wort">Einzelne Dateien</span></button>
+        <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-ordner-hochladen onClick={() => {
           // 0.4.42 (Klaus am Tablet: „Ordner hochladen“ ließ nur einzelne Dateien zu): echte Ordnerwahl mit Unterordnern über den Baustein
           // der Familienakte (ordner-waehlen.ts) – im Rahmen die der Hülle. In der App bleibt die Quelle der App (liest Datei für Datei nach Bedarf,
           // auch große Ordner ohne alles in den Speicher zu holen; Unterordner hat sie schon immer).
           // 2.28.121 (HS2 A1): mit Ordnerzugriff der App (auch im Rahmen der Familienakte) immer dieser Weg – dann wird nie kopiert, die App öffnet den Ordner wieder.
           if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); });
           else void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); }}><FolderTree size={15}/><span className="knopf-wort">Ordner hochladen</span></button>
-        <button type="button" className="text-link weg" disabled={laeuft} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/><span className="knopf-wort">Testordner</span></button>
-        <button type="button" className="text-link weg" onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/><span className="knopf-wort">Stapel prüfen</span></button>
+        {testDa && <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/><span className="knopf-wort">Testordner</span></button>}
+        <button type="button" className="text-link weg" disabled={sperre} title={sperrGrund} onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/><span className="knopf-wort">Stapel prüfen</span></button>
       </div>
       <KopienStand z={z}/>
       {gemerkt.some((g) => g.da && g.id !== z.arbeit?.id) && <div className="chips" data-gemerkt style={{ marginTop: 10 }}>
         <span className="leise">Zuletzt:</span>
         {gemerkt.filter((g) => g.da && g.id !== z.arbeit?.id).slice(0, 3).map((g) => <span key={g.id} className="chip">
-          <button type="button" className="text-link" disabled={laeuft} data-ordner-wieder onClick={() => los(async () => { await z.einlesenAus(await nativWieder(g.id)); })}><FolderOpen size={15}/>{g.name}</button>
+          <button type="button" className="text-link" disabled={laeuft || sperre} title={sperrGrund} data-ordner-wieder onClick={() => los(async () => { await z.einlesenAus(await nativWieder(g.id)); })}><FolderOpen size={15}/>{g.name}</button>
           <button type="button" className="text-link" aria-label={`„${g.name}“ vergessen`} title="Vergessen (der Ordner selbst bleibt)" onClick={() => void nativVergessen(g.id).then(nativGemerkt).then(setGemerkt)}><X size={14}/></button>
         </span>)}
       </div>}
@@ -287,17 +292,19 @@ export function OrdnerSeite({ z, gehe }: P) {
           <button type="button" className="button" disabled={laeuft} data-scan-verwerfen onClick={scanWeg}>Verwerfen</button>
         </div>
       </div>}
-      {autoKnopf && <p className="auto-erklaert">{AUTO_ERKLAERT}</p>}
+      {z.gewaehlt && !nacht?.laeuft && <p className="status-zeile" data-gewaehlt>
+        <span>{z.gewaehlt.liste.length} {z.gewaehlt.liste.length === 1 ? "Datei" : "Dateien"} in „{z.gewaehlt.q.name}“ gewählt, noch nichts gelesen.</span>
+        <button type="button" className="text-link" disabled={laeuft} onClick={() => { const g = z.gewaehlt!; void los(() => z.einlesenAus(g.q, g.dazu, { stapel: true })); }} data-gewaehlt-selbst>Selbst prüfen</button>
+        <button type="button" className="text-link" disabled={laeuft} onClick={() => { const g = z.gewaehlt!; void los(() => z.einlesenAus({ ...g.q, dateien: async () => g.liste }, g.dazu, { direkt: true })); }} data-gewaehlt-einlesen>Nur einlesen</button></p>}
       {!nacht?.laeuft && <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>}{/* während des automatischen Laufs zeigt nur dessen Zeile den Fortschritt */}
-      <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)}/>
+      <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)} zumPruefen={() => gehe("sortieren")}/>
       {z.angefangen && !z.fortschritt && !nacht?.laeuft && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
         <div className="button-row">
           <button type="button" className="button primary haupt" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/><KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/></button>
           <button type="button" className="button" disabled={laeuft} data-lauf-verwerfen onClick={() => los(() => z.laufVerwerfen())}>Verwerfen</button>
-          <button type="button" className="text-link klein" disabled={laeuft} data-weitermachen onClick={() => los(() => z.weitermachen())} title="Nur weiter einlesen, ohne Trennen und Einordnen">Weitermachen (nur einlesen)</button>
+          <Info titel="Automatisch verarbeiten" punkte={[AUTO_ERKLAERT]} label="Was „automatisch“ macht"/>
         </div>
-        <p className="auto-erklaert">{AUTO_ERKLAERT}</p>
       </div>}
       {!nacht?.laeuft && <Meldung z={z} gehe={gehe}/>}
     </section>
@@ -327,7 +334,9 @@ export function OrdnerSeite({ z, gehe }: P) {
 /** Langer Dateiname kompakt: Anfang … Ende (Endung bleibt sichtbar), ganzer Name im Hinweis der Zeile (Klaus 10.12.2026). */
 function MitteName({ name }: { name: string }) {
   if (name.length <= 18) return <>{name}</>;
-  return <span className="mitte-name"><span className="mitte-anfang">{name.slice(0, -9)}</span><span className="mitte-ende">{name.slice(-9)}</span></span>;
+  // Leerzeichen an der Schnittstelle bleibt sichtbar (sonst „Brief 1von 3.pdf“, HS2 121 C13)
+  const a = name.slice(0, -9), e = name.slice(-9);
+  return <span className="mitte-name"><span className="mitte-anfang">{a.replace(/ $/, "\u00a0")}</span><span className="mitte-ende">{e.replace(/^ /, "\u00a0")}</span></span>;
 }
 
 /** Erst beim Bearbeiten (Stift) sichtbar – die Liste bleibt kompakt (Klaus 10.12.2026; Strang A3). Seit 2.28.121 steht der Name im selben
@@ -466,7 +475,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
     <div className="pruef-aktionen">
       <button type="button" className="button klein nur-symbol" aria-pressed={auge} aria-label={`${d.name} ansehen`} title="Ansehen, teilen oder entfernen" onClick={() => setAuge(!auge)} data-auge><Eye size={15}/></button>
       {!aendern ? <>
-        {w?.wert && <button type="button" className="button klein" onClick={() => z.aendern(d.pfad, feld, w.wert)} aria-label="Stimmt" title="Stimmt – Vorschlag übernehmen" data-stimmt><Check size={15}/><span className="stimmt-wort">Stimmt</span></button>}
+        {w?.wert && <button type="button" className="button klein" onClick={() => z.aendern(d.pfad, feld, w.wert)} aria-label="Stimmt" title="Stimmt – Vorschlag übernehmen" data-stimmt><Circle size={15}/><span className="stimmt-wort">Stimmt</span></button>}
         <button type="button" className="button klein nur-symbol" onClick={() => { setWas(feld); setWert(w?.wert || ""); setAendern(true); }} aria-label="Ändern" title="Von Hand ändern: Art, Bereich, Absender, Person, Datum, Frist" data-korrigieren><Pencil size={15}/></button>
         <button type="button" className="button klein nur-symbol" aria-label={`${d.name} entfernen`} title="Aus dem Organizer nehmen (Original bleibt)" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} data-pruef-papierkorb><Trash2 size={15}/></button>
       </> : null}
@@ -618,7 +627,7 @@ export function SortierenSeite({ z, gehe }: P) {
           {offen.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlle(true)}>Alle {offen.length} zeigen</button>}</>}
     </section>}
     {sicher.length > 0 && <section className="card" data-sicherliste>
-      <div className="card-heading"><h2>{z.stufe >= 5 ? "Fertig" : "Sicher bis hierher"} <span className="badge gut" data-fertig-zahl>{fertigZahl}</span></h2>
+      <div className="card-heading"><h2>{z.stufe >= 5 ? "Fertig" : "Sicher bis hierher"}</h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
         <Info titel="Bestätigen" punkte={["Haken an = bestätigt: geht bei der Übergabe so in die Akte. Der Haken oben bestätigt alle, noch ein Tipp nimmt alle zurück.", "Ein Strich links: ein Feld ist unsicher – der Stift zeigt welches.", "Hier steht, was durch alle bisherigen Siebe gefallen ist.", "Nach dem letzten Sieb heißt das: fertig sortiert.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
       {sicher.length === 0 ? <p className="leise">Noch nichts.</p>
         : <><div className="listen-leiste" data-bestaetigen-leiste>
@@ -1082,6 +1091,9 @@ export function HilfeSeite({ gehe }: P) {
         <li>Mail-Anhänge kommen jetzt in der Familienakte an. Beim Betrag zählt der Bruttobetrag („zu zahlen“), nicht netto.</li>
         <li>Stift: Name und Feld in einem Formular; bei gleichem Wert heißt der Knopf „Bestätigen“. Betrag lässt sich ändern.</li>
         <li>„Alles übernehmen“ aus der großen KI gilt als deine Bestätigung und gibt den Namen „Vorgang · Absender · Datum“.</li>
+        <li>Ordner gewählt: vorn steht gleich „▶ Alles automatisch verarbeiten“; „Selbst prüfen“ öffnet das Stapel-Fenster.</li>
+        <li>Während des automatischen Verarbeitens: eine Zeile oben („PDF k von N · Seite …“), Ordnerwahl gesperrt; am Ende „Prüfen ›“.</li>
+        <li>Angefangenes Einlesen (auch aus der Vorversion) geht ohne doppeltes Lesen weiter; ist der Ordner weg: „… neu wählen?“.</li>
       </ul></details>
     </section>
     <section className="card">

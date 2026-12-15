@@ -28,6 +28,21 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
 
+## Lauf (2.28.121 Block C, HS2/Klaus 15.12.2026): ein Weg, eine Zeile, nie zwei Läufe – nicht veröffentlicht, Merge erst nach HS2-„ok“
+
+- **Ordner gewählt** (Ordner der App/am PC mit PDFs): nichts wird gelesen, vorn „▶ Alles automatisch verarbeiten (n Dateien)“, daneben „Selbst prüfen“
+  (Stapel-Fenster) und „Nur einlesen“ (`gewaehlt` in `src/app.tsx`). Auswahl einzelner Dateien und Testordner wie bisher.
+- **Nie zwei Läufe:** während des Laufs sind Ablage, Chip „Zuletzt“, „Ordner hochladen“, „Einzelne Dateien“, „Stapel prüfen“ gesperrt, Grund im
+  Hinweis (`laufAktiv`, `LAUF_GESPERRT`); „Im Hintergrund vorbereiten“ im Stapel-Fenster startet den Motor (`nachtStarten(z, q)`), kein eigener Lesekreis.
+- **Eine Zeile, eine Zahl:** „PDF k von N · Seite i von n · Name“ sofort, fest oben (sticky); Überschrift „Jetzt: <Ordner> · <Zahl>“ während des Laufs;
+  Ergebnis mit Hauptknopf „Prüfen ›“; „Abgebrochen: … · Weitermachen“.
+- **Weitermachen:** ein Weg („Automatisch weitermachen“); ein angefangenes Einlesen (auch aus 0.4.42) kommt so in die Liste (`angefangenUebernehmen`),
+  nichts wird neu eingelesen; ganze Stapel nimmt der Lauf mit den Bytes, die er schon hat. Ordner nicht erreichbar: roter Knopf „„Name“ neu wählen?“.
+- Testordner-Link nur, wo es den Testordner gibt (`testordnerDa`); „Brief 1 von 3“ bleibt in der kurzen Namensanzeige lesbar.
+- **Nicht hier (Paket der FA):** „▶ Alles automatisch verarbeiten“ als Hauptknopf im Stapel-Fenster, „Trennung stimmt“ gesperrt während des Lesens,
+  Live-Liste mit Auge/Umbenennen, Titel/Datum in der Trennlinie antippbar (HS2 C12/C15) – gehört in `stapel-werkzeug/` der Familienakte.
+- **Probe** `tests/weiter-update-probe.mjs` (alte Fassung 3231e03 liest an, neue macht weiter; Freigabe da/weg; Lesezugriffe gezählt), Gegenprobe gegen 00fe900 ROT.
+
 ## Bestätigen (2.28.121 Block B, HS2/Klaus 15.12.2026): fertig = was die Familienakte annimmt, nicht veröffentlicht, Merge erst nach HS2-„ok“
 
 - **Anlass:** FA 2.28.120 lehnte 0 von 10 ab („Noch nicht von dir bestätigt“), der Organizer zeigte sie grün ✓. Die FA legt nur ab, wenn der Bereich

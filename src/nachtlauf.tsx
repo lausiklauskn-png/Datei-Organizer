@@ -15,7 +15,8 @@ import { stapelDiensteDo } from "./stapel-anschluss.tsx";
 import { STAPEL_SPEICHER, TEIL_ORDNER } from "./stapel-namen.ts";
 import { rahmen, rahmenVorgang } from "./rahmen.ts";
 import { leserWaehlen, leserWahl } from "./lesekern.ts";
-import { ausAuswahl } from "./quellen.ts";
+import { ausAuswahl, nativerOrdner, nativWaehlen } from "./quellen.ts";
+import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { kopienStand, mb } from "./datei-speicher.ts";
 import { arbeitMoeglich, haeppchenBytes, SPEICHER_PAUSE_AB, speicherAnteil } from "./arbeit-ablage.ts";
 import { nachtlauf, type Nachtlauf, type NachtlaufSpeicher, type NachtlaufStand } from "../stapel-werkzeug/nachtlauf.ts";
@@ -51,6 +52,8 @@ function schreiben() { try { if (stand) localStorage.setItem(MERKER, JSON.string
 const abo = (f: () => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; };
 export const nachtStand = () => stand;
 export const useNacht = () => useSyncExternalStore(abo, () => stand);
+/** Für die Sperren der Ordner-Seite: zeichnet neu, sobald ein Lauf beginnt oder endet. */
+export const useLaufAktiv = () => useSyncExternalStore(abo, () => laufAktiv());
 const tick = () => new Promise<void>((ok) => setTimeout(ok, 120));
 
 // ---------- Gründe für „bitte prüfen“ aus dem Motor (StapelTeil.pruefen, z. B. „Seite 2 schlecht gelesen“) ----------
@@ -82,9 +85,10 @@ function motor(): Nachtlauf {
   });
   motorObj.hoeren((m) => {
     if (!stand?.laeuft || !m || !schub || !m.aktuell?.name) return; // zwischen zwei Dateien bleibt die letzte Zeile stehen
-    const nr = schub.basis + Math.max(1, m.nr), seite = m.aktuell?.seiten ? ` · Seite ${m.aktuell.seite} von ${m.aktuell.seiten}` : "";
-    stand = { ...stand, bewegt: m.bewegt, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : `Datei ${nr} von ${stand.gesamt}${seite}${m.aktuell?.name ? ` · ${m.aktuell.name}` : ""}` };
-    melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: nr, max: stand.gesamt });
+    // EINE Zahl (HS2 C14): PDF k von N (N = Stapel im Ordner), dazu die Seite
+    const nr = Math.min(stand.stapel, schub.basis + Math.max(1, m.nr)), seite = m.aktuell?.seiten ? ` · Seite ${m.aktuell.seite} von ${m.aktuell.seiten}` : "";
+    stand = { ...stand, bewegt: m.bewegt, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : `PDF ${nr} von ${stand.stapel}${seite}${m.aktuell?.name ? ` · ${m.aktuell.name}` : ""}` };
+    melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: nr, max: stand.stapel });
   });
   return motorObj;
 }
@@ -96,7 +100,9 @@ async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt:
   const belegt = new Set((zAktuell() || z).dateien.map((x) => x.pfad));
   let neu: QuellDatei[] = [];
   if (!aufgeteilt && teile.length === 1) {
-    if (!inListe(pfad)) neu = [d ? { ...d, ...(teile[0].text.trim() ? { text: teile[0].text } : {}) } : await alsQuellDatei(teile[0], belegt, "", schub.q)];
+    // ganz: das Original – mit den Bytes, die der Motor schon hat (nicht noch einmal vom Ordner lesen)
+    const f = q.file;
+    if (!inListe(pfad)) neu = [d ? { ...d, ...(f ? { lesen: async () => new Uint8Array(await f.arrayBuffer()) } : {}), ...(teile[0].text.trim() ? { text: teile[0].text } : {}) } : await alsQuellDatei(teile[0], belegt, "", schub.q)];
   } else for (const t of teile) neu.push(await alsQuellDatei(t, belegt, TEIL_ORDNER, schub.q));
   if (neu.length) { await (zAktuell() || z).einlesenAus({ ...schub.q, dateien: async () => neu }, true, { direkt: true }); await tick(); (zAktuell() || z).setMeldung(null); }
   if (aufgeteilt && inListe(pfad)) { (zAktuell() || z).entfernen([pfad], "Der getrennte Stapel wurde"); await tick(); }
@@ -113,6 +119,7 @@ const basis = (name: string) => name.replace(/\.pdf$/i, "");
 const WIEDER = ["nativ", "ordner", "test"];
 export function nachtMoeglich(z: AppZustand): boolean {
   if (stand && !stand.fertig) return true;
+  if (z.gewaehlt) return true;
   if (z.angefangen) return true;
   // auch nach einem Neustart (dann ist nur der Name des Ordners gemerkt – die App öffnet ihn wieder, HS2 C12)
   const ordner = !!z.quelle || (!!z.ordnerName && WIEDER.includes(z.quelleArt));
@@ -120,19 +127,37 @@ export function nachtMoeglich(z: AppZustand): boolean {
 }
 
 /** Nachtlauf starten bzw. fortsetzen. Kein erneutes Ordnerwählen, wo die App die Quelle still wieder öffnen kann. */
-export async function nachtStarten(z: AppZustand): Promise<void> {
-  if (stand?.laeuft) return;
+export async function nachtStarten(z: AppZustand, vorgabe?: Quelle): Promise<void> {
+  if (stand?.laeuft || startet) return; // nie zwei Läufe (HS2 C11)
+  startet = true; melden();
+  const gew = !vorgabe ? z.gewaehlt?.q : undefined; // gewählt, noch nicht gelesen (HS2 C12)
+  try { await nachtStartenInnen(z, vorgabe || gew); } finally { startet = false; if (gew) z.gewaehltWeg(); melden(); } // Sperren sofort wieder frei
+}
+let startet = false;
+/** Ist gerade ein Lauf am Werk (automatisch oder der Hintergrund des Stapel-Fensters)? Dann sind Ordnerwahl, Chip und Stapel-Fenster gesperrt. */
+export const laufAktiv = () => !!stand?.laeuft || startet;
+/** Grund an gesperrten Knöpfen (Zustände-Regel: ein gesperrter Knopf nennt den Grund). */
+export const LAUF_GESPERRT = "Läuft gerade automatisch – erst „Anhalten“, dann geht das wieder.";
+/** Der Ordner war nicht erreichbar (Freigabe weg, Speicherkarte): roter Knopf „‚Name‘ neu wählen?“ in der Zeile (HS2 C10). */
+let neuWaehlen: string | null = null;
+export const ordnerNeuWaehlen = () => neuWaehlen;
+async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void> {
+  neuWaehlen = null; melden();
+  // Angefangenes Einlesen (auch aus einer älteren Fassung): das schon Gelesene kommt so, wie es ist, in die Liste – nichts wird noch einmal
+  // eingelesen; getrennte Stapel werden übersprungen, ungetrennte trennt der Lauf (HS2 C10: ein Weg, nichts doppelt).
   const lauf = z.angefangen ?? (await z.angefangenHolen().catch(() => null));
-  const offen = stand && !stand.fertig ? stand : null;
+  if (lauf && !vorgabe) await z.angefangenUebernehmen(lauf).catch(() => {});
+  const offen = stand && !stand.fertig && (!vorgabe || stand.quelleName === vorgabe.name) ? stand : null; // anderer Ordner gewählt: neuer Lauf
   const was = offen ? { quelleName: offen.quelleName, quelleArt: offen.quelleArt, merkId: offen.merkId }
     : lauf ? { quelleName: lauf.quelleName, quelleArt: lauf.quelleArt, merkId: lauf.merkId }
     : z.quelle ? { quelleName: z.quelle.name, quelleArt: z.quelle.art, merkId: z.quelle.merkId }
     : z.ordnerName && WIEDER.includes(z.quelleArt) ? { quelleName: z.ordnerName, quelleArt: z.quelleArt } : null;
-  if (!was) { z.setMeldung({ text: "Zum automatischen Verarbeiten erst einen Ordner wählen.", art: "halt" }); return; }
-  let q: Quelle | null = await z.quelleWieder(was).catch(() => null);
-  if (!q && z.quelle && z.quelle.name === was.quelleName) q = z.quelle;
-  if (!q) { const so = rahmen()?.stapelOrdner; if (so?.gemerkt()?.name === was.quelleName) { const r = await so.wieder().catch(() => null); if (r?.dateien?.length) q = ausAuswahl(r.dateien, r.name); } } // gemerkter Ordner der Hülle
-  if (!q) { z.setMeldung({ text: `„${was.quelleName}“ ist gerade nicht erreichbar (Speicherkarte, Freigabe). Bitte den Ordner einmal wählen – erledigte Stapel werden übersprungen.`, art: "halt" }); return; }
+  if (!was && !vorgabe) { z.setMeldung({ text: "Zum automatischen Verarbeiten erst einen Ordner wählen.", art: "halt" }); return; }
+  let q: Quelle | null = vorgabe || await z.quelleWieder(was!).catch(() => null);
+  const w = was || { quelleName: vorgabe!.name, quelleArt: vorgabe!.art, merkId: vorgabe!.merkId };
+  if (!q && z.quelle && z.quelle.name === w.quelleName) q = z.quelle;
+  if (!q) { const so = rahmen()?.stapelOrdner; if (so?.gemerkt()?.name === w.quelleName) { const r = await so.wieder().catch(() => null); if (r?.dateien?.length) q = ausAuswahl(r.dateien, r.name); } } // gemerkter Ordner der Hülle
+  if (!q) { neuWaehlen = w.quelleName; melden(); return; } // nie still: roter Knopf „‚…‘ neu wählen?“ in der Zeile
   let liste: QuellDatei[];
   try { liste = await q.dateien(); } catch (e) { z.setMeldung({ text: `„${q.name}“ ist nicht lesbar: ${(e as Error).message}`, art: "fehler" }); return; }
 
@@ -141,10 +166,10 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
   const ausTeilen = andere.filter((d) => d.pfad.startsWith(`${TEIL_ORDNER}/`)).length;
   const keinPdfListe = andere.filter((d) => !/\.pdf$/i.test(d.name) && !d.pfad.startsWith(`${TEIL_ORDNER}/`));
   const bilder = keinPdfListe.filter((d) => BILD.test(d.name)).map((d) => d.pfad);
-  stand = { fassung: 1, quelleName: q.name, quelleArt: q.art, merkId: q.merkId || was.merkId, gesamt: liste.length, stapel: pdfs.length,
+  stand = { fassung: 1, quelleName: q.name, quelleArt: q.art, merkId: q.merkId || w.merkId, gesamt: liste.length, stapel: pdfs.length,
     erledigt: offen?.erledigt || [], pfade: offen?.pfade || [], unlesbar: offen?.unlesbar || [], keinPdf: andere.length - zuGross - ausTeilen, zuGross, ausTeilen,
     bilder: offen?.bilder || bilder, sonstige: keinPdfListe.length - bilder.length,
-    laeuft: true, haltWunsch: false, pause: undefined, bewegt: Date.now(), text: `Datei ${andere.length + (offen?.erledigt.length || 0) + 1} von ${liste.length} wird gelesen …` };
+    laeuft: true, haltWunsch: false, pause: undefined, bewegt: Date.now(), text: pdfs.length ? `PDF ${Math.min(pdfs.length, (offen?.erledigt.length || 0) + 1)} von ${pdfs.length} wird geöffnet …` : `${liste.length} Dateien werden gelesen …` };
   melden();
   const jetztZ = () => zAktuell() || z;
   const inListe = (p: string) => jetztZ().dateien.some((d) => d.pfad === p);
@@ -163,7 +188,8 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
         try { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name, file: new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }); }
         catch { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name }); } // ohne Datei: der Motor meldet „nicht erreichbar“
       }
-      schub = { q, orig: new Map(teil.map((d) => [d.pfad, d])), basis: stand!.gesamt - stand!.stapel + stand!.erledigt.length, erledigt: new Set() };
+      schub = { q, orig: new Map(teil.map((d) => [d.pfad, d])), basis: stand!.erledigt.length, erledigt: new Set() };
+      stand = { ...stand!, text: `PDF ${Math.min(stand!.stapel, stand!.erledigt.length + 1)} von ${stand!.stapel} · ${teil[0].name}` }; melden();
       const lauf = motor().starten(quellen, q.name);
       if (lauf === false) { pause = "abbruch"; angehalten = true; break; } // Motor belegt = Abbruch, nicht „fertig“ (HS2 C11)
       await lauf;
@@ -188,7 +214,7 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
       motor().quittieren();
       await jetztZ().angefangenWeg().catch(() => {});
     } else {
-      const bei = `Datei ${stand!.gesamt - stand!.stapel + stand!.erledigt.length} von ${stand!.gesamt}`;
+      const bei = `PDF ${stand!.erledigt.length} von ${stand!.stapel}`;
       const text = pause === "haeppchen" ? `Pausiert bei ${bei}: ${mb((await kopienStand()).bytes)} in der App gemerkt. Bitte prüfen und übergeben, dann geht es von selbst weiter.`
         : pause === "speicher" ? `Speicher fast voll – pausiert bei ${bei}.`
         : pause === "abbruch" ? `Abgebrochen bei ${bei}: es lief schon ein Lauf.`
@@ -223,6 +249,7 @@ const BILD = /\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?)$/i;
 /** Wie viele Dateien der automatische Lauf noch vor sich hat (für „Automatisch weitermachen (k übrig)“). */
 export function uebrig(z: AppZustand): number | null {
   if (stand && !stand.fertig) return Math.max(0, stand.stapel - stand.erledigt.length);
+  if (z.gewaehlt) return z.gewaehlt.liste.length;
   if (z.angefangen) return Math.max(0, z.angefangen.gesamt - z.angefangen.erledigt.length);
   return null;
 }
@@ -262,8 +289,16 @@ export function unterschied(s: NachtStand): string {
 }
 
 /** EINE Zeile für den Nachtlauf (Fortschritt nur hier) bzw. das Ergebnis danach. */
-export function NachtlaufZeile({ z, nurPruefen }: { z: AppZustand; nurPruefen: () => void }) {
+export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; nurPruefen: () => void; zumPruefen?: () => void }) {
   const s = useNacht();
+  // Ordner nicht erreichbar (HS2 C10): roter Knopf, Tipp öffnet die Ordnerwahl; danach geht es ohne Rückfrage weiter
+  const fehlt = useSyncExternalStore(abo, () => neuWaehlen);
+  if (fehlt && !s?.laeuft) return <p className="status-zeile nacht-zeile" role="status" data-nachtlauf="ordner-fehlt">
+    <span>„{fehlt}“ ist gerade nicht erreichbar (Speicherkarte, Freigabe). Schon Erledigtes wird übersprungen.</span>
+    <button type="button" className="button klein frage-knopf" data-ordner-neu-waehlen onClick={() => void (async () => {
+      const q = nativerOrdner() ? await nativWaehlen().catch(() => null) : await ordnerInhaltWaehlen().then((r) => r ? ausAuswahl(r.dateien, r.name) : null).catch(() => null);
+      if (q) void nachtStarten(z, q);
+    })()}>{`„${fehlt}“ neu wählen?`}</button></p>;
   if (!s) return null;
   if (s.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="laeuft"><Aktiv bewegt={s.bewegt} onNeu={nachtNeu}/>
     <span>{s.text}</span>
@@ -279,6 +314,7 @@ export function NachtlaufZeile({ z, nurPruefen }: { z: AppZustand; nurPruefen: (
     "In die Akte geht erst etwas nach deinem Klick auf „Übergeben“."].filter(Boolean);
   return <p className="status-zeile nacht-zeile" role="status" data-nachtlauf="fertig">
     <span data-nacht-ergebnis>{s.gesamt} Dateien → {briefe.length} {briefe.length === 1 ? "Brief" : "Briefe"} · {pruefen ? <button type="button" className="text-link" onClick={nurPruefen} data-nacht-pruefen>{pruefen} bitte prüfen</button> : "0 bitte prüfen"} · {s.unlesbar.length} unlesbar{nb > 0 && <> · <button type="button" className="text-link" onClick={() => void bilderAlsPdf(z)} data-bilder-pdf>Bilder als PDF ({nb})</button></>}</span>
+    {zumPruefen && <button type="button" className="button primary haupt" onClick={zumPruefen} data-nacht-weiter-pruefen>Prüfen ›</button>}
     <Info titel="So setzt sich das zusammen" punkte={punkte} label="Erklärung zum Ergebnis"/>
     <button type="button" className="text-link status-weg" aria-label="Ergebnis schließen" title="Ergebnis schließen" onClick={nachtSchliessen}><X size={14}/></button></p>;
 }

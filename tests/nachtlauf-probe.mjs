@@ -48,14 +48,18 @@ try {
   await p.reload(); await p.waitForSelector("[data-angefangen]", { timeout: 10000 }).catch(() => {});
   const auto = (await p.locator("[data-angefangen] [data-nachtlauf-starten]").innerText().catch(() => "")) || "";
   soll(`Nach dem Neustart: „Einlesen angefangen“ (${gelesen} von 101) mit „Automatisch weitermachen (k übrig)“ („${auto.trim()}“)`, gelesen > 0 && /Automatisch weitermachen \(\d+ übrig\)/.test(auto));
-  soll("Darunter die Erklärzeile (Einlesen, Trennen … mit einem Klick an die Akte)", /ohne Rückfragen.*einem Klick an die Akte/.test(await p.locator("[data-angefangen] .auto-erklaert").innerText().catch(() => "")));
-  soll("„Weitermachen“ (nur einlesen) bleibt als kleiner Link", await p.locator("[data-angefangen] [data-weitermachen].text-link").count() === 1);
+  // HS3 15.12.: der Erklärsatz steht hinter ⓘ neben dem Knopf, nicht als eigene Zeile
+  await p.locator("[data-angefangen] .info-knopf").click().catch(() => {}); await p.waitForTimeout(200);
+  soll("Erklärsatz hinter ⓘ (Einlesen, Trennen … mit einem Klick an die Akte), keine eigene Zeile", /ohne Rückfragen.*einem Klick an die Akte/.test(await p.locator("[data-info-fenster]").innerText().catch(() => "")) && await p.locator(".auto-erklaert").count() === 0);
+  await p.keyboard.press("Escape");
+  soll("Ein Weg (2.28.121 C10): im Kasten nur „Automatisch weitermachen“ und „Verwerfen“, kein zweites „Weitermachen“", await p.locator("[data-angefangen] [data-weitermachen]").count() === 0 && await p.locator("[data-angefangen] [data-lauf-verwerfen]").count() === 1);
   soll("Das Wort „Nachtlauf“ steht nirgends in der Oberfläche", !/Nachtlauf/i.test(await p.locator("body").innerText()));
   const t0 = Date.now();
   const geklickt = await p.locator("[data-nachtlauf-starten]").first().click({ timeout: 5000 }).then(() => true, () => false);
   await p.waitForFunction(() => /Seite \d+ von \d+/.test(document.querySelector("[data-nachtlauf]")?.textContent || ""), null, { timeout: geklickt ? 60000 : 500 }).catch(() => {});
   const laeuft = await p.locator("[data-nachtlauf]").innerText().catch(() => "");
-  soll("Läuft mit EINER Zeile „Datei k von 101 · Seite i von n · Name“ und „Anhalten“", /Datei \d+ von 101 · Seite \d+ von \d+ · \S/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
+  soll("Läuft mit EINER Zeile „PDF k von N · Seite i von n · Name“ (eine Zahl: die Stapel) und „Anhalten“", /PDF \d+ von \d+ · Seite \d+ von \d+ · \S/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
+  soll("Die Zeile steht fest oben (sticky)", await p.locator('[data-nachtlauf="laeuft"]').evaluate((e) => getComputedStyle(e).position).catch(() => "") === "sticky");
   let doppelt = 0; for (let i = 0; i < 15; i++) { if (await p.locator("[data-ladeanzeige]:visible").count()) doppelt++; await p.waitForTimeout(150); }
   soll(`Während des Laufs nur EINE Fortschrittsanzeige (zweiter Balken ${doppelt}× gesehen)`, doppelt === 0);
   const pkt = await p.evaluate(() => { const i = document.querySelector("[data-nachtlauf] .stapel-aktiv i"); return i ? i.getBoundingClientRect().width : 0; });

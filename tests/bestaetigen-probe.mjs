@@ -59,7 +59,7 @@ try {
   await p.locator("[data-sicherliste] button:has-text('zeigen')").click().catch(() => {}); await p.waitForTimeout(400);
 
   const rotes = () => p.evaluate(() => [...document.querySelectorAll("[data-sicherliste] *")].filter((e) => { const c = getComputedStyle(e); return e.offsetParent && /rgb\(1[6-9]\d, 3\d, 2\d\)|rgb\(180, 35, 24\)/.test(`${c.color} ${c.backgroundColor}`); }).length);
-  const stand = () => p.evaluate(() => ({ fertig: Number(document.querySelector("[data-fertig-zahl]")?.textContent ?? -1), an: document.querySelectorAll('[data-sicher-haken]:checked').length,
+  const stand = () => p.evaluate(() => ({ fertig: document.querySelectorAll('[data-sicher][data-fertig="ja"]').length, zahlen: document.querySelectorAll("[data-fertig-zahl]").length, an: document.querySelectorAll('[data-sicher-haken]:checked').length,
     zeilen: document.querySelectorAll("[data-sicher]").length, fragen: document.querySelectorAll("[data-sicherliste] [data-bestaetigen-frage]").length,
     oben: document.querySelector("[data-bestaetigen-leiste] .alle-zahl")?.textContent || "", text: document.querySelectorAll("[data-sicher] .grund").length,
     hoch: [...document.querySelectorAll("[data-sicher]")].map((e) => Math.round(e.getBoundingClientRect().height)).reduce((m, x) => Math.max(m, x), 0) }));
@@ -69,7 +69,7 @@ try {
   await foto(p, "b1-haken-vorher", "[data-bestaetigen-leiste]");
   soll(`Nach dem Sieben: „Fertig“ 0, kein Haken gesetzt (${z0.zeilen} Kern-sichere Zeilen)`, z0.fertig === 0 && z0.an === 0 && z0.zeilen >= 10, JSON.stringify(z0));
   soll(`Oben EIN Haken „Bestätigen (n)“ („${z0.oben}“)`, /^Bestätigen \(\d+\)$/.test(z0.oben) && await p.locator("[data-bestaetigen-alle]").count() === 1);
-  soll("Keine roten Knöpfe, kein „?“, keine Unterzeile in den Zeilen", z0.fragen === 0 && z0.text === 0 && z0.hoch <= 40 && await rotes() === 0, JSON.stringify(z0));
+  soll("Keine roten Knöpfe, kein „?“, keine Unterzeile in den Zeilen", z0.fragen === 0 && z0.zahlen === 0 && z0.text === 0 && z0.hoch <= 40 && await rotes() === 0, JSON.stringify(z0));
   // Gegen die echte Regel: alles an die Akte → sie nimmt keine einzige an (nichts bestätigt)
   await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(400);
   await p.locator("[data-uebergeben]").click().catch(() => {}); await p.waitForTimeout(1500);
