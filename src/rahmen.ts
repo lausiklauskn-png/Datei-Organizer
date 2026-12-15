@@ -44,6 +44,12 @@ export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<Rah
   /** 8 Schriftstufe der Hülle als Faktor (1 = 100 %, 1.25 = 125 %; 0.75–2). Alle Maße sind in rem und wachsen mit. Änderungen später
    *  als Ereignis „do-rahmen-schrift“ (detail = Faktor) am Fenster des Organizers. */
   schrift?: number;
+  /** 9 (2.28.120) Gerät wach halten, solange automatisch verarbeitet wird (Android-Hülle: Leiste „<App> verarbeitet n von m“). */
+  wach?: () => Promise<{ start: (t: string) => Promise<void>; update: (t: string, n: number, m: number) => Promise<void>; stop: () => Promise<void> }>;
+  /** 10 (2.28.120) Texterkennung Genau/Schnell der Hülle (nachts „Genau“, danach die Wahl von vorher). */
+  lesart?: { lesen: () => "genau" | "schnell"; waehlen: (w: "genau" | "schnell") => void; hoeren: (f: () => void) => () => void; hilfe: string };
+  /** 11 (2.28.120) gemerkter Ordner der Hülle (dauerhafte Freigabe): Fortsetzen ohne Neuwahl. */
+  stapelOrdner?: { gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] } | null>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
 };
 const schriftOk = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0.75 && x <= 2;
 /** Schriftstufe der Hülle übernehmen (HS2/Klaus 14.12.2026: „im Rahmen gilt die Schriftstufe der Hülle“). Ohne Hülle: die des Browsers. */
@@ -64,8 +70,9 @@ export function rahmen(): Rahmen | null {
   if (!(r && typeof r.name === "string" && r.name && typeof r.uebergeben === "function")) return null;
   const f = (k: string) => (typeof r[k] === "function" ? { [k]: (r[k] as (...a: unknown[]) => unknown).bind(r) } : {});
   const ziel = zielLesen(r.ziel);
+  const objekt = (k: string, fn: string[]) => { const o = r[k] as Record<string, unknown> | undefined; return o && typeof o === "object" && fn.every((x) => typeof o[x] === "function") ? { [k]: o } : {}; };
   // Haken nur, wenn sie die richtige Art haben – sonst so, als gäbe es sie nicht.
-  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
+  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...f("wach"), ...objekt("lesart", ["lesen", "waehlen"]), ...objekt("stapelOrdner", ["gemerkt", "wieder"]), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
 }
 /** Fortschritt an die Hülle (R6), wenn sie ihn haben will. text/wert/max wie im Ladebalken; null = Ende. */
 export function rahmenVorgang(id: string, v: { text: string; wert?: number; max?: number } | null) {

@@ -2,16 +2,23 @@
 // Ordner), öffnet die Quelle ohne neue Ordnerwahl und arbeitet alle Stapel durch: lesen, trennen, als Briefe in die Liste, danach alle Siebe
 // ohne Halt. Ergebnis = getrennte, sortierte Briefe im Organizer, Unsicheres mit „bitte prüfen“. In eine Akte geht NICHTS von selbst – erst
 // nach einem Klick (Alle-Haken → Übergeben, rotes „Bestätigen?“). Der Stand wird nach jedem Stapel gemerkt (übersteht Neustart und Update);
-// schon erledigte Stapel werden übersprungen. Der eigentliche Motor (Textschicht, Name, Absender, Datum, unsichere Wörter) kommt aus dem
-// Stapel-Werkzeug der Familienakte; hier nur der Anschluss.
-import { useSyncExternalStore } from "react";
+// schon erledigte Stapel werden übersprungen. Der Motor (seit 2.28.120: stapel-werkzeug/nachtlauf.ts – hält nie an, Fehlerzeilen, SHA-256-Erledigtes,
+// nachts „Genau“, wach halten) und die Punkte (stapel-werkzeug/aktiv.tsx) kommen byte-gleich aus der Familienakte; hier nur der Anschluss:
+// welche Dateien (PDFs in Teilen zu SCHUB), wohin die Teile gehen (Liste des Organizers), Gründe für „bitte prüfen“ (StapelTeil.pruefen).
+import { useEffect, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { Info } from "./ui.tsx";
 import { fotoAufbereiten, pdfAusSeiten } from "./scan.ts";
 import { offeneFelder } from "../lib/siebe.ts";
-import { fuerStapel, stapelZuBriefen, zAktuell } from "./stapel-fenster.tsx";
-import { TEIL_ORDNER } from "./stapel-namen.ts";
-import { rahmenVorgang } from "./rahmen.ts";
+import { alsQuellDatei, fuerStapel, zAktuell } from "./stapel-fenster.tsx";
+import { stapelDiensteDo } from "./stapel-anschluss.tsx";
+import { STAPEL_SPEICHER, TEIL_ORDNER } from "./stapel-namen.ts";
+import { rahmen, rahmenVorgang } from "./rahmen.ts";
+import { leserWaehlen, leserWahl } from "./lesekern.ts";
+import { ausAuswahl } from "./quellen.ts";
+import { nachtlauf, type Nachtlauf, type NachtlaufSpeicher, type NachtlaufStand } from "../stapel-werkzeug/nachtlauf.ts";
+import type { StapelQuelle, StapelTeil } from "../stapel-werkzeug/anschluss";
+import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import type { AppZustand } from "./app.tsx";
 import type { Quelle, QuellDatei } from "./quellen.ts";
 
@@ -28,17 +35,73 @@ export type NachtStand = {
   /** Nicht-PDF nach Art (HS2 15.12.: aufschlüsseln, Bilder als PDF anbieten); Bilder = Pfade in der Liste */
   bilder?: string[]; sonstige?: number;
   laeuft: boolean; fertig?: string; text?: string;
+  /** Zeit der letzten Bewegung (für „hängt?“), „Anhalten“ getippt, beim letzten Schließen noch gelaufen (dann von selbst weiter) */
+  bewegt?: number; haltWunsch?: boolean; unterbrochen?: boolean;
 };
 let stand: NachtStand | null = lesen();
-let abbruch: AbortController | null = null;
 const hoerer = new Set<() => void>();
 const melden = () => { schreiben(); hoerer.forEach((h) => h()); };
-function lesen(): NachtStand | null { try { const x = JSON.parse(localStorage.getItem(MERKER) || "null"); return x && x.fassung === 1 ? { ...x, laeuft: false } : null; } catch { return null; } }
+function lesen(): NachtStand | null { try { const x = JSON.parse(localStorage.getItem(MERKER) || "null"); return x && x.fassung === 1 ? { ...x, laeuft: false, haltWunsch: false, unterbrochen: !!x.laeuft && !x.fertig } : null; } catch { return null; } }
 function schreiben() { try { if (stand) localStorage.setItem(MERKER, JSON.stringify(stand)); else localStorage.removeItem(MERKER); } catch { /* nur diese Sitzung */ } }
 const abo = (f: () => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; };
 export const nachtStand = () => stand;
 export const useNacht = () => useSyncExternalStore(abo, () => stand);
 const tick = () => new Promise<void>((ok) => setTimeout(ok, 120));
+
+// ---------- Gründe für „bitte prüfen“ aus dem Motor (StapelTeil.pruefen, z. B. „Seite 2 schlecht gelesen“) ----------
+const GRUENDE = "do-pruefgruende-v1";
+let gruende: Record<string, string[]> = (() => { try { const x = JSON.parse(localStorage.getItem(GRUENDE) || "{}"); return x && typeof x === "object" ? x : {}; } catch { return {}; } })();
+const gruendeSchreiben = () => { try { localStorage.setItem(GRUENDE, JSON.stringify(gruende)); } catch { /* nur diese Sitzung */ } };
+/** Gründe, warum diese Datei geprüft werden soll (leer = keine) – die Liste filtert danach mit. */
+export const pruefGruende = (pfad: string): string[] => gruende[pfad] || [];
+/** „bitte prüfen“: offene Felder der Siebe ODER ein Grund aus dem Motor. */
+export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => offeneFelder(d).length > 0 || pruefGruende(d.pfad).length > 0;
+
+// ---------- Motor (stapel-werkzeug/nachtlauf.ts) ----------
+const SCHUB = 6; // so viele PDFs liegen höchstens zugleich im Speicher (Handy)
+const motorSpeicher: NachtlaufSpeicher = {
+  lesen: () => { try { return JSON.parse(localStorage.getItem("do-motor-v1") || "null") as NachtlaufStand | null; } catch { return null; } },
+  schreiben: (x) => { try { if (x) localStorage.setItem("do-motor-v1", JSON.stringify(x)); else localStorage.removeItem("do-motor-v1"); } catch { /* nur diese Sitzung */ } },
+};
+/** Was der laufende Schub braucht: die Quelle (für die Liste) und die Originale je Pfad. */
+let schub: { q: Quelle; orig: Map<string, QuellDatei>; basis: number; erledigt: Set<string> } | null = null;
+let motorObj: Nachtlauf | null = null;
+function motor(): Nachtlauf {
+  if (motorObj) return motorObj;
+  const r = rahmen();
+  motorObj = nachtlauf({
+    dienste: stapelDiensteDo, uebergeben: motorUebergeben, speicher: motorSpeicher,
+    name: "Automatisch", leiste: `${r?.name || "Datei-Organizer"} verarbeitet`,
+    lesart: r?.lesart || { lesen: leserWahl, waehlen: leserWaehlen }, wach: r?.wach,
+    ...((STAPEL_SPEICHER as { kleingedruckt?: string }).kleingedruckt ? { kleingedruckt: (STAPEL_SPEICHER as { kleingedruckt?: string }).kleingedruckt } : {}),
+  });
+  motorObj.hoeren((m) => {
+    if (!stand?.laeuft || !m || !schub) return;
+    const nr = schub.basis + Math.max(1, m.nr), seite = m.aktuell?.seiten ? ` · Seite ${m.aktuell.seite} von ${m.aktuell.seiten}` : "";
+    stand = { ...stand, bewegt: m.bewegt, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : `Datei ${nr} von ${stand.gesamt}${seite}${m.aktuell?.name ? ` · ${m.aktuell.name}` : ""}` };
+    melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: nr, max: stand.gesamt });
+  });
+  return motorObj;
+}
+/** Teile eines Stapels in die Liste des Organizers (nie in eine Akte): ganz = das Original, sonst neue Dateien unter „Stapel/“. */
+async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean): Promise<string[]> {
+  const z = zAktuell(); if (!z || !schub) return [];
+  const pfad = q.itemId || q.key, d = schub.orig.get(pfad); schub.erledigt.add(pfad);
+  const inListe = (p: string) => (zAktuell() || z).dateien.some((x) => x.pfad === p);
+  const belegt = new Set((zAktuell() || z).dateien.map((x) => x.pfad));
+  let neu: QuellDatei[] = [];
+  if (!aufgeteilt && teile.length === 1) {
+    if (!inListe(pfad)) neu = [d ? { ...d, ...(teile[0].text.trim() ? { text: teile[0].text } : {}) } : await alsQuellDatei(teile[0], belegt, "")];
+  } else for (const t of teile) neu.push(await alsQuellDatei(t, belegt));
+  if (neu.length) { await (zAktuell() || z).einlesenAus({ ...schub.q, dateien: async () => neu }, true, { direkt: true }); await tick(); (zAktuell() || z).setMeldung(null); }
+  if (aufgeteilt && inListe(pfad)) { (zAktuell() || z).entfernen([pfad], "Der getrennte Stapel wurde"); await tick(); }
+  const ids = neu.length ? neu.map((x) => x.pfad) : [pfad];
+  teile.forEach((t, i) => { if (t.pruefen?.length) gruende[ids[i] ?? ids[0]] = t.pruefen; }); gruendeSchreiben();
+  if (stand) { stand = { ...stand, pfade: [...stand.pfade, ...ids] }; melden(); }
+  return ids;
+}
+let neuStarten = false;
+
 const basis = (name: string) => name.replace(/\.pdf$/i, "");
 
 /** Ob der Organizer einen Nachtlauf anbieten kann: angefangener Stand, unfertiger Nachtlauf oder ein gewählter Ordner mit PDFs. */
@@ -59,6 +122,7 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
   if (!was) { z.setMeldung({ text: "Zum automatischen Verarbeiten erst einen Ordner wählen.", art: "halt" }); return; }
   let q: Quelle | null = await z.quelleWieder(was).catch(() => null);
   if (!q && z.quelle && z.quelle.name === was.quelleName) q = z.quelle;
+  if (!q) { const so = rahmen()?.stapelOrdner; if (so?.gemerkt()?.name === was.quelleName) { const r = await so.wieder().catch(() => null); if (r?.dateien?.length) q = ausAuswahl(r.dateien, r.name); } } // gemerkter Ordner der Hülle
   if (!q) { z.setMeldung({ text: `„${was.quelleName}“ ist gerade nicht erreichbar (Speicherkarte, Freigabe). Bitte den Ordner einmal wählen – erledigte Stapel werden übersprungen.`, art: "halt" }); return; }
   let liste: QuellDatei[];
   try { liste = await q.dateien(); } catch (e) { z.setMeldung({ text: `„${q.name}“ ist nicht lesbar: ${(e as Error).message}`, art: "fehler" }); return; }
@@ -71,57 +135,60 @@ export async function nachtStarten(z: AppZustand): Promise<void> {
   stand = { fassung: 1, quelleName: q.name, quelleArt: q.art, merkId: q.merkId || was.merkId, gesamt: liste.length, stapel: pdfs.length,
     erledigt: offen?.erledigt || [], pfade: offen?.pfade || [], unlesbar: offen?.unlesbar || [], keinPdf: andere.length - zuGross - ausTeilen, zuGross, ausTeilen,
     bilder: offen?.bilder || bilder, sonstige: keinPdfListe.length - bilder.length,
-    laeuft: true, text: `Datei ${andere.length + (offen?.erledigt.length || 0) + 1} von ${liste.length} wird gelesen …` };
-  abbruch = new AbortController(); const signal = abbruch.signal;
+    laeuft: true, haltWunsch: false, bewegt: Date.now(), text: `Datei ${andere.length + (offen?.erledigt.length || 0) + 1} von ${liste.length} wird gelesen …` };
   melden();
   const jetztZ = () => zAktuell() || z;
   const inListe = (p: string) => jetztZ().dateien.some((d) => d.pfad === p);
   const schonGetrennt = (name: string) => jetztZ().dateien.some((d) => d.pfad.startsWith(`${TEIL_ORDNER}/${basis(name)} – Brief`));
-  const dazuLegen = async (neu: QuellDatei[]) => { if (!neu.length) return; await jetztZ().einlesenAus({ ...q!, dateien: async () => neu }, true, { direkt: true }); await tick(); jetztZ().setMeldung(null); }; // die Nachtlauf-Zeile sagt den Stand, keine Meldung je Stapel
-
+  const dazuLegen = async (neu: QuellDatei[]) => { if (!neu.length) return; await jetztZ().einlesenAus({ ...q!, dateien: async () => neu }, true, { direkt: true }); await tick(); jetztZ().setMeldung(null); }; // die eine Zeile sagt den Stand, keine Meldung je Stapel
+  let angehalten = false;
   try {
     // Alles, was kein Stapel ist (Fotos, Word, Mails …), kommt gleich dazu.
     await dazuLegen(andere.filter((d) => !inListe(d.pfad)));
     const erledigt = new Set(stand.erledigt);
     const rest = pdfs.filter((d) => !erledigt.has(d.pfad) && !schonGetrennt(d.name));
-    for (const [i, d] of rest.entries()) {
-      if (signal.aborted) break;
-      const nr: number = stand.erledigt.length + 1, noch: number = rest.length - i - 1;
-      const dnr: number = stand.gesamt - stand.stapel + nr; // Datei-Zähler über ALLE Dateien (Klaus: „Stapel 2 von 94“ gegen „97 Dateien“)
-      let seite = "";
-      const text = (_t: string, st?: { seite: number; n: number }) => { if (st) seite = ` · Seite ${st.seite} von ${st.n}`; stand = { ...stand!, text: `Datei ${dnr} von ${stand!.gesamt}${seite} · ${d.name}` }; melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: dnr, max: stand.gesamt }); };
-      text("wird gelesen …");
-      let neu: QuellDatei[] = [];
-      try {
-        const file = new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert });
-        const belegt = new Set(jetztZ().dateien.map((x) => x.pfad));
-        const r = await stapelZuBriefen(file, d.name, d.pfad, belegt, text, signal);
-        neu = r.neu;
-        await dazuLegen(neu.filter((x) => !inListe(x.pfad) || r.ganz));
-        if (!r.ganz && inListe(d.pfad)) { jetztZ().entfernen([d.pfad], "Der getrennte Stapel wurde"); await tick(); }
-      } catch (e) {
-        if (signal.aborted) break;
-        stand = { ...stand!, unlesbar: [...stand!.unlesbar, d.name] };
-        neu = [d]; if (!inListe(d.pfad)) await dazuLegen(neu); // nichts geht verloren: ungetrennt in die Liste (zählt als ein Brief)
-        void e;
+    for (let a = 0; a < rest.length; a += SCHUB) {
+      if (stand!.haltWunsch) { angehalten = true; break; }
+      const teil = rest.slice(a, a + SCHUB), quellen: StapelQuelle[] = [];
+      for (const d of teil) {
+        try { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name, file: new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }); }
+        catch { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name }); } // ohne Datei: der Motor meldet „nicht erreichbar“
       }
-      stand = { ...stand!, erledigt: [...stand!.erledigt, d.pfad], pfade: [...stand!.pfade, ...neu.map((x) => x.pfad)],
-        text: `Datei ${dnr} von ${stand!.gesamt}: ${neu.length} ${neu.length === 1 ? "Brief" : "Briefe"} im Organizer · ${noch} weitere in Arbeit` };
-      melden();
+      schub = { q, orig: new Map(teil.map((d) => [d.pfad, d])), basis: stand!.gesamt - stand!.stapel + stand!.erledigt.length, erledigt: new Set() };
+      const lauf = motor().starten(quellen, q.name); if (lauf === false) break; await lauf;
+      const m = motor().stand();
+      // Nicht lesbar: die PDF kommt ungetrennt in die Liste (nichts geht verloren, zählt als ein Brief)
+      for (const f of m?.fehler || []) { const d = teil.find((x) => x.name === f.name); if (!d) continue; stand = { ...stand!, unlesbar: [...stand!.unlesbar, d.name], pfade: [...stand!.pfade, d.pfad] }; if (!inListe(d.pfad)) await dazuLegen([d]); }
+      const fertig = m?.angehalten ? teil.slice(0, Math.max(0, (m.nr || 1) - 1)) : teil;
+      // Vom Motor übersprungen (gleicher Inhalt wie ein schon erledigter Stapel): ungetrennt in die Liste, die Siebe zeigen „doppelt“
+      for (const d of fertig) { if (schub.erledigt.has(d.pfad) || (m?.fehler || []).some((f) => f.name === d.name)) continue; if (!inListe(d.pfad)) await dazuLegen([d]); stand = { ...stand!, pfade: [...stand!.pfade, d.pfad] }; }
+      stand = { ...stand!, erledigt: [...stand!.erledigt, ...fertig.map((d) => d.pfad)] }; melden();
+      if (m?.angehalten) { angehalten = true; break; }
     }
-    if (!signal.aborted) {
+    if (!angehalten) {
       // Alle Siebe ohne Halt: Unsicheres bleibt als „bitte prüfen“ stehen, nichts geht von selbst weiter.
       jetztZ().naechstes(5, { ohneHalt: true }); await tick(); jetztZ().setMeldung(null); // das Ergebnis steht in der einen Zeile
       stand = { ...stand!, laeuft: false, fertig: new Date().toISOString(), text: undefined };
+      motor().quittieren();
       await jetztZ().angefangenWeg().catch(() => {});
     } else stand = { ...stand!, laeuft: false, text: `Angehalten bei Datei ${stand!.gesamt - stand!.stapel + stand!.erledigt.length} von ${stand!.gesamt}. „Automatisch weitermachen“ macht dort weiter.` };
   } finally {
-    rahmenVorgang("do-nachtlauf", null); abbruch = null;
-    if (stand) stand = { ...stand, laeuft: false };
+    rahmenVorgang("do-nachtlauf", null); schub = null;
+    if (stand) stand = { ...stand, laeuft: false, haltWunsch: false, unterbrochen: false };
     melden();
   }
+  if (neuStarten) { neuStarten = false; void nachtStarten(z); }
 }
-export const nachtAnhalten = () => { abbruch?.abort(); };
+/** „Anhalten“: nach der aktuellen Datei (Motor), der Stand bleibt. */
+export const nachtAnhalten = () => { if (!stand?.laeuft) return; stand = { ...stand, haltWunsch: true, text: "Hält nach der aktuellen Datei an …" }; melden(); motorObj?.anhalten(); };
+/** „hängt? · Neu starten“: die aktuelle Datei bricht ab (gelesene Seiten bleiben gemerkt), danach geht es von dort weiter. */
+const nachtNeu = () => { if (!stand?.laeuft) return; neuStarten = true; stand = { ...stand, haltWunsch: true }; melden(); motorObj?.sofortAnhalten(); };
+/** Beim Start der App: ein Lauf, der beim Schließen noch lief (nicht angehalten), macht von selbst weiter. */
+export function NachtlaufWeiter({ z }: { z: AppZustand }) {
+  useEffect(() => { if (stand?.unterbrochen && !stand.laeuft) { stand = { ...stand, unterbrochen: false }; void nachtStarten(z); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 const BILD = /\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?)$/i;
 /** Wie viele Dateien der automatische Lauf noch vor sich hat (für „Automatisch weitermachen (k übrig)“). */
 export function uebrig(z: AppZustand): number | null {
@@ -168,11 +235,11 @@ export function unterschied(s: NachtStand): string {
 export function NachtlaufZeile({ z, nurPruefen }: { z: AppZustand; nurPruefen: () => void }) {
   const s = useNacht();
   if (!s) return null;
-  if (s.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="laeuft"><span className="punkte" aria-hidden="true"><i/><i/><i/></span>
+  if (s.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="laeuft"><Aktiv bewegt={s.bewegt} onNeu={nachtNeu}/>
     <span>{s.text}</span>
-    <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button></p>;
+    {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}</p>;
   const meine = new Set(s.pfade), briefe = z.dateien.filter((d) => meine.has(d.pfad));
-  const pruefen = z.dateien.filter((d) => offeneFelder(d).length > 0).length; // wie der Filter „Nur bitte prüfen“: die ganze Liste
+  const pruefen = z.dateien.filter(bittePruefen).length; // wie der Filter „Nur bitte prüfen“: die ganze Liste
   if (!s.fertig) return <p className="status-zeile nacht-zeile" role="status" data-nachtlauf="angehalten"><span>{s.text}</span></p>;
   const u = unterschied(s), anh = z.dateien.filter((d) => d.pfad.includes(" › ")).length;
   const nb = (s.bilder || []).filter((p) => z.dateien.some((d) => d.pfad === p)).length;

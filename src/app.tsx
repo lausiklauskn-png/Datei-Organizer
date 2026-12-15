@@ -35,6 +35,7 @@ import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPrue
 import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sicherungDa, speicherEinspielen, useAutoBackup } from "./sicherung.tsx";
 import { standZusammen, type OrganizerStand } from "../lib/organizer-sicherung.ts";
 import { StapelFenster, StapelMeldung, stapelBeimHolen, stapelOffenNachholen } from "./stapel-fenster.tsx";
+import { NachtlaufWeiter } from "./nachtlauf.tsx";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { istFertig } from "./ziel.tsx";
 
@@ -927,6 +928,7 @@ export function App() {
     </main>
     {sicherungDa() && <SchliessenFrage z={z} gehe={gehe}/>}
     <StapelFenster z={z}/>
+    <NachtlaufWeiter z={z}/>
     <Seitenleiste seite={seite} seiten={SEITEN} gehe={gehe} fassung={FASSUNG} zurueck={schritte > 0 ? () => history.back() : undefined}/>
     {/* Fuß (Klaus 18.11.2026): nur eine schmale Zeile – Family-Projekt, Name und Fassung, die rechtlichen Seiten und die Hilfe.
         Der große Fuß mit „Arbeiten / Weitergeben“ ist heraus; dieselben Wege stehen oben in der Leiste und in der Seitenleiste. */}
