@@ -163,6 +163,11 @@ try {
     soll(`FA 3: „abgelegt“ → verlässt den Organizer (${nach2} = ${alle} − 1)`, nach2 === alle - 1);
     soll(`FA 4: „fehler“ → Grund an der Zeile, Datei bleibt (${fz})`, /Tresor gesperrt/.test(fz));
     soll("FA: keine Fehler in der Seite", f.length === 0, f.join(" | "));
+    // FA-Hauptstrang 15.12.: Haken „speicherFrei“ nach Freigeben/Leeren, Ereignis „do-rahmen-leeren“ vom Knopf der Akte
+    await p.evaluate(() => { window.__frei = 0; window.DO_RAHMEN.speicherFrei = () => { window.__frei++; }; });
+    await p.evaluate(() => dispatchEvent(new CustomEvent("do-rahmen-leeren"))); await p.waitForTimeout(1500);
+    const nach3 = await bestand(p), frei = await p.evaluate(() => window.__frei);
+    soll(`FA 5: „do-rahmen-leeren“ leert den Organizer (${nach3} übrig) und ruft „speicherFrei“ der Hülle (${frei}×)`, nach3 === 0 && frei >= 1);
     await ctx.close();
   }
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }

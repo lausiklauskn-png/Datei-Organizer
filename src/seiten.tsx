@@ -188,11 +188,12 @@ function ArbeitKarte({ z, laeuft, los }: { z: AppZustand; laeuft: boolean; los: 
 export function OrdnerSeite({ z, gehe }: P) {
   const [nurPruefen, setNurPruefen] = useState(false);
   const nacht = useNacht();
-  const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
+  const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length, dn = (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
   const autoKnopf = !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!z.gewaehlt);
   // Während eines Laufs: Ordnerwahl, Chip und Stapel-Fenster gesperrt, mit Grund (HS2 C11 – nie zwei Läufe, die Liste eines Laufs wird nie ersetzt)
   const aktiv = useLaufAktiv(), sperre = !!nacht?.laeuft || aktiv, sperrGrund = sperre ? LAUF_GESPERRT : undefined;
-  const testDa = testordnerDa(!!rahmen());
+  // HS3 15.12.: „Testordner“ nur, solange keine echten Daten da sind (leer oder schon der Testordner)
+  const testDa = testordnerDa(!!rahmen()) && !z.gewaehlt && !nacht?.laeuft && !z.angefangen && (!z.dateien.length || z.quelleArt === "test");
   const dateiWahl = useRef<HTMLInputElement>(null);
   const [laeuft, setLaeuft] = useState(false);
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
@@ -232,7 +233,7 @@ export function OrdnerSeite({ z, gehe }: P) {
     ]} mehr={<FesterBaum wurzel={SD_BAUM} label="Wo der Ordner auf der SD-Karte liegt"/>}/>}/>
     <ZielZeile/>
     <section className="card" data-ordner-wahl>
-      <div className="card-heading mit-knoepfen"><h2 data-ordner-pfad>{nacht?.laeuft ? `Ordner: ${nacht.quelleName}` : z.gewaehlt ? `Ordner: ${z.gewaehlt.q.name}` : z.ordnerName ? `Ordner: ${z.ordnerName}` : "Ordner oder Dateien einfügen"}</h2>
+      <div className="card-heading info-dicht"><h2 data-ordner-pfad>{nacht?.laeuft ? `Ordner: ${nacht.quelleName}` : z.gewaehlt ? `Ordner: ${z.gewaehlt.q.name}` : z.ordnerName ? `Ordner: ${z.ordnerName}` : "Ordner oder Dateien einfügen"}</h2>
         <Info titel="So kommen Dateien hinein" punkte={[
           "Antippen: einen Ordner auf dem Gerät wählen – auch SD-Karte. Am PC mit Chrome oder Edge: „Ordner am PC“.",
           "Oder Dateien und ganze Ordner auf die Fläche ziehen. Sie kommen zu dem dazu, was schon da ist; gleicher Inhalt wird als doppelt angezeigt.",
@@ -247,12 +248,13 @@ export function OrdnerSeite({ z, gehe }: P) {
         onDrop={(e) => { e.preventDefault(); setZiehtDrueber(false); const dt = e.dataTransfer; void los(async () => { const q = await ausZiehen(dt); if (q) await z.einlesenAus(q, z.dateien.length > 0); else z.setMeldung({ text: "Darin war keine Datei.", art: "halt" }); }); }}>
         <Upload size={24}/>
         <span><strong>{ziehtDrueber ? "Loslassen zum Einfügen" : nativ ? (amPc ? "Ordner am PC wählen oder hierher ziehen" : "Ordner auf dem Gerät wählen oder hierher ziehen") : handy ? "Ordner auf dem Gerät wählen" : pc ? "Ordner am PC wählen oder hierher ziehen" : "Dateien wählen oder hierher ziehen"}</strong>
-          <small>{nacht?.laeuft ? `Jetzt: ${nacht.quelleName} · ${nacht.gesamt} Dateien` : z.gewaehlt ? `Jetzt: ${z.gewaehlt.q.name} · ${z.gewaehlt.liste.length} Dateien` : z.ordnerName ? `Jetzt: ${z.ordnerName} · ${ordnerZahl} Dateien` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
+          <small>{nacht?.laeuft ? `Jetzt: ${nacht.quelleName} · ${dn(nacht.gesamt)}` : z.gewaehlt ? `Jetzt: ${z.gewaehlt.q.name} · ${dn(z.gewaehlt.liste.length)}` : z.ordnerName ? `Jetzt: ${z.ordnerName} · ${dn(ordnerZahl)}` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
       </button>
       <div className="ablage-wege" data-ablage-wege>
         {autoKnopf && <button type="button" className="button primary haupt" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/>{nacht && !nacht.fertig
           ? <KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/>
-          : <KurzWort lang={`Alles automatisch verarbeiten (${z.gewaehlt ? z.gewaehlt.liste.length : ordnerZahl} Dateien)`} kurz="Automatisch"/>}</button>}
+          : <KurzWort lang={`Alles automatisch verarbeiten (${dn(z.gewaehlt ? z.gewaehlt.liste.length : ordnerZahl)})`} kurz="Automatisch"/>}</button>}
+        {autoKnopf && <Info titel="Automatisch verarbeiten" punkte={[AUTO_ERKLAERT]} label="Was „automatisch“ macht"/>}
         {nurWeb && <button type="button" className="text-link weg" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/><span className="knopf-wort">Foto / Scan</span></button>}
         <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/><span className="knopf-wort">Einzelne Dateien</span></button>
         <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-ordner-hochladen onClick={() => {
@@ -290,7 +292,6 @@ export function OrdnerSeite({ z, gehe }: P) {
           <button type="button" className="button" disabled={laeuft} data-scan-verwerfen onClick={scanWeg}>Verwerfen</button>
         </div>
       </div>}
-      {autoKnopf && <p className="auto-erklaert">{AUTO_ERKLAERT}</p>}
       {z.gewaehlt && !nacht?.laeuft && <p className="status-zeile" data-gewaehlt>
         <span>{z.gewaehlt.liste.length} {z.gewaehlt.liste.length === 1 ? "Datei" : "Dateien"} in „{z.gewaehlt.q.name}“ gewählt, noch nichts gelesen.</span>
         <button type="button" className="text-link" disabled={laeuft} onClick={() => { const g = z.gewaehlt!; void los(() => z.einlesenAus(g.q, g.dazu, { stapel: true })); }} data-gewaehlt-selbst>Selbst prüfen</button>
@@ -302,9 +303,8 @@ export function OrdnerSeite({ z, gehe }: P) {
         <div className="button-row">
           <button type="button" className="button primary haupt" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/><KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/></button>
           <button type="button" className="button" disabled={laeuft} data-lauf-verwerfen onClick={() => los(() => z.laufVerwerfen())}>Verwerfen</button>
-          
+          <Info titel="Automatisch verarbeiten" punkte={[AUTO_ERKLAERT]} label="Was „automatisch“ macht"/>
         </div>
-        <p className="auto-erklaert">{AUTO_ERKLAERT}</p>
       </div>}
       {!nacht?.laeuft && <Meldung z={z} gehe={gehe}/>}
     </section>

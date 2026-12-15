@@ -27,7 +27,7 @@ import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt,
 import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
-import { rahmen, rahmenVorgang, antwortFehler, antwortUnterwegs, RAHMEN_BRIEF, type Rahmen, type BriefStand } from "./rahmen.ts";
+import { rahmen, rahmenVorgang, rahmenSpeicherFrei, RAHMEN_LEEREN, antwortFehler, antwortUnterwegs, RAHMEN_BRIEF, type Rahmen, type BriefStand } from "./rahmen.ts";
 import { zaehlen, feldZaehlen, eingelesenZaehlen } from "./lernbericht.ts";
 import { verlernen } from "./verlauf.ts";
 import { Seitenleiste } from "./seitenleiste.tsx";
@@ -408,7 +408,7 @@ function useOrganizer() {
     if (pruefen) return { bytes: vorher, verlieren };
     await kopienLeeren(); stapelWartetLeeren();
     if (verlieren.length) { const weg = new Set(verlieren); setDateien((alt) => alt.filter((d) => !weg.has(d.pfad))); }
-    const nachher = (await kopienStand()).bytes; setKopienTakt((t) => t + 1);
+    const nachher = (await kopienStand()).bytes; setKopienTakt((t) => t + 1); rahmenSpeicherFrei();
     setMeldung({ text: `Speicher freigegeben: ${mb(vorher)} → ${mb(nachher)}${verlieren.length ? ` · ${verlieren.length} ${verlieren.length === 1 ? "Datei, die nur hier lag, ist" : "Dateien, die nur hier lagen, sind"} aus der Liste genommen` : ""}.` });
     return { bytes: vorher - nachher, verlieren };
   }, [dateien, quelleArt, ordnerName, quelleWieder]);
@@ -781,7 +781,7 @@ function useOrganizer() {
     const vorher = (await kopienStand()).bytes;
     await kopienLeeren(); stapelWartetLeeren();
     const a = arbeitPfade(); const r = a.length ? await arbeitRaeumen(a, arbeitOeffnen).catch(() => null) : null;
-    const nachher = (await kopienStand()).bytes; setKopienTakt((t) => t + 1);
+    const nachher = (await kopienStand()).bytes; setKopienTakt((t) => t + 1); rahmenSpeicherFrei();
     return (vorher || nachher ? ` Speicher freigegeben: ${mb(vorher)} → ${mb(nachher)}.` : "")
       + (r?.entfernt ? ` Arbeitsordner geräumt: ${r.entfernt} ${r.entfernt === 1 ? "Brief" : "Briefe"} entfernt.` : "");
   }, [arbeitOeffnen]);
@@ -800,6 +800,9 @@ function useOrganizer() {
     setDateien([]); setStufe(0); setVerlauf([]); setOrdnerName(""); setQuelleArt(""); setQuelle(null);
     setMeldung({ text: `Organizer geleert: ${n} Dateien aus der Liste genommen. Die Originale und der Ordner sind unverändert${regeln.length ? `; ${regeln.length} gelernte Regeln bleiben` : ""}.${frei}` });
   }, [dateien.length, regeln.length, allesFreigeben]);
+  // Knopf „Organizer leeren“ der Hülle (FA-Hauptstrang 15.12.): Ereignis „do-rahmen-leeren“ → wie der eigene Knopf.
+  const leerenRef = useRef(leeren); leerenRef.current = leeren;
+  useEffect(() => { const l = () => { void leerenRef.current(); }; window.addEventListener(RAHMEN_LEEREN, l); return () => window.removeEventListener(RAHMEN_LEEREN, l); }, []);
 
   // Doppelte: welche Datei bleibt, entscheidet der Nutzer (Haken je Paar, „Alle: ältere/jüngere“); die Wahl wird gemerkt.
   const behalten = useCallback((auswahl: Array<{ sha: string; pfad: string }>, was?: string) => {
