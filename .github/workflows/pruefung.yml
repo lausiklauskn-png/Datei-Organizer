@@ -138,8 +138,8 @@ jobs:
           git fetch -q --depth 1 origin 3231e030ed1cce4d3ae634db6596302ebb7996d6
           mkdir -p "$RUNNER_TEMP/alt-32w" && git archive 3231e030ed1cce4d3ae634db6596302ebb7996d6 app testdaten | tar -x -C "$RUNNER_TEMP/alt-32w"
           node tests/weiter-update-probe.mjs --alt "$RUNNER_TEMP/alt-32w"
-      - name: Weitermachen nach dem Update – Gegenprobe gegen 55a2a02 (vor Block C) muss ROT sein
+      - name: Weitermachen nach dem Update – Gegenprobe gegen e77d554 (vor Block C) muss ROT sein
         run: |
-          git fetch -q --depth 1 origin 55a2a0269165ea5ea48f28a278e6f322bcd930f5
-          mkdir -p "$RUNNER_TEMP/alt-00" && git archive 55a2a0269165ea5ea48f28a278e6f322bcd930f5 app testdaten | tar -x -C "$RUNNER_TEMP/alt-00"
+          git fetch -q --depth 1 origin e77d554fd84f7a72bdf77bb64327507ba3008b53
+          mkdir -p "$RUNNER_TEMP/alt-00" && git archive e77d554fd84f7a72bdf77bb64327507ba3008b53 app testdaten | tar -x -C "$RUNNER_TEMP/alt-00"
           if node tests/weiter-update-probe.mjs --alt "$RUNNER_TEMP/alt-32w" --wurzel "$RUNNER_TEMP/alt-00"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
