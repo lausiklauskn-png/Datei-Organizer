@@ -71,7 +71,7 @@ function freierPfad(name: string, belegt: Set<string>, ordner = TEIL_ORDNER) {
   belegt.add(p); return p;
 }
 /** Ein Teil als Quelldatei: Kopie im Gerätespeicher, Text aus dem Werkzeug. */
-async function alsQuellDatei(t: StapelTeil, belegt: Set<string>, ordner = TEIL_ORDNER): Promise<QuellDatei> {
+export async function alsQuellDatei(t: StapelTeil, belegt: Set<string>, ordner = TEIL_ORDNER): Promise<QuellDatei> {
   const bytes = new Uint8Array(await t.datei.arrayBuffer());
   const pfad = freierPfad(t.datei.name, belegt, ordner);
   const r = await kopienMerken([{ pfad, bytes }]);

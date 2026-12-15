@@ -45,7 +45,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   unten Platz für den runden KI-Knopf der Hülle. Offen: gemeinsamer Punkte-Baustein und Motor des Hauptstrangs, sobald das Paket kommt.
 - **HS2-Runde 2 (15.12.):** eine Dateizahl überall (Mail-Anhänge eigens: „101 Dateien im Eingang (+3 Anhänge aus Mails)“), Ergebnis EINE Zeile, Aufschlüsselung hinter ⓘ;
   unlesbarer Stapel zählt als ein Brief (Briefe ≥ Stapel); Laufzeile mit „Seite i von n“, Punkte 6 px; am Handy „Ordner auf dem Gerät wählen“, Wege als Symbolknöpfe in einer Zeile.
-- **Probe** `tests/nachtlauf-probe.mjs` (30, Gegenprobe gegen 6f45476 ROT) in der CI.
+- **Motor und Punkte (Paket 2.28.120, FA @ 98b08119, PR #156):** `stapel-werkzeug/nachtlauf.ts` liest die PDFs in Schüben zu 6 (`SCHUB`), hält nie an,
+  SHA-256-Erledigtes (Stand `do-motor-v1`), nachts „Genau“ (`DO_RAHMEN.lesart`, sonst die eigene Wahl), wach (`DO_RAHMEN.wach`), Fortsetzen ohne Neuwahl
+  (`DO_RAHMEN.stapelOrdner`), lief er beim Schließen, geht er beim Start weiter (`NachtlaufWeiter`). Punkte `stapel-werkzeug/aktiv.tsx` („hängt? · Neu starten“).
+  Gründe aus `StapelTeil.pruefen` (`do-pruefgruende-v1`) zählen als „bitte prüfen“ (`bittePruefen`). Übersprungene Stapel (gleicher Inhalt) kommen ungetrennt in die Liste.
+- **Probe** `tests/nachtlauf-probe.mjs` (31, Gegenprobe gegen 6f45476 ROT) in der CI.
 
 ## Stapel-Paket und KI an der Liste (14.12.2026, Bausitzung Strang A für HS2): 0.4.42 (Code 82, Vorrat v63) – PR #153, **nicht veröffentlicht, Merge erst nach HS2-„ok“**
 

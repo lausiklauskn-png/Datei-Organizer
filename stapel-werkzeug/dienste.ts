@@ -4,7 +4,7 @@
  * pdf-lib, Texterkennung, Wachhalten, Vorschlag je Brief, Name des Programms), gibt ihr Anschluss hinein: `stapelDienste(optionen)`.
  */
 import type { LeserSeite } from "./pdf-leser";
-import { lernpaareAnwenden, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag, type Zeile } from "./kern/index.ts";
+import { lernpaareAnwenden, woerterbuchErgaenzen, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag, type Zeile } from "./kern/index.ts";
 
 export type Wachhalten = { start: (t: string) => Promise<unknown>; update: (t: string, seite: number, n: number) => Promise<unknown>; stop: () => Promise<unknown> };
 export type DiensteOptionen = {
@@ -24,6 +24,12 @@ export type DiensteOptionen = {
   vorschlag?: (text: string, name: string) => Promise<TeilVorschlag>;
   /** Lernpaare aus „Text mit KI prüfen“ (nur auf dem Gerät) – die Texterkennung wendet sie beim Lesen an (Paket 119 Punkt 7) */
   lernpaare?: () => readonly Lernpaar[];
+  /** 2.28.120: vorhandene Textschicht nutzen, wenn sie taugt (Vorgabe ja); false = „Immer selbst lesen“ */
+  textNutzen?: () => boolean;
+  /** 2.28.120 (HS2): Texterkennung derselben Seite mit „Genau“ (automatischer Lauf: schlecht gelesene Seite einmal nachlesen); null = schon „Genau“ */
+  ocrGenau?: (c: HTMLCanvasElement) => Promise<Zeile[] | null>;
+  /** 2.28.120: vom Nutzer als richtig bestätigte Wörter (nur auf dem Gerät) – beim nächsten Lesen nicht mehr unsicher */
+  woerter?: { lesen: () => readonly string[]; merken: (neu: string[]) => void };
 };
 
 /** Seitenverhältnis (Höhe ÷ Breite) aus dem Bildchen des Kerns – ohne es zu laden (JPEG-Kopf), sonst A4. */
@@ -33,6 +39,8 @@ export function bildVerhaeltnis(url: string): number {
 }
 
 export function stapelDienste(o: DiensteOptionen) {
+  try { woerterbuchErgaenzen(o.woerter?.lesen() || []); } catch { /* ohne gemerkte Wörter */ }
+  const woerterMerken = (w: string[]) => { const k = w.map((x) => x.trim()).filter((x) => x.length >= 3 && !/\d/.test(x)); if (!k.length) return; woerterbuchErgaenzen(k); try { o.woerter?.merken(k); } catch { /* nur in dieser Sitzung */ } };
   const stapelSchluessel = (f: Pick<File, "name" | "size">) => `${f.name}|${f.size}`;
   const analysen = new Map<string, Promise<StapelAnalyse>>();
   const texte = new Map<string, string>();
@@ -80,7 +88,7 @@ export function stapelDienste(o: DiensteOptionen) {
   }
 
   const halt = new Set<string>();
-  type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number }) => void;
+  type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void;
   const zuhoerer = new Map<string, Set<Hoerer>>();
   const letzterStand = new Map<string, [string, { seite: number; n: number; briefe: number } | undefined]>();
   /** „Abbrechen“: das Lesen hält vor der nächsten Seite an; Gelesenes bleibt gemerkt. */
@@ -88,7 +96,7 @@ export function stapelDienste(o: DiensteOptionen) {
 
   /** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
    *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
-  function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number }) => void, lo: { signal?: AbortSignal } = {}): Promise<StapelAnalyse> {
+  function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void, lo: { signal?: AbortSignal; /** HS2: automatischer Lauf – schlecht gelesene Seite einmal mit „Genau“ nachlesen */ nachlesen?: boolean } = {}): Promise<StapelAnalyse> {
     const k = stapelSchluessel(file);
     // Mehrere Zuhörer je Stapel (Hintergrund und offenes Werkzeug zugleich); wer später dazukommt, sieht gleich den letzten Stand.
     let h = zuhoerer.get(k); if (!h) { h = new Set(); zuhoerer.set(k, h); }
@@ -110,6 +118,8 @@ export function stapelDienste(o: DiensteOptionen) {
             seiteFertig: (i, s) => seiteMerken(k, i, s),
             fortschritt: (t, st) => { letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
             ocr: async (c) => lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []),
+            textNutzen: o.textNutzen ? o.textNutzen() : true,
+            ...(lo.nachlesen && o.ocrGenau ? { nachlesen: async (c: HTMLCanvasElement) => { const z = await o.ocrGenau!(c); return z ? lernpaareAnwenden(z, o.lernpaare?.() || []) : null; } } : {}),
           });
           // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
           (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
@@ -171,6 +181,7 @@ export function stapelDienste(o: DiensteOptionen) {
    *  lesbaren Kopie) und in den gemerkten Seiten. Das Seitenbild bleibt unverändert. */
   async function stapelKorrigieren(file: File, a: StapelAnalyse, seite: number, zeile: number, s: number, l: number, neu: string | null) {
     const x = a.seiten[seite]; const z = x?.zeilen?.[zeile]; if (!x || !z) return;
+    woerterMerken([neu ?? z.text.slice(s, s + l)]); // 2.28.120: bestätigt oder berichtigt = richtig geschrieben – beim nächsten Lesen bekannt
     x.zeilen = x.zeilen!.map((alt, j) => j === zeile ? wortKorrigieren(alt, s, l, neu) : alt);
     await seiteMerken(stapelSchluessel(file), seite, x).catch(() => undefined);
   }
@@ -180,6 +191,7 @@ export function stapelDienste(o: DiensteOptionen) {
     const geaendert: number[] = [];
     const vorher = new Map<number, StapelAnalyse["seiten"][number]["zeilen"]>();
     for (const [i, x] of a.seiten.entries()) if (x.zeilen?.some((z) => z.unsicher?.length)) vorher.set(i, x.zeilen);
+    woerterMerken([...vorher.values()].flatMap((zl) => (zl || []).flatMap((z) => (z.unsicher || []).map((u) => z.text.slice(u.s, u.s + u.l)))));
     for (const [i, x] of a.seiten.entries()) { if (!x.zeilen?.some((z) => z.unsicher?.length)) continue; x.zeilen = x.zeilen.map((z) => z.unsicher ? { ...z, unsicher: undefined } : z); geaendert.push(i); }
     for (const i of geaendert) await seiteMerken(k, i, a.seiten[i]).catch(() => undefined);
     return vorher;

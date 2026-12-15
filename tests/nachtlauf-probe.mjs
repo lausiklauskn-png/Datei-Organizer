@@ -58,7 +58,7 @@ try {
   soll("Läuft mit EINER Zeile „Datei k von 101 · Seite i von n · Name“ und „Anhalten“", /Datei \d+ von 101 · Seite \d+ von \d+ · \S/.test(laeuft) && await p.locator("[data-nacht-anhalten]").count() === 1, laeuft);
   let doppelt = 0; for (let i = 0; i < 15; i++) { if (await p.locator("[data-ladeanzeige]:visible").count()) doppelt++; await p.waitForTimeout(150); }
   soll(`Während des Laufs nur EINE Fortschrittsanzeige (zweiter Balken ${doppelt}× gesehen)`, doppelt === 0);
-  const pkt = await p.evaluate(() => { const i = document.querySelector("[data-nachtlauf] .punkte i"); return i ? i.getBoundingClientRect().width : 0; });
+  const pkt = await p.evaluate(() => { const i = document.querySelector("[data-nachtlauf] .stapel-aktiv i"); return i ? i.getBoundingClientRect().width : 0; });
   soll(`Punkte gut sichtbar (${pkt} px ≥ 6)`, pkt >= 6);
   await p.waitForSelector("[data-nacht-ergebnis]", { timeout: geklickt ? 900000 : 1000 }).catch(() => {});
   const erg = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || "";
@@ -81,6 +81,8 @@ try {
   const bm = (await p.locator("[data-meldung]").innerText().catch(() => "")) || "";
   const k = Number(bm.match(/(\d+) Bilder? als PDF/)?.[1] || 0);
   soll(`Bilder als PDF übernommen (${k} von ${nBild}), Angebot danach weg`, k > 0 && k >= nBild - 2 && await p.locator("[data-bilder-pdf]").count() === 0, bm); void vorPdf;
+  const motorStand = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem("do-motor-v1") || "null"); } catch { return null; } });
+  soll(`Läuft über den Motor des Stapel-Werkzeugs (${motorStand?.erledigt?.length ?? 0} Stapel per SHA-256 erledigt)`, (motorStand?.erledigt?.length || 0) > 0);
   soll("Nichts ist an die Akte gegangen (Hülle nie gerufen)", await p.evaluate(() => window.__uebergeben) === 0);
   let nPruefen = Number(erg.match(/(\d+) bitte prüfen/)?.[1] ?? -1);
 

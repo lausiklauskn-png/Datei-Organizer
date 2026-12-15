@@ -25,7 +25,7 @@ import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx"
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
-import { NachtlaufZeile, nachtMoeglich, nachtStarten, uebrig, useNacht } from "./nachtlauf.tsx";
+import { bittePruefen, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { Abschluss, ZielZeile } from "./ziel.tsx";
@@ -274,7 +274,7 @@ export function OrdnerSeite({ z, gehe }: P) {
       {autoKnopf && <p className="auto-erklaert">{AUTO_ERKLAERT}</p>}
       {!nacht?.laeuft && <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>}{/* während des automatischen Laufs zeigt nur dessen Zeile den Fortschritt */}
       <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)}/>
-      {z.angefangen && !z.fortschritt && <div className="weiter-kasten" data-angefangen role="status">
+      {z.angefangen && !z.fortschritt && !nacht?.laeuft && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
         <div className="button-row">
           <button type="button" className="button primary haupt" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/><KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/></button>
@@ -333,8 +333,8 @@ function ZeileMehr({ z, d }: { z: AppZustand; d: Datei }) {
 function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: boolean; setNurPruefen: (b: boolean) => void }) {
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const [alle, setAlle] = useState(false);
-  const zuPruefen = z.dateien.filter((d) => offeneFelder(d).length > 0).length;
-  const liste = nurPruefen ? z.dateien.filter((d) => offeneFelder(d).length > 0) : z.dateien;
+  const zuPruefen = z.dateien.filter(bittePruefen).length;
+  const liste = nurPruefen ? z.dateien.filter(bittePruefen) : z.dateien;
   const sichtbar = alle ? liste : liste.slice(0, 8);
   const gewaehlt = liste.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad);
   if (!z.dateien.length) return null;
@@ -352,7 +352,8 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
 function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gewaehlt: boolean; waehlen: (an: boolean) => void }) {
   const [auge, setAuge] = useState(false), [stift, setStift] = useState(false);
   const offen = offeneFelder(d), neu = stapelNeu(d.pfad);
-  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length ? `bitte prüfen: ${offen.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}` : kurzfassung(d);
+  const grund = pruefGruende(d.pfad);
+  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `bitte prüfen: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}` : kurzfassung(d);
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
     <div className="zeile-text"><strong title={d.name}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={d.name}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
