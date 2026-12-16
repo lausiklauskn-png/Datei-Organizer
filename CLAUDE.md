@@ -43,6 +43,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   vorher erst nach dem 6er-Schub → nach Neustart „PDF 23“ → „PDF 20“); „setzt bei Seite x fort“ (erste gemeldete Seite > 1), „k schon gespeichert – übersprungen“;
   die Ordnerzahl im Kasten ist die des Laufs (`nacht.gesamt`), auch angehalten. Probe in `tests/start-probe.mjs` (8), Gegenprobe gegen 858b62c ROT.
   Der Hook `nachStapel` aus Paket 122 kommt mit Punkt 4.
+- **6 Listen:** jede lange Liste (Ordner, Bitte prüfen, Fertig sortiert, In Arbeit, Doppelte, Ähnliche) steht in `.liste-kasten` (Höhe nach Fenster, scrollt innen,
+  höchstens `LISTE_MAX` = 400 Zeilen), „Alle n zeigen“ entfällt; Ungesiebtes ohne Unterzeile; im Lauf kein Überblick. Probe `tests/listen-probe.mjs` (9), Gegenprobe gegen 1adc907 ROT.
 - **8 Wortlaut:** Filter „Unsichere zeigen (n)“ / aktiv „Alle zeigen“ / Handy „Unsichere (n)“ (`KurzWort`), Unterzeile, Abzeichen und Ergebniszeile „unsicher“;
   der Index an die Akte behält „bitte prüfen“ (die FA-Regel liest es). Probe in `tests/nachtlauf-probe.mjs`.
 

@@ -310,7 +310,7 @@ export function OrdnerSeite({ z, gehe }: P) {
       {!nacht?.laeuft && <Meldung z={z} gehe={gehe}/>}
     </section>
     <OrdnerListe z={z} gehe={gehe} nurPruefen={nurPruefen} setNurPruefen={setNurPruefen}/>
-    {zahlen.gesamt > 0 && <section className="card" data-ueberblick>
+    {zahlen.gesamt > 0 && !nacht?.laeuft && !startet && <section className="card" data-ueberblick>{/* 0.4.44: im Lauf zu – erste Bildschirmseite schlank */}
       <div className="card-heading"><h2>Überblick</h2></div>
       <Ablaufbild label="Stand der Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
       <div className="chips" style={{ marginTop: 12 }}>
@@ -348,15 +348,17 @@ function ZeileMehr({ d }: { z?: AppZustand; d: Datei }) {
   </span>;
 }
 
+/** 0.4.44 (Klaus 16.12.): lange Listen stehen in einem eigenen Kasten, der innen scrollt (Höhe nach dem Fenster) – Kopfzeile mit Alle-Haken und „Weiter“
+ *  bleibt sichtbar, die Seite wächst nicht endlos. Mehr als LISTE_MAX Zeilen zeichnen wir nicht (Rest über „Finden“). */
+const LISTE_MAX = 400;
 /** Klaus 14.12.2026 (Testpunkt 1): die Dateien stehen schon auf der Ordner-Seite, gleich nach dem Holen – je Zeile Haken, Name als
  *  fetter Textlink (eine Zeile, „…“), darunter klein der Stand (Unsicheres orange), rechts Ansehen/Bearbeiten/Papierkorb als Symbole.
  *  Oben EIN Haken wie im Mail-Programm und „Mit KI bearbeiten (n)“. Was zuletzt aus dem Stapel kam, ist markiert (Testpunkt 2). */
 function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: boolean; setNurPruefen: (b: boolean) => void }) {
   const [wahl, setWahl] = useState<Set<string>>(new Set());
-  const [alle, setAlle] = useState(false);
   const zuPruefen = z.dateien.filter(bittePruefen).length;
   const liste = nurPruefen ? z.dateien.filter(bittePruefen) : z.dateien;
-  const sichtbar = alle ? liste : liste.slice(0, 8);
+  const sichtbar = liste.slice(0, LISTE_MAX); // 0.4.44 (Klaus 16.12.): alles im eigenen, innen scrollenden Kasten statt „Alle n zeigen“ ohne Rückweg
   const gewaehlt = liste.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad);
   if (!z.dateien.length) return null;
   return <section className="card" data-ordner-liste>
@@ -366,8 +368,10 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
       {(zuPruefen > 0 || nurPruefen) && <button type="button" className={`chip-knopf${nurPruefen ? " an" : ""}`} aria-pressed={nurPruefen} onClick={() => setNurPruefen(!nurPruefen)} data-nur-pruefen>{/* 0.4.44 (Klaus 16.12.): auf dem Knopf steht, was passiert */}{nurPruefen ? "Alle zeigen" : <KurzWort lang={`Unsichere zeigen (${zuPruefen})`} kurz={`Unsichere (${zuPruefen})`}/>}</button>}
       <button type="button" className="text-link" onClick={() => gehe("sortieren")} data-ordner-sortieren>Weiter: Sortieren ›</button>
     </div>
-    {sichtbar.map((d) => <OrdnerZeile key={d.pfad} z={z} d={d} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
-    {liste.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 6 }} onClick={() => setAlle(true)} data-ordner-alle-zeigen>Alle {liste.length} zeigen</button>}
+    <div className="liste-kasten" data-liste-kasten="ordner">
+      {sichtbar.map((d) => <OrdnerZeile key={d.pfad} z={z} d={d} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
+      {liste.length > sichtbar.length && <p className="leise" data-liste-rest>… und {liste.length - sichtbar.length} weitere – über „Finden“.</p>}
+    </div>
   </section>;
 }
 function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gewaehlt: boolean; waehlen: (an: boolean) => void }) {
@@ -377,11 +381,11 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
   // Derselbe Sortierstand wie auf „Sortieren“ (HS2 B8): bitte prüfen → zu bestätigen (wie die Familienakte es verlangt) → fertig ✓
   const fehlt = zuBestaetigen(d);
   const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `unsicher: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
-    : istFertig(d) ? `✓ ${kurzfassung(d)}` : kurzfassung(d);
+    : istFertig(d) ? `✓ ${kurzfassung(d)}` : d.stufe <= 1 ? "" : kurzfassung(d); // 0.4.44: Ungesiebtes ohne Unterzeile („Noch nicht gesiebt.“ je Zeile war nur Lärm)
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
     <div className="zeile-text"><strong title={d.name}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={d.name}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
-      <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span></div>
+      {stand && <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span>}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
@@ -503,7 +507,7 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
   const kopien = (l: Datei[]) => l.filter((d) => d.doppeltVon).map((d) => d.pfad);
   const datum = (t: number) => t ? new Date(t).toLocaleDateString("de-DE") : "–";
   const alleNach = (juenger: boolean) => z.behalten(gruppen.map(([sha, l]) => ({ sha, pfad: [...l].sort((a, b) => juenger ? b.geaendert - a.geaendert : a.geaendert - b.geaendert)[0].pfad })), `Bei allen ${gruppen.length} Paaren die ${juenger ? "jüngere" : "ältere"} Datei behalten.`);
-  const sichtbar = alle ? gruppen : gruppen.slice(0, 10);
+  const sichtbar = gruppen.slice(0, LISTE_MAX); void alle; void setAlle;
   return <section className="card" data-doppelte>
     <div className="card-heading"><h2>Doppelte: welche behalten? <span className="badge">{gruppen.length}</span></h2>
       <Info titel="Doppelt" punkte={["Gleicher Inhalt, Byte für Byte.", "Vorgewählt ist die Datei ohne „Kopie“ im Namen, sonst die ältere – du entscheidest per Haken.", "Die andere wird nur nicht weitergegeben. Die Originale auf dem Gerät bleiben unberührt.", "„Beide behalten“: z. B. Download und derselbe Befund als Mail-Anhang – keine gilt dann als Kopie.", "Geänderte Fassungen sind nie „doppelt“, sondern „ähnlich“: beide bleiben."]}/></div>
@@ -513,7 +517,7 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
         <button type="button" role="menuitem" onClick={() => { setMenue(false); alleNach(true); }} data-doppelt-alle-juenger>Alle: jüngere behalten</button>
         <button type="button" role="menuitem" onClick={() => { setMenue(false); const k = kopien(gruppen.flatMap(([, l]) => l)); if (confirm(`${k.length} Kopien aus dem Organizer nehmen? Die Originale auf dem Gerät bleiben unverändert.`)) z.entfernen(k, `${k.length} Kopien`); }} data-doppelt-alle-raus>Alle Kopien aus dem Organizer nehmen</button>
       </div>}</div>
-    {sichtbar.map(([sha, l]) => <div key={sha} className="doppelt-paar" data-doppelt-paar={sha}>
+    <div className="liste-kasten" data-liste-kasten="doppelt">{sichtbar.map(([sha, l]) => <div key={sha} className="doppelt-paar" data-doppelt-paar={sha}>
       <div className="doppelt-name"><span>{(l.find((d) => !d.doppeltVon) || l[0]).name}</span><span style={{ display: "flex", gap: 6 }}><button type="button" className="button klein" title="Beide behalten: keine gilt als Kopie (z. B. Download und Mail-Anhang)" onClick={() => z.behalten([{ sha, pfad: ALLE_BEHALTEN }], "Beide behalten – keine gilt mehr als Kopie. „Zurück“ auf der Seite Sortieren macht es rückgängig.")} data-doppelt-beide>Beide behalten</button><button type="button" className="button klein" aria-label="Kopie dieses Paars aus dem Organizer nehmen" title="Kopie aus dem Organizer nehmen (Original bleibt)" onClick={() => z.entfernen(kopien(l), "Kopie")} data-doppelt-paar-raus><Trash2 size={14}/></button></span></div>
       <div className="doppelt-seiten">{l.map((d) => <label key={d.pfad} className={`doppelt-seite${d.doppeltVon ? "" : " behalten"}`}>
         <input type="radio" name={`dp-${sha}`} checked={!d.doppeltVon} onChange={() => z.behalten([{ sha, pfad: d.pfad }])} data-doppelt-behalten={d.pfad}/>
@@ -522,7 +526,8 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
       </label>)}</div>
       {auge && l.some((d) => d.pfad === auge) && <div data-doppelt-ansicht><Steckbrief z={z} d={l.find((d) => d.pfad === auge)!}/></div>}
     </div>)}
-    {gruppen.length > sichtbar.length && <button type="button" className="text-link" onClick={() => setAlle(true)}>Alle {gruppen.length} zeigen</button>}
+    </div>
+
   </section>;
 }
 
@@ -534,7 +539,7 @@ function AkteKarte({ z }: { z: AppZustand }) {
   const gleich = useMemo(() => z.dateien.filter((d) => d.inAkte?.art === "gleich"), [z.dateien]);
   const aehnlich = useMemo(() => z.dateien.filter((d) => d.inAkte?.art === "aehnlich"), [z.dateien]);
   if (z.akte.status === "kein" && !gleich.length && !aehnlich.length) return null;
-  const sichtbar = alle ? aehnlich : aehnlich.slice(0, 10);
+  const sichtbar = aehnlich.slice(0, LISTE_MAX); void alle; void setAlle;
   const knopf = z.akte.status === "offen" ? "Neu abgleichen" : "Mit der Familienakte abgleichen";
   return <section className="card" data-akte-abgleich={z.akte.status}>
     <div className="card-heading"><h2>In der Familienakte {(gleich.length + aehnlich.length) > 0 && <span className="badge">{gleich.length + aehnlich.length}</span>}</h2>
@@ -550,7 +555,7 @@ function AkteKarte({ z }: { z: AppZustand }) {
         <button type="button" className="button klein" title="Aus dem Organizer nehmen (Originale bleiben)" onClick={() => { if (confirm(`${gleich.length} Dateien, die schon in der Familienakte liegen, aus dem Organizer nehmen? Die Originale bleiben unverändert.`)) z.entfernen(gleich.map((d) => d.pfad), `${gleich.length} schon in der Akte`); }} data-akte-gleich-raus><Trash2 size={14}/>Aus dem Organizer</button></div>
       <ul className="leise" style={{ margin: "6px 0 0", paddingLeft: 18 }}>{gleich.slice(0, 5).map((d) => <li key={d.pfad} title={d.inAkte!.grund}>{d.name}</li>)}{gleich.length > 5 && <li>…</li>}</ul>
     </div>}
-    {sichtbar.map((d) => <div key={d.pfad} className="doppelt-paar" data-akte-aehnlich={d.pfad}>
+    <div className="liste-kasten" data-liste-kasten="aehnlich">{sichtbar.map((d) => <div key={d.pfad} className="doppelt-paar" data-akte-aehnlich={d.pfad}>
       <div className="doppelt-name"><span>{d.name}</span><span style={{ display: "flex", gap: 6 }}>
         <button type="button" className="button klein nur-symbol" aria-pressed={auge === d.pfad} aria-label={`${d.name} ansehen`} title="Ansehen" onClick={() => setAuge(auge === d.pfad ? null : d.pfad)} data-akte-auge={d.pfad}><Eye size={15}/></button>
         <button type="button" className="button klein" title="Beide behalten: die Datei geht mit an die Akte" onClick={() => z.akteBeideBehalten([d.pfad])} data-akte-beide={d.pfad}>Beide behalten</button>
@@ -559,7 +564,7 @@ function AkteKarte({ z }: { z: AppZustand }) {
       <p className="leise" style={{ margin: "4px 0 0" }}>ähnlich wie „{d.inAkte!.titel}“ in der Akte – {d.inAkte!.grund.replace(/ wie „.*?“ in der Familienakte/, "")}</p>
       {auge === d.pfad && <div data-akte-ansicht><Steckbrief z={z} d={d}/></div>}
     </div>)}
-    {aehnlich.length > sichtbar.length && <button type="button" className="text-link" onClick={() => setAlle(true)}>Alle {aehnlich.length} zeigen</button>}
+    </div>
   </section>;
 }
 
@@ -583,10 +588,8 @@ export function SortierenSeite({ z, gehe }: P) {
   // (vorher stand Ungesiebtes unter „Sicher bis hierher“ und ließ sich mit leeren Feldern bestätigen).
   const sicher = useMemo(() => z.dateien.filter((d) => !offenBei(d) && !gesperrt(d) && gesiebt(d)), [z.dateien]);
   const inArbeit = useMemo(() => z.dateien.filter((d) => !offenBei(d) && !gesperrt(d) && !d.doppeltVon && !gesiebt(d)), [z.dateien]);
-  const [alleArbeit, setAlleArbeit] = useState(false);
   const liegen = z.dateien.length - offen.length - sicher.length - inArbeit.length;
   const [alle, setAlle] = useState(false);
-  const [alleSicher, setAlleSicher] = useState(false);
   // 2.28.121 (Klaus 15.12.): oben EIN Haken „Bestätigen (n)“ wie im Mail-Programm (Tipp = alle bestätigt, noch ein Tipp = alle zurück,
   // Teilauswahl = Strich), darunter nur Haken. Haken an = die Familienakte nimmt die Datei so an.
   const fertigZahl = useMemo(() => sicher.filter(istFertig).length, [sicher]);
@@ -600,7 +603,7 @@ export function SortierenSeite({ z, gehe }: P) {
     z.alleUebernehmen(zuNehmen); setWahl(new Set());
   };
   if (!z.dateien.length) return <><Seitentitel symbol={<ListChecks size={24}/>} titel="Sortieren"/><section className="card"><p>Noch kein Ordner gelesen.</p><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Ordner wählen</button></section></>;
-  const sichtbar = alle ? offen : offen.slice(0, 15);
+  const sichtbar = offen.slice(0, LISTE_MAX); void alle; void setAlle;
   return <>
     <Seitentitel symbol={<ListChecks size={24}/>} titel="Sortieren" info={<Info titel="Die Siebe" punkte={[
       "Jedes Sieb schaut genauer hin: erst die Art, dann der Briefkopf, dann Bereich und Nummern, dann der Absender, zuletzt der ganze Text.",
@@ -628,8 +631,7 @@ export function SortierenSeite({ z, gehe }: P) {
             <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
             <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
           </div>
-          {sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
-          {offen.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlle(true)}>Alle {offen.length} zeigen</button>}</>}
+          <div className="liste-kasten" data-liste-kasten="pruefen">{sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}</div></>}
     </section>}
     {sicher.length > 0 && <section className="card" data-sicherliste>
       <div className="card-heading"><h2 data-fertig-titel>Fertig sortiert</h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
@@ -638,16 +640,14 @@ export function SortierenSeite({ z, gehe }: P) {
         : <><div className="listen-leiste" data-bestaetigen-leiste>
             <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
           </div>
-          {(alleSicher ? sicher : sicher.slice(0, 8)).map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}
-          {sicher.length > 8 && !alleSicher && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlleSicher(true)}>Alle {sicher.length} zeigen</button>}</>}
+          <div className="liste-kasten" data-liste-kasten="fertig">{sicher.slice(0, LISTE_MAX).map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}</div></>}
       {liegen > 0 && <p className="leise" style={{ marginTop: 10 }}>{liegen} gesperrt oder doppelt – sie bleiben liegen und werden nicht weitergegeben.</p>}
     </section>}
     {inArbeit.length > 0 && <section className="card" data-in-arbeit-liste>
       <div className="card-heading"><h2>In Arbeit <span className="badge" data-in-arbeit-zahl>{inArbeit.length}</span></h2>
         <Info titel="In Arbeit" punkte={["Diese Briefe sind noch nicht durch alle Siebe.", "Bestätigen geht erst danach – unter „Fertig sortiert“."]}/></div>
-      {(alleArbeit ? inArbeit : inArbeit.slice(0, 8)).map((d) => <div key={d.pfad} className={`pruef-zeile in-arbeit-zeile${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-in-arbeit={d.pfad}>
-        <div className="zeile-text"><strong title={d.name} className="mit-mitte"><MitteName name={d.name}/></strong></div></div>)}
-      {inArbeit.length > 8 && <button type="button" className="text-link" style={{ marginTop: 6 }} onClick={() => setAlleArbeit(!alleArbeit)} data-in-arbeit-mehr>{alleArbeit ? "Weniger zeigen" : `Alle ${inArbeit.length} zeigen`}</button>}
+      <div className="liste-kasten" data-liste-kasten="arbeit">{inArbeit.slice(0, LISTE_MAX).map((d) => <div key={d.pfad} className={`pruef-zeile in-arbeit-zeile${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-in-arbeit={d.pfad}>
+        <div className="zeile-text"><strong title={d.name} className="mit-mitte"><MitteName name={d.name}/></strong></div></div>)}</div>
     </section>}
     <KiSortierenKarte z={z}/>
     <DoppelteKarte z={z}/>
@@ -1098,6 +1098,7 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
+        <li>Lange Listen scrollen in ihrem eigenen Kasten; Haken oben und „Weiter“ bleiben stehen. Im Lauf keine Unterzeile je Datei und kein Überblick.</li>
         <li>Filter „Unsichere zeigen (n)“, aktiv „Alle zeigen“; unter den Briefen steht „unsicher: …“.</li>
         <li>Jede PDF behält ihre Nummer („PDF 23 von 94“), auch nach einem Neustart; schon Gespeichertes wird übersprungen und gesagt.</li>
         <li>„Alles automatisch verarbeiten“ zeigt sofort „Startet …“. Nach dem Öffnen gibt es einen Weg; wer angehalten hat, findet den Lauf angehalten vor.</li>

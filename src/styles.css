@@ -709,3 +709,6 @@ html.im-rahmen main { padding-bottom: 4rem; }
 /* 0.4.44: „In Arbeit“ – neutral (noch nicht gesiebt, nichts zu tun), keine Warnfarbe */
 .pruef-zeile.in-arbeit-zeile { background: #fff; border-color: var(--line); grid-template-columns: minmax(0, 1fr); }
 .pruef-zeile.in-arbeit-zeile strong { color: var(--text, #102a43); font-weight: 500; }
+/* 0.4.44 (Klaus 16.12.): lange Listen in einem eigenen Kasten, der innen scrollt – Höhe nach dem Fenster; Kopfzeile (Alle-Haken, „Weiter“) bleibt sichtbar */
+.liste-kasten { max-height: max(15rem, calc(100dvh - 15rem)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.liste-kasten > :first-child { margin-top: 0; }
