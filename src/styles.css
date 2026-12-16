@@ -713,3 +713,6 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .liste-kasten { max-height: max(15rem, calc(100dvh - 15rem)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .liste-kasten > :first-child { margin-top: 0; }
 .pruef-zeile.ordner-zeile.ohne-unter { background: #fff; border-color: var(--line); } /* 0.4.44: Ungesiebtes ist kein Warnfall */
+/* 0.4.44: Feld-Chips im Bearbeiten-Formular (alle sieben sichtbar, umbrechen); noch offene Felder fett */
+.feld-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.feld-chips .chip-knopf.offen { font-weight: 700; }

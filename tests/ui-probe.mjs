@@ -180,8 +180,8 @@ try {
   { // Klaus 16.11.: in der Prüfliste lässt sich jedes Feld wählen, auch der Bereich mit „Neue Kategorie“ – nicht nur das offene.
     const z0 = page.locator("[data-pruef]").first(); await z0.locator("[data-korrigieren]").click();
     const fw = z0.locator("[data-feld-wahl]");
-    soll("Prüfliste: beim Ändern ist jedes Feld wählbar (mit Betrag, 2.28.121)", await fw.evaluate((e) => e.options.length) === 7);
-    await fw.selectOption("kategorie");
+    soll("Prüfliste: beim Ändern ist jedes Feld wählbar – sieben sichtbare Chips (mit Betrag, 0.4.44)", await fw.locator("[data-feld-chip]").count() === 7);
+    await fw.locator('[data-feld-chip="kategorie"]').click();
     soll("… beim Bereich mit dem Knopf „Neue Kategorie“", await z0.locator("[data-neue-kategorie-knopf]").isVisible());
     await z0.getByText("Abbrechen").click();
   }
@@ -1003,8 +1003,8 @@ try {
     // Anderes Feld ändern (Klaus 20.11.: „Betrifft: Forschung“ übernommen, die Zeile blieb – offen war der Absender): Meldung sagt beides
     { const z = sp.locator("[data-pruef]").first(), offen = (await z.locator(".grund").first().innerText()).split(":")[0].trim();
       await z.locator("[data-korrigieren]").click(); const wahl = z.locator("[data-feld-wahl]");
-      const ander = await wahl.evaluate((s, o) => [...s.options].find((x) => x.text !== o && x.value === "person")?.value || [...s.options].find((x) => x.text !== o && !["datum","frist"].includes(x.value))?.value, offen);
-      await wahl.selectOption(ander); const w = z.locator("[data-wert]"); if (await w.evaluate((e) => e.tagName) === "SELECT") await w.selectOption({ index: 1 }); else await w.fill("Forschung");
+      const ander = await wahl.evaluate((s, o) => { const c = [...s.querySelectorAll("[data-feld-chip]")]; return (c.find((x) => x.textContent !== o && x.dataset.feldChip === "betrifft") || c.find((x) => x.textContent !== o && !["datum", "frist"].includes(x.dataset.feldChip)))?.dataset.feldChip; }, offen);
+      await wahl.locator(`[data-feld-chip="${ander}"]`).click(); const w = z.locator("[data-wert]"); if (await w.evaluate((e) => e.tagName) === "SELECT") await w.selectOption({ index: 1 }); else await w.fill("Forschung");
       await z.locator("[data-uebernehmen]").click(); await sp.waitForTimeout(150);
       const m = await sp.locator("[data-meldung]").first().innerText();
       soll("Prüfliste: anderes Feld übernommen – Meldung nennt den Wert und was noch offen ist", /übernommen\. Noch offen: /.test(m) && m.includes(offen), m); }
@@ -1033,7 +1033,7 @@ try {
     await sp.evaluate(() => { location.hash = "finden"; }); await sp.waitForSelector("[data-datei]");
     const stiftAn = async (nr, feld, wert) => {
       const zeile = sp.locator(".dateiliste > li").filter({ has: sp.locator("[data-datei] strong", { hasText: " · " }) }).nth(nr);
-      await zeile.locator("[data-stift]").click(); const f = zeile.locator("[data-feld-aendern]"); await f.locator("[data-feld-wahl]").selectOption(feld);
+      await zeile.locator("[data-stift]").click(); const f = zeile.locator("[data-feld-aendern]"); await f.locator(`[data-feld-chip="${feld}"]`).click();
       const w = f.locator("[data-wert]");
       if (wert) await w.fill(wert); else { await w.selectOption({ index: 4 }); if (await f.locator("[data-uebernehmen]").isDisabled()) await w.selectOption({ index: 5 }); }
       await f.locator("[data-uebernehmen]").click(); await sp.waitForTimeout(120);
@@ -1055,10 +1055,10 @@ try {
     for (let i = 0; i < 2 && await sp.locator("[data-pruef] [data-stimmt]").count(); i++) { await sp.locator("[data-pruef] [data-stimmt]").first().click(); await sp.waitForTimeout(100); }
     await sp.evaluate(() => { location.hash = "finden"; }); await sp.waitForSelector("[data-datei]");
     const dz = sp.locator("[data-datei]").first(); await dz.locator("xpath=..").locator("[data-stift]").click();
-    const fa = sp.locator("[data-feld-aendern]").first(); await fa.locator("[data-feld-wahl]").selectOption("betrifft");
-    soll("Stift: „Was ändern?“ steht sichtbar da, „Person (betrifft)“ ist wählbar", /Was ändern\?/.test(await fa.innerText()) && (await fa.locator("[data-feld-wahl] option").allInnerTexts()).some((t) => t.startsWith("Person (betrifft)"))); await fa.locator("[data-wert]").fill("Zweite Person"); await fa.locator("[data-uebernehmen]").click();
+    const fa = sp.locator("[data-feld-aendern]").first(); await fa.locator(`[data-feld-chip="betrifft"]`).click();
+    soll("Stift: „Was ändern?“ steht sichtbar da, „Person (betrifft)“ ist wählbar", /Was ändern\?/.test(await fa.innerText()) && (await fa.locator("[data-feld-chip]").allInnerTexts()).some((t) => t.startsWith("Person (betrifft)"))); await fa.locator("[data-wert]").fill("Zweite Person"); await fa.locator("[data-uebernehmen]").click();
     await fa.waitFor({ state: "detached" }).catch(() => {});
-    await dz.locator("xpath=..").locator("[data-stift]").click(); const fb = sp.locator("[data-feld-aendern]").first(); await fb.locator("[data-feld-wahl]").selectOption("absender"); await fb.locator("[data-wert]").fill("Probe-Absender GmbH"); await fb.locator("[data-uebernehmen]").click();
+    await dz.locator("xpath=..").locator("[data-stift]").click(); const fb = sp.locator("[data-feld-aendern]").first(); await fb.locator(`[data-feld-chip="absender"]`).click(); await fb.locator("[data-wert]").fill("Probe-Absender GmbH"); await fb.locator("[data-uebernehmen]").click();
     await sp.evaluate(() => { location.hash = "verlauf"; }); await sp.waitForSelector("[data-verlauf-eintrag]");
     const vVor = await sp.locator("[data-verlauf] li").count(); fragen.length = 0;
     await sp.locator("[data-verlauf-alle]").check(); await sp.locator("[data-rueckgaengig]").click(); await sp.waitForTimeout(200);

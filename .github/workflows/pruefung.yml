@@ -115,6 +115,11 @@ jobs:
           git fetch -q --depth 1 origin a27d9561306eacb269e6f7ce8eabc25dc920718b
           mkdir -p "$RUNNER_TEMP/alt-a27" && git archive a27d9561306eacb269e6f7ce8eabc25dc920718b app testdaten | tar -x -C "$RUNNER_TEMP/alt-a27"
           if node tests/bestaetigen-probe.mjs --wurzel "$RUNNER_TEMP/alt-a27"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Bestätigen-Probe – Gegenprobe gegen eb07e2c (vor Punkt 7: zwei Formulare, Auswahlliste) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin eb07e2c68b0e1d847847ff2c662e8f01b7e90730 || true
+          mkdir -p "$RUNNER_TEMP/alt-eb0" && git archive eb07e2c68b0e1d847847ff2c662e8f01b7e90730 app testdaten | tar -x -C "$RUNNER_TEMP/alt-eb0"
+          if node tests/bestaetigen-probe.mjs --wurzel "$RUNNER_TEMP/alt-eb0"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Ordnerwahl mit Unterordnern (2 PDFs + Unterordner 1 PDF = 3)
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)

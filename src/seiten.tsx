@@ -28,6 +28,7 @@ import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
+import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
 import { Abschluss, ZielZeile, gesiebt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
@@ -375,7 +376,7 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
   </section>;
 }
 function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gewaehlt: boolean; waehlen: (an: boolean) => void }) {
-  const [auge, setAuge] = useState(false), [stift, setStift] = useState(false);
+  const [auge, setAuge] = useState(false), [stift, setStift] = useFormular(`ordner:${d.pfad}`);
   const offen = offeneFelder(d), neu = stapelNeu(d.pfad);
   const grund = pruefGruende(d.pfad);
   // Derselbe Sortierstand wie auf „Sortieren“ (HS2 B8): bitte prüfen → zu bestätigen (wie die Familienakte es verlangt) → fertig ✓
@@ -388,13 +389,13 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
       {stand && <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span>}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
-    {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
+    {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d} bearbeiten={() => { setAuge(false); setStift(true); }}/></div>}
   </div>;
 }
 
 function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const [auge, setAuge] = useState(false);
-  const [stift, setStift] = useState(false);
+  const [stift, setStift] = useFormular(`sicher:${d.pfad}`);
   // 2.28.121 (Klaus 15.12.): Haken · Name · Auge · Stift · Papierkorb – nichts Rotes, kein Text. Haken an = bestätigt = geht bei der Übergabe
   // in die Akte. Unsichere (ein Feld „bitte prüfen“) nur mit einem dezenten Strich links; was unsicher ist, steht hinter dem Stift.
   // Bewusste Ausnahme von der „?“-Regel (Zustände) für diese Liste – Klaus: „ein Fragezeichen statt eines Hakens gibt Rätsel auf“.
@@ -406,7 +407,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
       {fehler ? <span className="grund" data-zeile-fehler title={fehler}>{fehler}</span> : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span> : null}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
-    {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
+    {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d} bearbeiten={() => { setAuge(false); setStift(true); }}/></div>}
   </div>;
 }
 
@@ -448,7 +449,9 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
     {info && <span className="leise feld-info" data-feld-info>{info}</span>}
     <label className="feld-name"><span className="leise">Name</span><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Name (Titel bei der Übergabe)" data-name-eingabe/></label>
     <span className="leise" style={{ fontWeight: 600 }}>Was ändern?</span>
-    <select value={feld} onChange={(e) => waehle(e.target.value as AkteFeld)} aria-label="Welches Feld" data-feld-wahl>{ALLE_FELDER.map((f) => <option key={f} value={f}>{AKTE_NAMEN[f]}{wertVon(d, f) ? `: ${wertVon(d, f)}` : ""}</option>)}</select>
+    {/* 0.4.44 (Klaus 16.12.): die sieben Felder als sichtbare Chips – eine geschlossene Auswahlliste zeigte nur das aktuelle Feld */}
+    <span className="chips feld-chips" role="radiogroup" aria-label="Welches Feld" data-feld-wahl>{ALLE_FELDER.map((f) => <button key={f} type="button" role="radio" aria-checked={feld === f}
+      className={`chip-knopf${feld === f ? " an" : ""}${offen.includes(f) ? " offen" : ""}`} title={wertVon(d, f) ? `${AKTE_NAMEN[f]}: ${wertVon(d, f)}` : AKTE_NAMEN[f]} onClick={() => waehle(f)} data-feld-chip={f}>{AKTE_NAMEN[f]}</button>)}</span>
     {feld === "betrag" ? <input value={wert} onChange={(e) => setWert(e.target.value)} aria-label="Betrag" placeholder="z. B. 12,50 €" data-wert/>
       : <WertWahl feld={feld as FeldName} wert={wert} setWert={setWert} namen={feld === "betrifft" ? personen(z) : undefined}/>}
     <button type="button" className="button klein primary" disabled={!wert.trim() && !nameNeu} onClick={los} data-uebernehmen data-name-ok>{knopf}</button>
@@ -460,7 +463,7 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
 function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei; neu?: number; gewaehlt: boolean; waehlen: (an: boolean) => void }) {
   const felder = offeneFelder(d) as FeldName[];
   const [feld, setFeld] = useState<FeldName>(felder[0]);
-  const [aendern, setAendern] = useState(false);
+  const [aendern, setAendern] = useFormular(`pruef:${d.pfad}`);
   const [wert, setWert] = useState("");
   // Klaus 16.11.: in jedem Sieb jedes Feld von Hand ändern – nicht nur das gerade offene (vorher ging der Bereich erst im letzten Sieb).
   const [was, setWas] = useState<FeldName>(felder[0]);
@@ -487,7 +490,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
     </div>
     {aendern && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} start={was as AkteFeld} fertig={() => setAendern(false)}
       nachher={(f, w) => { /* Klaus 20.11.: „Betrifft: Forschung“ übernommen, aber die Zeile blieb – offen war der Absender. Sagen, was gespeichert ist und was noch fehlt. */ if (f !== feld) z.setMeldung({ text: `${d.name}: ${AKTE_NAMEN[f]} „${w.trim()}“ übernommen. Noch offen: ${FELD_NAMEN[feld]} – „Stimmt“ oder Stift.` }); }}/></div>}
-    {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d}/></div>}
+    {auge && <div style={{ gridColumn: "1 / -1" }}><Steckbrief z={z} d={d} bearbeiten={() => { setAuge(false); setWas(feld); setWert(w?.wert || ""); setAendern(true); }}/></div>}
   </div>;
 }
 
@@ -657,10 +660,10 @@ export function SortierenSeite({ z, gehe }: P) {
 }
 
 // ---------------- Finden ----------------
-export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
+/** Steckbrief (Auge): nur Vorschau und Angaben – 0.4.44 (Klaus 16.12.) ohne eigenes Formular; „Bearbeiten“ öffnet das EINE Formular der Zeile. */
+export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bearbeiten?: () => void }) {
   const [bild, setBild] = useState<string | null>(null);
   const [pdf, setPdf] = useState<{ bilder: string[]; seiten: number } | "laedt" | null>(null);
-  const [stift, setStift] = useState(false);
   const [gross, setGross] = useState(false);
   useEffect(() => { setBild(null); setPdf(null); setGross(false); }, [d.pfad]);
   // Drucken, was gerade offen ist: der zuletzt geöffnete Steckbrief ist das Ziel des Drucker-Knopfs im Kopf.
@@ -716,11 +719,10 @@ export function Steckbrief({ z, d }: { z: AppZustand; d: Datei }) {
     <div className="button-row" style={{ marginTop: 12 }}>
       {!d.auffaellig && <button type="button" className="button klein" aria-label="Ansehen" title="Ansehen" onClick={() => oeffnen(true)} data-original><Eye size={15}/></button>}
       {!d.auffaellig && <button type="button" className="button klein symbol-handy" aria-label="Teilen" title="Teilen" onClick={teilen} data-teilen><Share2 size={15}/><span className="knopf-wort">Teilen</span></button>}
-      <button type="button" className="button klein" aria-pressed={stift} aria-label="Von Hand ändern" title="Von Hand ändern" onClick={() => setStift(!stift)} data-steckbrief-stift><Pencil size={15}/></button>
+      {bearbeiten && <button type="button" className="button klein" aria-label="Bearbeiten" title="Bearbeiten – öffnet das Formular an der Zeile" onClick={bearbeiten} data-steckbrief-bearbeiten><Pencil size={15}/></button>}
       <button type="button" className="button klein" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} aria-label="Entfernen" title="Aus dem Organizer nehmen (Original bleibt)" data-entfernen><Trash2 size={15}/></button>
       <Info titel="Original" punkte={["Öffnet die Datei aus dem Ordner. Sie wird nicht verändert.", "Gesperrte Dateien öffnet der Organizer nicht."]}/>
     </div>
-    {stift && <div style={{ marginTop: 10 }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
     {pdf === "laedt" && <p className="leise" role="status">Vorschau wird gezeichnet …</p>}
     {pdf && pdf !== "laedt" && <div data-pdf-vorschau>
       {pdf.bilder.map((u, i) => <img key={u} src={u} alt={`${d.name}, Seite ${i + 1}`} className={`vorschau-bild ${gross ? "gross" : ""}`} onClick={() => setGross(!gross)} title={gross ? "Tippen: kleiner" : "Tippen: größer"}/>)}
@@ -796,7 +798,8 @@ export function FindenSeite({ z, gehe, ziel }: P) {
     const tag = (d: Datei) => d.felder.datum?.wert || "";
     return [...l].sort((a, b) => !tag(a) === !tag(b) ? (neuZuerst ? tag(b).localeCompare(tag(a)) : tag(a).localeCompare(tag(b))) : tag(a) ? -1 : 1);
   }, [frage, aktuell, wurzel, z.dateien, nachPfad, neuZuerst]);
-  const [stiftBei, setStiftBei] = useState("");
+  const fid = useFormularId(), stiftBei = fid.startsWith("finden:") ? fid.slice(7) : ""; // 0.4.44: EIN Formular seitenweit
+  const setStiftBei = (p: string) => p ? formularSetzen(`finden:${p}`, true) : formularSetzen(fid, false);
   // Rechte Karte einklappbar wie der Baum links (Klaus 18.11.2026), gemerkt.
   const [listeZu, setListeZu] = useState(() => { try { return localStorage.getItem("do-finden-liste-zu") === "1"; } catch { return false; } });
   const listeKlappen = () => setListeZu((z) => { try { localStorage.setItem("do-finden-liste-zu", z ? "0" : "1"); } catch { /* gilt bis zum Neuladen */ } return !z; });
@@ -837,7 +840,7 @@ export function FindenSeite({ z, gehe, ziel }: P) {
             <DateiSymbol d={d}/><span className="zeile-text"><strong>{d.felder.absender?.wert && d.felder.schriftstueck?.wert ? `${d.felder.schriftstueck.wert} · ${d.felder.absender.wert}` : d.name}</strong><small title={d.pfad}>{d.pfad}{d.felder.datum ? ` · ${deutsch(d.felder.datum.wert)}` : ""}</small></span><Zustand d={d}/>
           </button><DateiAktionen z={z} d={d} auge={gewaehlt === d.pfad} setAuge={(b) => setGewaehlt(b ? d.pfad : "")} stift={stiftBei === d.pfad} setStift={(b) => setStiftBei(b ? d.pfad : "")}/></div>
             {stiftBei === d.pfad && <FeldAendern z={z} d={d} fertig={() => setStiftBei("")}/>}
-            {gewaehlt === d.pfad && <div className="steckbrief-unter" data-steckbrief-unter><Steckbrief z={z} d={d}/></div>}</li>)}</ul>
+            {gewaehlt === d.pfad && <div className="steckbrief-unter" data-steckbrief-unter><Steckbrief z={z} d={d} bearbeiten={() => { setGewaehlt(""); setStiftBei(d.pfad); }}/></div>}</li>)}</ul>
           {liste.length > 200 && <p className="leise">Erste 200 von {liste.length}. Suche genauer.</p>}
           {liste.length === 0 && <p className="leise">Nichts gefunden.</p>}</>}
         </section>
@@ -1098,6 +1101,7 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
+        <li>Ein Bearbeiten-Ort: das Auge zeigt nur Vorschau und Angaben, „Bearbeiten“ öffnet das Formular an der Zeile; es ist nie mehr als eines offen. Die sieben Felder stehen als Chips da.</li>
         <li>Lange Listen scrollen in ihrem eigenen Kasten; Haken oben und „Weiter“ bleiben stehen. Im Lauf keine Unterzeile je Datei und kein Überblick.</li>
         <li>Filter „Unsichere zeigen (n)“, aktiv „Alle zeigen“; unter den Briefen steht „unsicher: …“.</li>
         <li>Jede PDF behält ihre Nummer („PDF 23 von 94“), auch nach einem Neustart; schon Gespeichertes wird übersprungen und gesagt.</li>

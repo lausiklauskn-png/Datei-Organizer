@@ -45,6 +45,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Der Hook `nachStapel` aus Paket 122 kommt mit Punkt 4.
 - **6 Listen:** jede lange Liste (Ordner, Bitte prüfen, Fertig sortiert, In Arbeit, Doppelte, Ähnliche) steht in `.liste-kasten` (Höhe nach Fenster, scrollt innen,
   höchstens `LISTE_MAX` = 400 Zeilen), „Alle n zeigen“ entfällt; Ungesiebtes ohne Unterzeile; im Lauf kein Überblick. Probe `tests/listen-probe.mjs` (9), Gegenprobe gegen 1adc907 ROT.
+- **7 Bearbeiten (Teil 1):** EIN Formular seitenweit (`src/formular.ts`, `useFormular`/`formularSetzen`; Zeilen, Finden, KI-Plan); der Steckbrief (Auge) hat kein eigenes
+  Formular mehr, nur „Bearbeiten“ (`bearbeiten`-Prop → Formular der Zeile). Die sieben Felder als Chips (`[data-feld-chip]`) statt Auswahlliste. Probe in
+  `tests/bestaetigen-probe.mjs` (23), Gegenprobe gegen eb07e2c ROT. Offen (Teil 2): „Nochmal genau lesen“, erkannten Text bearbeiten, Trennen eingebettet (mit FA).
 - **8 Wortlaut:** Filter „Unsichere zeigen (n)“ / aktiv „Alle zeigen“ / Handy „Unsichere (n)“ (`KurzWort`), Unterzeile, Abzeichen und Ergebniszeile „unsicher“;
   der Index an die Akte behält „bitte prüfen“ (die FA-Regel liest es). Probe in `tests/nachtlauf-probe.mjs`.
 
