@@ -62,7 +62,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **9 Listenname (Teil, ohne Paket 122):** `listenName` (`src/namens-vorschlag.ts`): „… – Brief k von n.pdf“ heißt in allen Listen „Art · Absender · Datum“, sobald
   die Siebe es kennen (`stufe ≥ 3`, mindestens zwei Teile); Dateiname im Hinweis der Zeile; selbst umbenannte Dateien bleiben. `MitteName` nimmt „.2026“ nicht mehr als
   Endung (Endung beginnt mit Buchstaben), Listenname hinten mit „…“. Probe `tests/listenname-probe.mjs` (6), Gegenprobe gegen 47f3e37 ROT.
-  Offen (mit Paket 122): Gruppe je Absender/Kopfzeile, Index `vorgang`, `text` je Datei in `DO_RAHMEN.uebergeben`.
+  **Index `vorgang`** (FA 2.28.122 liest es, `lib/organizer-uebernahme.ts` dort): `Datei.vorgang` aus dem KI-Plan (`planUebernehmen`), im Index höchstens 120 Zeichen
+  (`steckbrief` in `lib/index-format.ts`, Kern – FA zieht nach). **`text` je Datei** in `DO_RAHMEN.uebergeben` (`dateien[].text`, ≤ `TEXT_MAX` 20.000; freiwillig, die
+  Brücke der FA reicht es durch). Probe `tests/vorgang-probe.mjs` (5), Gegenprobe gegen 6fcf35c ROT; ki-sortieren-probe +1.
+  **Gruppe je Absender** (`gruppenNachAbsender` in `src/seiten.tsx`): „Fertig sortiert“ zeigt Briefe desselben Absenders (`absenderKurz`) unter einer
+  Kopfzeile „<Absender> (n)“ mit eigenem Haken (bestätigt genau die Gruppe); Absender mit einem Brief ohne Kopfzeile danach; ohne Gruppe flach. Probe `tests/gruppe-probe.mjs` (5),
+  Gegenprobe gegen 6fcf35c ROT. Offen (mit Paket 122): Gruppe nach wiederkehrender Kopfzeile (`StapelTeil.kopfzeile`).
 - **8 Wortlaut:** Filter „Unsichere zeigen (n)“ / aktiv „Alle zeigen“ / Handy „Unsichere (n)“ (`KurzWort`), Unterzeile, Abzeichen und Ergebniszeile „unsicher“;
   der Index an die Akte behält „bitte prüfen“ (die FA-Regel liest es). Probe in `tests/nachtlauf-probe.mjs`.
 
