@@ -84,6 +84,13 @@ jobs:
           git fetch -q --depth 1 origin 6f4547639eb30a8ae54dbc6bf6efdacfe31a032c
           mkdir -p "$RUNNER_TEMP/alt-6f" && git archive 6f4547639eb30a8ae54dbc6bf6efdacfe31a032c app testdaten | tar -x -C "$RUNNER_TEMP/alt-6f"
           if node tests/nachtlauf-probe.mjs --wurzel "$RUNNER_TEMP/alt-6f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Start/Weitermachen (0.4.44 Punkt 2 – sofort „Startet …“, ein Weg, Halt-Wunsch übersteht Neustart)
+        run: node tests/start-probe.mjs
+      - name: Start/Weitermachen – Gegenprobe gegen a6f540f (vor Punkt 2) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin a6f540fa0a4510d56d98d0a36cd9481209114cfe || true
+          mkdir -p "$RUNNER_TEMP/alt-a6f" && git archive a6f540fa0a4510d56d98d0a36cd9481209114cfe app testdaten | tar -x -C "$RUNNER_TEMP/alt-a6f"
+          if node tests/start-probe.mjs --wurzel "$RUNNER_TEMP/alt-a6f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Bestätigen-Probe (2.28.121 B – fertig = Regel der Familienakte, gegen die echte FA-Funktion)
         run: node tests/bestaetigen-probe.mjs
       - name: Bestätigen-Probe – Gegenprobe gegen 31ac475 (vor Block B) muss ROT sein

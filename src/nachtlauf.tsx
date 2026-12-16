@@ -47,13 +47,20 @@ export type NachtStand = {
 let stand: NachtStand | null = lesen();
 const hoerer = new Set<() => void>();
 const melden = () => { schreiben(); hoerer.forEach((h) => h()); };
-function lesen(): NachtStand | null { try { const x = JSON.parse(localStorage.getItem(MERKER) || "null"); return x && x.fassung === 1 ? { ...x, laeuft: false, haltWunsch: false, unterbrochen: !!x.laeuft && !x.fertig } : null; } catch { return null; } }
+// 0.4.44 (HS3/Klaus 16.12.): wer vor dem Schließen „Anhalten“ getippt hat, findet den Lauf angehalten vor – er läuft nicht von selbst weiter.
+/** HS4 16.12.: nie „PDF 0 von 77“ – vor dem ersten PDF „noch nicht begonnen“. */
+function angehaltenText(x: NachtStand) { return (x.erledigt || []).length ? `Angehalten bei PDF ${(x.erledigt || []).length} von ${x.stapel}.` : `Angehalten – noch nicht begonnen (${x.stapel} PDF).`; } // Funktion (nicht const): lesen() läuft schon beim Laden des Moduls
+function lesen(): NachtStand | null { try { const x = JSON.parse(localStorage.getItem(MERKER) || "null"); if (!(x && x.fassung === 1)) return null;
+  const halt = !!x.laeuft && !!x.haltWunsch && !x.fertig;
+  return { ...x, laeuft: false, haltWunsch: false, unterbrochen: !!x.laeuft && !x.fertig && !halt, ...(halt ? { text: angehaltenText(x) } : {}) }; } catch { return null; } }
 function schreiben() { try { if (stand) localStorage.setItem(MERKER, JSON.stringify(stand)); else localStorage.removeItem(MERKER); } catch { /* nur diese Sitzung */ } }
 const abo = (f: () => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; };
 export const nachtStand = () => stand;
 export const useNacht = () => useSyncExternalStore(abo, () => stand);
 /** Für die Sperren der Ordner-Seite: zeichnet neu, sobald ein Lauf beginnt oder endet. */
 export const useLaufAktiv = () => useSyncExternalStore(abo, () => laufAktiv());
+/** 0.4.44: startet gerade (Tipp oder Selbststart nach dem Öffnen) – die Seite zeigt sofort „Startet …“ statt eines Knopfs, der Tipps schluckt. */
+export const useStartet = () => useSyncExternalStore(abo, () => startet || !!(stand?.unterbrochen && !stand.laeuft));
 const tick = () => new Promise<void>((ok) => setTimeout(ok, 120));
 
 // ---------- Gründe für „bitte prüfen“ aus dem Motor (StapelTeil.pruefen, z. B. „Seite 2 schlecht gelesen“) ----------
@@ -214,8 +221,10 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
       motor().quittieren();
       await jetztZ().angefangenWeg().catch(() => {});
     } else {
-      const bei = `PDF ${stand!.erledigt.length} von ${stand!.stapel}`;
-      const text = pause === "haeppchen" ? `Pausiert bei ${bei}: ${mb((await kopienStand()).bytes)} in der App gemerkt. Bitte prüfen und übergeben, dann geht es von selbst weiter.`
+      const bei = stand!.erledigt.length ? `PDF ${stand!.erledigt.length} von ${stand!.stapel}` : "";
+      const nochNicht = `noch nicht begonnen (${stand!.stapel} PDF)`;
+      const text = !bei ? (pause === "haeppchen" ? `Pausiert – ${nochNicht}: ${mb((await kopienStand()).bytes)} in der App gemerkt.` : pause === "speicher" ? `Speicher fast voll – pausiert, ${nochNicht}.` : pause === "abbruch" ? "Abgebrochen: es lief schon ein Lauf." : `Angehalten – ${nochNicht}.`)
+        : pause === "haeppchen" ? `Pausiert bei ${bei}: ${mb((await kopienStand()).bytes)} in der App gemerkt. Bitte prüfen und übergeben, dann geht es von selbst weiter.`
         : pause === "speicher" ? `Speicher fast voll – pausiert bei ${bei}.`
         : pause === "abbruch" ? `Abgebrochen bei ${bei}: es lief schon ein Lauf.`
         : `Angehalten bei ${bei}.`;
@@ -291,6 +300,7 @@ export function unterschied(s: NachtStand): string {
 /** EINE Zeile für den Nachtlauf (Fortschritt nur hier) bzw. das Ergebnis danach. */
 export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; nurPruefen: () => void; zumPruefen?: () => void }) {
   const s = useNacht();
+  const los = useStartet();
   // Ordner nicht erreichbar (HS2 C10): roter Knopf, Tipp öffnet die Ordnerwahl; danach geht es ohne Rückfrage weiter
   const fehlt = useSyncExternalStore(abo, () => neuWaehlen);
   if (fehlt && !s?.laeuft) return <p className="status-zeile nacht-zeile" role="status" data-nachtlauf="ordner-fehlt">
@@ -299,14 +309,16 @@ export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; n
       const q = nativerOrdner() ? await nativWaehlen().catch(() => null) : await ordnerInhaltWaehlen().then((r) => r ? ausAuswahl(r.dateien, r.name) : null).catch(() => null);
       if (q) void nachtStarten(z, q);
     })()}>{`„${fehlt}“ neu wählen?`}</button></p>;
+  // Sofort nach dem Tipp bzw. nach dem Öffnen: „Startet …“ / „Läuft weiter …“ mit Punkten – kein zweiter Knopf (HS3 16.12.: ein Weg)
+  if (los && !s?.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="startet"><Aktiv/>
+    <span>{s && !s.fertig && (s.unterbrochen || s.erledigt.length) ? `Läuft weiter … (${s.erledigt.length} von ${s.stapel} erledigt)` : "Startet …"}</span></p>;
   if (!s) return null;
   if (s.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="laeuft"><Aktiv bewegt={s.bewegt} onNeu={nachtNeu}/>
     <span>{s.text}</span>
     {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}</p>;
   const meine = new Set(s.pfade), briefe = z.dateien.filter((d) => meine.has(d.pfad));
   const pruefen = z.dateien.filter(bittePruefen).length; // wie der Filter „Nur bitte prüfen“: die ganze Liste
-  if (!s.fertig) return <p className={`status-zeile nacht-zeile${s.pause ? " pausiert" : ""}`} role="status" data-nachtlauf="angehalten" data-nacht-pause={s.pause || undefined}><span>{s.text}</span>
-    <button type="button" className="text-link" onClick={() => void nachtStarten(z)} data-nacht-weiter>Weitermachen</button></p>;
+  if (!s.fertig) return <p className={`status-zeile nacht-zeile${s.pause ? " pausiert" : ""}`} role="status" data-nachtlauf="angehalten" data-nacht-pause={s.pause || undefined}><span>{s.text}</span></p>;{/* weiter geht es mit dem EINEN Hauptknopf „Automatisch weitermachen“ (HS3 16.12.) */}
   const u = unterschied(s), anh = z.dateien.filter((d) => d.pfad.includes(" › ")).length;
   const nb = (s.bilder || []).filter((p) => z.dateien.some((d) => d.pfad === p)).length;
   const punkte = [u ? `${u}.` : "", "Aus jedem Stapel werden ein oder mehrere Briefe; ein unlesbarer Stapel bleibt ungetrennt ein Brief.",

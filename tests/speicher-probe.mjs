@@ -131,9 +131,9 @@ try {
   const pause = await zeile(p);
   await foto(p, "a1-speicher-pause", "[data-nachtlauf]");
   if (process.env.DO_DEBUG) { await p.locator("[data-ordner-alle-zeigen]").click().catch(() => {}); await p.waitForTimeout(300); console.log("nach Pause in Liste:", await p.evaluate(() => [...document.querySelectorAll("[data-ordner-zeile]")].map((e) => e.getAttribute("data-ordner-zeile")))); }
-  soll(`Gerät ≥ 85 % voll: Pause mit „Speicher fast voll – pausiert“ und „Weitermachen“ („${pause.trim().slice(0, 80)}“)`, /Speicher fast voll – pausiert/.test(pause) && await p.locator("[data-nacht-weiter]").count() === 1);
+  soll(`Gerät ≥ 85 % voll: Pause mit „Speicher fast voll – pausiert“ und EIN Weg „Automatisch weitermachen“ (0.4.44) („${pause.trim().slice(0, 80)}“)`, /Speicher fast voll – pausiert/.test(pause) && await p.locator("[data-nachtlauf-starten]:visible").count() === 1);
   await p.evaluate(() => { window.__voll = false; });
-  const los2 = await p.locator("[data-nacht-weiter]").click({ timeout: 3000 }).then(() => true, () => false);
+  const los2 = await p.locator("[data-nachtlauf-starten]:visible").first().click({ timeout: 3000 }).then(() => true, () => false);
   await p.waitForSelector('[data-nachtlauf="fertig"]', { timeout: los2 ? 1800000 : 1000 }).catch(() => {});
   const ergebnis = await zeile(p);
   const briefeZahl = Number(ergebnis.match(/→ (\d+) Brief/)?.[1] || 0), unlesbar = Number(ergebnis.match(/(\d+) unlesbar/)?.[1] || -1);

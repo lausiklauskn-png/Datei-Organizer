@@ -25,7 +25,7 @@ import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx"
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
-import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
+import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { Abschluss, ZielZeile, gesiebt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
@@ -189,9 +189,12 @@ export function OrdnerSeite({ z, gehe }: P) {
   const [nurPruefen, setNurPruefen] = useState(false);
   const nacht = useNacht();
   const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length, dn = (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
-  const autoKnopf = !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!z.gewaehlt);
+  const startet = useStartet(); // 0.4.44: während des Starts kein Knopf, der Tipps schluckt – die Laufzeile zeigt „Startet …“
+  const autoKnopf = !startet && !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!z.gewaehlt);
   // Während eines Laufs: Ordnerwahl, Chip und Stapel-Fenster gesperrt, mit Grund (HS2 C11 – nie zwei Läufe, die Liste eines Laufs wird nie ersetzt)
   const aktiv = useLaufAktiv(), sperre = !!nacht?.laeuft || aktiv, sperrGrund = sperre ? LAUF_GESPERRT : undefined;
+  const [sperrTipp, setSperrTipp] = useState(0); // HS4 16.12.: Tipp auf einen gesperrten Weg → kurze Zeile mit dem Grund (die Meldung leert der Lauf je Datei)
+  useEffect(() => { if (!sperrTipp) return; const t = setTimeout(() => setSperrTipp(0), 4500); return () => clearTimeout(t); }, [sperrTipp]);
   // HS3 15.12.: „Testordner“ nicht, sobald ein echter Ordner gewählt ist oder läuft (dort sind keine Testdaten gemeint)
   const testDa = testordnerDa(!!rahmen()) && !z.gewaehlt && !nacht?.laeuft && !z.angefangen && z.quelleArt !== "nativ" && z.quelleArt !== "ordner";
   const dateiWahl = useRef<HTMLInputElement>(null);
@@ -232,7 +235,9 @@ export function OrdnerSeite({ z, gehe }: P) {
       "Die Familienakte holt sich Kopien und ordnet sie nach dieser Datei zu.",
     ]} mehr={<FesterBaum wurzel={SD_BAUM} label="Wo der Ordner auf der SD-Karte liegt"/>}/>}/>
     <ZielZeile/>
-    <section className="card" data-ordner-wahl>
+    {/* HS4 16.12.: gesperrte Wege sind antippbar und nennen den Grund (nie ein stummer grauer Knopf) */}
+    <section className="card" data-ordner-wahl onClickCapture={(e) => { if (sperre && (e.target as HTMLElement).closest('[aria-disabled="true"]')) { e.preventDefault(); e.stopPropagation(); setSperrTipp(Date.now()); } }}>
+      {sperre && sperrTipp > 0 && <p className="status-zeile halt" role="status" data-sperr-grund>{LAUF_GESPERRT}</p>}
       <div className="card-heading info-dicht"><h2 data-ordner-pfad>{nacht?.laeuft ? `Ordner: ${nacht.quelleName}` : z.gewaehlt ? `Ordner: ${z.gewaehlt.q.name}` : z.ordnerName ? `Ordner: ${z.ordnerName}` : "Ordner oder Dateien einfügen"}</h2>
         <Info titel="So kommen Dateien hinein" punkte={[
           "Antippen: einen Ordner auf dem Gerät wählen – auch SD-Karte. Am PC mit Chrome oder Edge: „Ordner am PC“.",
@@ -243,7 +248,7 @@ export function OrdnerSeite({ z, gehe }: P) {
           `„Alles automatisch verarbeiten“: ${AUTO_ERKLAERT}`,
         ]}/></div>
       {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)} · <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>ändern</button></p>}
-      <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft || sperre} title={sperrGrund} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
+      <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft} aria-disabled={sperre || undefined} title={sperrGrund} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
         onClick={() => { if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); }); else if (handy) void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); else if (pc) void los(async () => { const q = await ordnerWaehlen(); if (q) await z.einlesenAus(q); }); else dateiWahl.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setZiehtDrueber(true); }} onDragLeave={() => setZiehtDrueber(false)}
         onDrop={(e) => { e.preventDefault(); setZiehtDrueber(false); const dt = e.dataTransfer; void los(async () => { const q = await ausZiehen(dt); if (q) await z.einlesenAus(q, z.dateien.length > 0); else z.setMeldung({ text: "Darin war keine Datei.", art: "halt" }); }); }}>
@@ -256,22 +261,22 @@ export function OrdnerSeite({ z, gehe }: P) {
           ? <KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/>
           : <KurzWort lang={`Alles automatisch verarbeiten (${dn(z.gewaehlt ? z.gewaehlt.liste.length : ordnerZahl)})`} kurz="Automatisch"/>}</button>}
         {nurWeb && <button type="button" className="text-link weg" disabled={laeuft} data-scan-knopf onClick={() => kamera.current?.click()}><Camera size={15}/><span className="knopf-wort">Foto / Scan</span></button>}
-        <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/><span className="knopf-wort">Einzelne Dateien</span></button>
-        <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} data-ordner-hochladen onClick={() => {
+        <button type="button" className="text-link weg" disabled={laeuft} aria-disabled={sperre || undefined} title={sperrGrund} data-dateien-waehlen onClick={() => dateiWahl.current?.click()}><File size={15}/><span className="knopf-wort">Einzelne Dateien</span></button>
+        <button type="button" className="text-link weg" disabled={laeuft} aria-disabled={sperre || undefined} title={sperrGrund} data-ordner-hochladen onClick={() => {
           // 0.4.42 (Klaus am Tablet: „Ordner hochladen“ ließ nur einzelne Dateien zu): echte Ordnerwahl mit Unterordnern über den Baustein
           // der Familienakte (ordner-waehlen.ts) – im Rahmen die der Hülle. In der App bleibt die Quelle der App (liest Datei für Datei nach Bedarf,
           // auch große Ordner ohne alles in den Speicher zu holen; Unterordner hat sie schon immer).
           // 2.28.121 (HS2 A1): mit Ordnerzugriff der App (auch im Rahmen der Familienakte) immer dieser Weg – dann wird nie kopiert, die App öffnet den Ordner wieder.
           if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); });
           else void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); }}><FolderTree size={15}/><span className="knopf-wort">Ordner hochladen</span></button>
-        {testDa && <button type="button" className="text-link weg" disabled={laeuft || sperre} title={sperrGrund} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/><span className="knopf-wort">Testordner</span></button>}
-        <button type="button" className="text-link weg" disabled={sperre} title={sperrGrund} onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/><span className="knopf-wort">Stapel prüfen</span></button>
+        {testDa && <button type="button" className="text-link weg" disabled={laeuft} aria-disabled={sperre || undefined} title={sperrGrund} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/><span className="knopf-wort">Testordner</span></button>}
+        <button type="button" className="text-link weg" aria-disabled={sperre || undefined} title={sperrGrund} onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/><span className="knopf-wort">Stapel prüfen</span></button>
       </div>
       <KopienStand z={z}/>
       {gemerkt.some((g) => g.da && g.id !== z.arbeit?.id) && <div className="chips" data-gemerkt style={{ marginTop: 10 }}>
         <span className="leise">Zuletzt:</span>
         {gemerkt.filter((g) => g.da && g.id !== z.arbeit?.id).slice(0, 3).map((g) => <span key={g.id} className="chip">
-          <button type="button" className="text-link" disabled={laeuft || sperre} title={sperrGrund} data-ordner-wieder onClick={() => los(async () => { await z.einlesenAus(await nativWieder(g.id)); })}><FolderOpen size={15}/>{g.name}</button>
+          <button type="button" className="text-link" disabled={laeuft} aria-disabled={sperre || undefined} title={sperrGrund} data-ordner-wieder onClick={() => los(async () => { await z.einlesenAus(await nativWieder(g.id)); })}><FolderOpen size={15}/>{g.name}</button>
           <button type="button" className="text-link" aria-label={`„${g.name}“ vergessen`} title="Vergessen (der Ordner selbst bleibt)" onClick={() => void nativVergessen(g.id).then(nativGemerkt).then(setGemerkt)}><X size={14}/></button>
         </span>)}
       </div>}
@@ -298,7 +303,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         <button type="button" className="text-link" disabled={laeuft} onClick={() => { const g = z.gewaehlt!; void los(() => z.einlesenAus({ ...g.q, dateien: async () => g.liste }, g.dazu, { direkt: true })); }} data-gewaehlt-einlesen>Nur einlesen</button></p>}
       {!nacht?.laeuft && <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>}{/* während des automatischen Laufs zeigt nur dessen Zeile den Fortschritt */}
       <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)} zumPruefen={() => gehe("sortieren")}/>
-      {z.angefangen && !z.fortschritt && !nacht?.laeuft && <div className="weiter-kasten" data-angefangen role="status">
+      {z.angefangen && !z.fortschritt && !nacht?.laeuft && !startet && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
         <div className="button-row">
           <button type="button" className="button primary haupt" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/><KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/></button>
@@ -1097,6 +1102,7 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
+        <li>„Alles automatisch verarbeiten“ zeigt sofort „Startet …“. Nach dem Öffnen gibt es einen Weg; wer angehalten hat, findet den Lauf angehalten vor.</li>
       </ul></details>
     </section>
     <section className="card">
