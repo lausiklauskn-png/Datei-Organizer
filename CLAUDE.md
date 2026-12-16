@@ -55,10 +55,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   über `pause()` (`src/pause.ts`: verdeckt → MessageChannel statt gedrosseltem setTimeout). Stillstand = kein **Herzschlag** seit 5 min (`src/herzschlag.ts`: neue Seite,
   Texterkennung einer Seite beginnt/endet, Teil geschrieben; HS4/Klaus 16.12.) → „Keine Bewegung – diese Datei überspringen“ (`nachtUeberspringen`: Datei nach
   `stand.spaeter`, Neuladen, Lauf geht von selbst weiter, Datei ungetrennt mit „übersprungen – später prüfen“); rechnet ein Schritt länger, „(seit n min)“ in der Zeile;
-  je Datei gezählt (`stand.haengt`), zweimal → beim nächsten Start „zweimal ohne Fortschritt – einzeln prüfen“. `aktuellPfad` schon beim Holen der Bytes. Teile eines getrennten Stapels einzeln eingelesen („Teil k von n eingelesen“).
+  je Datei gezählt (`stand.haengt`), zweimal → beim nächsten Start „zweimal ohne Fortschritt – einzeln prüfen“. `aktuellPfad` schon beim Holen der Bytes. Teile eines getrennten Stapels einzeln eingelesen (seit Paket 122 „Briefe speichern k von n“).
   **Eine PDF je Schub** (`SCHUB = 1`, HS4 16.12.): die Datei wird erst geholt, wenn sie dran ist; Laufzeile, Nummer und Knopf „Keine Bewegung – diese Datei überspringen“ (Name in `data-datei`/Hinweis) nennen dieselbe
   Datei (vorher holte der Lauf fünf voraus, die Zeile nannte die vorige Datei – Foto w1 „PDF 60 · scan_0002.pdf“ / Knopf „scan_0008.pdf“).
-  Probe `tests/wach-probe.mjs` (12, Herzschlag hält „Keine Bewegung“ fern, echter Stillstand über eine 25 s gestaute Datei, „Knopf = Laufzeile = Nummer“), Gegenproben gegen ec85a68, 6fcf35c und 7331ddb ROT. Offen bis Paket 122: Schub-Schleife, `vorStapel`/`nachStapel`, `LaufZeile`.
+  Probe `tests/wach-probe.mjs` (12, Herzschlag hält „Keine Bewegung“ fern, echter Stillstand über eine 25 s gestaute Datei, „Knopf = Laufzeile = Nummer“), Gegenproben gegen ec85a68, 6fcf35c und 7331ddb ROT. **Paket 122** (Pin `stapel-werkzeug/` vorläufig @ FA `978b1e8`, endgültig nach FA #394–#397): EIN Motorlauf über den ganzen Ordner
+  (Schub-Schleife weg; `datei()` holt jede PDF erst, wenn sie dran ist; `vorStapel` = Speicher-/Häppchen-Pause, `nachStapel` = unlesbar/übersprungen in die Liste;
+  `teilFertig` zählt „Briefe speichern k von n“), Laufzeile im Wortlaut des Pakets (`laufText`; langer Schritt „liest Seite 43 … (seit 2 min)“ über `useBewegung`/`phaseVon`,
+  sonst „öffnet die Datei …“), Herzschlag = die Uhr des Pakets (`src/herzschlag.ts` leitet weiter). Probe `tests/wach-probe.mjs` (14), Gegenprobe gegen d390b52 ROT.
+  Offen: `kopfzeile` (Gruppe nach Kopfzeile), große Dateien/Textschicht/Genau aus #394–#397.
 - **9 Listenname (Teil, ohne Paket 122):** `listenName` (`src/namens-vorschlag.ts`): „… – Brief k von n.pdf“ heißt in allen Listen „Art · Absender · Datum“, sobald
   die Siebe es kennen (`stufe ≥ 3`, mindestens zwei Teile); Dateiname im Hinweis der Zeile; selbst umbenannte Dateien bleiben. `MitteName` nimmt „.2026“ nicht mehr als
   Endung (Endung beginnt mit Buchstaben), Listenname hinten mit „…“. Probe `tests/listenname-probe.mjs` (6), Gegenprobe gegen 47f3e37 ROT.
