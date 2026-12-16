@@ -48,6 +48,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **7 Bearbeiten (Teil 1):** EIN Formular seitenweit (`src/formular.ts`, `useFormular`/`formularSetzen`; Zeilen, Finden, KI-Plan); der Steckbrief (Auge) hat kein eigenes
   Formular mehr, nur „Bearbeiten“ (`bearbeiten`-Prop → Formular der Zeile). Die sieben Felder als Chips (`[data-feld-chip]`) statt Auswahlliste. Probe in
   `tests/bestaetigen-probe.mjs` (23), Gegenprobe gegen eb07e2c ROT. Offen (Teil 2): „Nochmal genau lesen“, erkannten Text bearbeiten, Trennen eingebettet (mit FA).
+- **4/5 Wach und große Dateien (ohne Paket 122):** EIN Wachhalten der Hülle für den ganzen Lauf (`wachGeteilt` in `src/stapel-anschluss.tsx`, gezählt: Lauf, Motor je Schub
+  und jeder Stapel der Dienste teilen es; die Hülle stoppt erst, wenn der Letzte fertig ist – vorher stoppte jeder Schub/Stapel das Wachhalten). Kurze Pausen im Lauf
+  über `pause()` (`src/pause.ts`: verdeckt → MessageChannel statt gedrosseltem setTimeout). „hängt?“ → „Diese Datei überspringen“ (`nachtUeberspringen`: Datei nach
+  `stand.spaeter`, Neuladen, Lauf geht von selbst weiter, Datei ungetrennt mit „übersprungen – später prüfen“); je Datei gezählt (`stand.haengt`), zweimal → beim
+  nächsten Start „zu groß – einzeln prüfen“. `aktuellPfad` schon beim Holen der Bytes. Teile eines getrennten Stapels einzeln eingelesen („Teil k von n eingelesen“).
+  Probe `tests/wach-probe.mjs` (10, echter Stillstand über eine 25 s gestaute Datei), Gegenprobe gegen ec85a68 ROT. Offen bis Paket 122: Schub-Schleife, `vorStapel`/`nachStapel`, `LaufZeile`.
 - **8 Wortlaut:** Filter „Unsichere zeigen (n)“ / aktiv „Alle zeigen“ / Handy „Unsichere (n)“ (`KurzWort`), Unterzeile, Abzeichen und Ergebniszeile „unsicher“;
   der Index an die Akte behält „bitte prüfen“ (die FA-Regel liest es). Probe in `tests/nachtlauf-probe.mjs`.
 

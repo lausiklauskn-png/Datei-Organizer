@@ -38,6 +38,7 @@ import { StapelFenster, StapelMeldung, fuerStapel, stapelBeimHolen, stapelOffenN
 import { NachtlaufWeiter } from "./nachtlauf.tsx";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
+import { pause } from "./pause.ts";
 import { gesiebt, hakenBereinigen, hakenFp, istFertig, mitHaken, zuBestaetigen } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 
@@ -60,7 +61,7 @@ function mitVorgabe(d: Datei, v: { titel?: string; datum?: string }): Datei {
   if (!v.datum) return { ...d, name };
   return { ...d, name, felder: { ...d.felder, datum: { wert: v.datum, sicher: true, grund: "von dir beim Trennen gesetzt", quelle: "du" } }, bestaetigt: { ...(d.bestaetigt || {}), datum: true } };
 }
-const luft = () => new Promise<void>((r) => setTimeout(r)); // dem Browser Zeit zum Zeichnen geben
+const luft = () => pause(); // dem Browser Zeit zum Zeichnen geben
 export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | "hilfe" | "landkarte" | "einstellungen";
 /** Sprungziel für „Finden“: eine Sicht und darin ein Ordner (Titel im Baum). Kommt vom Dashboard. */
 export type FindenZiel = { sicht: string; knoten?: string; nr: number } | null;

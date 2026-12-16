@@ -25,6 +25,7 @@ import { TEIL_ORDNER } from "./stapel-namen.ts";
 import type { QuellDatei, Quelle } from "./quellen.ts";
 import type { AppZustand, SeitenId } from "./app.tsx";
 import { rahmenVorgang } from "./rahmen.ts";
+import { pause } from "./pause.ts";
 
 type Auftrag = { art: "eingang"; q: Quelle; liste: QuellDatei[]; dazu: boolean } | { art: "bestand" };
 let auftrag: Auftrag | null = null;
@@ -68,7 +69,7 @@ export const stapelWartetLeeren = () => { wartetSchreiben([]); kopienSchutz.clea
 const wartetWeg = (pfad: string) => { kopienSchutz.delete(pfad); wartetSchreiben(wartetLesen().filter((w) => w.pfad !== pfad)); };
 
 let zJetzt: AppZustand | null = null;
-const tick = () => new Promise<void>((ok) => setTimeout(ok, 90)); // der Liste Zeit geben, den neuen Stand zu zeichnen
+const tick = () => pause(90); // der Liste Zeit geben, den neuen Stand zu zeichnen
 /** Eindeutiger Pfad (im Unterordner „Stapel“ für Teile). */
 function freierPfad(name: string, belegt: Set<string>, ordner = TEIL_ORDNER) {
   const basis = ordner ? `${ordner}/` : ""; let p = `${basis}${name}`;

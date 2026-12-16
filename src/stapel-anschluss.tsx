@@ -2,7 +2,7 @@
 // Hier – und nur hier – steht, was den Organizer ausmacht: Namen (stapel-namen.ts), Speicher, Trennblatt, pdf.js, pdf-lib,
 // Texterkennung (im Rahmen die der Hülle, R9), Android-Dienst, Ordnerwahl, „Später weitermachen“. Modus „organizer“: nach dem Trennen
 // gehen die Teile in die Liste des Organizers; eingeordnet wird unter „Sortieren“.
-import { stapelDienste } from "../stapel-werkzeug/dienste";
+import { stapelDienste, type Wachhalten } from "../stapel-werkzeug/dienste";
 import type { StapelAnschluss, StapelHintergrund, StapelOrdner, StapelQuelle, StapelTeil } from "../stapel-werkzeug/anschluss";
 import type { PdfJs, PdfLib, TeilVorschlag } from "../stapel-werkzeug/kern/index.ts";
 import { standLesen, type StapelStand } from "../stapel-werkzeug/kern/stand.ts";
@@ -37,6 +37,21 @@ function vorschlag(text: string, name: string): Promise<TeilVorschlag> {
   return Promise.resolve({ datum, absender: wert(f.absender), titel: wert(f.schriftstueck) || name.replace(/\.pdf$/i, ""), bereich: wert(f.kategorie), art: wert(f.schriftstueck), termine: [] });
 }
 const DIENST = "stapel";
+/** 0.4.44 (HS3 16.12.): EIN Wachhalten der Hülle für alle, die es brauchen (Lauf, Motor je Schub, jeder einzelne Stapel). Gezählt: die Hülle hört erst
+ *  auf, wenn der Letzte fertig ist – vorher beendete jeder Stapel und jeder Schub das Wachhalten, und das Tablet schlief nachts mitten im Lauf ein. */
+let wachZahl = 0, wachHuelle: Wachhalten | null = null, wachStart: Promise<void> | null = null;
+export function wachGeteilt(): Wachhalten | null {
+  const w = rahmen()?.wach; if (!w) return null;
+  let an = false;
+  return {
+    start: async (t) => { if (an) return; an = true;
+      if (wachZahl++ === 0) wachStart = (async () => { try { wachHuelle = await w(); await wachHuelle.start(t); } catch { wachHuelle = null; } })();
+      await wachStart; },
+    update: async (t, i, n) => { await wachStart; await wachHuelle?.update(t, i, n).catch(() => undefined); },
+    stop: async () => { if (!an) return; an = false;
+      if (--wachZahl === 0) { await wachStart; const h = wachHuelle; wachHuelle = null; wachStart = null; await h?.stop().catch(() => undefined); } },
+  };
+}
 export const stapelDiensteDo = stapelDienste({
   speicherName: STAPEL_SEITEN_DB,
   programm: STAPEL_PROGRAMM,
@@ -46,7 +61,10 @@ export const stapelDiensteDo = stapelDienste({
   // Im Rahmen: Texterkennung der Hülle, wenn sie eine anbietet (R9); sonst die eigene (Lesekern).
   ocr: async (c) => { const h = rahmen()?.ocr; const z = h ? await h(c) : await ocrZeilen(c); (globalThis as { __stapelSeitenGelesen?: number }).__stapelSeitenGelesen = ((globalThis as { __stapelSeitenGelesen?: number }).__stapelSeitenGelesen || 0) + 1;
     return z.map((x) => ({ text: x.text, y: x.y, x: x.x, w: x.w, h: x.h, ...(x.unsicher ? { unsicher: x.unsicher } : {}) })); },
-  wach: async () => ({ start: (t) => dienstStart(DIENST, STAPEL_TEXTE.titel, t), update: (t, seite, n) => dienstStand(DIENST, t, seite, n), stop: () => dienstEnde(DIENST) }),
+  // 0.4.44 (HS3 16.12.): im Rahmen hält die Hülle das Gerät wach (DO_RAHMEN.wach) – die FA-Hülle hat keinen eigenen Hintergrund-Dienst des Organizers,
+  // ohne diesen Weg schlief das Tablet nachts nach wenigen PDFs ein. Sonst der eigene Dienst (Android-App).
+  wach: async () => { const g = wachGeteilt(); if (g) return g;
+    return { start: (t) => dienstStart(DIENST, STAPEL_TEXTE.titel, t), update: (t, seite, n) => dienstStand(DIENST, t, seite, n), stop: () => dienstEnde(DIENST) }; },
   vorschlag,
 });
 

@@ -120,6 +120,13 @@ jobs:
           git fetch -q --depth 1 origin eb07e2c68b0e1d847847ff2c662e8f01b7e90730 || true
           mkdir -p "$RUNNER_TEMP/alt-eb0" && git archive eb07e2c68b0e1d847847ff2c662e8f01b7e90730 app testdaten | tar -x -C "$RUNNER_TEMP/alt-eb0"
           if node tests/bestaetigen-probe.mjs --wurzel "$RUNNER_TEMP/alt-eb0"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Wach und große Dateien (0.4.44 Punkt 4/5 – EIN Wachhalten im Rahmen, „Diese Datei überspringen“, zweimal gehangen → übersprungen)
+        run: node tests/wach-probe.mjs
+      - name: Wach und große Dateien – Gegenprobe gegen ec85a68 (vor Punkt 4/5) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin ec85a68226d90f89dfead52345b88f5a518f86e3 || true
+          mkdir -p "$RUNNER_TEMP/alt-ec8" && git archive ec85a68226d90f89dfead52345b88f5a518f86e3 app testdaten | tar -x -C "$RUNNER_TEMP/alt-ec8"
+          if node tests/wach-probe.mjs --wurzel "$RUNNER_TEMP/alt-ec8"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Ordnerwahl mit Unterordnern (2 PDFs + Unterordner 1 PDF = 3)
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)
