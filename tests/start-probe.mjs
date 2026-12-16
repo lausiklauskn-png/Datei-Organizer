@@ -1,0 +1,64 @@
+// Probe Start/Weitermachen (0.4.44 Punkt 2, HS3/Klaus 16.12.) gegen die gebaute App. Nur erfundene Dateien (Testordner).
+//  · Tipp auf „Alles automatisch verarbeiten“ → im selben Bild „Startet …“ statt des Knopfs (am Tablet sah Klaus sekundenlang nichts)
+//  · „Anhalten“, dann Schließen/Öffnen → bleibt angehalten, EIN Hauptknopf, kein zweiter Link „Weitermachen“
+//  · Schließen während des Laufs → beim Öffnen sofort „Läuft weiter …“, kein Knopf, der Tipps schluckt
+//   node tests/start-probe.mjs                      → grün
+//   node tests/start-probe.mjs --wurzel <alter Stand> → Gegenprobe (vor Punkt 2): muss ROT werden
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { join, extname, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const WURZEL = process.argv.includes("--wurzel") ? process.argv[process.argv.indexOf("--wurzel") + 1] : fileURLToPath(new URL("..", import.meta.url));
+const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".pdf": "application/pdf", ".png": "image/png", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
+const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(WURZEL, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end(); } });
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const basis = `http://127.0.0.1:${server.address().port}/app/`;
+let gruen = 0, rot = 0; const roteNamen = [];
+const soll = (name, bed, mehr = "") => { if (bed) { gruen++; console.log(`  ✓ ${name}`); } else { rot++; roteNamen.push(name); console.log(`  ✗ ROT: ${name}${mehr ? ` – ${mehr}` : ""}`); } };
+
+const browser = await chromium.launch();
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000); const fehler = []; p.on("pageerror", (e) => fehler.push(String(e))); p.on("dialog", (d) => void d.accept());
+  await p.goto(basis + "#ordner");
+  await p.locator("[data-testordner]").click();
+  await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]") && /Dateien im Eingang/.test(document.body.innerText), null, { timeout: 120000 }).catch(() => {});
+
+  console.log("Tipp → sofort „Startet …“ (im selben Bild)");
+  const sofort = await p.evaluate(() => new Promise((ok) => { const k = document.querySelector("[data-nachtlauf-starten]"); if (!k) return ok({ knopf: false });
+    k.click(); requestAnimationFrame(() => ok({ knopf: true, zeile: !!document.querySelector('[data-nachtlauf="startet"], [data-nachtlauf="laeuft"]'), nochKnopf: !!document.querySelector("[data-nachtlauf-starten]") })); }));
+  soll(`Nach dem Tipp im nächsten Bild eine Laufzeile, kein Knopf mehr (${JSON.stringify(sofort)})`, sofort.knopf && sofort.zeile && !sofort.nochKnopf);
+  await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 60000 }).catch(() => {});
+
+  console.log("„Anhalten“, dann schließen und öffnen → bleibt angehalten, EIN Weg");
+  await p.locator("[data-nacht-anhalten]").click({ timeout: 20000 }).catch(() => {});
+  // Schließen genau in dem Moment „Hält an …“ (Lauf noch nicht beendet): der gemerkte Stand sagt läuft + Halt-Wunsch
+  await p.waitForSelector('[data-nachtlauf="angehalten"]', { timeout: 60000 }).catch(() => {});
+  await p.evaluate(() => { const x = JSON.parse(localStorage.getItem("do-nachtlauf-v1") || "{}"); localStorage.setItem("do-nachtlauf-v1", JSON.stringify({ ...x, laeuft: true, haltWunsch: true, fertig: undefined })); });
+  const vorher = await p.evaluate(() => JSON.parse(localStorage.getItem("do-nachtlauf-v1") || "{}"));
+  await p.goto(basis + "version.json"); await p.evaluate((v) => localStorage.setItem("do-nachtlauf-v1", JSON.stringify(v)), vorher); // die Seite schreibt beim Schließen ihren Stand – danach den Augenblick wiederherstellen
+  await p.goto(basis + "#ordner"); await p.waitForTimeout(3500);
+  const h = await p.evaluate(() => ({ laeuft: !!document.querySelector('[data-nachtlauf="laeuft"], [data-nachtlauf="startet"]'), angehalten: document.querySelector('[data-nachtlauf="angehalten"]')?.textContent || "",
+    knoepfe: [...document.querySelectorAll("[data-nachtlauf-starten]")].filter((x) => x.offsetParent).length, link: document.querySelectorAll("[data-nacht-weiter]").length }));
+  soll(`Halt-Wunsch übersteht das Schließen: läuft nicht von selbst (${vorher.haltWunsch ? "Halt gemerkt" : "kein Halt"} → ${JSON.stringify(h)})`, !!vorher.haltWunsch && !h.laeuft && /Angehalten/.test(h.angehalten));
+  soll(`Ein Weg: genau ein Hauptknopf „Automatisch weitermachen“, kein zweiter Link (${h.knoepfe} Knopf, ${h.link} Link)`, h.knoepfe === 1 && h.link === 0);
+
+  console.log("Schließen während des Laufs → beim Öffnen sofort „Läuft weiter …“, kein Knopf, der Tipps schluckt");
+  await p.locator("[data-nachtlauf-starten]:visible").first().click().catch(() => {});
+  await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 60000 }).catch(() => {});
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await p.waitForSelector("[data-nachtlauf]", { timeout: 15000 }).catch(() => {});
+  const u = await p.evaluate(() => ({ zeile: document.querySelector("[data-nachtlauf]")?.getAttribute("data-nachtlauf") || "", text: document.querySelector("[data-nachtlauf]")?.textContent || "",
+    knoepfe: [...document.querySelectorAll("[data-nachtlauf-starten]")].filter((x) => x.offsetParent).length }));
+  soll(`Gleich nach dem Öffnen: Laufzeile „Läuft weiter …“ oder schon „läuft“, kein Weiter-Knopf (${JSON.stringify(u)})`, (u.zeile === "startet" && /Läuft weiter/.test(u.text) || u.zeile === "laeuft") && u.knoepfe === 0);
+  await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 60000 }).catch(() => {});
+  soll("Der Lauf läuft danach wirklich weiter", await p.locator('[data-nachtlauf="laeuft"]').count() === 1);
+  await p.locator("[data-nacht-anhalten]").click().catch(() => {});
+  soll("Keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 3).join(" | "));
+  await ctx.close();
+} catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
+finally { await browser.close(); server.close(); }
+console.log(`\nStart/Weitermachen: ${gruen} grün · ${rot} rot`);
+process.exit(rot ? 1 : 0);

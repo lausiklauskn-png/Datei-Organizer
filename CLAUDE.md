@@ -35,6 +35,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   danach ein Feld (Sieb, KI, Stift), verfällt er (`hakenGilt`, gilt für `istFertig` und `mitHaken`). Beim Laden einmalig `hakenBereinigen`: Haken an
   Ungesiebtem weg (in 0.4.43 hätten sie nach dem Sieben ungesehen alles „von dir“ in die Akte geschickt – Gegenprobe gegen a27d956: FA nahm 98 von 98).
   Probe `tests/bestaetigen-probe.mjs` (20), Gegenproben 31ac475 und a27d956 ROT.
+- **2 Start/Weitermachen:** Tipp → im selben Bild Laufzeile „Startet …“ (`useStartet` in `src/nachtlauf.tsx`; Knopf und Kasten „Einlesen angefangen“ verschwinden,
+  solange es startet – vorher schluckte der Knopf Tipps während des Selbststarts). Nach dem Öffnen: Selbststart → sofort „Läuft weiter …“ ohne Knopf; sonst EIN
+  Hauptknopf (der grüne Link „Weitermachen“ in der Laufzeile ist weg). Halt-Wunsch übersteht das Schließen (`lesen()`: „Angehalten bei …“, kein Selbststart).
+  Probe `tests/start-probe.mjs` (6), Gegenprobe gegen a6f540f ROT.
 
 ## Lauf (2.28.121 Block C, HS2/Klaus 15.12.2026): ein Weg, eine Zeile, nie zwei Läufe – nicht veröffentlicht, Merge erst nach HS2-„ok“
 

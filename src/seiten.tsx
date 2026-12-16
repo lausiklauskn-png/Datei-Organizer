@@ -25,7 +25,7 @@ import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx"
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
-import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
+import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { Abschluss, ZielZeile, gesiebt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
@@ -189,7 +189,8 @@ export function OrdnerSeite({ z, gehe }: P) {
   const [nurPruefen, setNurPruefen] = useState(false);
   const nacht = useNacht();
   const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length, dn = (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
-  const autoKnopf = !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!z.gewaehlt);
+  const startet = useStartet(); // 0.4.44: während des Starts kein Knopf, der Tipps schluckt – die Laufzeile zeigt „Startet …“
+  const autoKnopf = !startet && !z.angefangen && !nacht?.laeuft && !z.fortschritt && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!z.gewaehlt);
   // Während eines Laufs: Ordnerwahl, Chip und Stapel-Fenster gesperrt, mit Grund (HS2 C11 – nie zwei Läufe, die Liste eines Laufs wird nie ersetzt)
   const aktiv = useLaufAktiv(), sperre = !!nacht?.laeuft || aktiv, sperrGrund = sperre ? LAUF_GESPERRT : undefined;
   // HS3 15.12.: „Testordner“ nicht, sobald ein echter Ordner gewählt ist oder läuft (dort sind keine Testdaten gemeint)
@@ -298,7 +299,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         <button type="button" className="text-link" disabled={laeuft} onClick={() => { const g = z.gewaehlt!; void los(() => z.einlesenAus({ ...g.q, dateien: async () => g.liste }, g.dazu, { direkt: true })); }} data-gewaehlt-einlesen>Nur einlesen</button></p>}
       {!nacht?.laeuft && <Ladebalken f={z.fortschritt} anhalten={z.anhalten}/>}{/* während des automatischen Laufs zeigt nur dessen Zeile den Fortschritt */}
       <NachtlaufZeile z={z} nurPruefen={() => setNurPruefen(true)} zumPruefen={() => gehe("sortieren")}/>
-      {z.angefangen && !z.fortschritt && !nacht?.laeuft && <div className="weiter-kasten" data-angefangen role="status">
+      {z.angefangen && !z.fortschritt && !nacht?.laeuft && !startet && <div className="weiter-kasten" data-angefangen role="status">
         <p><b>Einlesen angefangen:</b> {z.angefangen.erledigt.length} von {z.angefangen.gesamt} Dateien aus „{z.angefangen.quelleName}“ gelesen ({new Date(z.angefangen.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}).</p>
         <div className="button-row">
           <button type="button" className="button primary haupt" disabled={laeuft || !!nacht?.laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/><KurzWort lang={`Automatisch weitermachen (${uebrig(z) ?? 0} übrig)`} kurz={`Automatisch (${uebrig(z) ?? 0})`}/></button>
@@ -1097,6 +1098,7 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
+        <li>„Alles automatisch verarbeiten“ zeigt sofort „Startet …“. Nach dem Öffnen gibt es einen Weg; wer angehalten hat, findet den Lauf angehalten vor.</li>
       </ul></details>
     </section>
     <section className="card">
