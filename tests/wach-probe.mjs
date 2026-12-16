@@ -6,6 +6,7 @@
 //   node tests/wach-probe.mjs --wurzel <alter Stand> → Gegenprobe (vor Punkt 4/5): muss ROT werden
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -77,6 +78,15 @@ try {
   await q.locator("[data-nachtlauf-starten]:visible").first().click();
   const knopf = await q.waitForSelector("[data-nacht-ueberspringen]", { timeout: 90000 }).catch(() => null);
   soll("Bei „hängt?“ steht „Diese Datei überspringen“ in der Laufzeile", !!knopf);
+  // HS4 16.12.: Knopf, Laufzeile und Nummer nennen dieselbe Datei (Foto w1: Zeile „PDF 60 · scan_0002.pdf“, Knopf „scan_0008.pdf“)
+  { const zeile = await q.evaluate(() => [...document.querySelectorAll('[data-nachtlauf="laeuft"] > span')].map((x) => x.textContent || "").find((t) => /PDF \d+ von/.test(t)) || "").catch(() => "") || "";
+    const knopfName = ((await q.locator("[data-nacht-ueberspringen]").textContent().catch(() => "")) || "").match(/„(.+)“/)?.[1] || "";
+    const nr = Number(zeile.match(/PDF (\d+) von/)?.[1] || 0), zeileName = zeile.split(" · ").pop()?.trim() || "";
+    const alle = []; const lauf = (d, r) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name), rel = r ? `${r}/${e.name}` : e.name;
+      if (e.isDirectory()) lauf(p, rel); else if (/\.pdf$/i.test(e.name)) alle.push(`Eingang/${rel}`); } };
+    lauf(join(WURZEL, "testdaten", "Eingang"), ""); alle.sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+    const soll_nr = alle.findIndex((p) => p.endsWith(`/${knopfName}`)) + 1;
+    soll(`Knopf = Laufzeile = Nummer (Knopf „${knopfName}“, Zeile „${zeile.slice(0, 70)}“, Nummer ${nr}, erwartet ${soll_nr})`, !!knopfName && knopfName === zeileName && /scan_0008\.pdf$/.test(knopfName) && nr === soll_nr); }
   await foto(q, "w1-ueberspringen", "[data-nachtlauf]");
   const vorher = await stand(q);
   if (knopf) { await Promise.all([q.waitForEvent("load", { timeout: 20000 }).catch(() => {}), knopf.click()]); }
