@@ -55,7 +55,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   über `pause()` (`src/pause.ts`: verdeckt → MessageChannel statt gedrosseltem setTimeout). „hängt?“ → „Diese Datei überspringen“ (`nachtUeberspringen`: Datei nach
   `stand.spaeter`, Neuladen, Lauf geht von selbst weiter, Datei ungetrennt mit „übersprungen – später prüfen“); je Datei gezählt (`stand.haengt`), zweimal → beim
   nächsten Start „zu groß – einzeln prüfen“. `aktuellPfad` schon beim Holen der Bytes. Teile eines getrennten Stapels einzeln eingelesen („Teil k von n eingelesen“).
-  Probe `tests/wach-probe.mjs` (10, echter Stillstand über eine 25 s gestaute Datei), Gegenprobe gegen ec85a68 ROT. Offen bis Paket 122: Schub-Schleife, `vorStapel`/`nachStapel`, `LaufZeile`.
+  **Eine PDF je Schub** (`SCHUB = 1`, HS4 16.12.): die Datei wird erst geholt, wenn sie dran ist; Laufzeile, Nummer und Knopf „„Name“ überspringen“ nennen dieselbe
+  Datei (vorher holte der Lauf fünf voraus, die Zeile nannte die vorige Datei – Foto w1 „PDF 60 · scan_0002.pdf“ / Knopf „scan_0008.pdf“).
+  Probe `tests/wach-probe.mjs` (11, echter Stillstand über eine 25 s gestaute Datei, „Knopf = Laufzeile = Nummer“), Gegenproben gegen ec85a68 und 6fcf35c ROT. Offen bis Paket 122: Schub-Schleife, `vorStapel`/`nachStapel`, `LaufZeile`.
 - **9 Listenname (Teil, ohne Paket 122):** `listenName` (`src/namens-vorschlag.ts`): „… – Brief k von n.pdf“ heißt in allen Listen „Art · Absender · Datum“, sobald
   die Siebe es kennen (`stufe ≥ 3`, mindestens zwei Teile); Dateiname im Hinweis der Zeile; selbst umbenannte Dateien bleiben. `MitteName` nimmt „.2026“ nicht mehr als
   Endung (Endung beginnt mit Buchstaben), Listenname hinten mit „…“. Probe `tests/listenname-probe.mjs` (6), Gegenprobe gegen 47f3e37 ROT.
