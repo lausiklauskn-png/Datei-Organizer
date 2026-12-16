@@ -28,6 +28,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
 
+## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – nicht veröffentlicht, Merge erst nach HS4-„ok“
+
+- **1 Haken-Fix (Vorrang):** bestätigen lässt sich nur, was ALLE Siebe durch hat (`gesiebt` = `stufe ≥ 5`, `src/ziel.tsx`): Liste „Fertig sortiert“ mit dem
+  Alle-Haken; Ungesiebtes steht unter „In Arbeit (n)“ ohne Haken (`[data-in-arbeit]`). Der Haken merkt den Stand der sieben Felder (`hakenFp`); ändert sich
+  danach ein Feld (Sieb, KI, Stift), verfällt er (`hakenGilt`, gilt für `istFertig` und `mitHaken`). Beim Laden einmalig `hakenBereinigen`: Haken an
+  Ungesiebtem weg (in 0.4.43 hätten sie nach dem Sieben ungesehen alles „von dir“ in die Akte geschickt – Gegenprobe gegen a27d956: FA nahm 98 von 98).
+  Probe `tests/bestaetigen-probe.mjs` (20), Gegenproben 31ac475 und a27d956 ROT.
+
 ## Lauf (2.28.121 Block C, HS2/Klaus 15.12.2026): ein Weg, eine Zeile, nie zwei Läufe – nicht veröffentlicht, Merge erst nach HS2-„ok“
 
 - **Ordner gewählt** (Ordner der App/am PC mit PDFs): nichts wird gelesen, vorn „▶ Alles automatisch verarbeiten (n Dateien)“, daneben „Selbst prüfen“
