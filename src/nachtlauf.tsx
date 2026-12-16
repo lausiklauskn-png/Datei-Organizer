@@ -368,10 +368,13 @@ export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; n
   if (los && !s?.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="startet"><Aktiv/>
     <span>{s && !s.fertig && (s.unterbrochen || s.erledigt.length) ? `Läuft weiter … (${s.erledigt.length} von ${s.stapel} erledigt)` : "Startet …"}</span></p>;
   if (!s) return null;
-  if (s.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="laeuft"><Aktiv bewegt={s.bewegt} onNeu={nachtNeu}/>
+  const haengt = !!s?.laeuft && !!s.aktuellPfad && (steht || gehangen.has(s.aktuellPfad));
+  const haengtName = (s?.aktuellPfad || "").split("/").pop() || "";
+  if (s.laeuft) return <p className={`status-zeile nacht-zeile${haengt ? " haengt" : ""}`} role="status" aria-live="polite" data-nachtlauf="laeuft"><Aktiv bewegt={s.bewegt} onNeu={nachtNeu}/>
     <span>{s.text}</span>
-    {(steht || gehangen.has(s.aktuellPfad || "")) && s.aktuellPfad && <button type="button" className="text-link" onClick={nachtUeberspringen} data-nacht-ueberspringen>Diese Datei überspringen</button>}
-    {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}</p>;
+    {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}
+    {/* eigene Zeile darunter, mit dem Namen der Datei, die übersprungen wird (beim Holen der Bytes ist das nicht die Datei aus der Zeile darüber) */}
+    {haengt && <button type="button" className="text-link ueberspringen-weg" onClick={nachtUeberspringen} title={s.aktuellPfad} data-nacht-ueberspringen>„{haengtName}“ überspringen</button>}</p>;
   const meine = new Set(s.pfade), briefe = z.dateien.filter((d) => meine.has(d.pfad));
   const pruefen = z.dateien.filter(bittePruefen).length; // wie der Filter „Nur bitte prüfen“: die ganze Liste
   if (!s.fertig) return <p className={`status-zeile nacht-zeile${s.pause ? " pausiert" : ""}`} role="status" data-nachtlauf="angehalten" data-nacht-pause={s.pause || undefined}><span>{s.text}</span></p>;{/* weiter geht es mit dem EINEN Hauptknopf „Automatisch weitermachen“ (HS3 16.12.) */}

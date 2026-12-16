@@ -1107,7 +1107,7 @@ export function HilfeSeite({ gehe }: P) {
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
         <li>Ein Bearbeiten-Ort: das Auge zeigt nur Vorschau und Angaben, „Bearbeiten“ öffnet das Formular an der Zeile; es ist nie mehr als eines offen. Die sieben Felder stehen als Chips da.</li>
         <li>Lange Listen scrollen in ihrem eigenen Kasten; Haken oben und „Weiter“ bleiben stehen. Im Lauf keine Unterzeile je Datei und kein Überblick.</li>
-        <li>Automatisch verarbeiten bleibt wach: im Rahmen der Akte hält die App das Gerät einmal für den ganzen Lauf wach. Hängt eine Datei, steht „Diese Datei überspringen“ in der Zeile – sie kommt ungetrennt unter „später prüfen“, der Lauf macht weiter. Eine Datei, die zweimal hing, wird beim nächsten Start nicht mehr gelesen („zu groß – einzeln prüfen“).</li>
+        <li>Automatisch verarbeiten bleibt wach: im Rahmen der Akte hält die App das Gerät einmal für den ganzen Lauf wach. Hängt eine Datei, steht „„Name“ überspringen“ unter der Zeile – sie kommt ungetrennt unter „später prüfen“, der Lauf macht weiter. Eine Datei, die zweimal hing, wird beim nächsten Start nicht mehr gelesen („zu groß – einzeln prüfen“).</li>
         <li>Filter „Unsichere zeigen (n)“, aktiv „Alle zeigen“; unter den Briefen steht „unsicher: …“.</li>
         <li>Jede PDF behält ihre Nummer („PDF 23 von 94“), auch nach einem Neustart; schon Gespeichertes wird übersprungen und gesagt.</li>
         <li>„Alles automatisch verarbeiten“ zeigt sofort „Startet …“. Nach dem Öffnen gibt es einen Weg; wer angehalten hat, findet den Lauf angehalten vor.</li>

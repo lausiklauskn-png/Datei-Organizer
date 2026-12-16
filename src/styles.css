@@ -716,3 +716,8 @@ html.im-rahmen main { padding-bottom: 4rem; }
 /* 0.4.44: Feld-Chips im Bearbeiten-Formular (alle sieben sichtbar, umbrechen); noch offene Felder fett */
 .feld-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .feld-chips .chip-knopf.offen { font-weight: 700; }
+
+/* 0.4.44 Punkt 5: hängt eine Datei, steht „„Name“ überspringen“ in einer eigenen Zeile darunter (am Handy sonst eine schmale Spalte) */
+.nacht-zeile.haengt { flex-wrap: wrap; }
+.nacht-zeile .ueberspringen-weg { flex: 1 1 100%; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nacht-zeile.haengt > span:not(.punkte) { flex: 1 1 12rem; }
