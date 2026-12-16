@@ -96,6 +96,8 @@ function motor(): Nachtlauf {
   motorObj = nachtlauf({
     dienste: stapelDiensteDo, uebergeben: motorUebergeben, speicher: motorSpeicher,
     vorStapel: async (i) => laufHaken?.vor(i), nachStapel: async (q, e) => { await laufHaken?.nach(q, e); },
+    // Paket 122 (große Dateien): jeder Teil wird angelegt, in die Liste gelesen und freigegeben, bevor der nächste kommt
+    uebergebenEinzeln: async (q, t) => (await motorUebergeben(q, [t], true))[0] ?? null,
     name: "Automatisch", leiste: `${r?.name || "Datei-Organizer"} verarbeitet`,
     lesart: r?.lesart || { lesen: leserWahl, waehlen: leserWaehlen }, wach: r?.wach ? async () => wachGeteilt()! : undefined,
     ...((STAPEL_SPEICHER as { kleingedruckt?: string }).kleingedruckt ? { kleingedruckt: (STAPEL_SPEICHER as { kleingedruckt?: string }).kleingedruckt } : {}),
