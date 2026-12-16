@@ -38,7 +38,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **2 Start/Weitermachen:** Tipp → im selben Bild Laufzeile „Startet …“ (`useStartet` in `src/nachtlauf.tsx`; Knopf und Kasten „Einlesen angefangen“ verschwinden,
   solange es startet – vorher schluckte der Knopf Tipps während des Selbststarts). Nach dem Öffnen: Selbststart → sofort „Läuft weiter …“ ohne Knopf; sonst EIN
   Hauptknopf (der grüne Link „Weitermachen“ in der Laufzeile ist weg). Halt-Wunsch übersteht das Schließen (`lesen()`: „Angehalten bei …“, kein Selbststart).
-  Probe `tests/start-probe.mjs` (6), Gegenprobe gegen a6f540f ROT.
+  Nie „PDF 0 von N“: vor dem ersten PDF „Angehalten – noch nicht begonnen (N PDF)“. Gesperrte Wege (Ablage, Einzelne Dateien, Ordner hochladen, Testordner, Stapel prüfen,
+  Zuletzt) sind `aria-disabled` statt `disabled`: ein Tipp zeigt die Zeile „Läuft gerade automatisch – erst „Anhalten“ …“ (`[data-sperr-grund]`, HS4 16.12.).
+  Probe `tests/start-probe.mjs` (8), Gegenprobe gegen a6f540f ROT.
 - **3 Zahlen:** feste Nummer je PDF = Stelle in der sortierten Ordnerliste (`nummerNach`, `ordnungPdf`), erledigt je Datei sofort gesichert (`motorUebergeben`,
   vorher erst nach dem 6er-Schub → nach Neustart „PDF 23“ → „PDF 20“); „setzt bei Seite x fort“ (erste gemeldete Seite > 1), „k schon gespeichert – übersprungen“;
   die Ordnerzahl im Kasten ist die des Laufs (`nacht.gesamt`), auch angehalten. Probe in `tests/start-probe.mjs` (8), Gegenprobe gegen 858b62c ROT.
