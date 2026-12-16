@@ -139,6 +139,13 @@ jobs:
           git fetch -q --depth 1 origin 47f3e374b6fd2c0a6b6b8a53877bfd502e0b1d2c || true
           mkdir -p "$RUNNER_TEMP/alt-47f" && git archive 47f3e374b6fd2c0a6b6b8a53877bfd502e0b1d2c app testdaten | tar -x -C "$RUNNER_TEMP/alt-47f"
           if node tests/listenname-probe.mjs --wurzel "$RUNNER_TEMP/alt-47f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Vorgang und Text je Datei (0.4.44, FA 122 – Index-Feld vorgang ≤ 120, dateien[].text)
+        run: node tests/vorgang-probe.mjs
+      - name: Vorgang – Gegenprobe gegen 6fcf35c (vor vorgang/text) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 6fcf35ce6d05c3598f921d7193c951c50250733a || true
+          mkdir -p "$RUNNER_TEMP/alt-6fv" && git archive 6fcf35ce6d05c3598f921d7193c951c50250733a app testdaten | tar -x -C "$RUNNER_TEMP/alt-6fv"
+          if node tests/vorgang-probe.mjs --wurzel "$RUNNER_TEMP/alt-6fv"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Gruppe je Absender (0.4.44 Punkt 9 – Kopfzeile mit Haken je Absender in „Fertig sortiert“)
         run: node tests/gruppe-probe.mjs
       - name: Gruppe – Gegenprobe gegen 6fcf35c (vor der Gruppe) muss ROT sein

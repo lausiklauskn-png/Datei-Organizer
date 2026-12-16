@@ -17,7 +17,7 @@ import { korrigieren as korrigiereDatei, lernen, regelnAufAlle } from "../lib/le
 import { lehrAnwenden } from "../lib/lehrmodell.ts";
 import { lehrModellGeraet } from "./ki-sortieren.tsx";
 import { archivnummernVergeben } from "../lib/archivnummer.ts";
-import { indexLesen, organizerIndex, INDEX_DATEI } from "../lib/index-format.ts";
+import { indexLesen, organizerIndex, INDEX_DATEI, TEXT_MAX as TEXT_JE_DATEI } from "../lib/index-format.ts";
 import { pdfLeser } from "./pdf.ts";
 import { ausHandle, eingangAbholen, erlaubnisPruefen, herunterladen, nativerEingang, ordnerWahlMoeglich, SCAN_ORDNER, nativGemerkt, nativSpeichern, nativWieder, testOrdner, type Quelle, type QuellDatei } from "./quellen.ts";
 import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loeschen, ordnerHolen, ordnerMerken, speichern } from "./zustand.ts";
@@ -631,6 +631,8 @@ function useOrganizer() {
       }
       const nv = namensVorschlag(n, x.vorgang);
       if (nv) { const endung = /\.[a-z0-9]{2,5}$/i.exec(n.name)?.[0] || ""; n = { ...n, name: nv + endung }; }
+      // 0.4.44 (FA 122): Vorgang aus dem KI-Plan geht als Index-Feld `vorgang` an die Akte (≤ 120 Zeichen)
+      const vg = (x.vorgang || "").replace(/\s+/g, " ").trim().slice(0, 120); if (vg) n = { ...n, vorgang: vg };
       stueck++;
       return n;
     });
@@ -761,12 +763,14 @@ function useOrganizer() {
       // Ladeanzeige (0.4.18, Klaus 18.11.: „hat lange gedauert, kein Ladebalken zu sehen“): Datei für Datei, dann das Übergeben selbst.
       // Abgleich mit der Familienakte (S2): „schon in der Akte“ und noch nicht entschiedenes „ähnlich“ gehen nicht an die Familienakte.
       const nachFa = r.name === "Familienakte", akteZurueck = nachFa ? dateien.filter((d) => !d.auffaellig && !d.doppeltVon && haeltAkteZurueck(d)).length : 0;
-      const paket: Array<{ kennung: string; pfad: string; datei: File }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
+      const paket: Array<{ kennung: string; pfad: string; datei: File; text?: string }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: mit.length });
       for (const [i, d] of mit.entries()) {
         if (i % 5 === 0) { setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); await luft(); }
         const b = await original(d.pfad).catch(() => null);
-        if (b) paket.push({ kennung: d.sha256 || d.pfad, pfad: zuAkte(d.pfad), datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }) }); else fehlen.push(d.sha256 || d.pfad);
+        // 0.4.44 (FA 122): der erkannte Text reist je Datei mit (auch ohne Haken „Erkannten Text mitgeben“ im Index) – die Akte muss nicht neu lesen
+        const tx = (d.volltext || d.kopfText || "").slice(0, TEXT_JE_DATEI);
+        if (b) paket.push({ kennung: d.sha256 || d.pfad, pfad: zuAkte(d.pfad), datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }), ...(tx ? { text: tx } : {}) }); else fehlen.push(d.sha256 || d.pfad);
       }
       if (!paket.length) { setMeldung({ text: akteZurueck && !fehlen.length ? `Nichts Neues für die Familienakte: ${akteZurueck} ${akteZurueck === 1 ? "Datei liegt" : "Dateien liegen"} schon dort oder ähnlich – siehe „In der Familienakte“ auf der Seite Sortieren.` : fehlen.length ? "Die Originale sind nicht mehr erreichbar. Bitte den Ordner noch einmal wählen." : "Nichts zum Übergeben.", art: "fehler" }); return; }
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: 0, name: r.name }); await luft();
