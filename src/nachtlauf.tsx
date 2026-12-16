@@ -52,9 +52,11 @@ let stand: NachtStand | null = lesen();
 const hoerer = new Set<() => void>();
 const melden = () => { schreiben(); hoerer.forEach((h) => h()); };
 // 0.4.44 (HS3/Klaus 16.12.): wer vor dem Schließen „Anhalten“ getippt hat, findet den Lauf angehalten vor – er läuft nicht von selbst weiter.
+/** HS4 16.12.: nie „PDF 0 von 77“ – vor dem ersten PDF „noch nicht begonnen“. */
+function angehaltenText(x: NachtStand) { return (x.erledigt || []).length ? `Angehalten bei PDF ${(x.erledigt || []).length} von ${x.stapel}.` : `Angehalten – noch nicht begonnen (${x.stapel} PDF).`; } // Funktion (nicht const): lesen() läuft schon beim Laden des Moduls
 function lesen(): NachtStand | null { try { const x = JSON.parse(localStorage.getItem(MERKER) || "null"); if (!(x && x.fassung === 1)) return null;
   const halt = !!x.laeuft && !!x.haltWunsch && !x.fertig;
-  return { ...x, laeuft: false, haltWunsch: false, unterbrochen: !!x.laeuft && !x.fertig && !halt, ...(halt ? { text: `Angehalten bei PDF ${Math.max(0, (x.erledigt || []).length)} von ${x.stapel}.` } : {}) }; } catch { return null; } }
+  return { ...x, laeuft: false, haltWunsch: false, unterbrochen: !!x.laeuft && !x.fertig && !halt, ...(halt ? { text: angehaltenText(x) } : {}) }; } catch { return null; } }
 function schreiben() { try { if (stand) localStorage.setItem(MERKER, JSON.stringify(stand)); else localStorage.removeItem(MERKER); } catch { /* nur diese Sitzung */ } }
 const abo = (f: () => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; };
 export const nachtStand = () => stand;
@@ -225,7 +227,7 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
       const teil = rest.slice(a, a + SCHUB), quellen: StapelQuelle[] = [];
       for (const d of teil) {
         // die Datei, deren Bytes gerade geholt werden, ist „aktuell“ – hängt das Holen, überspringt „Diese Datei überspringen“ genau sie
-        stand = { ...stand!, aktuellPfad: d.pfad, bewegt: Date.now(), text: `PDF ${nummerNach.get(d.name) || pdfs.indexOf(d) + 1} von ${stand!.stapel} wird geöffnet · ${d.name}` }; melden();
+        stand = { ...stand!, aktuellPfad: d.pfad, bewegt: Date.now() }; melden(); // Zeile unverändert: die Nummer zählt erst, wenn der Motor die Datei liest (Punkt 3)
         try { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name, file: new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }); }
         catch { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name }); } // ohne Datei: der Motor meldet „nicht erreichbar“
       }
@@ -255,8 +257,10 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
       motor().quittieren();
       await jetztZ().angefangenWeg().catch(() => {});
     } else {
-      const bei = `PDF ${stand!.erledigt.length} von ${stand!.stapel}`;
-      const text = pause === "haeppchen" ? `Pausiert bei ${bei}: ${mb((await kopienStand()).bytes)} in der App gemerkt. Bitte prüfen und übergeben, dann geht es von selbst weiter.`
+      const bei = stand!.erledigt.length ? `PDF ${stand!.erledigt.length} von ${stand!.stapel}` : "";
+      const nochNicht = `noch nicht begonnen (${stand!.stapel} PDF)`;
+      const text = !bei ? (pause === "haeppchen" ? `Pausiert – ${nochNicht}: ${mb((await kopienStand()).bytes)} in der App gemerkt.` : pause === "speicher" ? `Speicher fast voll – pausiert, ${nochNicht}.` : pause === "abbruch" ? "Abgebrochen: es lief schon ein Lauf." : `Angehalten – ${nochNicht}.`)
+        : pause === "haeppchen" ? `Pausiert bei ${bei}: ${mb((await kopienStand()).bytes)} in der App gemerkt. Bitte prüfen und übergeben, dann geht es von selbst weiter.`
         : pause === "speicher" ? `Speicher fast voll – pausiert bei ${bei}.`
         : pause === "abbruch" ? `Abgebrochen bei ${bei}: es lief schon ein Lauf.`
         : `Angehalten bei ${bei}.`;
