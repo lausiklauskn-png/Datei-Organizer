@@ -328,7 +328,7 @@ a { color: var(--teal); }
   .pruef-zeile.mit-wahl.aendert > .pruef-aktionen { flex-wrap: wrap; justify-content: flex-start; padding-top: 4px; }
   .pruef-zeile.sicher .pruef-aktionen { flex-wrap: nowrap; gap: 0; }
   /* Haken-Liste (Klaus 15.12.): auch schmal EINE Zeile – Haken · Name · Auge · Stift · Papierkorb */
-  .pruef-zeile.mit-wahl.haken-zeile { grid-template-areas: "wahl name akt"; }
+  .pruef-zeile.mit-wahl.haken-zeile, .pruef-zeile.mit-wahl.ohne-unter { grid-template-areas: "wahl name akt"; }
   .pruef-zeile.mit-wahl.haken-zeile .zeile-text > .grund { grid-area: auto; grid-column: 2 / -1; }
   /* Finden schmal: Name oben, darunter der Pfad und klein der Zustand. */
   .datei-zeile { grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "ico name name" "ico pfad marke"; gap: 0 8px; padding: 4px 8px; }
@@ -712,3 +712,4 @@ html.im-rahmen main { padding-bottom: 4rem; }
 /* 0.4.44 (Klaus 16.12.): lange Listen in einem eigenen Kasten, der innen scrollt – Höhe nach dem Fenster; Kopfzeile (Alle-Haken, „Weiter“) bleibt sichtbar */
 .liste-kasten { max-height: max(15rem, calc(100dvh - 15rem)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .liste-kasten > :first-child { margin-top: 0; }
+.pruef-zeile.ordner-zeile.ohne-unter { background: #fff; border-color: var(--line); } /* 0.4.44: Ungesiebtes ist kein Warnfall */

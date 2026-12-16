@@ -382,7 +382,7 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
   const fehlt = zuBestaetigen(d);
   const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `unsicher: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
     : istFertig(d) ? `✓ ${kurzfassung(d)}` : d.stufe <= 1 ? "" : kurzfassung(d); // 0.4.44: Ungesiebtes ohne Unterzeile („Noch nicht gesiebt.“ je Zeile war nur Lärm)
-  return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}`} data-ordner-zeile={d.pfad}>
+  return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}${stand ? "" : " ohne-unter"}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
     <div className="zeile-text"><strong title={d.name}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={d.name}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
       {stand && <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span>}</div>
