@@ -66,6 +66,21 @@ try {
   await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 60000 }).catch(() => {});
   soll("Der Lauf läuft danach wirklich weiter", await p.locator('[data-nachtlauf="laeuft"]').count() === 1);
   await p.locator("[data-nacht-anhalten]").click().catch(() => {});
+  await p.waitForSelector('[data-nachtlauf="angehalten"], [data-nachtlauf="fertig"]', { timeout: 60000 }).catch(() => {});
+
+  console.log("0.4.44 Punkt 3: feste Nummer je Datei – nach einem Neustart zählt der Lauf nicht zurück");
+  const nrAus = (t) => Number((t || "").match(/PDF (\d+) von/)?.[1] || 0);
+  await p.locator("[data-nachtlauf-starten]:visible").first().click().catch(() => {});
+  await p.waitForFunction(() => { const m = (document.querySelector('[data-nachtlauf="laeuft"]')?.textContent || "").match(/PDF (\d+) von/); return m && Number(m[1]) >= 3 && Number(m[1]) % 6 !== 1; }, null, { timeout: 120000 }).catch(() => {});
+  const k = nrAus(await p.locator('[data-nachtlauf="laeuft"]').textContent().catch(() => ""));
+  const erl = await p.evaluate(() => (JSON.parse(localStorage.getItem("do-nachtlauf-v1") || "{}").erledigt || []).length);
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await p.waitForFunction(() => /PDF \d+ von/.test(document.querySelector('[data-nachtlauf="laeuft"]')?.textContent || ""), null, { timeout: 60000 }).catch(() => {});
+  const j = nrAus(await p.locator('[data-nachtlauf="laeuft"]').textContent().catch(() => ""));
+  soll(`Erledigt je Datei gesichert (bei „PDF ${k}“ schon ${erl} erledigt, nicht erst nach 6)`, k >= 3 && erl >= k - 1);
+  soll(`Nach dem Neustart geht es bei derselben oder einer späteren Nummer weiter (vorher ${k}, danach ${j})`, j >= k && k > 0);
+  await p.locator("[data-nacht-anhalten]").click().catch(() => {});
+  await p.waitForSelector('[data-nachtlauf="angehalten"], [data-nachtlauf="fertig"]', { timeout: 60000 }).catch(() => {});
   console.log("Vor dem ersten PDF angehalten: nie „PDF 0“");
   const v0 = await p.evaluate(() => JSON.parse(localStorage.getItem("do-nachtlauf-v1") || "{}"));
   await p.goto(basis + "version.json"); await p.evaluate((v) => localStorage.setItem("do-nachtlauf-v1", JSON.stringify({ ...v, erledigt: [], pfade: [], laeuft: true, haltWunsch: true, fertig: undefined })), v0);

@@ -93,12 +93,20 @@ function motor(): Nachtlauf {
   motorObj.hoeren((m) => {
     if (!stand?.laeuft || !m || !schub || !m.aktuell?.name) return; // zwischen zwei Dateien bleibt die letzte Zeile stehen
     // EINE Zahl (HS2 C14): PDF k von N (N = Stapel im Ordner), dazu die Seite
-    const nr = Math.min(stand.stapel, schub.basis + Math.max(1, m.nr)), seite = m.aktuell?.seiten ? ` · Seite ${m.aktuell.seite} von ${m.aktuell.seiten}` : "";
-    stand = { ...stand, bewegt: m.bewegt, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : `PDF ${nr} von ${stand.stapel}${seite}${m.aktuell?.name ? ` · ${m.aktuell.name}` : ""}` };
+    // 0.4.44 (HS3 16.12.): feste Nummer je Datei = ihre Stelle in der Ordnerliste (Erledigte mitgezählt) – bleibt über Neustarts gleich
+    const nr = Math.min(stand.stapel, nummerNach.get(m.aktuell.name) ?? schub.basis + Math.max(1, m.nr)), seite = m.aktuell?.seiten ? ` · Seite ${m.aktuell.seite} von ${m.aktuell.seiten}` : "";
+    // Neuansetzen derselben Datei: die gemerkten Seiten kommen sofort – sagen, dass es dort weitergeht
+    if (m.aktuell.seiten && !ersteSeite.has(m.aktuell.name)) ersteSeite.set(m.aktuell.name, m.aktuell.seite);
+    const fort = (ersteSeite.get(m.aktuell.name) || 0) > 1 ? ` · setzt bei Seite ${ersteSeite.get(m.aktuell.name)} fort` : "";
+    stand = { ...stand, bewegt: m.bewegt, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : `PDF ${nr} von ${stand.stapel}${seite}${fort}${m.aktuell?.name ? ` · ${m.aktuell.name}` : ""}` };
     melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: nr, max: stand.stapel });
   });
   return motorObj;
 }
+/** 0.4.44: Nummer je PDF (Name → Stelle in der sortierten Ordnerliste) und die erste gemeldete Seite je Datei (für „setzt bei Seite x fort“). */
+const nummerNach = new Map<string, number>();
+const ersteSeite = new Map<string, number>();
+const ordnungPdf = (a: QuellDatei, b: QuellDatei) => a.pfad.localeCompare(b.pfad, "de", { numeric: true });
 /** Teile eines Stapels in die Liste des Organizers (nie in eine Akte): ganz = das Original, sonst neue Dateien unter „Stapel/“. */
 async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean): Promise<string[]> {
   const z = zAktuell(); if (!z || !schub) return [];
@@ -115,7 +123,8 @@ async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt:
   if (aufgeteilt && inListe(pfad)) { (zAktuell() || z).entfernen([pfad], "Der getrennte Stapel wurde"); await tick(); }
   const ids = neu.length ? neu.map((x) => x.pfad) : [pfad];
   teile.forEach((t, i) => { if (t.pruefen?.length) gruende[ids[i] ?? ids[0]] = t.pruefen; }); gruendeSchreiben();
-  if (stand) { stand = { ...stand, pfade: [...stand.pfade, ...ids] }; melden(); }
+  // 0.4.44: erledigt je Datei sofort sichern (nicht erst nach dem Schub) – nach einem Neustart fehlt nichts, die Nummer bleibt
+  if (stand) { stand = { ...stand, pfade: [...stand.pfade, ...ids], erledigt: stand.erledigt.includes(pfad) ? stand.erledigt : [...stand.erledigt, pfad] }; melden(); }
   return ids;
 }
 let neuStarten = false;
@@ -168,7 +177,8 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
   let liste: QuellDatei[];
   try { liste = await q.dateien(); } catch (e) { z.setMeldung({ text: `„${q.name}“ ist nicht lesbar: ${(e as Error).message}`, art: "fehler" }); return; }
 
-  const pdfs = liste.filter(fuerStapel), andere = liste.filter((d) => !fuerStapel(d));
+  const pdfs = liste.filter(fuerStapel).sort(ordnungPdf), andere = liste.filter((d) => !fuerStapel(d));
+  nummerNach.clear(); ersteSeite.clear(); pdfs.forEach((d, i) => { if (!nummerNach.has(d.name)) nummerNach.set(d.name, i + 1); });
   const zuGross = andere.filter((d) => /\.pdf$/i.test(d.name) && !d.pfad.startsWith(`${TEIL_ORDNER}/`)).length;
   const ausTeilen = andere.filter((d) => d.pfad.startsWith(`${TEIL_ORDNER}/`)).length;
   const keinPdfListe = andere.filter((d) => !/\.pdf$/i.test(d.name) && !d.pfad.startsWith(`${TEIL_ORDNER}/`));
@@ -176,7 +186,7 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
   stand = { fassung: 1, quelleName: q.name, quelleArt: q.art, merkId: q.merkId || w.merkId, gesamt: liste.length, stapel: pdfs.length,
     erledigt: offen?.erledigt || [], pfade: offen?.pfade || [], unlesbar: offen?.unlesbar || [], keinPdf: andere.length - zuGross - ausTeilen, zuGross, ausTeilen,
     bilder: offen?.bilder || bilder, sonstige: keinPdfListe.length - bilder.length,
-    laeuft: true, haltWunsch: false, pause: undefined, bewegt: Date.now(), text: pdfs.length ? `PDF ${Math.min(pdfs.length, (offen?.erledigt.length || 0) + 1)} von ${pdfs.length} wird geöffnet …` : `${liste.length} Dateien werden gelesen …` };
+    laeuft: true, haltWunsch: false, pause: undefined, bewegt: Date.now(), text: pdfs.length ? `${pdfs.length} PDF werden vorbereitet …` : `${liste.length} Dateien werden gelesen …` };
   melden();
   const jetztZ = () => zAktuell() || z;
   const inListe = (p: string) => jetztZ().dateien.some((d) => d.pfad === p);
@@ -188,6 +198,9 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
     await dazuLegen(andere.filter((d) => !inListe(d.pfad)));
     const erledigt = new Set(stand.erledigt);
     const rest = pdfs.filter((d) => !erledigt.has(d.pfad) && !schonGetrennt(d.name));
+    // 0.4.44: was schon getrennt in der Liste steht, wird übersprungen – und gesagt; die nächste Nummer ist die feste der Datei
+    const schonDa = pdfs.filter((d) => !erledigt.has(d.pfad) && schonGetrennt(d.name)).length;
+    if (rest.length) { stand = { ...stand!, text: `PDF ${pdfs.indexOf(rest[0]) + 1} von ${pdfs.length} wird geöffnet …${schonDa ? ` · ${schonDa} schon gespeichert – übersprungen` : ""}` }; melden(); }
     for (let a = 0; a < rest.length; a += SCHUB) {
       if (stand!.haltWunsch) { angehalten = true; break; }
       const teil = rest.slice(a, a + SCHUB), quellen: StapelQuelle[] = [];
@@ -196,7 +209,7 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
         catch { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name }); } // ohne Datei: der Motor meldet „nicht erreichbar“
       }
       schub = { q, orig: new Map(teil.map((d) => [d.pfad, d])), basis: stand!.erledigt.length, erledigt: new Set() };
-      stand = { ...stand!, text: `PDF ${Math.min(stand!.stapel, stand!.erledigt.length + 1)} von ${stand!.stapel} · ${teil[0].name}` }; melden();
+      stand = { ...stand!, text: `PDF ${pdfs.indexOf(teil[0]) + 1} von ${stand!.stapel} · ${teil[0].name}` }; melden();
       const lauf = motor().starten(quellen, q.name);
       if (lauf === false) { pause = "abbruch"; angehalten = true; break; } // Motor belegt = Abbruch, nicht „fertig“ (HS2 C11)
       await lauf;
@@ -206,7 +219,7 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
       const fertig = m?.angehalten ? teil.slice(0, Math.max(0, (m.nr || 1) - 1)) : teil;
       // Vom Motor übersprungen (gleicher Inhalt wie ein schon erledigter Stapel): ungetrennt in die Liste, die Siebe zeigen „doppelt“
       for (const d of fertig) { if (schub.erledigt.has(d.pfad) || (m?.fehler || []).some((f) => f.name === d.name)) continue; if (!inListe(d.pfad)) await dazuLegen([d]); stand = { ...stand!, pfade: [...stand!.pfade, d.pfad] }; }
-      stand = { ...stand!, erledigt: [...stand!.erledigt, ...fertig.map((d) => d.pfad)] }; melden();
+      stand = { ...stand!, erledigt: [...new Set([...stand!.erledigt, ...fertig.map((d) => d.pfad)])] }; melden();
       if (m?.angehalten) { angehalten = true; break; }
       // Speicher (HS2 A2/A3): ohne Arbeitsordner höchstens HAEPPCHEN_BYTES als Kopie, dann prüfen und übergeben; Gerät ab 85 % voll: Pause.
       if (a + SCHUB < rest.length) {
