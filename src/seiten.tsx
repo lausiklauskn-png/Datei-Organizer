@@ -132,7 +132,7 @@ function Zustand({ d }: { d: Datei }) {
   if (d.inAkte) return <span className={`badge${d.inAkte.art === "aehnlich" ? " pruefen" : ""}`} title={d.inAkte.grund} data-in-akte={d.inAkte.art}>{d.inAkte.art === "gleich" ? "schon in der Akte" : "ähnlich wie in der Akte"}</span>;
   if (d.aehnlich) return <span className="badge pruefen" title={d.aehnlich.grund} data-aehnlich={d.aehnlich.art}>{AEHNLICH_WORT[d.aehnlich.art]}</span>;
   if (d.archivnummer) return <span className="badge gut">{d.archivnummer}</span>;
-  if (offenBei(d)) return <span className="badge pruefen">bitte prüfen</span>;
+  if (offenBei(d)) return <span className="badge pruefen">unsicher</span>;
   if (d.stufe >= 5) return <span className="badge gut">fertig</span>;
   return <span className="badge">Sieb {d.stufe}</span>;
 }
@@ -316,7 +316,7 @@ export function OrdnerSeite({ z, gehe }: P) {
       <div className="chips" style={{ marginTop: 12 }}>
         <span className="chip" data-zahl="gesamt">{zahlen.gesamt} Dateien</span>
         <span className="chip" data-zahl="fertig">{zahlen.fertig} fertig</span>
-        {zahlen.offen > 0 && <span className="chip" data-zahl="offen">{zahlen.offen} bitte prüfen</span>}
+        {zahlen.offen > 0 && <span className="chip" data-zahl="offen">{zahlen.offen} unsicher</span>}
         {zahlen.auff > 0 && <span className="chip" data-zahl="auffaellig">{zahlen.auff} gesperrt</span>}
         {zahlen.dopp > 0 && <span className="chip" data-zahl="doppelt">{zahlen.dopp} doppelt</span>}
         {zahlen.akte > 0 && <span className="chip" data-zahl="in-akte" title="schon in der Familienakte oder ähnlich wie dort">{zahlen.akte} in der Akte</span>}
@@ -363,7 +363,7 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
     <div className="listen-leiste">
       <AlleHaken gesamt={liste.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(liste.map((d) => d.pfad)) : new Set())} data="data-ordner-alle"/>
       <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
-      {(zuPruefen > 0 || nurPruefen) && <button type="button" className={`chip-knopf${nurPruefen ? " an" : ""}`} aria-pressed={nurPruefen} onClick={() => setNurPruefen(!nurPruefen)} data-nur-pruefen>{nurPruefen ? "Alle zeigen" : `Nur bitte prüfen (${zuPruefen})`}</button>}
+      {(zuPruefen > 0 || nurPruefen) && <button type="button" className={`chip-knopf${nurPruefen ? " an" : ""}`} aria-pressed={nurPruefen} onClick={() => setNurPruefen(!nurPruefen)} data-nur-pruefen>{/* 0.4.44 (Klaus 16.12.): auf dem Knopf steht, was passiert */}{nurPruefen ? "Alle zeigen" : <KurzWort lang={`Unsichere zeigen (${zuPruefen})`} kurz={`Unsichere (${zuPruefen})`}/>}</button>}
       <button type="button" className="text-link" onClick={() => gehe("sortieren")} data-ordner-sortieren>Weiter: Sortieren ›</button>
     </div>
     {sichtbar.map((d) => <OrdnerZeile key={d.pfad} z={z} d={d} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
@@ -376,7 +376,7 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
   const grund = pruefGruende(d.pfad);
   // Derselbe Sortierstand wie auf „Sortieren“ (HS2 B8): bitte prüfen → zu bestätigen (wie die Familienakte es verlangt) → fertig ✓
   const fehlt = zuBestaetigen(d);
-  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `bitte prüfen: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
+  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `unsicher: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
     : istFertig(d) ? `✓ ${kurzfassung(d)}` : kurzfassung(d);
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
@@ -1098,6 +1098,7 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
+        <li>Filter „Unsichere zeigen (n)“, aktiv „Alle zeigen“; unter den Briefen steht „unsicher: …“.</li>
         <li>Jede PDF behält ihre Nummer („PDF 23 von 94“), auch nach einem Neustart; schon Gespeichertes wird übersprungen und gesagt.</li>
         <li>„Alles automatisch verarbeiten“ zeigt sofort „Startet …“. Nach dem Öffnen gibt es einen Weg; wer angehalten hat, findet den Lauf angehalten vor.</li>
       </ul></details>

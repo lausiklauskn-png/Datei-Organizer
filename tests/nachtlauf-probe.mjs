@@ -68,7 +68,7 @@ try {
   const erg = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || "";
   console.log(`    (${Math.round((Date.now() - t0) / 1000)} s) ${erg.replace(/\s+/g, " ")}`);
   soll("Kein Auswahl-Fenster (Ordner nicht neu gewählt)", waehler === 0, `${waehler}`);
-  soll("Ergebniszeile „N Dateien → n Briefe · k bitte prüfen · u unlesbar“", /\d+ Dateien → \d+ Briefe? · \d+ bitte prüfen · \d+ unlesbar/.test(erg), erg);
+  soll("Ergebniszeile „N Dateien → n Briefe · k unsicher · u unlesbar“ (0.4.44 Wortlaut)", /\d+ Dateien → \d+ Briefe? · \d+ unsicher · \d+ unlesbar/.test(erg), erg);
   const nStapel = 77; // Testordner: 77 PDF-Stapel
   const nBriefe = Number(erg.match(/(\d+) Briefe?/)?.[1] || 0);
   soll(`Plausibel: Briefe ≥ Stapel (${nBriefe} ≥ ${nStapel})`, nBriefe >= nStapel);
@@ -88,14 +88,19 @@ try {
   const motorStand = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem("do-motor-v1") || "null"); } catch { return null; } });
   soll(`Läuft über den Motor des Stapel-Werkzeugs (${motorStand?.erledigt?.length ?? 0} Stapel per SHA-256 erledigt)`, (motorStand?.erledigt?.length || 0) > 0);
   soll("Nichts ist an die Akte gegangen (Hülle nie gerufen)", await p.evaluate(() => window.__uebergeben) === 0);
-  let nPruefen = Number(erg.match(/(\d+) bitte prüfen/)?.[1] ?? -1);
+  let nPruefen = Number(erg.match(/(\d+) unsicher/)?.[1] ?? -1);
 
   console.log("Liste: Alle-Haken und Filter „nur bitte prüfen“");
-  { const e2 = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || ""; nPruefen = Number(e2.match(/(\d+) bitte prüfen/)?.[1] ?? -1); }
+  { const e2 = (await p.locator("[data-nacht-ergebnis]").innerText().catch(() => "")) || ""; nPruefen = Number(e2.match(/(\d+) unsicher/)?.[1] ?? -1); }
   soll("Liste hat den Alle-Haken", await p.locator("[data-ordner-alle]").count() === 1);
   if (nPruefen > 0) {
+    // 0.4.44 (Klaus 16.12.): auf dem Knopf steht, was passiert – „Unsichere zeigen (n)“, aktiv „Alle zeigen“; Unterzeile „unsicher: …“
+    const vorText = ((await p.locator("[data-nur-pruefen]").innerText().catch(() => "")) || "").trim();
+    const unter = await p.evaluate(() => [...document.querySelectorAll("[data-ordner-liste] *")].some((e) => /^unsicher: /.test(e.textContent || "")));
+    soll(`Filterknopf „Unsichere zeigen (${nPruefen})“, Unterzeile „unsicher: …“ („${vorText}“)`, vorText === `Unsichere zeigen (${nPruefen})` && unter);
     await p.locator("[data-nur-pruefen]").click().catch(() => {});
     await p.waitForTimeout(300);
+    soll("Aktiv heißt der Knopf „Alle zeigen“", ((await p.locator("[data-nur-pruefen]").innerText().catch(() => "")) || "").trim() === "Alle zeigen");
     const zeilen = await p.locator("[data-ordner-liste] [data-ordner-zeile], [data-ordner-liste] .ordner-zeile").count();
     const alleText = (await p.locator("[data-ordner-alle-zeigen]").innerText().catch(() => "")) || "";
     const n = Number(alleText.match(/\d+/)?.[0] || zeilen);

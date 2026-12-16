@@ -43,6 +43,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   vorher erst nach dem 6er-Schub → nach Neustart „PDF 23“ → „PDF 20“); „setzt bei Seite x fort“ (erste gemeldete Seite > 1), „k schon gespeichert – übersprungen“;
   die Ordnerzahl im Kasten ist die des Laufs (`nacht.gesamt`), auch angehalten. Probe in `tests/start-probe.mjs` (8), Gegenprobe gegen 858b62c ROT.
   Der Hook `nachStapel` aus Paket 122 kommt mit Punkt 4.
+- **8 Wortlaut:** Filter „Unsichere zeigen (n)“ / aktiv „Alle zeigen“ / Handy „Unsichere (n)“ (`KurzWort`), Unterzeile, Abzeichen und Ergebniszeile „unsicher“;
+  der Index an die Akte behält „bitte prüfen“ (die FA-Regel liest es). Probe in `tests/nachtlauf-probe.mjs`.
 
 ## Lauf (2.28.121 Block C, HS2/Klaus 15.12.2026): ein Weg, eine Zeile, nie zwei Läufe – nicht veröffentlicht, Merge erst nach HS2-„ok“
 
