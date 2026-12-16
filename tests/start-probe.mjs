@@ -34,6 +34,11 @@ try {
     k.click(); requestAnimationFrame(() => ok({ knopf: true, zeile: !!document.querySelector('[data-nachtlauf="startet"], [data-nachtlauf="laeuft"]'), nochKnopf: !!document.querySelector("[data-nachtlauf-starten]") })); }));
   soll(`Nach dem Tipp im nächsten Bild eine Laufzeile, kein Knopf mehr (${JSON.stringify(sofort)})`, sofort.knopf && sofort.zeile && !sofort.nochKnopf);
   await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 60000 }).catch(() => {});
+  // HS4 16.12.: gesperrte Wege nennen beim Antippen den Grund, öffnen aber nichts
+  await p.locator("[data-stapel-oeffnen]").click({ timeout: 5000, force: true }).catch(() => {}); // force: Playwright wartet sonst bei aria-disabled; ein echter Tipp kommt an
+  await p.waitForTimeout(300);
+  const grund = await p.evaluate(() => ({ text: document.body.innerText, fenster: !!document.querySelector("[data-stapel-fenster], .stapel-fenster") }));
+  soll("Tipp auf das gesperrte „Stapel prüfen“ nennt den Grund („erst „Anhalten““), öffnet nichts", /erst „Anhalten“/.test(grund.text) && !grund.fenster);
 
   console.log("„Anhalten“, dann schließen und öffnen → bleibt angehalten, EIN Weg");
   await p.locator("[data-nacht-anhalten]").click({ timeout: 20000 }).catch(() => {});
@@ -61,6 +66,14 @@ try {
   await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 60000 }).catch(() => {});
   soll("Der Lauf läuft danach wirklich weiter", await p.locator('[data-nachtlauf="laeuft"]').count() === 1);
   await p.locator("[data-nacht-anhalten]").click().catch(() => {});
+  console.log("Vor dem ersten PDF angehalten: nie „PDF 0“");
+  const v0 = await p.evaluate(() => JSON.parse(localStorage.getItem("do-nachtlauf-v1") || "{}"));
+  await p.goto(basis + "version.json"); await p.evaluate((v) => localStorage.setItem("do-nachtlauf-v1", JSON.stringify({ ...v, erledigt: [], pfade: [], laeuft: true, haltWunsch: true, fertig: undefined })), v0);
+  await p.goto(basis + "#ordner"); await p.waitForTimeout(2500);
+  const t0 = await p.locator("[data-nachtlauf]").first().textContent().catch(() => "");
+  soll(`Angehalten vor dem ersten PDF: „noch nicht begonnen“, kein „PDF 0“ (${(t0 || "").slice(0, 90)})`, /noch nicht begonnen/.test(t0 || "") && !/PDF 0 /.test(t0 || ""));
+  await p.goto(basis + "version.json"); await p.evaluate((v) => localStorage.setItem("do-nachtlauf-v1", JSON.stringify(v)), v0); await p.goto(basis + "#ordner"); await p.waitForTimeout(1500);
+
   soll("Keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 3).join(" | "));
   await ctx.close();
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }

@@ -114,7 +114,7 @@ try {
     if (fall === "Freigabe da") { // C11: während des Laufs Ordnerwahl, Chip und Stapel-Fenster gesperrt, mit Grund
       await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 30000 }).catch(() => {});
       await foto(p, "c2-lauf-eine-zeile", '[data-nachtlauf="laeuft"]');
-      const sp = await p.evaluate(() => ["[data-ablage]", "[data-ordner-wieder]", "[data-stapel-oeffnen]", "[data-ordner-hochladen]"].map((x) => { const e = document.querySelector(x); return e ? `${e.disabled ? "zu" : "OFFEN"}:${/Anhalten/.test(e.title) ? "grund" : "-"}` : "fehlt"; }));
+      const sp = await p.evaluate(() => ["[data-ablage]", "[data-ordner-wieder]", "[data-stapel-oeffnen]", "[data-ordner-hochladen]"].map((x) => { const e = document.querySelector(x); return e ? `${e.disabled || e.getAttribute("aria-disabled") === "true" ? "zu" : "OFFEN"}:${/Anhalten/.test(e.title) ? "grund" : "-"}` : "fehlt"; }));
       soll(`Während des Laufs: Ablage, Chip, Stapel prüfen, Ordner hochladen gesperrt, mit Grund (${sp.join(" ")})`, sp.every((x) => x === "zu:grund" || x === "fehlt") && sp.filter((x) => x === "zu:grund").length >= 3);
     }
     await p.waitForSelector('[data-nachtlauf="fertig"]', { timeout: GEGEN ? 90000 : 600000 }).catch(() => {});
