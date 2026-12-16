@@ -724,3 +724,8 @@ html.im-rahmen main { padding-bottom: 4rem; }
 /* 0.4.44 Punkt 9: Listenname ohne Endung hinten mit „…“ kürzen (die Endung-Logik von MitteName greift dort nicht) */
 strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zeile-text strong .name-link { max-width: 100%; }
+
+/* 0.4.44 Punkt 9: Gruppe je Absender in „Fertig sortiert“ – schmale Kopfzeile (≤ 28 px), Haken bestätigt die Gruppe */
+.absender-gruppe + .absender-gruppe, .absender-gruppe + .pruef-zeile { margin-top: .25rem; }
+.gruppe-kopf { display: flex; align-items: center; min-height: 0; padding: .125rem .25rem; font-size: .8125rem; font-weight: 600; color: var(--navy); }
+.gruppe-kopf .alle-wahl { gap: .375rem; }

@@ -63,7 +63,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Endung (Endung beginnt mit Buchstaben), Listenname hinten mit „…“. Probe `tests/listenname-probe.mjs` (6), Gegenprobe gegen 47f3e37 ROT.
   **Index `vorgang`** (FA 2.28.122 liest es, `lib/organizer-uebernahme.ts` dort): `Datei.vorgang` aus dem KI-Plan (`planUebernehmen`), im Index höchstens 120 Zeichen
   (`steckbrief` in `lib/index-format.ts`, Kern – FA zieht nach). **`text` je Datei** in `DO_RAHMEN.uebergeben` (`dateien[].text`, ≤ `TEXT_MAX` 20.000; freiwillig, die
-  Brücke der FA reicht es durch). Probe `tests/vorgang-probe.mjs` (5), Gegenprobe gegen 6fcf35c ROT; ki-sortieren-probe +1. Offen (mit Paket 122): Gruppe je Absender/Kopfzeile.
+  Brücke der FA reicht es durch). Probe `tests/vorgang-probe.mjs` (5), Gegenprobe gegen 6fcf35c ROT; ki-sortieren-probe +1.
+  **Gruppe je Absender** (`gruppenNachAbsender` in `src/seiten.tsx`): „Fertig sortiert“ zeigt Briefe desselben Absenders (`absenderKurz`) unter einer
+  Kopfzeile „<Absender> (n)“ mit eigenem Haken (bestätigt genau die Gruppe); Absender mit einem Brief ohne Kopfzeile danach; ohne Gruppe flach. Probe `tests/gruppe-probe.mjs` (5),
+  Gegenprobe gegen 6fcf35c ROT. Offen (mit Paket 122): Gruppe nach wiederkehrender Kopfzeile (`StapelTeil.kopfzeile`).
 - **8 Wortlaut:** Filter „Unsichere zeigen (n)“ / aktiv „Alle zeigen“ / Handy „Unsichere (n)“ (`KurzWort`), Unterzeile, Abzeichen und Ergebniszeile „unsicher“;
   der Index an die Akte behält „bitte prüfen“ (die FA-Regel liest es). Probe in `tests/nachtlauf-probe.mjs`.
 

@@ -30,7 +30,7 @@ const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen 
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
 import { Abschluss, ZielZeile, gesiebt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
-import { listenName, namensVorschlag } from "./namens-vorschlag.ts";
+import { absenderKurz, listenName, namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
 import { fotoAufbereiten, scanDatei, scanFreigeben, scanSpeichern, type ScanSeite } from "./scan.ts";
@@ -337,6 +337,18 @@ export function OrdnerSeite({ z, gehe }: P) {
 }
 
 // ---------------- Sortieren ----------------
+/** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): „Fertig sortiert“ je Absender – Briefe desselben Absenders stehen zusammen unter einer schmalen Kopfzeile mit
+ *  eigenem Haken (alles von der Pensionskasse auf einmal bestätigen). Absender mit nur einem Brief stehen danach ohne Kopfzeile; gibt es keine Gruppe
+ *  mit mindestens zwei Briefen, bleibt die Liste flach. Reihenfolge der Gruppen nach dem Alphabet, darin wie bisher. */
+export function gruppenNachAbsender(liste: Datei[]): Array<{ name: string; dateien: Datei[] }> {
+  const nach = new Map<string, Datei[]>();
+  for (const d of liste) { const k = absenderKurz(d.felder.absender?.wert); const l = nach.get(k) || []; l.push(d); nach.set(k, l); }
+  const gruppen = [...nach.entries()].filter(([k, l]) => k && l.length >= 2).sort(([a], [b]) => a.localeCompare(b, "de"));
+  if (!gruppen.length) return [{ name: "", dateien: liste }];
+  const inGruppe = new Set(gruppen.flatMap(([, l]) => l.map((d) => d.pfad)));
+  return [...gruppen.map(([name, dateien]) => ({ name, dateien })), { name: "", dateien: liste.filter((d) => !inGruppe.has(d.pfad)) }].filter((g) => g.dateien.length);
+}
+
 /** Langer Dateiname kompakt: Anfang … Ende (Endung bleibt sichtbar), ganzer Name im Hinweis der Zeile (Klaus 10.12.2026). */
 function MitteName({ name }: { name: string }) {
   if (name.length <= 18 || !/\.[a-z][a-z0-9]{1,4}$/i.test(name)) return <>{name}</>; // ohne Endung (Listenname „Art · Absender · Datum“): vorn lesen, hinten kürzt die Zeile
@@ -647,7 +659,11 @@ export function SortierenSeite({ z, gehe }: P) {
         : <><div className="listen-leiste" data-bestaetigen-leiste>
             <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
           </div>
-          <div className="liste-kasten" data-liste-kasten="fertig">{sicher.slice(0, LISTE_MAX).map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}</div></>}
+          <div className="liste-kasten" data-liste-kasten="fertig">{gruppenNachAbsender(sicher.slice(0, LISTE_MAX)).map((g) => g.name
+            ? <div key={`g:${g.name}`} className="absender-gruppe" data-absender-gruppe={g.name}>
+                <div className="gruppe-kopf"><AlleHaken gesamt={g.dateien.length} gewaehlt={g.dateien.filter(istFertig).length} setzen={(an) => z.hakenSetzen(g.dateien.map((d) => d.pfad), an)} data="data-gruppe-haken" text={`${g.name} (${g.dateien.length})`}/></div>
+                {g.dateien.map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}</div>
+            : g.dateien.map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>))}</div></>}
       {liegen > 0 && <p className="leise" style={{ marginTop: 10 }}>{liegen} gesperrt oder doppelt – sie bleiben liegen und werden nicht weitergegeben.</p>}
     </section>}
     {inArbeit.length > 0 && <section className="card" data-in-arbeit-liste>
@@ -1107,6 +1123,7 @@ export function HilfeSeite({ gehe }: P) {
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
         <li>Ein Bearbeiten-Ort: das Auge zeigt nur Vorschau und Angaben, „Bearbeiten“ öffnet das Formular an der Zeile; es ist nie mehr als eines offen. Die sieben Felder stehen als Chips da.</li>
         <li>Lange Listen scrollen in ihrem eigenen Kasten; Haken oben und „Weiter“ bleiben stehen. Im Lauf keine Unterzeile je Datei und kein Überblick.</li>
+        <li>„Fertig sortiert“ je Absender: Briefe desselben Absenders stehen zusammen, ein Haken an der Kopfzeile bestätigt die ganze Gruppe.</li>
         <li>Getrennte Briefe heißen in den Listen „Art · Absender · Datum“ statt „Brief 3 von 12“; der Dateiname steht im Hinweis der Zeile.</li>
         <li>Automatisch verarbeiten bleibt wach: im Rahmen der Akte hält die App das Gerät einmal für den ganzen Lauf wach. Hängt eine Datei, steht „„Name“ überspringen“ unter der Zeile – sie kommt ungetrennt unter „später prüfen“, der Lauf macht weiter. Eine Datei, die zweimal hing, wird beim nächsten Start nicht mehr gelesen („zu groß – einzeln prüfen“).</li>
         <li>Filter „Unsichere zeigen (n)“, aktiv „Alle zeigen“; unter den Briefen steht „unsicher: …“.</li>
