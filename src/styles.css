@@ -328,7 +328,7 @@ a { color: var(--teal); }
   .pruef-zeile.mit-wahl.aendert > .pruef-aktionen { flex-wrap: wrap; justify-content: flex-start; padding-top: 4px; }
   .pruef-zeile.sicher .pruef-aktionen { flex-wrap: nowrap; gap: 0; }
   /* Haken-Liste (Klaus 15.12.): auch schmal EINE Zeile – Haken · Name · Auge · Stift · Papierkorb */
-  .pruef-zeile.mit-wahl.haken-zeile { grid-template-areas: "wahl name akt"; }
+  .pruef-zeile.mit-wahl.haken-zeile, .pruef-zeile.mit-wahl.ohne-unter { grid-template-areas: "wahl name akt"; }
   .pruef-zeile.mit-wahl.haken-zeile .zeile-text > .grund { grid-area: auto; grid-column: 2 / -1; }
   /* Finden schmal: Name oben, darunter der Pfad und klein der Zustand. */
   .datei-zeile { grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "ico name name" "ico pfad marke"; gap: 0 8px; padding: 4px 8px; }
@@ -709,3 +709,18 @@ html.im-rahmen main { padding-bottom: 4rem; }
 /* 0.4.44: „In Arbeit“ – neutral (noch nicht gesiebt, nichts zu tun), keine Warnfarbe */
 .pruef-zeile.in-arbeit-zeile { background: #fff; border-color: var(--line); grid-template-columns: minmax(0, 1fr); }
 .pruef-zeile.in-arbeit-zeile strong { color: var(--text, #102a43); font-weight: 500; }
+/* 0.4.44 (Klaus 16.12.): lange Listen in einem eigenen Kasten, der innen scrollt – Höhe nach dem Fenster; Kopfzeile (Alle-Haken, „Weiter“) bleibt sichtbar */
+.liste-kasten { max-height: max(15rem, calc(100dvh - 15rem)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.liste-kasten > :first-child { margin-top: 0; }
+.pruef-zeile.ordner-zeile.ohne-unter { background: #fff; border-color: var(--line); } /* 0.4.44: Ungesiebtes ist kein Warnfall */
+/* 0.4.44: Feld-Chips im Bearbeiten-Formular (alle sieben sichtbar, umbrechen); noch offene Felder fett */
+.feld-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.feld-chips .chip-knopf.offen { font-weight: 700; }
+
+/* 0.4.44 Punkt 5: hängt eine Datei, steht „„Name“ überspringen“ in einer eigenen Zeile darunter (am Handy sonst eine schmale Spalte) */
+.nacht-zeile.haengt { flex-wrap: wrap; }
+.nacht-zeile .ueberspringen-weg { flex: 1 1 100%; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nacht-zeile.haengt > span:not(.punkte) { flex: 1 1 12rem; }
+/* 0.4.44 Punkt 9: Listenname ohne Endung hinten mit „…“ kürzen (die Endung-Logik von MitteName greift dort nicht) */
+strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zeile-text strong .name-link { max-width: 100%; }

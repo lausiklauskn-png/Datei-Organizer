@@ -14,3 +14,13 @@ export function namensVorschlag(d: Datei, vorgang?: string): string {
   const vorn = (vorgang || d.felder.schriftstueck?.wert || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
   return [vorn, absenderKurz(d.felder.absender?.wert), datumKurz(d.felder.datum?.wert)].filter(Boolean).join(" · ");
 }
+
+/** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): in den Listen steht statt „Stapel – Brief 3 von 12.pdf“ der Name „Art · Absender · Datum“, sobald die Siebe
+ *  ihn kennen; der Dateiname bleibt im Hinweis der Zeile. Selbst umbenannte Dateien und alles ohne „Brief k von n“ behalten ihren Namen. */
+export const AUTO_BRIEF = /Brief \d+ von \d+/;
+export function listenName(d: Datei): string {
+  if (!AUTO_BRIEF.test(d.name) || d.stufe < 3) return d.name;
+  const art = d.felder.schriftstueck?.wert && d.felder.schriftstueck.wert !== "unbekannt" ? d.felder.schriftstueck.wert : "";
+  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(d.felder.absender?.wert), datumKurz(d.felder.datum?.wert)].filter(Boolean);
+  return teile.length >= 2 ? teile.join(" · ") : d.name;
+}

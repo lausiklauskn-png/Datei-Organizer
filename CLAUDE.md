@@ -45,6 +45,23 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   vorher erst nach dem 6er-Schub → nach Neustart „PDF 23“ → „PDF 20“); „setzt bei Seite x fort“ (erste gemeldete Seite > 1), „k schon gespeichert – übersprungen“;
   die Ordnerzahl im Kasten ist die des Laufs (`nacht.gesamt`), auch angehalten. Probe in `tests/start-probe.mjs` (8), Gegenprobe gegen 858b62c ROT.
   Der Hook `nachStapel` aus Paket 122 kommt mit Punkt 4.
+- **6 Listen:** jede lange Liste (Ordner, Bitte prüfen, Fertig sortiert, In Arbeit, Doppelte, Ähnliche) steht in `.liste-kasten` (Höhe nach Fenster, scrollt innen,
+  höchstens `LISTE_MAX` = 400 Zeilen), „Alle n zeigen“ entfällt; Ungesiebtes ohne Unterzeile; im Lauf kein Überblick. Probe `tests/listen-probe.mjs` (9), Gegenprobe gegen 1adc907 ROT.
+- **7 Bearbeiten (Teil 1):** EIN Formular seitenweit (`src/formular.ts`, `useFormular`/`formularSetzen`; Zeilen, Finden, KI-Plan); der Steckbrief (Auge) hat kein eigenes
+  Formular mehr, nur „Bearbeiten“ (`bearbeiten`-Prop → Formular der Zeile). Die sieben Felder als Chips (`[data-feld-chip]`) statt Auswahlliste. Probe in
+  `tests/bestaetigen-probe.mjs` (23), Gegenprobe gegen eb07e2c ROT. Offen (Teil 2): „Nochmal genau lesen“, erkannten Text bearbeiten, Trennen eingebettet (mit FA).
+- **4/5 Wach und große Dateien (ohne Paket 122):** EIN Wachhalten der Hülle für den ganzen Lauf (`wachGeteilt` in `src/stapel-anschluss.tsx`, gezählt: Lauf, Motor je Schub
+  und jeder Stapel der Dienste teilen es; die Hülle stoppt erst, wenn der Letzte fertig ist – vorher stoppte jeder Schub/Stapel das Wachhalten). Kurze Pausen im Lauf
+  über `pause()` (`src/pause.ts`: verdeckt → MessageChannel statt gedrosseltem setTimeout). „hängt?“ → „Diese Datei überspringen“ (`nachtUeberspringen`: Datei nach
+  `stand.spaeter`, Neuladen, Lauf geht von selbst weiter, Datei ungetrennt mit „übersprungen – später prüfen“); je Datei gezählt (`stand.haengt`), zweimal → beim
+  nächsten Start „zu groß – einzeln prüfen“. `aktuellPfad` schon beim Holen der Bytes. Teile eines getrennten Stapels einzeln eingelesen („Teil k von n eingelesen“).
+  Probe `tests/wach-probe.mjs` (10, echter Stillstand über eine 25 s gestaute Datei), Gegenprobe gegen ec85a68 ROT. Offen bis Paket 122: Schub-Schleife, `vorStapel`/`nachStapel`, `LaufZeile`.
+- **9 Listenname (Teil, ohne Paket 122):** `listenName` (`src/namens-vorschlag.ts`): „… – Brief k von n.pdf“ heißt in allen Listen „Art · Absender · Datum“, sobald
+  die Siebe es kennen (`stufe ≥ 3`, mindestens zwei Teile); Dateiname im Hinweis der Zeile; selbst umbenannte Dateien bleiben. `MitteName` nimmt „.2026“ nicht mehr als
+  Endung (Endung beginnt mit Buchstaben), Listenname hinten mit „…“. Probe `tests/listenname-probe.mjs` (6), Gegenprobe gegen 47f3e37 ROT.
+  Offen (mit Paket 122): Gruppe je Absender/Kopfzeile, Index `vorgang`, `text` je Datei in `DO_RAHMEN.uebergeben`.
+- **8 Wortlaut:** Filter „Unsichere zeigen (n)“ / aktiv „Alle zeigen“ / Handy „Unsichere (n)“ (`KurzWort`), Unterzeile, Abzeichen und Ergebniszeile „unsicher“;
+  der Index an die Akte behält „bitte prüfen“ (die FA-Regel liest es). Probe in `tests/nachtlauf-probe.mjs`.
 
 ## Lauf (2.28.121 Block C, HS2/Klaus 15.12.2026): ein Weg, eine Zeile, nie zwei Läufe – nicht veröffentlicht, Merge erst nach HS2-„ok“
 

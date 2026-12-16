@@ -17,6 +17,7 @@ import { DateiAktionen, FeldAendern, Steckbrief } from "./seiten.tsx";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { Info, KurzWort } from "./ui.tsx";
 import type { AppZustand } from "./app.tsx";
+import { formularSetzen, useFormularId } from "./formular.ts";
 
 const KIS = [
   { name: "Claude", url: "https://claude.ai/new" },
@@ -75,6 +76,7 @@ export function kiNurSetzen(pfad: string | null) { kiWahlSetzen(pfad ? [pfad] : 
 export function kiWahlSetzen(pfade: string[] | null) { kiNur = pfade && pfade.length ? [...pfade] : null; kiNurHoerer.forEach((h) => h()); const pfad = kiNur; if (pfad) requestAnimationFrame(() => document.querySelector("[data-ki-sortieren]")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
 const useKiNur = () => useSyncExternalStore((h) => { kiNurHoerer.add(h); return () => { kiNurHoerer.delete(h); }; }, () => kiNur);
 export function KiSortierenKarte({ z }: { z: AppZustand }) {
+  const fid = useFormularId(); // 0.4.44: EIN Bearbeiten-Formular seitenweit
   const kandidaten = useMemo(() => z.dateien.filter((d) => !gesperrt(d) && !d.doppeltVon && textVon(d).trim().length > 20), [z.dateien]);
   const offenZahl = kandidaten.filter((d) => d.stufe < 5 || offeneFelder(d).length).length;
   const nur = useKiNur();
@@ -312,10 +314,10 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         </div>
         <select value={x.wahl} onChange={(e) => setze(x.kennung, { wahl: e.target.value })} aria-label="Fach" data-ki-fach>{KATEGORIEN.map((k) => <option key={k} value={k}>{k}</option>)}</select>
         {/* Auge, Stift, Papierkorb wie an jeder Datei (Klaus 28.11.: „auch wenn es direkt von der KI kommt“). */}
-        {datei(x.pfad) && <DateiAktionen z={{ ...z, entfernen: (p) => { z.entfernen(p); setZeilen((l) => l.filter((y) => y.kennung !== x.kennung)); } }} d={datei(x.pfad)!} auge={!!x.auge} setAuge={(b) => setze(x.kennung, { auge: b })} stift={!!x.stift} setStift={(b) => setze(x.kennung, { stift: b })}/>}
+        {datei(x.pfad) && <DateiAktionen z={{ ...z, entfernen: (p) => { z.entfernen(p); setZeilen((l) => l.filter((y) => y.kennung !== x.kennung)); } }} d={datei(x.pfad)!} auge={!!x.auge} setAuge={(b) => setze(x.kennung, { auge: b })} stift={fid === `ki:${x.kennung}`} setStift={(b) => formularSetzen(`ki:${x.kennung}`, b)}/>}
       </div>
-      {x.stift && datei(x.pfad) && <div data-ki-stift><FeldAendern z={z} d={datei(x.pfad)!} fertig={() => setze(x.kennung, { stift: false })}/></div>}
-      {x.auge && datei(x.pfad) && <div data-ki-auge><Steckbrief z={z} d={datei(x.pfad)!}/></div>}
+      {fid === `ki:${x.kennung}` && datei(x.pfad) && <div data-ki-stift><FeldAendern z={z} d={datei(x.pfad)!} fertig={() => formularSetzen(`ki:${x.kennung}`, false)}/></div>}
+      {x.auge && datei(x.pfad) && <div data-ki-auge><Steckbrief z={z} d={datei(x.pfad)!} bearbeiten={() => { setze(x.kennung, { auge: false }); formularSetzen(`ki:${x.kennung}`, true); }}/></div>}
       </div>)}
     </div>}
     {lehrN > 0 && <p className="leise" style={{ fontSize: 12, margin: "10px 0 0" }} data-ki-lehr>{lehrN} Lehrfälle · <button type="button" className="link-knopf" onClick={() => void lehrSpeichern()} data-ki-lehr-speichern>Als Datei speichern</button></p>}

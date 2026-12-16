@@ -96,6 +96,13 @@ jobs:
           git fetch -q --depth 1 origin 858b62c98dec3619da78b8529cc5193429e308c1 || true
           mkdir -p "$RUNNER_TEMP/alt-858" && git archive 858b62c98dec3619da78b8529cc5193429e308c1 app testdaten | tar -x -C "$RUNNER_TEMP/alt-858"
           if node tests/start-probe.mjs --wurzel "$RUNNER_TEMP/alt-858"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Listen (0.4.44 Punkt 6 – Kasten scrollt innen, kein „Alle n zeigen“, im Lauf schlank)
+        run: node tests/listen-probe.mjs
+      - name: Listen – Gegenprobe gegen 1adc907 (vor Punkt 6) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 1adc90708c373a7196ed34d56207ec8157e5ad81 || true
+          mkdir -p "$RUNNER_TEMP/alt-1ad" && git archive 1adc90708c373a7196ed34d56207ec8157e5ad81 app testdaten | tar -x -C "$RUNNER_TEMP/alt-1ad"
+          if node tests/listen-probe.mjs --wurzel "$RUNNER_TEMP/alt-1ad"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Bestätigen-Probe (2.28.121 B – fertig = Regel der Familienakte, gegen die echte FA-Funktion)
         run: node tests/bestaetigen-probe.mjs
       - name: Bestätigen-Probe – Gegenprobe gegen 31ac475 (vor Block B) muss ROT sein
@@ -108,6 +115,25 @@ jobs:
           git fetch -q --depth 1 origin a27d9561306eacb269e6f7ce8eabc25dc920718b
           mkdir -p "$RUNNER_TEMP/alt-a27" && git archive a27d9561306eacb269e6f7ce8eabc25dc920718b app testdaten | tar -x -C "$RUNNER_TEMP/alt-a27"
           if node tests/bestaetigen-probe.mjs --wurzel "$RUNNER_TEMP/alt-a27"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Bestätigen-Probe – Gegenprobe gegen eb07e2c (vor Punkt 7 – zwei Formulare, Auswahlliste) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin eb07e2c68b0e1d847847ff2c662e8f01b7e90730 || true
+          mkdir -p "$RUNNER_TEMP/alt-eb0" && git archive eb07e2c68b0e1d847847ff2c662e8f01b7e90730 app testdaten | tar -x -C "$RUNNER_TEMP/alt-eb0"
+          if node tests/bestaetigen-probe.mjs --wurzel "$RUNNER_TEMP/alt-eb0"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Wach und große Dateien (0.4.44 Punkt 4/5 – EIN Wachhalten im Rahmen, „Diese Datei überspringen“, zweimal gehangen → übersprungen)
+        run: node tests/wach-probe.mjs
+      - name: Wach und große Dateien – Gegenprobe gegen ec85a68 (vor Punkt 4/5) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin ec85a68226d90f89dfead52345b88f5a518f86e3 || true
+          mkdir -p "$RUNNER_TEMP/alt-ec8" && git archive ec85a68226d90f89dfead52345b88f5a518f86e3 app testdaten | tar -x -C "$RUNNER_TEMP/alt-ec8"
+          if node tests/wach-probe.mjs --wurzel "$RUNNER_TEMP/alt-ec8"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Listenname (0.4.44 Punkt 9 – „Art · Absender · Datum“ statt „Brief k von n“)
+        run: node tests/listenname-probe.mjs
+      - name: Listenname – Gegenprobe gegen 47f3e37 (vor Punkt 9) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 47f3e374b6fd2c0a6b6b8a53877bfd502e0b1d2c || true
+          mkdir -p "$RUNNER_TEMP/alt-47f" && git archive 47f3e374b6fd2c0a6b6b8a53877bfd502e0b1d2c app testdaten | tar -x -C "$RUNNER_TEMP/alt-47f"
+          if node tests/listenname-probe.mjs --wurzel "$RUNNER_TEMP/alt-47f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Ordnerwahl mit Unterordnern (2 PDFs + Unterordner 1 PDF = 3)
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)

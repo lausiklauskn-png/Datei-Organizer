@@ -134,7 +134,7 @@ try {
     await p.locator(`[data-sicher="${pf}"] [data-sicher-haken]`).check().catch(() => {}); await p.waitForTimeout(300);
     await p.locator(`[data-sicher="${pf}"] [data-stift]`).click().catch(() => {});
     const fm = p.locator(`[data-feld-aendern="${pf}"]`);
-    await fm.locator("[data-feld-wahl]").selectOption("betrifft").catch(() => {});
+    await fm.locator('[data-feld-chip="betrifft"]').click().catch(() => {});
     await fm.locator("input[data-wert]").fill("Testperson Zwei").catch(() => {});
     await fm.locator("[data-uebernehmen]").click().catch(() => {}); await p.waitForTimeout(500);
     const nachStift = await p.locator(`[data-sicher="${pf}"] [data-sicher-haken]`).isChecked().catch(() => true);
@@ -148,11 +148,19 @@ try {
   const form = p.locator(`[data-feld-aendern="${pfad}"]`);
   const k1 = await form.locator("[data-uebernehmen]").innerText().catch(() => "");
   soll(`Gleicher Wert: Knopf heißt „Bestätigen“ und ist aktiv („${k1}“)`, k1 === "Bestätigen" && await form.locator("[data-uebernehmen]").isEnabled().catch(() => false));
-  const optionen = await form.locator("[data-feld-wahl] option").allInnerTexts().catch(() => []);
-  soll("„Betrag“ steht in „Was ändern?“, kein „?“ vor den Feldern", optionen.some((o) => /Betrag/.test(o)) && !optionen.some((o) => /^\?/.test(o)));
+  await foto(p, "e1-formular-chips", `[data-feld-aendern="${pfad}"]`);
+  const optionen = await form.locator("[data-feld-chip]").allInnerTexts().catch(() => []);
+  soll(`„Was ändern?“: alle sieben Felder als sichtbare Chips, mit Betrag, ohne „?“ (${optionen.join(" · ")})`, optionen.length === 7 && optionen.some((o) => /Betrag/.test(o)) && !optionen.some((o) => /^\?/.test(o)) && (await form.locator("[data-feld-chip]").evaluateAll((l) => l.every((e) => e.offsetParent))));
   const name = await form.locator("[data-name-eingabe]").inputValue().catch(() => "");
   soll(`Namensfeld vorbefüllt mit Vorschlag „<Art> · <Absender> · <Datum>“ („${name}“)`, / · /.test(name));
   soll("Infozeile (Absender, Datum, Betrag) bleibt beim Bearbeiten sichtbar", await form.locator("[data-feld-info]").isVisible().catch(() => false));
+  // 0.4.44: EIN Bearbeiten-Ort – das Auge hat kein zweites Formular, „Bearbeiten“ öffnet das der Zeile; nie zwei offen
+  await zeile.locator("[data-auge]").click().catch(() => {}); await p.waitForTimeout(300);
+  soll("Im Steckbrief (Auge) kein eigenes Formular", await zeile.locator("[data-steckbrief-stift]").count() === 0 && await p.locator("[data-feld-aendern]").count() <= 1);
+  await zeile.locator("[data-steckbrief-bearbeiten]").click().catch(() => {}); await p.waitForTimeout(300);
+  soll("„Bearbeiten“ im Steckbrief öffnet das Formular der Zeile", await p.locator(`[data-feld-aendern="${pfad}"]`).count() === 1);
+  await p.locator("[data-sicher]").nth(1).locator("[data-stift]").click().catch(() => {}); await p.waitForTimeout(300);
+  soll(`Stift einer anderen Zeile: es bleibt EIN offenes Formular (${await p.locator("[data-feld-aendern]").count()})`, await p.locator("[data-feld-aendern]").count() === 1);
   soll("Keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 3).join(" | "));
   await ctx.close();
 } finally { await browser.close(); server.close(); }
