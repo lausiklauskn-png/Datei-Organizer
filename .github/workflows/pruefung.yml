@@ -91,6 +91,11 @@ jobs:
           git fetch -q --depth 1 origin 31ac4758ee48aaa65ee0530bf31accb821e1b9de || git fetch -q --depth 1 origin claude/121-speicher
           mkdir -p "$RUNNER_TEMP/alt-31" && git archive 31ac4758ee48aaa65ee0530bf31accb821e1b9de app testdaten | tar -x -C "$RUNNER_TEMP/alt-31"
           if node tests/bestaetigen-probe.mjs --wurzel "$RUNNER_TEMP/alt-31"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Bestätigen-Probe – Gegenprobe gegen a27d956 (0.4.43, alte Haken an Ungesiebtem gingen später ungesehen in die Akte) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin a27d9561306eacb269e6f7ce8eabc25dc920718b
+          mkdir -p "$RUNNER_TEMP/alt-a27" && git archive a27d9561306eacb269e6f7ce8eabc25dc920718b app testdaten | tar -x -C "$RUNNER_TEMP/alt-a27"
+          if node tests/bestaetigen-probe.mjs --wurzel "$RUNNER_TEMP/alt-a27"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Ordnerwahl mit Unterordnern (2 PDFs + Unterordner 1 PDF = 3)
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)

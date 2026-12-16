@@ -53,13 +53,25 @@ export function zuBestaetigen(d: Datei): AkteFeld[] {
   for (const k of AKTE_FELDER.slice(1)) if (sicherheitWie(f[k]) === "bitte prüfen") aus.push(k);
   return aus;
 }
+/** 0.4.44 (HS3/Klaus 16.12.): erst nach ALLEN Sieben lässt sich ein Brief bestätigen – vorher ist er „in Arbeit“ (auch während des Automatiklaufs). */
+export const gesiebt = (d: Datei) => d.stufe >= 5;
+/** Stand der sieben Felder, den ein Haken bestätigt. */
+export const hakenFp = (d: Datei) => AKTE_FELDER.map((k) => (d.felder as Record<string, W>)[k]?.wert ?? "").join("\u241f");
+/** Gilt der Haken noch? Nur an fertig gesiebten Briefen und nur, solange sich seither kein Feld geändert hat. */
+export const hakenGilt = (d: Datei) => d.haken === true && gesiebt(d) && d.hakenFp === hakenFp(d);
+/** Beim Laden (einmalig je Stand): Haken an ungesiebten Briefen verwerfen; Haken aus 0.4.43 ohne Stand an gesiebten Briefen behalten den jetzigen Stand. */
+export const hakenBereinigen = (l: Datei[]): Datei[] => l.map((d) => {
+  if (d.haken !== true) return d;
+  if (!gesiebt(d)) { const { haken: _h, hakenFp: _f, ...rest } = d; void _h; void _f; return rest as Datei; }
+  return d.hakenFp ? d : { ...d, hakenFp: hakenFp(d) };
+});
 /** Fertig = so, wie die Familienakte es annimmt. Nur das geht beim Abschluss hinaus. Der Haken in der Liste (Klaus 15.12.) bestätigt alle
  *  Felder auf einmal (`haken: true`); ohne ausdrücklichen Haken entscheiden die Felder; `haken: false` = ausdrücklich nicht bestätigt. */
-export const istFertig = (d: Datei) => d.stufe >= 2 && !gesperrt(d) && !d.doppeltVon && !!d.felder.kategorie?.wert && d.haken !== false && (d.haken === true || zuBestaetigen(d).length === 0);
+export const istFertig = (d: Datei) => gesiebt(d) && !gesperrt(d) && !d.doppeltVon && !!d.felder.kategorie?.wert && d.haken !== false && (hakenGilt(d) || zuBestaetigen(d).length === 0);
 /** Unsicher = ein Feld steht noch auf „bitte prüfen“ (nur ein dezenter Strich in der Liste, Einzelheiten hinter dem Stift). */
 export const istUnsicherFeld = (d: Datei) => zuBestaetigen(d).some((f) => f !== "kategorie" || !d.felder.kategorie?.wert);
 /** Für den Index: mit Haken gelten alle Felder als von dir bestätigt (so nimmt die Familienakte die Datei an). */
-export const mitHaken = (d: Datei): Datei => d.haken !== true ? d : { ...d, felder: Object.fromEntries(Object.entries(d.felder).map(([k, v]) => [k, v && typeof v === "object" && "wert" in v && (v as { quelle?: string }).quelle !== "du" && (v as { quelle?: string }).quelle !== "ki" ? { ...v, sicher: true, quelle: "du" } : v])) as Datei["felder"] };
+export const mitHaken = (d: Datei): Datei => !hakenGilt(d) ? d : { ...d, felder: Object.fromEntries(Object.entries(d.felder).map(([k, v]) => [k, v && typeof v === "object" && "wert" in v && (v as { quelle?: string }).quelle !== "du" && (v as { quelle?: string }).quelle !== "ki" ? { ...v, sicher: true, quelle: "du" } : v])) as Datei["felder"] };
 
 
 /** ① Ziel zeigen und bestätigen: eine schmale Zeile „Ziel: … ▾ · Bestätigen“ (auf „Ordner“ und über dem Abschluss auf „Sortieren“).

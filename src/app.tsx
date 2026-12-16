@@ -38,10 +38,10 @@ import { StapelFenster, StapelMeldung, fuerStapel, stapelBeimHolen, stapelOffenN
 import { NachtlaufWeiter } from "./nachtlauf.tsx";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
-import { istFertig, mitHaken, zuBestaetigen } from "./ziel.tsx";
+import { gesiebt, hakenBereinigen, hakenFp, istFertig, mitHaken, zuBestaetigen } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 
-export const FASSUNG = "0.4.43";
+export const FASSUNG = "0.4.44";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string; haelt?: boolean };
 // Mail-Anhänge für die Familienakte: „Mail.eml › Anhang.pdf“ ↔ „Mail.eml/Anhang.pdf“ (die Akte liest den Namen nach dem letzten „/“).
@@ -129,7 +129,7 @@ function useOrganizer() {
       try {
         const st = await arbeitRef.current.laden();
         const quelle = st || z;
-        if (quelle) { setDateien(quelle.dateien); setStufe(quelle.stufe); setVerlauf(quelle.verlauf as Korrektur[]); setRegeln(quelle.regeln as Lernregel[]); setOrdnerName(quelle.ordnerName); setQuelleArt(quelle.quelle); }
+        if (quelle) { setDateien(hakenBereinigen(quelle.dateien)); setStufe(quelle.stufe); setVerlauf(quelle.verlauf as Korrektur[]); setRegeln(quelle.regeln as Lernregel[]); setOrdnerName(quelle.ordnerName); setQuelleArt(quelle.quelle); }
         langeTexte.current = (st?.langeTexte as Record<string, string>) || {};
         setAngefangen(await arbeitRef.current.laufLaden<Lauf>());
       } catch (e) {
@@ -138,7 +138,7 @@ function useOrganizer() {
       }
     } else {
       setAngefangen(await laufLaden());
-      if (z) { setDateien(z.dateien); setStufe(z.stufe); setVerlauf(z.verlauf); setRegeln(z.regeln); setOrdnerName(z.ordnerName); setQuelleArt(z.quelle); }
+      if (z) { setDateien(hakenBereinigen(z.dateien)); setStufe(z.stufe); setVerlauf(z.verlauf); setRegeln(z.regeln); setOrdnerName(z.ordnerName); setQuelleArt(z.quelle); }
     }
     setGeladen(true); setFortschritt((f) => (f?.phase === "stand" ? null : f));
   })(); }, []);
@@ -436,7 +436,7 @@ function useOrganizer() {
       setArbeit(a);
       if (st && st.dateien.length && !dateien.length) {
         // Vorhandener Arbeitsordner mit Liste (z. B. nach Neuinstallation): übernehmen.
-        setDateien(st.dateien); setStufe(st.stufe); setVerlauf(st.verlauf as Korrektur[]); setRegeln(st.regeln as Lernregel[]); setOrdnerName(st.ordnerName); setQuelleArt(st.quelle);
+        setDateien(hakenBereinigen(st.dateien)); setStufe(st.stufe); setVerlauf(st.verlauf as Korrektur[]); setRegeln(st.regeln as Lernregel[]); setOrdnerName(st.ordnerName); setQuelleArt(st.quelle);
         langeTexte.current = (st.langeTexte as Record<string, string>) || {};
         setMeldung({ text: `Arbeitsordner ${arbeitAnzeige(a)}: ${st.dateien.length} Dateien aus dem gespeicherten Stand übernommen.` });
       } else setMeldung({ text: `Arbeitsordner ist jetzt ${arbeitAnzeige(a)}. Liste, Texte und Sortierung liegen ab jetzt dort.` });
@@ -556,7 +556,8 @@ function useOrganizer() {
   /** Haken „bestätigt“ setzen/abnehmen (Klaus 15.12.: ein Kasten oben, darunter nur Kästen) – ändert keine Felder, nur den Haken. */
   const hakenSetzen = useCallback((pfade: string[], an: boolean) => {
     const wahl = new Set(pfade); if (!wahl.size) return;
-    setDateien((alt) => { const n = alt.map((d) => wahl.has(d.pfad) ? { ...d, haken: an } : d); dateienRef.current = n; return n; });
+    // 0.4.44: nur fertig gesiebte Briefe lassen sich bestätigen; der Haken merkt den Stand der Felder (ändert sich ein Feld, verfällt er)
+    setDateien((alt) => { const n = alt.map((d) => !wahl.has(d.pfad) ? d : an ? (gesiebt(d) ? { ...d, haken: true, hakenFp: hakenFp(d) } : d) : { ...d, haken: false, hakenFp: undefined }); dateienRef.current = n; return n; });
     if (an) setUebergabeFehler((f) => { const n = { ...f }; for (const x of pfade) delete n[x]; return n; });
     zaehlen(an ? "pruef.haken-an" : "pruef.haken-aus");
   }, []);

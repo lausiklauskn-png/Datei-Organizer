@@ -706,3 +706,6 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .im-rahmen .nacht-zeile[data-nachtlauf="laeuft"] { top: 2rem; }
 /* HS3 15.12.: ⓘ gleich neben der Überschrift der Ordner-Karte, keine Zeile mit ⓘ am Rand */
 .card-heading.info-dicht { justify-content: flex-start; gap: 6px; }
+/* 0.4.44: „In Arbeit“ – neutral (noch nicht gesiebt, nichts zu tun), keine Warnfarbe */
+.pruef-zeile.in-arbeit-zeile { background: #fff; border-color: var(--line); grid-template-columns: minmax(0, 1fr); }
+.pruef-zeile.in-arbeit-zeile strong { color: var(--text, #102a43); font-weight: 500; }

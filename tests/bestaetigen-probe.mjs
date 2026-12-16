@@ -44,6 +44,15 @@ function familienakte(index, dateien) {
   return { ok: fertig.length > 0, text: `${fertig.length} von ${dateien.length} angenommen.`, je };
 }
 
+
+// 0.4.44: den gemerkten Stand außerhalb der App ändern (die App ist dabei geschlossen, damit sie ihn nicht überschreibt)
+async function standAendern(p, fn) {
+  await p.goto(basis + "version.json"); await p.waitForTimeout(600);
+  await p.evaluate(async (code) => { const f = new Function("d", code); await new Promise((ok, nein) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onerror = nein; r.onsuccess = () => {
+    const db = r.result, t = db.transaction("kv", "readwrite"), st = t.objectStore("kv"), g = st.get("zustand");
+    g.onsuccess = () => { const z = g.result; z.dateien = z.dateien.map((d) => f(d) || d); st.put(z, "zustand"); }; t.oncomplete = () => { db.close(); ok(); }; t.onerror = nein; }; }); }, fn);
+  await p.goto(basis + "#sortieren"); await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800);
+}
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -55,6 +64,12 @@ try {
   await p.locator("[data-testordner]").click();
   await p.waitForFunction(() => /Dateien im Eingang/.test(document.body.innerText) && !document.querySelector("[data-ladeanzeige]"), null, { timeout: 120000 }).catch(() => {});
   await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500);
+  console.log("0.4.44 (Klaus 16.12.): vor dem Sieben nichts zu bestätigen – „In Arbeit“ ohne Haken; alte Haken an Ungesiebtem werden verworfen");
+  { const v = await p.evaluate(() => ({ arbeit: document.querySelectorAll("[data-in-arbeit]").length, zahl: document.querySelector("[data-in-arbeit-zahl]")?.textContent || "", haken: document.querySelectorAll("[data-sicher-haken]").length, fertig: document.querySelectorAll("[data-sicherliste]").length }));
+    soll(`Ungesiebt: „In Arbeit (${v.zahl})“, kein Bestätigen-Haken, keine Liste „Fertig sortiert“`, v.arbeit > 0 && v.haken === 0 && v.fertig === 0, JSON.stringify(v)); }
+  await foto(p, "h0-in-arbeit", "[data-in-arbeit-liste]");
+  await standAendern(p, "if (d.stufe < 5) return { ...d, haken: true };"); // gestellt: Haken aus 0.4.43 an ungesiebten Briefen
+  soll("Nach dem Neuladen mit alten Haken: weiterhin „In Arbeit“, kein Haken", await p.locator("[data-in-arbeit]").count() > 0 && await p.locator("[data-sicher-haken]").count() === 0);
   for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(700); }
   await p.locator("[data-sicherliste] button:has-text('zeigen')").click().catch(() => {}); await p.waitForTimeout(400);
 
@@ -66,7 +81,7 @@ try {
 
   console.log("Klaus 15.12.: oben ein Haken „Bestätigen (n)“, darunter nur Haken – nichts Rotes, kein „?“");
   const z0 = await stand();
-  await foto(p, "b1-haken-vorher", "[data-bestaetigen-leiste]");
+  await foto(p, "h1-fertig-sortiert", "[data-bestaetigen-leiste]");
   soll(`Nach dem Sieben: „Fertig“ 0, kein Haken gesetzt (${z0.zeilen} Kern-sichere Zeilen)`, z0.fertig === 0 && z0.an === 0 && z0.zeilen >= 10, JSON.stringify(z0));
   soll(`Oben EIN Haken „Bestätigen (n)“ („${z0.oben}“)`, /^Bestätigen \(\d+\)$/.test(z0.oben) && await p.locator("[data-bestaetigen-alle]").count() === 1);
   soll("Keine roten Knöpfe, kein „?“, keine Unterzeile in den Zeilen", z0.fragen === 0 && z0.zahlen === 0 && z0.text === 0 && z0.hoch <= 40 && await rotes() === 0, JSON.stringify(z0));
@@ -93,7 +108,7 @@ try {
   await p.waitForTimeout(500); await p.locator("[data-sicherliste] button:has-text('zeigen')").click().catch(() => {}); await p.waitForTimeout(300);
   await p.locator("[data-bestaetigen-alle]").click().catch(() => {}); await p.waitForTimeout(400);
   const z2 = await stand();
-  await foto(p, "b2-haken-alle", "[data-bestaetigen-leiste]");
+  await foto(p, "h2-haken-alle", "[data-bestaetigen-leiste]");
   soll(`Ein Tipp oben: alle bestätigt (${z2.an} von ${z2.zeilen})`, z2.zeilen > 0 && z2.an === z2.zeilen && z2.fertig === z2.zeilen, JSON.stringify(z2));
   await p.locator("[data-bestaetigen-alle]").click().catch(() => {}); await p.waitForTimeout(400);
   const z3 = await stand();
@@ -105,6 +120,26 @@ try {
   const u2 = uebergaben.at(-1);
   soll(`Alle per Haken bestätigt → die Familienakte nimmt jede mit Haken (${u2?.fertig ?? "?"} von ${z4.fertig} mit Haken; ${u2?.gesendet ?? "?"} gesendet samt „Bitte prüfen“)`, !!u2 && u2 !== u1 && z4.fertig > 0 && z4.an === z4.fertig && u2.fertig === z4.fertig);
   await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500);
+
+  console.log("0.4.44: ein Haken verfällt, sobald sich danach ein Feld ändert (Siebe, KI, Stift)");
+  { await p.locator("[data-bestaetigen-alle]").click().catch(() => {}); await p.waitForTimeout(300); // alle zurück
+    if (await p.locator("[data-sicher-haken]:checked").count()) { await p.locator("[data-bestaetigen-alle]").click().catch(() => {}); await p.waitForTimeout(300); }
+    const zw = p.locator("[data-sicher]").last(), pf = await zw.getAttribute("data-sicher");
+    await zw.locator("[data-sicher-haken]").check().catch(() => {}); await p.waitForTimeout(800);
+    const vorher = await zw.locator("[data-sicher-haken]").isChecked().catch(() => false);
+    await standAendern(p, `if (d.pfad === ${JSON.stringify(pf)}) return { ...d, felder: { ...d.felder, absender: { wert: "Erfundene Kasse Neustadt", sicher: true, grund: "Sieb", quelle: "regel" } } };`);
+    await p.locator("[data-sicherliste] button:has-text('zeigen')").click().catch(() => {}); await p.waitForTimeout(300);
+    const nach = await p.locator(`[data-sicher="${pf}"] [data-sicher-haken]`).isChecked().catch(() => true);
+    soll(`Haken gesetzt (${vorher}), dann ändert ein Sieb den Absender → Haken verfallen (${!nach})`, vorher && !nach);
+    await p.locator(`[data-sicher="${pf}"] [data-sicher-haken]`).check().catch(() => {}); await p.waitForTimeout(300);
+    await p.locator(`[data-sicher="${pf}"] [data-stift]`).click().catch(() => {});
+    const fm = p.locator(`[data-feld-aendern="${pf}"]`);
+    await fm.locator("[data-feld-wahl]").selectOption("betrifft").catch(() => {});
+    await fm.locator("input[data-wert]").fill("Testperson Zwei").catch(() => {});
+    await fm.locator("[data-uebernehmen]").click().catch(() => {}); await p.waitForTimeout(500);
+    const nachStift = await p.locator(`[data-sicher="${pf}"] [data-sicher-haken]`).isChecked().catch(() => true);
+    soll(`Haken, dann ein Feld per Stift geändert → Haken verfallen (${!nachStift})`, !nachStift);
+    if (await fm.isVisible().catch(() => false)) await p.locator(`[data-sicher="${pf}"] [data-stift]`).click().catch(() => {}); }
 
   console.log("Stift: gleicher Wert = „Bestätigen“ (aktiv, ohne „?“); Betrag wählbar; Name vorbefüllt");
   const zeile = p.locator("[data-sicher]").first();

@@ -28,7 +28,7 @@ import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
-import { Abschluss, ZielZeile, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
+import { Abschluss, ZielZeile, gesiebt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -578,8 +578,12 @@ export function SortierenSeite({ z, gehe }: P) {
   const neuOffen = (d: Datei) => istUnsicher(d, z.stufe);
   const offen = useMemo(() => { const l = z.dateien.filter(offenBei); return [...l.filter(neuOffen), ...l.filter((d) => !neuOffen(d))]; }, [z.dateien, z.stufe]);
   const neuZahl = useMemo(() => offen.filter(neuOffen).length, [offen, z.stufe]);
-  const sicher = useMemo(() => z.dateien.filter((d) => !offenBei(d) && !gesperrt(d)), [z.dateien]);
-  const liegen = z.dateien.length - offen.length - sicher.length;
+  // 0.4.44 (HS3/Klaus 16.12.): bestätigen lässt sich nur, was ALLE Siebe durch hat („Fertig sortiert“); der Rest ist „In Arbeit“ – ohne Haken
+  // (vorher stand Ungesiebtes unter „Sicher bis hierher“ und ließ sich mit leeren Feldern bestätigen).
+  const sicher = useMemo(() => z.dateien.filter((d) => !offenBei(d) && !gesperrt(d) && gesiebt(d)), [z.dateien]);
+  const inArbeit = useMemo(() => z.dateien.filter((d) => !offenBei(d) && !gesperrt(d) && !d.doppeltVon && !gesiebt(d)), [z.dateien]);
+  const [alleArbeit, setAlleArbeit] = useState(false);
+  const liegen = z.dateien.length - offen.length - sicher.length - inArbeit.length;
   const [alle, setAlle] = useState(false);
   const [alleSicher, setAlleSicher] = useState(false);
   // 2.28.121 (Klaus 15.12.): oben EIN Haken „Bestätigen (n)“ wie im Mail-Programm (Tipp = alle bestätigt, noch ein Tipp = alle zurück,
@@ -627,8 +631,8 @@ export function SortierenSeite({ z, gehe }: P) {
           {offen.length > sichtbar.length && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlle(true)}>Alle {offen.length} zeigen</button>}</>}
     </section>}
     {sicher.length > 0 && <section className="card" data-sicherliste>
-      <div className="card-heading"><h2>{z.stufe >= 5 ? "Fertig" : "Sicher bis hierher"}</h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
-        <Info titel="Bestätigen" punkte={["Haken an = bestätigt: geht bei der Übergabe so in die Akte. Der Haken oben bestätigt alle, noch ein Tipp nimmt alle zurück.", "Ein Strich links: ein Feld ist unsicher – der Stift zeigt welches.", "Hier steht, was durch alle bisherigen Siebe gefallen ist.", "Nach dem letzten Sieb heißt das: fertig sortiert.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
+      <div className="card-heading"><h2 data-fertig-titel>Fertig sortiert</h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
+        <Info titel="Bestätigen" punkte={["Haken an = bestätigt: geht bei der Übergabe so in die Akte. Der Haken oben bestätigt alle, noch ein Tipp nimmt alle zurück.", "Ein Strich links: ein Feld ist unsicher – der Stift zeigt welches.", "Hier steht nur, was durch alle Siebe ist. Ändert sich danach ein Feld, ist der Haken wieder weg.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
       {sicher.length === 0 ? <p className="leise">Noch nichts.</p>
         : <><div className="listen-leiste" data-bestaetigen-leiste>
             <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
@@ -636,6 +640,13 @@ export function SortierenSeite({ z, gehe }: P) {
           {(alleSicher ? sicher : sicher.slice(0, 8)).map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}
           {sicher.length > 8 && !alleSicher && <button type="button" className="text-link" style={{ marginTop: 10 }} onClick={() => setAlleSicher(true)}>Alle {sicher.length} zeigen</button>}</>}
       {liegen > 0 && <p className="leise" style={{ marginTop: 10 }}>{liegen} gesperrt oder doppelt – sie bleiben liegen und werden nicht weitergegeben.</p>}
+    </section>}
+    {inArbeit.length > 0 && <section className="card" data-in-arbeit-liste>
+      <div className="card-heading"><h2>In Arbeit <span className="badge" data-in-arbeit-zahl>{inArbeit.length}</span></h2>
+        <Info titel="In Arbeit" punkte={["Diese Briefe sind noch nicht durch alle Siebe.", "Bestätigen geht erst danach – unter „Fertig sortiert“."]}/></div>
+      {(alleArbeit ? inArbeit : inArbeit.slice(0, 8)).map((d) => <div key={d.pfad} className={`pruef-zeile in-arbeit-zeile${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-in-arbeit={d.pfad}>
+        <div className="zeile-text"><strong title={d.name} className="mit-mitte"><MitteName name={d.name}/></strong></div></div>)}
+      {inArbeit.length > 8 && <button type="button" className="text-link" style={{ marginTop: 6 }} onClick={() => setAlleArbeit(!alleArbeit)} data-in-arbeit-mehr>{alleArbeit ? "Weniger zeigen" : `Alle ${inArbeit.length} zeigen`}</button>}
     </section>}
     <KiSortierenKarte z={z}/>
     <DoppelteKarte z={z}/>
@@ -1084,16 +1095,8 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
-        <li>Große Ordner: getrennte Briefe liegen im Unterordner „_Organizer-Arbeit“ des gewählten Ordners, nicht mehr im Speicher der App.</li>
-        <li>Aus einem gewählten Ordner wird nichts kopiert. Ist der Speicher fast voll, pausiert das automatische Verarbeiten mit „Weitermachen“.</li>
-        <li>„In der App gemerkt“ hat den Knopf „Freigeben“; Leeren und Verwerfen geben den Speicher mit frei.</li>
-        <li>Bestätigen mit einem Haken je Zeile, oben ein Haken „Bestätigen (n)“ für alle. Mit Haken geht die Datei in die Akte.</li>
-        <li>Mail-Anhänge kommen jetzt in der Familienakte an. Beim Betrag zählt der Bruttobetrag („zu zahlen“), nicht netto.</li>
-        <li>Stift: Name und Feld in einem Formular; bei gleichem Wert heißt der Knopf „Bestätigen“. Betrag lässt sich ändern.</li>
-        <li>„Alles übernehmen“ aus der großen KI gilt als deine Bestätigung und gibt den Namen „Vorgang · Absender · Datum“.</li>
-        <li>Ordner gewählt: vorn steht gleich „▶ Alles automatisch verarbeiten“; „Selbst prüfen“ öffnet das Stapel-Fenster.</li>
-        <li>Während des automatischen Verarbeitens: eine Zeile oben („PDF k von N · Seite …“), Ordnerwahl gesperrt; am Ende „Prüfen ›“.</li>
-        <li>Angefangenes Einlesen (auch aus der Vorversion) geht ohne doppeltes Lesen weiter; ist der Ordner weg: „… neu wählen?“.</li>
+        <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
+        <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
       </ul></details>
     </section>
     <section className="card">
