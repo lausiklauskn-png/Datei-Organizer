@@ -250,7 +250,7 @@ export function OrdnerSeite({ z, gehe }: P) {
         onDrop={(e) => { e.preventDefault(); setZiehtDrueber(false); const dt = e.dataTransfer; void los(async () => { const q = await ausZiehen(dt); if (q) await z.einlesenAus(q, z.dateien.length > 0); else z.setMeldung({ text: "Darin war keine Datei.", art: "halt" }); }); }}>
         <Upload size={24}/>
         <span><strong>{ziehtDrueber ? "Loslassen zum Einfügen" : nativ ? (amPc ? "Ordner am PC wählen oder hierher ziehen" : "Ordner auf dem Gerät wählen oder hierher ziehen") : handy ? "Ordner auf dem Gerät wählen" : pc ? "Ordner am PC wählen oder hierher ziehen" : "Dateien wählen oder hierher ziehen"}</strong>
-          <small>{nacht?.laeuft ? `Jetzt: ${nacht.quelleName} · ${dn(nacht.gesamt)}` : z.gewaehlt ? `Jetzt: ${z.gewaehlt.q.name} · ${dn(z.gewaehlt.liste.length)}` : z.ordnerName ? `Jetzt: ${z.ordnerName} · ${dn(ordnerZahl)}` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
+          <small>{nacht?.laeuft ? `Jetzt: ${nacht.quelleName} · ${dn(nacht.gesamt)}` : z.gewaehlt ? `Jetzt: ${z.gewaehlt.q.name} · ${dn(z.gewaehlt.liste.length)}` : z.ordnerName ? `Jetzt: ${z.ordnerName} · ${dn(nacht && !nacht.fertig && nacht.quelleName === z.ordnerName ? nacht.gesamt : ordnerZahl)}` : "Dateien und ganze Ordner – die Originale bleiben, wo sie sind"}</small></span>
       </button>
       <div className="ablage-wege" data-ablage-wege>
         {autoKnopf && <button type="button" className="button primary haupt" disabled={laeuft} data-nachtlauf-starten onClick={() => void nachtStarten(z)} title={AUTO_ERKLAERT}><Play size={16}/>{nacht && !nacht.fertig
@@ -1098,6 +1098,7 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
+        <li>Jede PDF behält ihre Nummer („PDF 23 von 94“), auch nach einem Neustart; schon Gespeichertes wird übersprungen und gesagt.</li>
         <li>„Alles automatisch verarbeiten“ zeigt sofort „Startet …“. Nach dem Öffnen gibt es einen Weg; wer angehalten hat, findet den Lauf angehalten vor.</li>
       </ul></details>
     </section>

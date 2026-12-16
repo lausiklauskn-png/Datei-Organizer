@@ -39,6 +39,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   solange es startet – vorher schluckte der Knopf Tipps während des Selbststarts). Nach dem Öffnen: Selbststart → sofort „Läuft weiter …“ ohne Knopf; sonst EIN
   Hauptknopf (der grüne Link „Weitermachen“ in der Laufzeile ist weg). Halt-Wunsch übersteht das Schließen (`lesen()`: „Angehalten bei …“, kein Selbststart).
   Probe `tests/start-probe.mjs` (6), Gegenprobe gegen a6f540f ROT.
+- **3 Zahlen:** feste Nummer je PDF = Stelle in der sortierten Ordnerliste (`nummerNach`, `ordnungPdf`), erledigt je Datei sofort gesichert (`motorUebergeben`,
+  vorher erst nach dem 6er-Schub → nach Neustart „PDF 23“ → „PDF 20“); „setzt bei Seite x fort“ (erste gemeldete Seite > 1), „k schon gespeichert – übersprungen“;
+  die Ordnerzahl im Kasten ist die des Laufs (`nacht.gesamt`), auch angehalten. Probe in `tests/start-probe.mjs` (8), Gegenprobe gegen 858b62c ROT.
+  Der Hook `nachStapel` aus Paket 122 kommt mit Punkt 4.
 
 ## Lauf (2.28.121 Block C, HS2/Klaus 15.12.2026): ein Weg, eine Zeile, nie zwei Läufe – nicht veröffentlicht, Merge erst nach HS2-„ok“
 
