@@ -721,3 +721,6 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .nacht-zeile.haengt { flex-wrap: wrap; }
 .nacht-zeile .ueberspringen-weg { flex: 1 1 100%; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nacht-zeile.haengt > span:not(.punkte) { flex: 1 1 12rem; }
+/* 0.4.44 Punkt 9: Listenname ohne Endung hinten mit „…“ kürzen (die Endung-Logik von MitteName greift dort nicht) */
+strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zeile-text strong .name-link { max-width: 100%; }
