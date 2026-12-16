@@ -18,6 +18,9 @@ const basis = `http://127.0.0.1:${server.address().port}/app/`;
 let gruen = 0, rot = 0; const roteNamen = [];
 const soll = (name, bed, mehr = "") => { if (bed) { gruen++; console.log(`  ✓ ${name}`); } else { rot++; roteNamen.push(name); console.log(`  ✗ ROT: ${name}${mehr ? ` – ${mehr}` : ""}`); } };
 
+const FOTOS = process.env.DO_FOTOS;
+async function foto(p, name, sel) { if (!FOTOS) return; for (const b of [360, 1280]) { await p.setViewportSize({ width: b, height: b === 360 ? 740 : 800 }); await p.waitForTimeout(250);
+  await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: `${FOTOS}/${name}-${b}.png` }); } await p.setViewportSize({ width: 1280, height: 860 }); }
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
@@ -43,6 +46,7 @@ try {
   const h = await p.evaluate(() => ({ laeuft: !!document.querySelector('[data-nachtlauf="laeuft"], [data-nachtlauf="startet"]'), angehalten: document.querySelector('[data-nachtlauf="angehalten"]')?.textContent || "",
     knoepfe: [...document.querySelectorAll("[data-nachtlauf-starten]")].filter((x) => x.offsetParent).length, link: document.querySelectorAll("[data-nacht-weiter]").length }));
   soll(`Halt-Wunsch übersteht das Schließen: läuft nicht von selbst (${vorher.haltWunsch ? "Halt gemerkt" : "kein Halt"} → ${JSON.stringify(h)})`, !!vorher.haltWunsch && !h.laeuft && /Angehalten/.test(h.angehalten));
+  await foto(p, "s2-angehalten-ein-weg", "[data-nachtlauf]");
   soll(`Ein Weg: genau ein Hauptknopf „Automatisch weitermachen“, kein zweiter Link (${h.knoepfe} Knopf, ${h.link} Link)`, h.knoepfe === 1 && h.link === 0);
 
   console.log("Schließen während des Laufs → beim Öffnen sofort „Läuft weiter …“, kein Knopf, der Tipps schluckt");
@@ -52,6 +56,7 @@ try {
   await p.waitForSelector("[data-nachtlauf]", { timeout: 15000 }).catch(() => {});
   const u = await p.evaluate(() => ({ zeile: document.querySelector("[data-nachtlauf]")?.getAttribute("data-nachtlauf") || "", text: document.querySelector("[data-nachtlauf]")?.textContent || "",
     knoepfe: [...document.querySelectorAll("[data-nachtlauf-starten]")].filter((x) => x.offsetParent).length }));
+  await foto(p, "s3-laeuft-weiter", "[data-nachtlauf]");
   soll(`Gleich nach dem Öffnen: Laufzeile „Läuft weiter …“ oder schon „läuft“, kein Weiter-Knopf (${JSON.stringify(u)})`, (u.zeile === "startet" && /Läuft weiter/.test(u.text) || u.zeile === "laeuft") && u.knoepfe === 0);
   await p.waitForSelector('[data-nachtlauf="laeuft"]', { timeout: 60000 }).catch(() => {});
   soll("Der Lauf läuft danach wirklich weiter", await p.locator('[data-nachtlauf="laeuft"]').count() === 1);
