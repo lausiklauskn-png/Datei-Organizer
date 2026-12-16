@@ -77,7 +77,9 @@ export const pruefGruende = (pfad: string): string[] => gruende[pfad] || [];
 export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => offeneFelder(d).length > 0 || pruefGruende(d.pfad).length > 0;
 
 // ---------- Motor (stapel-werkzeug/nachtlauf.ts) ----------
-const SCHUB = 6; // so viele PDFs liegen höchstens zugleich im Speicher (Handy)
+// 0.4.44 (HS4 16.12.): eine PDF je Schub – die Datei wird erst geholt, wenn sie dran ist. Mit 6 holte der Lauf fünf Dateien im Voraus; hing das Holen,
+// nannte die Zeile noch die vorige Datei, der Knopf „„Name“ überspringen“ aber die geholte (Foto w1). Zugleich liegt am Handy nur eine PDF im Speicher.
+const SCHUB = 1;
 const motorSpeicher: NachtlaufSpeicher = {
   lesen: () => { try { return JSON.parse(localStorage.getItem("do-motor-v1") || "null") as NachtlaufStand | null; } catch { return null; } },
   schreiben: (x) => { try { if (x) localStorage.setItem("do-motor-v1", JSON.stringify(x)); else localStorage.removeItem("do-motor-v1"); } catch { /* nur diese Sitzung */ } },
@@ -227,12 +229,13 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
       const teil = rest.slice(a, a + SCHUB), quellen: StapelQuelle[] = [];
       for (const d of teil) {
         // die Datei, deren Bytes gerade geholt werden, ist „aktuell“ – hängt das Holen, überspringt „Diese Datei überspringen“ genau sie
-        stand = { ...stand!, aktuellPfad: d.pfad, bewegt: Date.now() }; melden(); // Zeile unverändert: die Nummer zählt erst, wenn der Motor die Datei liest (Punkt 3)
+        // Zeile, Nummer und Knopf nennen dieselbe Datei – die, die gerade geholt wird (eine je Schub, die Nummer läuft nicht voraus)
+        stand = { ...stand!, aktuellPfad: d.pfad, bewegt: Date.now(), text: stand!.haltWunsch ? "Hält nach der aktuellen Datei an …" : `PDF ${nummerNach.get(d.name) || pdfs.indexOf(d) + 1} von ${stand!.stapel} · ${d.name}` }; melden();
         try { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name, file: new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }); }
         catch { quellen.push({ key: d.pfad, itemId: d.pfad, name: d.name }); } // ohne Datei: der Motor meldet „nicht erreichbar“
       }
       schub = { q, orig: new Map(teil.map((d) => [d.pfad, d])), basis: stand!.erledigt.length, erledigt: new Set() };
-      stand = { ...stand!, text: `PDF ${pdfs.indexOf(teil[0]) + 1} von ${stand!.stapel} · ${teil[0].name}` }; melden();
+      if (!stand!.haltWunsch) { stand = { ...stand!, text: `PDF ${nummerNach.get(teil[0].name) || pdfs.indexOf(teil[0]) + 1} von ${stand!.stapel} · ${teil[0].name}` }; melden(); }
       const lauf = motor().starten(quellen, q.name);
       if (lauf === false) { pause = "abbruch"; angehalten = true; break; } // Motor belegt = Abbruch, nicht „fertig“ (HS2 C11)
       await lauf;
