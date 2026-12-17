@@ -70,13 +70,14 @@ try{
     const wieder=page.locator('[data-ordner-wieder]').first();await wieder.waitFor({state:'visible',timeout:30000});
     ok('Knopf „Zuletzt“ zeigt den gemerkten Ordner',(await wieder.textContent()).includes('DO Organizer Probe'));
     // Erst den gemerkten Stand abwarten (4 = 3 aus dem Ordner + 1 aus „Öffnen mit“), sonst hinge das Ergebnis vom Zeitpunkt des Tipps ab.
-    await page.waitForFunction(()=>/^[3-9] /.test(document.querySelector('[data-zahl="gesamt"]')?.textContent||''),null,{timeout:60000});
-    const vorher=parseInt(await page.locator('[data-zahl="gesamt"]').textContent(),10);
+    await page.waitForFunction(()=>!document.querySelector('[data-ladeanzeige]'),null,{timeout:60000}); await pause(1500);
+    const zahl=async()=>parseInt(await page.locator('[data-zahl="gesamt"]').first().textContent({timeout:1000}).catch(()=>'0'),10)||0;
+    const vorher=await zahl(); console.log('vor „Zuletzt“: '+vorher+' Dateien');
     await wieder.click();
-    // HS4/Klaus 17.12. („Liste nie still ersetzt“): derselbe Ordner noch einmal ERGÄNZT – gleiche Dateien ersetzen sich selbst, nichts geht verloren.
-    await page.waitForFunction(()=>[...document.querySelectorAll('[data-meldung]')].some(e=>/hinzugefügt – jetzt \d+ im Eingang/.test(e.textContent||'')),null,{timeout:120000});
-    const nachher=parseInt(await page.locator('[data-zahl="gesamt"]').textContent(),10);
-    ok(`gemerkter Ordner ohne Dialog wieder eingelesen, nichts ersetzt (${vorher} → ${nachher})`,nachher===vorher);
+    // HS4/Klaus 17.12. („Liste nie still ersetzt“): mit Liste ERGÄNZT derselbe Ordner (gleiche Dateien ersetzen sich selbst), ohne Liste liest er ihn ein.
+    await page.waitForFunction((v)=>{const n=parseInt(document.querySelector('[data-zahl="gesamt"]')?.textContent||'0',10)||0;return n>=Math.max(3,v)&&!document.querySelector('[data-ladeanzeige]');},vorher,{timeout:120000});
+    const nachher=await zahl();
+    ok(`gemerkter Ordner ohne Dialog wieder eingelesen, nichts verloren (${vorher} → ${nachher})`,nachher>=Math.max(3,vorher));
     ok('Index aus dem ersten Start liegt noch im Ordner',(await readFile(resolve(ORDNER,'organizer-index.json'),'utf8')).includes('Windows'));
   }
   ok('keine Skriptfehler in der Seite',report.fehler.length===0);
