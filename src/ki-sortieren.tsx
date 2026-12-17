@@ -73,8 +73,19 @@ const KI_TEXT = 3000, TEIL = 20;
 const TEIL_ZEICHEN = TEIL * KI_TEXT, TEIL_MAX = 50, KURZ_TEXT = 1200;
 /** Zeichen je Datei und Dateien je Auftrag für n Dateien. */
 export const teilGroesse = (n: number) => { const je = n > TEIL ? KURZ_TEXT : KI_TEXT; return { je, anzahl: Math.max(1, Math.min(TEIL_MAX, Math.floor(TEIL_ZEICHEN / je))) }; };
+/** 0.4.45 (HS4/Klaus 17.12. 06:40): der Knopf verspricht nur, was ein Schritt erledigt – Kopierweg „· n in k Teilen“, Direkt-Weg alle n. */
+export function kiKnopfText(n: number): { lang: string; kurz: string } {
+  let weg = "";
+  try { weg = localStorage.getItem("do-ki-weg") || ""; } catch { /* */ }
+  const direkt = typeof rahmen()?.kiDirekt === "function" && weg !== "kopieren";
+  const k = Math.max(1, Math.ceil(n / teilGroesse(n).anzahl));
+  if (direkt || k <= 1) return { lang: `Mit KI bearbeiten (${n})`, kurz: `KI (${n})` };
+  return { lang: `Mit KI bearbeiten · ${n} in ${k} Teilen`, kurz: `KI · ${k} Teile` };
+}
 /** Offen für die KI: noch nicht durch alle Siebe oder ein Feld offen. Fertig Sortiertes geht nicht noch einmal (Klaus 17.12.). */
 const offenFuerKi = (d: Datei) => d.stufe < 5 || offeneFelder(d).length > 0;
+/** Gesundheitsunterlage (Bereich „Gesundheit & Pflege“ oder Arzt/Praxis/Befund im Kopf) – ab Werk nicht an die KI. */
+export const istGesundheit = (d: Datei) => d.felder.kategorie?.wert === "Gesundheit & Pflege" || /\b(dr\.\s*med\.|arztbrief|befundbericht|röntgen|radiolog|zahnarzt|praxis für|klinikum)\b/i.test((d.kopfText || d.volltext || "").slice(0, 600));
 
 // 0.4.45 (Klaus 17.12., Endlosschleife „wieder D01–D20“): der Stand der Karte (Aufträge, welcher Teil dran ist, gelesene Pläne, Antwort) bleibt
 // erhalten, wenn die Karte neu gezeichnet wird (Seitenwechsel, Rahmen) – nur im Speicher dieser Sitzung, die Zuordnung der Platzhalter geht nie
@@ -105,7 +116,13 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const nurDatei = nur?.length === 1 ? gewaehltMit[0] || null : null;
   // Mehrere gewählt: nur, was noch offen ist (fertig Sortiertes und schon Übernommenes nie noch einmal); eine einzelne Datei geht immer.
   const schonFertig = useMemo(() => (nur && nur.length > 1 ? gewaehltMit.filter((d) => !offenFuerKi(d)).length : 0), [nur, gewaehltMit]);
-  const teil = useMemo(() => { if (nur) return nur.length > 1 ? gewaehltMit.filter(offenFuerKi) : gewaehltMit; const o = kandidaten.filter(offenFuerKi); return o.length ? o : kandidaten.slice(0, TEIL); }, [kandidaten, nur, gewaehltMit]);
+  // 0.4.45 (HS4/Klaus 17.12. 06:40): Gesundheit geht ab Werk nicht an die KI – Wahl der Akte (DO_RAHMEN.gesundheitZurKi), sonst eigener Haken (ab Werk aus)
+  const gesundHaken = typeof rahmen()?.gesundheitZurKi === "function";
+  const [gesundEigen, setGesundEigen] = useState(() => { try { return localStorage.getItem("do-ki-gesundheit") === "frei"; } catch { return false; } });
+  const gesundFrei = gesundHaken ? (() => { try { return rahmen()!.gesundheitZurKi!() === "frei"; } catch { return false; } })() : gesundEigen;
+  const teilRoh = useMemo(() => { if (nur) return nur.length > 1 ? gewaehltMit.filter(offenFuerKi) : gewaehltMit; const o = kandidaten.filter(offenFuerKi); return o.length ? o : kandidaten.slice(0, TEIL); }, [kandidaten, nur, gewaehltMit]);
+  const gesundZurueck = gesundFrei ? 0 : teilRoh.filter(istGesundheit).length;
+  const teil = useMemo(() => gesundFrei ? teilRoh : teilRoh.filter((d) => !istGesundheit(d)), [teilRoh, gesundFrei]);
   const groesse = teilGroesse(teil.length), teileZahl = Math.max(1, Math.ceil(teil.length / groesse.anzahl));
   const ohneText = z.dateien.filter((d) => !gesperrt(d) && !d.doppeltVon).length - kandidaten.length;
   const [auftrag, setAuftrag] = useStand<Auftrag | null>("auftrag", null);
@@ -368,6 +385,9 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const restZahl = (fortschritt.gesamt - fortschritt.fertig) || teil.length;
 
   return <section className="card" data-ki-sortieren>
+    {(gesundZurueck > 0 || (!gesundHaken && gesundEigen)) && <p className="status-zeile leise" data-ki-gesundheit={gesundZurueck}>
+      {gesundZurueck > 0 && <span>{gesundZurueck} {gesundZurueck === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet{gesundHaken ? " (Einstellung der Akte: Gesundheit verdeckt)" : ""}.</span>}
+      {!gesundHaken && <label className="alle-wahl"><input type="checkbox" checked={gesundEigen} onChange={(e) => { setGesundEigen(e.target.checked); try { localStorage.setItem("do-ki-gesundheit", e.target.checked ? "frei" : "verdeckt"); } catch { /* */ } }} data-ki-gesundheit-frei/>Gesundheitsunterlagen mitschicken</label>}</p>}
     {nur && <p className="status-zeile ki-nur" data-ki-nur={nurDatei?.pfad || nur.length}>{nurDatei ? <>Nur diese Datei: <b>{nurDatei.name}</b></> : <>Gewählt: <b>{nur.length} Dateien</b>{teileZahl > 1 ? ` · ${teileZahl} Aufträge zu je höchstens ${groesse.anzahl}` : ""}{schonFertig ? ` · ${schonFertig} schon fertig sortiert – gehen nicht mit` : ""}</>} <button type="button" className="text-link" onClick={() => kiNurSetzen(null)} data-ki-nur-weg>Alle offenen nehmen</button></p>}
     {gewaehltOhne.length > 0 && <p className="status-zeile" data-ki-ohne-text={gewaehltOhne.length}>Ohne lesbaren Text: {gewaehltOhne.slice(0, 3).map((d) => d.name).join(", ")}{gewaehltOhne.length > 3 ? ` und ${gewaehltOhne.length - 3} weitere` : ""}
       <button type="button" className="text-link" disabled={!!erkennen} onClick={() => void textErkennen()} data-ki-text-erkennen>{erkennen ? `Text wird erkannt … ${erkennen.n} von ${erkennen.gesamt}` : "Erst Text erkennen"}</button></p>}

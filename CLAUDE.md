@@ -68,6 +68,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Person = du (FA #412):** `DO_RAHMEN.ich()`/`ichImText(text)` → `ichSetzen` (`lib/siebe.ts`): steht dein Name oder deine Anschrift im Text (Abgleich in der Akte), ist die Person „du“ (sicher).
 - **Zweistellige Jahre:** `jahrVoll` (`lib/erkennen.ts`) – „29.02.96“ → 1996 statt 2096.
 - Probe `tests/unsicher-probe.mjs` (13; Auge ≤ 100 ms), Gegenprobe gegen db834e7 ROT (10); Kern 185.
+- **Knopf sagt, was ein Schritt erledigt (Klaus 06:40):** `kiKnopfText` – Kopierweg „Mit KI bearbeiten · n in k Teilen“, Direkt-Weg „(n)“ (alle automatisch).
+- **Gesundheit ab Werk nicht an die KI:** `istGesundheit` (Bereich „Gesundheit & Pflege“ oder Arzt/Praxis/Befund im Kopf) geht nicht mit, „n Gesundheitsunterlagen nicht gesendet“
+  (`[data-ki-gesundheit]`); im Rahmen gilt die Wahl der Akte (`DO_RAHMEN.gesundheitZurKi()` → "verdeckt"|"frei"), sonst der Haken „Gesundheitsunterlagen mitschicken“
+  (ab Werk aus, `do-ki-gesundheit`). Arztnamen „Dr. med. …“/„Dr. …“ werden als Personen verdeckt (`maske-breit`). Probe `tests/ki-gesund-probe.mjs` (5), Gegenprobe gegen db834e7 ROT.
 - **Nie eine alte Kopie (HS4/Klaus 17.12., „immer dieselbe Kopie“):** die Auswahl-Kennung ist ein Fingerabdruck der ganzen Auswahl (`kurzHash`, vorher nur Zahl/erste/letzte);
   vor jedem Kopieren/„Als Datei“ prüft `aktuellerAuftrag`, ob der Auftrag zur Auswahl und zum Stand passt (alle Dateien noch da und offen), sonst wird neu gebaut.
   Probe `tests/ki-frisch-probe.mjs` (2), Gegenprobe gegen db834e7 ROT.
