@@ -1,7 +1,7 @@
 // Erzeugt aus Datei-Organizer lib/siebe.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.js";
 import { personZuordnen } from "./personen.js";
-import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.js";
+import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.js";
 import { FOTOS, UNKLAR } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
@@ -101,9 +101,11 @@ ${voll}`));
       setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));
       setze(d, "betrag", erkenneBetrag(voll));
       const g = gehaltLesen(voll);
+      const lohn = betragLohn(voll);
       if (g) {
         d.gehalt = g;
-        if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} \u20AC`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" });
+        if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, "");
+        else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} \u20AC`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" });
       }
     }
     for (const r of regeln) lernregelAnwenden(d, r);

@@ -1,7 +1,7 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
 import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
-import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
+import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
@@ -114,7 +114,9 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));
       setze(d, "betrag", erkenneBetrag(voll));
       const g = gehaltLesen(voll);
-      if (g) { d.gehalt = g; if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
+      // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
+      const lohn = betragLohn(voll);
+      if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }

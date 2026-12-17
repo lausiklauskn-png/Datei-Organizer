@@ -60,7 +60,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   **KI-Karte Weg/Handlung (Klaus: „Direkt mit Claude“ oben und unten):** Auswahl „Weg: Direkt mit Claude · Kopieren (Abo/Chat)“, Handlungsknopf „▶ An Claude senden (n)“
   bzw. „Auftrag vorbereiten (n)“ (`[data-ki-handlung]`); Tipp auf die schon gewählte Wahl lässt den Handlungsknopf pulsieren (`pulsHandlung`, `.ki-puls`).
   **Titel:** „&“ bleibt im Absender (`absenderKurz`: „B&R Spedition“), Zeiträume („ab …“, „vom … bis …“, „seit …“, „mit Beginn am …“) fallen aus dem Vorgang im Titel
-  (`ohneZeitraum`). Probe `ki-direkt` jetzt 26 (Gegenprobe gegen 25f730e ROT 22); `ki-nachtrag` a: Briefe mit Vorschlag gehen nicht noch einmal hinaus. Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
+  (`ohneZeitraum`). **Betrag bei Gehaltsabrechnungen (Klaus' feste Regel, 124 Punkt 4a, Kern – FA zieht nach):** nur die Auszahlung UNTER den Nettoabzügen
+  (`betragLohn` in `lib/erkennen.ts`, rechte Spalte, Logik-Probe Netto − Abzüge sonst unsicher; geht in `lib/siebe.ts` vor `gehaltLesen`), KI-Auftrag mit demselben Satz;
+  Probe `scripts/run-betrag-lohn-tests.mjs` (6, im Bau), Gegenprobe gegen 25f730e ROT (4); Prüfstapel 7632 Stücke: 0 Beträge geändert. Probe `ki-direkt` jetzt 26 (Gegenprobe gegen 25f730e ROT 22); `ki-nachtrag` a: Briefe mit Vorschlag gehen nicht noch einmal hinaus. Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 

@@ -340,6 +340,11 @@ jobs:
           git fetch -q --depth 1 origin 27f4e1e75b7d4829926e2b49f1861ba25bebc156 || true
           mkdir -p "$RUNNER_TEMP/alt-27fk" && git archive 27f4e1e75b7d4829926e2b49f1861ba25bebc156 lib | tar -x -C "$RUNNER_TEMP/alt-27fk"
           if node scripts/run-kern-funde-tests.mjs --wurzel "$RUNNER_TEMP/alt-27fk"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Betrag bei Gehaltsabrechnungen = Auszahlung unter den Nettoabzügen (2.28.124) – Gegenprobe gegen 25f730e muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 25f730e44c4c7fbdabe68a0b602d526b92907431 || true
+          mkdir -p "$RUNNER_TEMP/alt-25b" && git archive 25f730e44c4c7fbdabe68a0b602d526b92907431 lib | tar -x -C "$RUNNER_TEMP/alt-25b"
+          if node scripts/run-betrag-lohn-tests.mjs --wurzel "$RUNNER_TEMP/alt-25b"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Release-Stand-Probe (Zahl der Dateien für die APK-Probe, 360 px)
         run: python3 tools/native/verify-signed-install.py --selbsttest && node tests/release-stand-probe.mjs
       - name: Release-Stand-Gegenprobe (app/ aus main 3cede34 muss rot sein)

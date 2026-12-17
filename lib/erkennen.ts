@@ -459,8 +459,37 @@ const B_RANG: RegExp[] = [
   /(zu zahlen(?:der betrag)?|zahlbetrag|endbetrag|gesamtbetrag|rechnungsbetrag|bruttobetrag|gesamtsumme|brutto|offener betrag|noch zu zahlen)/i,
   /(gesamt|summe|total|betrag)/i,
 ];
+/** 2.28.124 (Klaus, feste Regel – Herkunft des Betrags, 124 Punkt 4a): bei Gehalts-/Lohnabrechnungen, Bezügemitteilungen und Brutto-Netto-Abrechnungen
+ *  zählt NUR die Auszahlung UNTER den Nettoabzügen („Summe Nettoabzüge … ⏎ Auszahlung/Auszahlungsbetrag/Überweisung …“, meist rechte Spalte). Eine
+ *  „Auszahlung“ weiter oben (Brutto-Spalte alter Formulare), Gesamtbrutto, Steuer-/SV-Brutto, Verpflegungsmehraufwand und Zwischensummen nie.
+ *  Probe: Auszahlung ≈ Netto − Nettoabzüge (stimmt es nicht, bleibt der Betrag unsicher). Kein Treffer → undefined (dann gilt die allgemeine Regel nicht). */
+const LOHN_ART = /\b(gehalts|lohn|entgelt|verdienst|bezüge|bezuege)\s*-?\s*(abrechnung|mitteilung|nachweis)|bezügemitteilung|brutto\s*-?\s*netto\s*-?\s*abrechnung/i;
+const NETTO_ABZUG = /(summe\s+)?netto\s*-?\s*abz(ü|ue)ge|abz(ü|ue)ge\s+vom\s+netto|sonstige\s+abz(ü|ue)ge/i;
+const AUSZAHLUNG = /(?<![\p{L}])(auszahlung(sbetrag)?|auszuzahlen(der\s+betrag)?|überweisung(sbetrag)?|ueberweisung(sbetrag)?|zahlbetrag)(?![\p{L}])/iu;
+export function betragLohn(text: string): Wert | undefined {
+  if (!text || !LOHN_ART.test(text.slice(0, 2500))) return undefined;
+  const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const betraege = (z: string) => [...z.matchAll(new RegExp(B_BETRAG.source, "g"))].map((m) => m[1]);
+  const abzugIdx = zeilen.findIndex((z) => NETTO_ABZUG.test(z));
+  if (abzugIdx < 0) return undefined;
+  // die Auszahlung UNTER den Nettoabzügen: dieselbe Zeile hinter dem Abzug-Wort oder eine der nächsten Zeilen; rechte Spalte = letzter Betrag der Zeile
+  for (let i = abzugIdx; i < Math.min(zeilen.length, abzugIdx + 8); i++) {
+    const z = zeilen[i], m = AUSZAHLUNG.exec(z); if (!m) continue;
+    if (i === abzugIdx && (m.index || 0) < (NETTO_ABZUG.exec(z)?.index || 0)) continue;
+    let b = betraege(z.slice(m.index || 0)); if (!b.length && zeilen[i + 1] && !AUSZAHLUNG.test(zeilen[i + 1])) b = betraege(zeilen[i + 1]);
+    if (!b.length) continue;
+    const wert = b[b.length - 1].replace(/\s/g, "."), cent = bCent(wert);
+    // Logik-Probe: Netto (Nettobezug/-verdienst/Nettobetrag) minus Summe Nettoabzüge
+    const nettoZ = zeilen.slice(0, abzugIdx + 1).reverse().find((x) => /\bnetto\s*-?\s*(bezug|bezüge|verdienst|betrag|entgelt|lohn|gehalt)?\b/i.test(x) && !NETTO_ABZUG.test(x) && betraege(x).length);
+    const netto = nettoZ ? bCent(betraege(nettoZ).slice(-1)[0]) : 0, abz = betraege(zeilen[abzugIdx]).length ? bCent(betraege(zeilen[abzugIdx]).slice(-1)[0]) : 0;
+    const passt = !netto || !abz || Math.abs(netto - abz - cent) <= 100;
+    return w(`${wert} €`, passt, passt ? `Auszahlung unter den Nettoabzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto − Abzügen – bitte prüfen`);
+  }
+  return undefined;
+}
 export function erkenneBetrag(text: string): Wert | undefined {
   if (!text) return undefined;
+  const lohn = betragLohn(text); if (lohn) return lohn;
   const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
   const kand: Array<{ wert: string; cent: number; vor: string; rang: number; idx: number }> = [];
   zeilen.forEach((z, idx) => {
