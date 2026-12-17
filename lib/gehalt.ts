@@ -21,14 +21,19 @@ const zeile = (t: string, wort: string) => {
 /** Ist das eine Gehaltsabrechnung? (Brutto und Netto/Auszahlung und mindestens ein Sozialversicherungs- oder Steuerwort) */
 export function istGehaltsabrechnung(text: string): boolean {
   const t = text.toLowerCase();
+  // Prüf-Sitzung 17.12. (Punkt 15): Krankengeld-/Elterngeld-Bescheid und Arbeitsvertrag nennen Brutto/Netto, sind aber keine Abrechnung
+  const kopf = t.split("\n").slice(0, 8).join("\n");
+  if (/(kranken|eltern|mutterschafts|übergangs|arbeitslosen)geld/.test(kopf) && /bescheid|bewilligung/.test(kopf)) return false;
+  if (/\barbeitsvertrag\b|\banstellungsvertrag\b/.test(kopf)) return false;
   return /(brutto|bezüge|entgelt|bruttolohn)/.test(t) && /(netto|auszahlung)/.test(t) && /(lohnsteuer|rentenversicherung|krankenversicherung|sv-nummer|sozialversicherung)/.test(t);
 }
 
 /** 0.4.45 (Klaus 17.12.2026, Tablet-Test): Lohnsteuerbescheinigung, Lohnsteuerkarte – eindeutig Lohn und Steuer, nie Rechnung. */
 export function istLohnsteuerBeleg(text: string): boolean {
-  // nur als Titel in den ersten Zeilen – „bitte senden Sie die Lohnsteuerbescheinigung“ in einem Brief ist keine (Messung 17.12.)
-  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 5);
-  return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohnsteuer\s*-?\s*(bescheinigung|karte)\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
+  // nur als Titel (Zeilenanfang) – „bitte senden Sie die Lohnsteuerbescheinigung“ in einem Brief ist keine (Messung 17.12.).
+  // Prüf-Sitzung 17.12. (Punkt 14): auch mit Lücken der Texterkennung („beschein igung“) und weiter unten (bis Zeile 15)
+  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 15);
+  return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(b\s*e\s*s\s*c\s*h\s*e\s*i\s*n\s*i\s*g\s*u\s*n\s*g|k\s*a\s*r\s*t\s*e)(?![\p{L}])/iu.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
 }
 /** 0.4.45 (HS4/Klaus 17.12.): „Meldebescheinigung zur Sozialversicherung“ (Jahresmeldung, Anmeldung …) als Titel in den ersten Zeilen. */
 export function istMeldebescheinigung(text: string): boolean {

@@ -463,7 +463,7 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
   const grund = pruefGruende(d.pfad);
   // Derselbe Sortierstand wie auf „Sortieren“ (HS2 B8): bitte prüfen → zu bestätigen (wie die Familienakte es verlangt) → fertig ✓
   const fehlt = zuBestaetigen(d);
-  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `unsicher: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
+  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : !hakenGilt(d) && (offen.length || grund.length) ? `unsicher: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
     : istFertig(d) ? `✓ ${kurzfassung(d)}` : d.stufe <= 1 ? "" : kurzfassung(d); // 0.4.44: Ungesiebtes ohne Unterzeile („Noch nicht gesiebt.“ je Zeile war nur Lärm)
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}${stand ? "" : " ohne-unter"}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>

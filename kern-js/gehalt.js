@@ -7,11 +7,14 @@ const zeile = (t, wort) => {
 };
 function istGehaltsabrechnung(text) {
   const t = text.toLowerCase();
+  const kopf = t.split("\n").slice(0, 8).join("\n");
+  if (/(kranken|eltern|mutterschafts|übergangs|arbeitslosen)geld/.test(kopf) && /bescheid|bewilligung/.test(kopf)) return false;
+  if (/\barbeitsvertrag\b|\banstellungsvertrag\b/.test(kopf)) return false;
   return /(brutto|bezüge|entgelt|bruttolohn)/.test(t) && /(netto|auszahlung)/.test(t) && /(lohnsteuer|rentenversicherung|krankenversicherung|sv-nummer|sozialversicherung)/.test(t);
 }
 function istLohnsteuerBeleg(text) {
-  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 5);
-  return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohnsteuer\s*-?\s*(bescheinigung|karte)\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
+  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 15);
+  return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(b\s*e\s*s\s*c\s*h\s*e\s*i\s*n\s*i\s*g\s*u\s*n\s*g|k\s*a\s*r\s*t\s*e)(?![\p{L}])/iu.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
 }
 function istMeldebescheinigung(text) {
   const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6);

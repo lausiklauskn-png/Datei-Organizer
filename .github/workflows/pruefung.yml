@@ -269,6 +269,11 @@ jobs:
           git fetch -q --depth 1 origin cbc145f7b58de6c6998289e0fcc9b9a47ee34784 || true
           mkdir -p "$RUNNER_TEMP/alt-cbcm" && git archive cbc145f7b58de6c6998289e0fcc9b9a47ee34784 lib src/public/vendor/maske | tar -x -C "$RUNNER_TEMP/alt-cbcm"
           if node scripts/run-maske-funde-tests.mjs --wurzel "$RUNNER_TEMP/alt-cbcm"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Kern Funde 11–15 (Kennzeichen, zweistellige Jahre, Lohnsteuer, Gehalt/Person/Absender) – Gegenprobe gegen 27f4e1e muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 27f4e1e75b7d4829926e2b49f1861ba25bebc156 || true
+          mkdir -p "$RUNNER_TEMP/alt-27fk" && git archive 27f4e1e75b7d4829926e2b49f1861ba25bebc156 lib | tar -x -C "$RUNNER_TEMP/alt-27fk"
+          if node scripts/run-kern-funde-tests.mjs --wurzel "$RUNNER_TEMP/alt-27fk"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Release-Stand-Probe (Zahl der Dateien für die APK-Probe, 360 px)
         run: python3 tools/native/verify-signed-install.py --selbsttest && node tests/release-stand-probe.mjs
       - name: Release-Stand-Gegenprobe (app/ aus main 3cede34 muss rot sein)

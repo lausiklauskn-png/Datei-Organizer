@@ -99,13 +99,17 @@ export function erkenneNummern(t: string): Nummer[] {
   return aus;
 }
 
-/** Deutsche Kennzeichen „HH-AB 1234“, „BSP-FA 12“ (mit Bindestrich oder Leerzeichen, optional E/H). */
-export function kennzeichenImText(t: string): string[] {
+/** Deutsche Kennzeichen „HH-AB 1234“, „BSP-FA 12“ (mit Bindestrich oder Leerzeichen, optional E/H).
+ *  `streng` (Prüf-Sitzung 17.12., Punkt 11): nur mit Feldwort in der Nähe (Kennzeichen, amtl., Kfz, Fahrzeug) – „DIN-A4“, „KV-AN 281“ sind keine. */
+export function kennzeichenImText(t: string, o: { streng?: boolean } = {}): string[] {
   const aus = new Set<string>();
   for (const m of t.matchAll(/\b([A-ZÄÖÜ]{1,3})[- ]([A-Z]{1,2})[ -]?(\d{1,4})([EH])?\b/g)) {
+    if (o.streng && /^[-/.]\d/.test(t.slice((m.index ?? 0) + m[0].length))) continue; // „BV-F-26-08812“ ist eine Fund-/Aktennummer
     // „Kennzeichen“ in der Nähe oder typisches Format; vermeidet „IBAN DE12“ u. ä.
-    const umfeld = klein(t.slice(Math.max(0, (m.index ?? 0) - 40), (m.index ?? 0)));
-    if (/kennzeichen|kfz|fahrzeug|amtl/.test(umfeld) || m[0].includes("-")) aus.add(`${m[1]}-${m[2]} ${m[3]}${m[4] || ""}`);
+    const i = m.index ?? 0, umfeld = klein(t.slice(Math.max(0, i - 80), i)), danach = klein(t.slice(i + m[0].length, i + m[0].length + 30));
+    // Feldwort (Kennzeichen, amtl., Kfz, Fahrzeug) oder ein Fahrzeug-Wort davor (Pkw, Auto, Wagen, Wohnmobil …)
+    const feldwort = /kennz|kfz|fahrzeug|amtl|\bpkw|\bautos?\b|wagen\b|wohnmobil|transporter|motorrad|anhänger/.test(umfeld) || /^\s*[(,:–-]?\s*(amtl|kennz|kfz)/.test(danach);
+    if (feldwort || (!o.streng && m[0].includes("-"))) aus.add(`${m[1]}-${m[2]} ${m[3]}${m[4] || ""}`);
   }
   return [...aus];
 }
@@ -337,7 +341,11 @@ export function erkenneBetrifft(text: string): Wert | undefined {
   if (rolle) return w(rolle[1], true, `„${rolle[0].trim()}“`);
   const feld = text.match(/^(herrn|frau)\s*\n?\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)+)/im);
   // 0.4.45: der Name endet an der Zeile (vorher „Herr Feldmark\nAhornweg“ – die Straße der nächsten Zeile hing mit dran)
-  if (feld) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${feld[2].split("\n")[0].trim().split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld");
+  // Prüf-Sitzung 17.12. (Punkt 15): „Herrn Amtsrat⏎Tore Sandmoor“ – ein Titel allein auf der Zeile ist nicht der Name
+  if (feld) { const zeilen = feld[2].split("\n").map((x) => x.trim()).filter(Boolean);
+    const titel = /^((ober|regierungs|amts|justiz|studien|stadt|bau)?(rat|rätin)|dr\.?|prof\.?|rechtsanwalt|rechtsanwältin|notar|notarin|steuerberater|steuerberaterin|pfarrer|pfarrerin)$/i;
+    const zeile = titel.test(zeilen[0] || "") && zeilen[1] ? zeilen[1] : zeilen[0] || "";
+    return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${zeile.split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld"); }
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld „Familie …“");
   // 0.4.45 (HS4/Klaus 17.12.): ein Kennzeichen ist der Bezug „Fahrzeug“ (Datei.fahrzeug, Sieb 5), nicht die Person
@@ -480,10 +488,13 @@ export function dringlichkeit(frist: string | undefined, heute: string): "Frist 
 
 /** 0.4.45 (HS4/Klaus 17.12.): Absender ohne Reste wie „TAN 22198786“ oder lange Ziffernfolgen („Betriebsstätte West TAN 22198786“ → „Betriebsstätte West“). */
 export function absenderSauber(s: string): string {
+  // Prüf-Sitzung 17.12. (Punkt 15): eine Überschrift ist kein Absender („Lohnsteuerkarte 1996“, „Lohnsteuerbescheinigung 2024“)
+  if (/^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(karte|bescheinigung)\b/i.test(s.trim())) return "unbekannt";
   const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ")
     .replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
   return t.length >= 3 ? t : s;
 }
 
 /** 0.4.45 (HS4/Klaus 17.12.): zweistelliges Jahr – liegt „20JJ“ mehr als ein Jahr in der Zukunft, ist „19JJ“ gemeint („29.02.96“ → 1996, nicht 2096). */
-export function jahrVoll(jj: number, jetzt = new Date().getFullYear()): number { return 2000 + jj > jetzt + 1 ? 1900 + jj : 2000 + jj; }
+// Prüf-Sitzung 17.12. (Punkt 12): Fenster bis zum laufenden Jahr + 10 – „28“ ist 2028 (eine Frist), „96“ ist 1996
+export function jahrVoll(jj: number, jetzt = new Date().getFullYear()): number { return 2000 + jj > jetzt + 10 ? 1900 + jj : 2000 + jj; }

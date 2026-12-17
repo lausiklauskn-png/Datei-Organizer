@@ -2,7 +2,7 @@ import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg
 import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
 import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
-import { FOTOS } from "./kategorien.ts";
+import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
@@ -64,11 +64,15 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     else if (istGehaltsabrechnung(voll) || /^Gehaltsabrechnung erkannt \(\d+ Lohnwörter/.test(d.felder.schriftstueck?.grund || "")) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
     else setze(d, "kategorie", bereichMitModell(erkenneKategorie(`${d.email?.betreff || ""}\n${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}\n${voll}`));
     // 0.4.45 (HS4/Klaus 17.12.): ein Kfz-Kennzeichen im Text macht einen unsicheren Bereich zu „Auto & Mobilität“ (sicher); ein sicherer anderer Bereich bleibt
-    { const kz = textOhne(d) ? undefined : kennzeichenImText(voll)[0];
+    // Prüf-Sitzung 17.12. (Punkt 11): nur ein Kennzeichen mit Feldwort, und nie „sicher“ gegen einen anderen Vorschlag
+    { const kz = textOhne(d) ? undefined : kennzeichenImText(voll, { streng: true })[0];
       const k = d.felder.kategorie, fahrzeugBereich = k?.wert === "Auto & Mobilität"; // „Motorrad“ bleibt offen: Wohnmobil/Kraftrad verwechselt der Kern (Messung 17.12.)
       if (kz && k && !k.sicher && fahrzeugBereich) setze(d, "kategorie", { ...k, sicher: true, grund: `${k.grund} – Kfz-Kennzeichen ${kz} im Text` });
-      else if (kz && !k?.sicher && k?.wert !== "Motorrad" && /\b(amtl\.?\s*)?kennzeichen\b|\bkfz\b|\bpkw\b|\bfahrzeug\w*/i.test(voll))
-        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: true, grund: `Kfz-Kennzeichen ${kz} im Text`, quelle: "regel" }); }
+      else if (kz && !k?.sicher && (!k?.wert || k.wert === UNKLAR))
+        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: true, grund: `Kfz-Kennzeichen ${kz} im Text`, quelle: "regel" });
+      // ein anderer (unsicherer) Vorschlag: „Auto & Mobilität“ wird Vorschlag, bleibt aber zu prüfen (nie „sicher“ gegen einen anderen Vorschlag)
+      else if (kz && k && !k.sicher && k.wert !== "Motorrad")
+        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: false, grund: `Kfz-Kennzeichen ${kz} im Text (vorher „${k.wert}“) – bitte prüfen`, quelle: "regel" }); }
     d.felder.nummern = erkenneNummern(kopf + "\n" + (d.email?.betreff || ""));
   }
   if (stufe >= 4 && d.stufe < 4) {
@@ -89,7 +93,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     // 0.4.45 (HS4/Klaus 17.12.): ohne „TAN 22198786“-Reste und lange Ziffernfolgen. („Steht im Briefkopf → sicher“ nicht gebaut: an den Prüfstapeln
     // waren 44 von 93 so sicher gewordenen Absendern falsch – ein offener Absender macht die Datei ohnehin nicht mehr „unsicher“.)
     { const a = d.felder.absender;
-      if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", { ...a, wert: sauber }); } }
+      if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist eine Überschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber }); } }
     // Gelerntes wirkt ab hier: es kennt den Absender
     absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
@@ -104,7 +108,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" as const };
       if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } }
       setze(d, "betrifft", bz);
-      const kz = kennzeichenImText(voll)[0]; if (kz) d.fahrzeug = kz;
+      const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
       setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));

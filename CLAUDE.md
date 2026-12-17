@@ -83,6 +83,18 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Eintritt/Kündigung, Absender, Aktenzeichen), nur fragen, wenn danach zwei oder mehr Möglichkeiten bleiben; so Zugeordnetes = höchstens „mittel“, `begruendung` „Ausschluss: …“
   (steht an der Plan-Zeile). Dazu in jedem Teil eine Übersicht aller Kennungen des Auftrags (`uebersicht`: Datum · Art · Absender nur als Firma, `uebersichtVon`; Personen-Absender
   nie, was die Leck-Prüfung findet, verliert den Absender). Direkt-Weg = dieselbe Übersicht in jedem Teil. Probe `tests/ki-ausschluss-probe.mjs` (6), Gegenprobe gegen cbc145f ROT (4).
+- **Funde der unabhängigen Prüfung (17.12., über HS4) – alle in #181:** Maske: Fachwort neben Name verdeckt den Namen, nur das Fachwort bleibt (`namensReste`),
+  Begriffe mit Hauptwort-Endung/Stellen-Wort/Eigenschaftswort vorn bleiben lesbar („Fristlose Kündigung“, „Jobcenter Beispielstadt“); Meldebescheinigung Feld⏎Wert und BLZ/Kto
+  mit Maske @ fb9fce5 verdeckt – Probe `scripts/run-maske-funde-tests.mjs` (5, im Bau), Gegenprobe gegen cbc145f ROT. KI-Karte: Fund der Maske wird mit `echteLecks` vereinigt
+  (nicht überschrieben); `DO_RAHMEN.leckPruefen(text)` (FA, Personen der Akte) vor JEDEM Kopieren/Senden (`rahmenLeck`, Treffer = „Nicht gesendet: <Grund>“); „Fehlende
+  nachfordern“ nur, wenn aus diesem Auftrag schon gelesen wurde; bei mehreren Teilen Antwort ohne Auftragsnummer abgewiesen (`planPruefen(…, { idPflicht })`); Kennung je Datei
+  `identVon` (Pfad|Größe|Zeit) – neue Dateien beginnen neu, eine alte Antwort passt nach „Leeren“ + gleichen Namen nicht mehr; EINE Regel `offenFuerKi` (`src/ziel.tsx`,
+  Haken = nie offen; `offenBei` baut darauf), keine Plan-Zeile für Fertiges, ohne Offenes kein Auftrag, Bereich „von dir“ bleibt beim Übernehmen (`nur("kategorie")`) –
+  Probe `tests/ki-funde-probe.mjs` (7), Gegenprobe gegen 27f4e1e ROT (6). Kern: Kennzeichen nur mit Feld-/Fahrzeugwort (`kennzeichenImText(t, { streng })`, nicht vor „-26-…“),
+  gegen einen anderen Vorschlag nur unsicher; `jahrVoll` bis Jahr + 10; Lohnsteuerbescheinigung mit OCR-Lücke bis Zeile 15; Krankengeld-/Elterngeld-Bescheid und Arbeitsvertrag
+  keine Gehaltsabrechnung; „Herrn Amtsrat⏎Name“ → Name; Überschrift „Lohnsteuerkarte 1996“ nie Absender. Ordner-Zeile ohne „unsicher: …“ nach dem Haken. Probe
+  `scripts/run-kern-funde-tests.mjs` (11, im Bau), Gegenprobe gegen 27f4e1e ROT (7). Prüfstapel 5946 gegen 27f4e1e: 1 Wert geändert (Parkschein → Auto & Mobilität, unsicher),
+  9 Bereiche „Auto“ nicht mehr sicher (Kennzeichen ohne Feldwort), Art 2 (Vertrag statt Abrechnung).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

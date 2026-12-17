@@ -97,11 +97,13 @@ function erkenneNummern(t) {
   for (const k of kennzeichenImText(t)) neu("Kennzeichen", k);
   return aus;
 }
-function kennzeichenImText(t) {
+function kennzeichenImText(t, o = {}) {
   const aus = /* @__PURE__ */ new Set();
   for (const m of t.matchAll(/\b([A-ZÄÖÜ]{1,3})[- ]([A-Z]{1,2})[ -]?(\d{1,4})([EH])?\b/g)) {
-    const umfeld = klein(t.slice(Math.max(0, (m.index ?? 0) - 40), m.index ?? 0));
-    if (/kennzeichen|kfz|fahrzeug|amtl/.test(umfeld) || m[0].includes("-")) aus.add(`${m[1]}-${m[2]} ${m[3]}${m[4] || ""}`);
+    if (o.streng && /^[-/.]\d/.test(t.slice((m.index ?? 0) + m[0].length))) continue;
+    const i = m.index ?? 0, umfeld = klein(t.slice(Math.max(0, i - 80), i)), danach = klein(t.slice(i + m[0].length, i + m[0].length + 30));
+    const feldwort = /kennz|kfz|fahrzeug|amtl|\bpkw|\bautos?\b|wagen\b|wohnmobil|transporter|motorrad|anhänger/.test(umfeld) || /^\s*[(,:–-]?\s*(amtl|kennz|kfz)/.test(danach);
+    if (feldwort || !o.streng && m[0].includes("-")) aus.add(`${m[1]}-${m[2]} ${m[3]}${m[4] || ""}`);
   }
   return [...aus];
 }
@@ -353,7 +355,12 @@ function erkenneBetrifft(text) {
   const rolle = text.match(/(?:patient(?:in)?|schüler(?:in)?|kind|versicherte[r]?)\s*:\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
   if (rolle) return w(rolle[1], true, `\u201E${rolle[0].trim()}\u201C`);
   const feld = text.match(/^(herrn|frau)\s*\n?\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)+)/im);
-  if (feld) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${feld[2].split("\n")[0].trim().split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld");
+  if (feld) {
+    const zeilen = feld[2].split("\n").map((x) => x.trim()).filter(Boolean);
+    const titel = /^((ober|regierungs|amts|justiz|studien|stadt|bau)?(rat|rätin)|dr\.?|prof\.?|rechtsanwalt|rechtsanwältin|notar|notarin|steuerberater|steuerberaterin|pfarrer|pfarrerin)$/i;
+    const zeile = titel.test(zeilen[0] || "") && zeilen[1] ? zeilen[1] : zeilen[0] || "";
+    return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${zeile.split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld");
+  }
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld \u201EFamilie \u2026\u201C");
   if (/sehr geehrte damen und herren|liebe eltern|liebe kundin|lieber kunde/i.test(text)) return w("allgemein", false, "allgemeine Anrede");
@@ -485,11 +492,12 @@ function dringlichkeit(frist, heute) {
   return tage <= 7 ? "diese Woche" : "sp\xE4ter";
 }
 function absenderSauber(s) {
+  if (/^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(karte|bescheinigung)\b/i.test(s.trim())) return "unbekannt";
   const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ").replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
   return t.length >= 3 ? t : s;
 }
 function jahrVoll(jj, jetzt = (/* @__PURE__ */ new Date()).getFullYear()) {
-  return 2e3 + jj > jetzt + 1 ? 1900 + jj : 2e3 + jj;
+  return 2e3 + jj > jetzt + 10 ? 1900 + jj : 2e3 + jj;
 }
 export {
   SCHRIFTSTUECKE,

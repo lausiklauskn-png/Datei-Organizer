@@ -2,7 +2,7 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.js";
 import { personZuordnen } from "./personen.js";
 import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.js";
-import { FOTOS } from "./kategorien.js";
+import { FOTOS, UNKLAR } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
 import { fristWaehlen } from "./fristwahl.js";
@@ -53,11 +53,13 @@ ${voll}`);
 ${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}
 ${voll}`));
     {
-      const kz = textOhne(d) ? void 0 : kennzeichenImText(voll)[0];
+      const kz = textOhne(d) ? void 0 : kennzeichenImText(voll, { streng: true })[0];
       const k = d.felder.kategorie, fahrzeugBereich = k?.wert === "Auto & Mobilit\xE4t";
       if (kz && k && !k.sicher && fahrzeugBereich) setze(d, "kategorie", { ...k, sicher: true, grund: `${k.grund} \u2013 Kfz-Kennzeichen ${kz} im Text` });
-      else if (kz && !k?.sicher && k?.wert !== "Motorrad" && /\b(amtl\.?\s*)?kennzeichen\b|\bkfz\b|\bpkw\b|\bfahrzeug\w*/i.test(voll))
+      else if (kz && !k?.sicher && (!k?.wert || k.wert === UNKLAR))
         setze(d, "kategorie", { wert: "Auto & Mobilit\xE4t", sicher: true, grund: `Kfz-Kennzeichen ${kz} im Text`, quelle: "regel" });
+      else if (kz && k && !k.sicher && k.wert !== "Motorrad")
+        setze(d, "kategorie", { wert: "Auto & Mobilit\xE4t", sicher: false, grund: `Kfz-Kennzeichen ${kz} im Text (vorher \u201E${k.wert}\u201C) \u2013 bitte pr\xFCfen`, quelle: "regel" });
     }
     d.felder.nummern = erkenneNummern(kopf + "\n" + (d.email?.betreff || ""));
   }
@@ -73,7 +75,7 @@ ${voll}`));
       const a = d.felder.absender;
       if (a && a.wert !== "unbekannt" && !d.email?.von) {
         const sauber = absenderSauber(a.wert);
-        if (sauber !== a.wert) setze(d, "absender", { ...a, wert: sauber });
+        if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `\u201E${a.wert}\u201C ist eine \xDCberschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber });
       }
     }
     absenderAusGelerntem(d, regeln);
@@ -93,7 +95,7 @@ ${voll}`));
         }
       }
       setze(d, "betrifft", bz);
-      const kz = kennzeichenImText(voll)[0];
+      const kz = kennzeichenImText(voll, { streng: true })[0];
       if (kz) d.fahrzeug = kz;
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
       setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));
