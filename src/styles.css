@@ -794,3 +794,7 @@ strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; 
 button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([disabled]):active { transform: translateY(1px) scale(.97); filter: brightness(.92); transition: transform 0s, filter 0s; }
 .tipp-punkte { display: inline-flex; align-items: center; margin-right: .25rem; vertical-align: middle; }
 .tipp-punkte .stapel-aktiv-zeile { margin: 0; }
+/* 2.28.124: Tipp auf die schon gewählte Wahl „Weg:“ – der Handlungsknopf pulsiert kurz */
+.ki-puls { animation: ki-puls .45s ease-in-out 3; }
+@keyframes ki-puls { 50% { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--navy-2, #1f4e79) 35%, transparent); transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .ki-puls { animation: none; outline: 2px solid var(--navy-2, #1f4e79); } }

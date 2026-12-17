@@ -53,7 +53,7 @@ const HUELLE = () => {
       if (f === "langsam") await new Promise((ok) => setTimeout(ok, 5000));
       if (f === "abgeschnitten") { const s = planAus(text, nach); return nach ? planAus(text, nach.slice(0, Math.max(0, nach.length - 2))) : s.slice(0, Math.floor(s.length * 0.55)); }
       if (f === "namen") { const id = text.match(/"auftrag"\s*:\s*"(S[^"]+)"/)?.[1];
-        return "```json\n" + JSON.stringify({ auftrag: id, plan: ks.map((x) => ({ kennung: x, fach: "Reisen & Freizeit", sicher: "hoch", art: "Termin", absender: "Sportverein Beispielstadt e.V.", begruendung: "Einladung des Vereins." })) }) + "\n```"; }
+        return "```json\n" + JSON.stringify({ auftrag: id, plan: ks.map((x) => ({ kennung: x, fach: "Reisen & Freizeit", sicher: "hoch", art: "Termin", absender: "B&R Spedition GmbH", vorgang: "Arbeitsvertrag mit Beginn am 16.08.1999", begruendung: "Einladung des Vereins." })) }) + "\n```"; }
       return planAus(text, nach);
     } }) };
 };
@@ -159,20 +159,30 @@ try {
     await k.close(); }
   console.log("Namen: „Brief k von n“ bekommt den Namen aus dem KI-Vorschlag (Siebe erst auf 1)");
   { const briefe = Array.from({ length: 3 }, (_, i) => ({ name: `Scan_20261217_0815 – Brief ${i + 1} von 3.txt`, mimeType: "text/plain",
-      buffer: Buffer.from(`Sportverein Beispielstadt e.V.\nEinladung zur Mitgliederversammlung ${i + 1}\nWir laden herzlich ein. Tagesordnung folgt.\nDer Vorstand`) }));
+      buffer: Buffer.from(`B&R Spedition GmbH\nEinladung zur Mitgliederversammlung ${i + 1}\nWir laden herzlich ein. Tagesordnung folgt.\nDer Vorstand`) }));
     const { k, p } = await seite("namen", briefe);
     await direkt(p);
     const n1 = await p.locator("[data-ki-zeile-name]").first().innerText().catch(() => "");
-    soll(`Plan-Zeile zeigt „Termin · Sportverein …“ statt des Zeitstempels („${n1}“)`, /^Termin · Sportverein/.test(n1));
+    soll(`Plan-Zeile zeigt „Termin · B&R Spedition“ statt des Zeitstempels, „&“ bleibt („${n1}“)`, /^Termin · B&R Spedition/.test(n1));
     await p.locator("[data-ki-bestaetigen]").first().click().catch(() => {}); await p.waitForTimeout(800);
     await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(600);
     const n2 = ((await p.locator("[data-ordner-name]").first().textContent().catch(() => "")) || "").replace(/\s+/g, " ").trim();
     const tip = await p.locator("[data-ordner-zeile] strong").first().getAttribute("title").catch(() => "");
-    soll(`nach „Alles übernehmen“: Liste zeigt „Termin · Sportverein …“, alter Name im Hinweis (${JSON.stringify(n2)} / ${JSON.stringify(tip)})`, /^Termin · Sportverein/.test(n2) && /Brief 1 von 3|Brief \d von 3/.test(tip || ""));
+    soll(`nach „Alles übernehmen“: Titel „Arbeitsvertrag · B&R Spedition“ – ohne Zeitraum, „&“ bleibt, alter Name im Hinweis (${JSON.stringify(n2)} / ${JSON.stringify(tip)})`, /^Arbeitsvertrag · B&R Spedition/.test(n2) && !/Beginn|16\.08\.1999/.test(n2) && /Brief 1 von 3|Brief \d von 3/.test(tip || ""));
     // HS5/FA: ohne Datum im Brief kein „heute“ (Moment des Einlesens/Trennens) im Namen – Klaus' Titel trugen den Übergabetag
     const heute = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
     soll(`kein Heute-Datum im Namen ohne Briefdatum („${n2}“)`, !!n2 && !n2.includes(heute));
     await foto(p, "ki-namen", "[data-ordner-zeile]");
+    await k.close(); }
+  console.log("Weg und Handlung unterscheidbar (Klaus: „Direkt mit Claude“ oben und unten)");
+  { const { k, p } = await seite("gut", notizen(5));
+    const knopf = ((await p.locator("[data-ki-direkt]").first().textContent().catch(() => "")) || "").trim();
+    const wegZeile = ((await p.locator("[data-ki-weg]").textContent().catch(() => "")) || "").trim();
+    soll(`Handlungsknopf „▶ An Claude senden (5)“, Auswahl beginnt mit „Weg:“ („${knopf}“ / „${wegZeile.slice(0, 40)}“)`, /^▶ An Claude senden \(5\)$/.test(knopf) && /^Weg:/.test(wegZeile) && !/Direkt mit Claude/.test(knopf));
+    await p.locator("[data-ki-weg-direkt]").click().catch(() => {});
+    const puls = await p.waitForSelector("[data-ki-handlung].ki-puls", { timeout: 500 }).then(() => true, () => false);
+    soll("Tipp auf die schon gewählte Wahl: Handlungsknopf pulsiert (nicht stumm)", puls);
+    await foto(p, "ki-weg-handlung", "[data-ki-sortieren]");
     await k.close(); }
   console.log("Knopf antwortet sofort (Handlung künstlich 2 s verzögert)");
   { const { k, p } = await seite("langsam", notizen(27));

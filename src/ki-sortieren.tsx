@@ -481,6 +481,9 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   // 2.28.124 (Klaus: vor dem Start Kosten schätzen): Briefe → Teile zu höchstens DIREKT_TEIL, Text je Brief nach teilGroesse, Auftrag/Übersicht je Teil, Antwort je Brief
   const direktKosten = (n: number) => { if (n <= 0) return "Alles hat schon einen Vorschlag."; const g = teilGroesse(n), je = Math.min(g.anzahl, DIREKT_TEIL), teile = Math.ceil(n / je);
     const token = Math.round(n * (g.je / 3.5 + 90) + teile * 2500); return `Geschätzt: ${n} ${n === 1 ? "Brief" : "Briefe"} in ${teile} ${teile === 1 ? "Teil" : "Teilen"} · ca. ${token >= 1000 ? `${Math.round(token / 1000)} Tsd.` : token} Token`; };
+  /** Tipp auf die schon gewählte Wahl ist nie stumm: der Handlungsknopf darunter pulsiert kurz. */
+  const pulsHandlung = () => { const k = document.querySelector<HTMLElement>("[data-ki-sortieren] [data-ki-handlung]:not([disabled])") || document.querySelector<HTMLElement>("[data-ki-sortieren] [data-ki-ziel], [data-ki-sortieren] [data-ki-handlung]");
+    if (!k) return; k.classList.remove("ki-puls"); void k.offsetWidth; k.classList.add("ki-puls"); k.scrollIntoView({ block: "nearest" }); setTimeout(() => k.classList.remove("ki-puls"), 1300); };
   const wegSetzen = (w: "direkt" | "kopieren") => {
     if (w === "direkt" && direktGrund) { setInfo({ text: direktGrund, halt: true }); return; }
     setWegWahl(w); try { localStorage.setItem("do-ki-weg", w); } catch { /* nur diese Sitzung */ }
@@ -628,15 +631,16 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         "Aus Bestätigungen und Änderungen lernt der Organizer – nur auf diesem Gerät.",
         "Pseudonymisiert ist nicht anonym: der Zusammenhang kann eine Person verraten.",
       ]}/></div>
-    <div className="weg-wahl" role="radiogroup" aria-label="Weg zur KI" data-ki-weg={weg}>
-      <button type="button" role="radio" aria-checked={weg === "direkt"} aria-disabled={!!direktGrund || undefined} className={`chip-knopf${weg === "direkt" ? " gewaehlt" : ""}`} title={direktGrund || "Mit dem Claude-Schlüssel der Akte – alle Teile ohne Kopieren"} onClick={() => wegSetzen("direkt")} data-ki-weg-direkt>Direkt mit Claude</button>
-      <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`chip-knopf${weg === "kopieren" ? " gewaehlt" : ""}`} title="Auftrag kopieren und im Chat (Abo) einfügen" onClick={() => wegSetzen("kopieren")} data-ki-weg-kopieren>Kopieren (Abo/Chat)</button>
+    {/* 2.28.124 (Klaus: „Direkt mit Claude“ oben und unten – hielt beides für denselben Knopf): oben die Auswahl „Weg:“, unten der Handlungsknopf mit eigenem Text */}
+    <div className="weg-wahl" role="radiogroup" aria-label="Weg zur KI" data-ki-weg={weg}><span className="leise">Weg:</span>
+      <button type="button" role="radio" aria-checked={weg === "direkt"} aria-disabled={!!direktGrund || undefined} className={`chip-knopf${weg === "direkt" ? " gewaehlt" : ""}`} title={direktGrund || "Mit dem Claude-Schlüssel der Akte – alle Teile ohne Kopieren"} onClick={() => { if (weg === "direkt") return pulsHandlung(); wegSetzen("direkt"); }} data-ki-weg-direkt>Direkt mit Claude</button>
+      <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`chip-knopf${weg === "kopieren" ? " gewaehlt" : ""}`} title="Auftrag kopieren und im Chat (Abo) einfügen" onClick={() => { if (weg === "kopieren") return pulsHandlung(); wegSetzen("kopieren"); }} data-ki-weg-kopieren>Kopieren (Abo/Chat)</button>
     </div>
     {direktAn && teil.length > 0 && !direkt && <p className="leise klein" data-ki-kosten title="Grobe Schätzung: Text der Briefe nach dem Verdecken plus Auftrag je Teil und Antwort – maßgeblich ist die Abrechnung der Akte">{direktKosten(teil.length - zeilen.filter((x) => teil.some((d) => d.pfad === x.pfad)).length)}</p>}
     {!auftrag ? <div className="button-row">
-      {weg === "direkt" && <button type="button" className="button klein primary" disabled={!!direkt || laeuft || !teil.length} onClick={() => void direktAlle()} title="Mit dem Claude-Schlüssel der Akte, pseudonymisiert, alle Teile nacheinander – ohne Kopieren" data-ki-direkt><Sparkles size={15}/>{`Direkt mit Claude (alle ${teil.length})`}</button>}
+      {weg === "direkt" && <button type="button" className="button klein primary" disabled={!!direkt || laeuft || !teil.length} onClick={() => void direktAlle()} title="Mit dem Claude-Schlüssel der Akte, pseudonymisiert, alle Teile nacheinander – ohne Kopieren" data-ki-direkt data-ki-handlung><Sparkles size={15}/>{`▶ An Claude senden (${teil.length})`}</button>}
       {weg === "kopieren" && <><label className="alle-wahl" title="Die KI stellt bei Unklarem erst Fragen und schickt den Plan nach deinen Antworten."><input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/>KI fragt erst nach</label>
-      <button type="button" className="button ohne-symbol-handy" disabled={!teil.length || laeuft} title={teil.length ? undefined : "Nichts offen – alles sortiert oder ohne lesbaren Text"} onClick={() => void erstellen()} data-ki-erstellen><Bot size={17}/>{laeuft ? "Wird pseudonymisiert …" : <KurzWort lang={`Auftrag erstellen (${teil.length}${kandidaten.length > teil.length ? ` von ${kandidaten.length}` : ""})`} kurz={`Auftrag (${teil.length})`}/>}</button></>}
+      <button type="button" className="button ohne-symbol-handy" disabled={!teil.length || laeuft} title={teil.length ? undefined : "Nichts offen – alles sortiert oder ohne lesbaren Text"} onClick={() => void erstellen()} data-ki-erstellen data-ki-handlung><Bot size={17}/>{laeuft ? "Wird pseudonymisiert …" : <KurzWort lang={`Auftrag vorbereiten (${teil.length}${kandidaten.length > teil.length ? ` von ${kandidaten.length}` : ""})`} kurz={`Auftrag (${teil.length})`}/>}</button></>}
     </div> : <>
       {auftraege.length > 1 && <p className="status-zeile" data-ki-teil={`${k + 1}/${auftraege.length}`}><b>Auftrag {k + 1} von {auftraege.length}</b> · {fortschritt.fertig} von {fortschritt.gesamt} sortiert
         <progress value={fortschritt.fertig} max={Math.max(1, fortschritt.gesamt)} aria-label="Sortiert" style={{ marginLeft: 8, verticalAlign: "middle", width: "6rem" }}/></p>}
@@ -648,7 +652,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         <div className="ki-warte-streifen" aria-hidden="true" data-ki-warte-streifen/>
       </div>}
       <div className="button-row" data-ki-wege>
-        {weg === "direkt" && <button type="button" className="button klein" disabled={!!direkt || laeuft || !restZahl} onClick={() => void direktAlle()} title="Mit dem Claude-Schlüssel der Akte, pseudonymisiert, alle Teile nacheinander – ohne Kopieren" data-ki-direkt><Sparkles size={15}/>{`Direkt mit Claude (alle ${restZahl})`}</button>}
+        {weg === "direkt" && <button type="button" className="button klein" disabled={!!direkt || laeuft || !restZahl} onClick={() => void direktAlle()} title="Mit dem Claude-Schlüssel der Akte, pseudonymisiert, alle Teile nacheinander – ohne Kopieren" data-ki-direkt data-ki-handlung><Sparkles size={15}/>{`▶ An Claude senden (${restZahl})`}</button>}
         {weg === "kopieren" && KIS.map((k) => <button key={k.name} type="button" className="button klein" onClick={() => void zurKi(k.url)} data-ki-ziel={k.name}><Copy size={15}/>{k.name}</button>)}
         {weg === "kopieren" && <button type="button" className="button klein symbol-handy" aria-label={auftraege.length > 1 ? `Auftrag ${k + 1} von ${auftraege.length} kopieren` : "Nur kopieren"} title={auftraege.length > 1 ? `Auftrag ${k + 1} von ${auftraege.length} kopieren` : "Nur kopieren"} onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/><span className="knopf-wort">{auftraege.length > 1 ? `Auftrag ${k + 1} von ${auftraege.length} kopieren` : "Nur kopieren"}</span></button>}
         {weg === "kopieren" && <button type="button" className="button klein symbol-handy" aria-label="Als Datei" title="Als Datei herunterladen" onClick={alsDatei} data-ki-datei><Download size={15}/><span className="knopf-wort">Als Datei</span></button>}

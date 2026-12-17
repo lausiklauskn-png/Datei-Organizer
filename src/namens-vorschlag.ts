@@ -6,9 +6,18 @@ const RECHTSFORM = /\b(gmbh|mbh|ag|kg|ohg|gbr|ug|e\.?\s?v\.?|se|co\.?|& co\.?|kg
 /** Absender kurz: ohne Rechtsform, höchstens zwei Wörter und 24 Zeichen. */
 export function absenderKurz(a?: string): string {
   if (!a || a === "unbekannt") return "";
-  const w = a.replace(RECHTSFORM, " ").replace(/[,&]+/g, " ").replace(/\s+/g, " ").trim().split(" ").filter(Boolean).slice(0, 2).join(" ");
+  // 2.28.124 (HS5/FA: „B&R …“ wurde „B R“): „&“ bleibt im Namen; ein freistehendes „&“ zählt nicht als Wort („Müller & Söhne“ = zwei Wörter)
+  const toks = a.replace(RECHTSFORM, " ").replace(/,+/g, " ").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const aus: string[] = []; let woerter = 0;
+  for (const t of toks) { if (t === "&") { if (woerter && woerter < 2) aus.push(t); continue; } if (woerter >= 2) break; aus.push(t); woerter++; }
+  while (aus[aus.length - 1] === "&") aus.pop();
+  const w = aus.join(" ");
   return w.length > 24 ? `${w.slice(0, 23)}…` : w;
 }
+/** 2.28.124 (HS5/FA): ein Zeitraum („ab 01.02.1997“, „vom … bis …“, „seit …“, „mit Beginn am …“) gehört nicht in den Titel – das Datum steht hinten. */
+const DATUM_TXT = String.raw`\d{1,2}\.\s?\d{1,2}\.\s?(?:\d{4}|\d{2})`;
+const ZEITRAUM = new RegExp(String.raw`\s*(?:mit\s+beginn\s+(?:am|zum)|beginnend\s+(?:am|zum)|gültig\s+ab|ab|seit|vom|von|bis|zum)\s+${DATUM_TXT}(?:\s*(?:bis(?:\s+zum)?|–|-)\s*${DATUM_TXT})?`, "gi");
+export const ohneZeitraum = (t: string) => t.replace(ZEITRAUM, " ").replace(/\s+([,.;:])/g, "$1").replace(/\s+/g, " ").replace(/[\s,;:–-]+$/, "").trim();
 const datumKurz = (iso?: string) => iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "";
 // 0.4.45 (Klaus 17.12.: „Arbeitsverhältnis · Kunstwerk Werbetechnik GmbH · Pers.-Nr. · Kunstwerk Werbetechnik · 15.01.2025“): Absender nur einmal,
 // Feldnamen ohne Wert („Pers.-Nr.“) raus; Lohnsteuerbescheinigung/-karte heißt „Lohnsteuerbescheinigung 2024 · Arbeitgeber · Datum“.
@@ -27,7 +36,7 @@ function lohnsteuerTitel(d: Datei): string {
  *  bei getrennten Briefen ist das der Moment des Trennens. Das gehört in keinen Namen: nur ein Datum aus dem Brief zählt. */
 export const briefDatum = (d: Datei): string | undefined => { const w = d.felder.datum; return w && !(w.quelle === "regel" && !w.sicher && /kein Datum im Text|Änderungsdatum/.test(w.grund)) ? w.wert : undefined; };
 export function namensVorschlag(d: Datei, vorgang?: string): string {
-  const roh = lohnsteuerTitel(d) || vornSauber((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim(), d.felder.absender?.wert) || d.felder.schriftstueck?.wert || "";
+  const roh = lohnsteuerTitel(d) || vornSauber(ohneZeitraum((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()), d.felder.absender?.wert) || d.felder.schriftstueck?.wert || "";
   const vorn = roh.slice(0, 60);
   return [vorn, absenderKurz(d.felder.absender?.wert), datumKurz(briefDatum(d))].filter(Boolean).join(" · ");
 }

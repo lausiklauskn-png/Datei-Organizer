@@ -56,7 +56,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Haken bleiben sofort. **Fortschritt nie ohne Bewegung (Regel FA 2.28.121 C):** `Ladebalken` mit Punkten und Dateiname in jeder Phase, Übergabe meldet jede
   Datei, „PDFs werden geholt“ und „Erst Text erkennen“ mit Punkten (Probe in `do124-probe`, 23). **Kein Heute-Datum (HS5/FA, Klaus' Titel = Übergabetag):** das
   Ersatz-Datum der Siebe („kein Datum im Text – Änderungsdatum der Datei“) wird nie bestätigt (`ohneErsatzDatum` vor „Alles übernehmen“, Haken, „Alle übernehmen/bestätigen“,
-  Feld bleibt leer) und steht in keinem Namen (`briefDatum` in `namensVorschlag`/`listenName`); getrennte Briefe haben kein eigenes Änderungsdatum (`geaendert = 0`). Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
+  Feld bleibt leer) und steht in keinem Namen (`briefDatum` in `namensVorschlag`/`listenName`); getrennte Briefe haben kein eigenes Änderungsdatum (`geaendert = 0`).
+  **KI-Karte Weg/Handlung (Klaus: „Direkt mit Claude“ oben und unten):** Auswahl „Weg: Direkt mit Claude · Kopieren (Abo/Chat)“, Handlungsknopf „▶ An Claude senden (n)“
+  bzw. „Auftrag vorbereiten (n)“ (`[data-ki-handlung]`); Tipp auf die schon gewählte Wahl lässt den Handlungsknopf pulsieren (`pulsHandlung`, `.ki-puls`).
+  **Titel:** „&“ bleibt im Absender (`absenderKurz`: „B&R Spedition“), Zeiträume („ab …“, „vom … bis …“, „seit …“, „mit Beginn am …“) fallen aus dem Vorgang im Titel
+  (`ohneZeitraum`). Probe `ki-direkt` jetzt 26 (Gegenprobe gegen 25f730e ROT 22); `ki-nachtrag` a: Briefe mit Vorschlag gehen nicht noch einmal hinaus. Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 
