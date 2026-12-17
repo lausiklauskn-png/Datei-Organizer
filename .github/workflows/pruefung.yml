@@ -245,6 +245,13 @@ jobs:
           git fetch -q --depth 1 origin cbc145f7b58de6c6998289e0fcc9b9a47ee34784 || true
           mkdir -p "$RUNNER_TEMP/alt-cbc" && git archive cbc145f7b58de6c6998289e0fcc9b9a47ee34784 app testdaten | tar -x -C "$RUNNER_TEMP/alt-cbc"
           if node tests/ki-ausschluss-probe.mjs --wurzel "$RUNNER_TEMP/alt-cbc"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: KI-Funde der Prüf-Sitzung (Leck der Akte, Nachfordern, alter Auftrag, Bestätigtes bleibt)
+        run: node tests/ki-funde-probe.mjs
+      - name: KI-Funde – Gegenprobe gegen 27f4e1e muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 27f4e1e75b7d4829926e2b49f1861ba25bebc156 || true
+          mkdir -p "$RUNNER_TEMP/alt-27f" && git archive 27f4e1e75b7d4829926e2b49f1861ba25bebc156 app testdaten | tar -x -C "$RUNNER_TEMP/alt-27f"
+          if node tests/ki-funde-probe.mjs --wurzel "$RUNNER_TEMP/alt-27f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Knopf nennt Teile, Gesundheit ab Werk nicht an die KI (HS4/Klaus 17.12. 06:40)
         run: node tests/ki-gesund-probe.mjs
       - name: Knopf/Gesundheit – Gegenprobe gegen db834e7 muss ROT sein

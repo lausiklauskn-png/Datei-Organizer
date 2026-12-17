@@ -97,7 +97,8 @@ function jsonAus(text) {
     }
   }
   const teile = ganzeEintraege(block ?? t);
-  return teile.length ? { plan: teile, [ABGESCHNITTEN]: true } : void 0;
+  const nr = /"auftrag"\s*:\s*"([^"]{1,40})"/.exec(block ?? t)?.[1];
+  return teile.length ? { plan: teile, [ABGESCHNITTEN]: true, ...nr ? { auftrag: nr } : {} } : void 0;
 }
 const ABGESCHNITTEN = "\0abgeschnitten";
 function ganzeEintraege(t) {
@@ -157,7 +158,7 @@ function betragAus(v) {
   return `${String(+ganz)},${(m[2] || "00").padEnd(2, "0")}`;
 }
 const VERDAECHTIG = /(?:^|\s)(?:\/|[A-Za-z]:\\|\.\.\/)|\b(?:rm|del|mv|cp|curl|wget|powershell|bash|sudo)\s|<script|javascript:|https?:\/\//i;
-function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
+function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId, o = {}) {
   const meldungen = [];
   const raus = new Map(faecher.map((f) => [kern(f), f]));
   const fachAus = (s) => typeof s === "string" ? raus.get(kern(s)) ?? null : null;
@@ -168,6 +169,9 @@ function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
   if (roh && typeof roh === "object" && !Array.isArray(roh)) {
     if (roh[ABGESCHNITTEN]) meldungen.push("Die Antwort war abgeschnitten \u2013 gelesen ist, was vollst\xE4ndig ankam. Den Rest mit \u201EFehlende nachfordern\u201C holen.");
     const nr = roh.auftrag;
+    if (auftragId && o.idPflicht && !(typeof nr === "string" && nr.trim())) {
+      return { eintraege: [], meldungen: [`Der Antwort fehlt die Auftragsnummer (${auftragId}). Bei mehreren Teilen muss sie drinstehen \u2013 bitte die KI, den Plan mit "auftrag":"${auftragId}" zu schicken.`], fehlen: [...offen] };
+    }
     if (auftragId && typeof nr === "string" && nr.trim() && nr.trim() !== auftragId) {
       return { eintraege: [], meldungen: [`Diese Antwort geh\xF6rt zu einem anderen Auftrag (${kurz(nr, 20)}). Bitte den aktuellen Auftrag an die KI geben und deren neue Antwort einf\xFCgen.`], fehlen: [...offen] };
     }
@@ -180,24 +184,24 @@ function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
       meldungen.push("Ein Eintrag ist kein Objekt \u2013 verworfen.");
       continue;
     }
-    const o = x;
-    const k = typeof o.kennung === "string" ? o.kennung.trim().toUpperCase() : "";
+    const o2 = x;
+    const k = typeof o2.kennung === "string" ? o2.kennung.trim().toUpperCase() : "";
     if (!KENNUNG.test(k) || !kennungen.includes(k)) {
-      meldungen.push(`Unbekannte Kennung \u201E${kurz(o.kennung, 20) || "?"}\u201C \u2013 verworfen.`);
+      meldungen.push(`Unbekannte Kennung \u201E${kurz(o2.kennung, 20) || "?"}\u201C \u2013 verworfen.`);
       continue;
     }
     if (!offen.has(k)) {
       meldungen.push(`${k} steht doppelt im Plan \u2013 nur der erste Eintrag z\xE4hlt.`);
       continue;
     }
-    const fremd = Object.keys(o).filter((f) => !ERLAUBT.has(f));
+    const fremd = Object.keys(o2).filter((f) => !ERLAUBT.has(f));
     if (fremd.length) meldungen.push(`${k}: fremde Felder verworfen (${fremd.slice(0, 5).join(", ")}).`);
-    const fach = fachAus(o.fach ?? o.bereich);
+    const fach = fachAus(o2.fach ?? o2.bereich);
     if (!fach) {
-      meldungen.push(`${k}: \u201E${kurz(o.fach ?? o.bereich, 40)}\u201C steht nicht in der Liste \u2013 verworfen.`);
+      meldungen.push(`${k}: \u201E${kurz(o2.fach ?? o2.bereich, 40)}\u201C steht nicht in der Liste \u2013 verworfen.`);
       continue;
     }
-    const zweit = o.zweitfach ?? o.zweitbereich;
+    const zweit = o2.zweitfach ?? o2.zweitbereich;
     let zweitfach;
     if (zweit != null && zweit !== "") {
       const z2 = fachAus(zweit);
@@ -205,7 +209,7 @@ function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
       else if (!z2) meldungen.push(`${k}: zweites \u201E${kurz(zweit, 40)}\u201C nicht in der Liste \u2013 weggelassen.`);
     }
     const fristen = [];
-    for (const f of Array.isArray(o.fristen) ? o.fristen.slice(0, 10) : []) {
+    for (const f of Array.isArray(o2.fristen) ? o2.fristen.slice(0, 10) : []) {
       const d = datumIso(f && typeof f === "object" ? f.datum : void 0);
       const was = kurz(f && typeof f === "object" ? f.was : "", 160);
       if (!d) {
@@ -218,42 +222,42 @@ function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
       }
       fristen.push({ datum: d, was });
     }
-    let begruendung = kurz(o.begruendung ?? o["begr\xFCndung"], 300);
+    let begruendung = kurz(o2.begruendung ?? o2["begr\xFCndung"], 300);
     if (VERDAECHTIG.test(begruendung)) {
       meldungen.push(`${k}: Begr\xFCndung enthielt Pfad, Befehl oder Link \u2013 entfernt.`);
       begruendung = "";
     }
-    const s = typeof o.sicher === "string" ? o.sicher.trim().toLowerCase() : "";
+    const s = typeof o2.sicher === "string" ? o2.sicher.trim().toLowerCase() : "";
     const sicher = s === "hoch" || s === "mittel" || s === "niedrig" ? s : "niedrig";
     const mehr = {};
-    if (o.art != null && o.art !== "") {
-      const a = KI_ARTEN.find((x2) => kern(x2) === kern(String(o.art)));
+    if (o2.art != null && o2.art !== "") {
+      const a = KI_ARTEN.find((x2) => kern(x2) === kern(String(o2.art)));
       if (a) {
         mehr.art = a;
         mehr.artKern = KI_ARTEN_FEIN[a] || a;
-      } else meldungen.push(`${k}: Art \u201E${kurz(o.art, 40)}\u201C nicht in der Liste \u2013 weggelassen.`);
+      } else meldungen.push(`${k}: Art \u201E${kurz(o2.art, 40)}\u201C nicht in der Liste \u2013 weggelassen.`);
     }
     for (const [feld, n] of [["absender", 120], ["vorgang", 160]]) {
-      const v = kurz(o[feld], n);
+      const v = kurz(o2[feld], n);
       if (!v) continue;
       if (VERDAECHTIG.test(v)) meldungen.push(`${k}: ${feld} sah nach Pfad, Befehl oder Link aus \u2013 weggelassen.`);
       else mehr[feld] = v;
     }
-    if (o.betrifft != null) {
-      const liste2 = (Array.isArray(o.betrifft) ? o.betrifft : [o.betrifft]).slice(0, 10).map((v) => kurz(v, 40));
+    if (o2.betrifft != null) {
+      const liste2 = (Array.isArray(o2.betrifft) ? o2.betrifft : [o2.betrifft]).slice(0, 10).map((v) => kurz(v, 40));
       const gut = [...new Set(liste2.filter((v) => PLATZHALTER.test(v)))];
       if (gut.length < liste2.filter(Boolean).length) meldungen.push(`${k}: bei \u201Ebetrifft\u201C gelten nur Platzhalter \u2013 Klartext weggelassen.`);
       if (gut.length) mehr.betrifft = gut;
     }
-    if (o.betrag != null && o.betrag !== "") {
-      const b = betragAus(o.betrag);
+    if (o2.betrag != null && o2.betrag !== "") {
+      const b = betragAus(o2.betrag);
       if (b) mehr.betrag = b;
-      else meldungen.push(`${k}: Betrag \u201E${kurz(o.betrag, 20)}\u201C nicht lesbar \u2013 weggelassen.`);
+      else meldungen.push(`${k}: Betrag \u201E${kurz(o2.betrag, 20)}\u201C nicht lesbar \u2013 weggelassen.`);
     }
-    if (o.richtung != null && o.richtung !== "") {
-      const r = kurz(o.richtung, 10).toLowerCase();
+    if (o2.richtung != null && o2.richtung !== "") {
+      const r = kurz(o2.richtung, 10).toLowerCase();
       if (r === "rein" || r === "raus") mehr.richtung = r;
-      else meldungen.push(`${k}: Richtung \u201E${kurz(o.richtung, 10)}\u201C \u2013 nur \u201Erein\u201C oder \u201Eraus\u201C, weggelassen.`);
+      else meldungen.push(`${k}: Richtung \u201E${kurz(o2.richtung, 10)}\u201C \u2013 nur \u201Erein\u201C oder \u201Eraus\u201C, weggelassen.`);
     }
     offen.delete(k);
     eintraege.push({ kennung: k, fach, ...zweitfach ? { zweitfach } : {}, fristen, begruendung, sicher, ...mehr });

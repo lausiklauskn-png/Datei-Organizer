@@ -31,7 +31,7 @@ import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, 
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
-import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
+import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { absenderKurz, listenName, namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -92,7 +92,7 @@ function WertWahl({ feld, wert, setWert, namen }: { feld: FeldName; wert: string
   return feld !== "kategorie" ? wahl : <>{wahl}<button type="button" className="button klein" onClick={() => { setNeu(true); setWert(""); }} title="Eigene Kategorie anlegen" data-neue-kategorie-knopf><Plus size={15}/>Neue Kategorie</button></>;
 }
 /** 0.4.45 (HS4/Klaus 17.12.): „unsicher“ = Art oder Bereich offen. Offener Absender/Person steht als Hinweis an der Zeile (`NebenOffen`). */
-export const offenBei = (d: Datei) => !hakenGilt(d) && unsicherKern(d); // Bestätigtes (Haken) ist nie „unsicher“ (HS4/Klaus 17.12. 05:54)
+export const offenBei = (d: Datei) => offenFuerKi(d) && unsicherKern(d); // Bestätigtes (Haken) ist nie „unsicher“ (HS4/Klaus 17.12. 05:54)
 const NEBEN_WORT: Record<string, string> = { absender: "Absender?", betrifft: "Person?" };
 /** Kleine Hinweise „Absender?“/„Person?“ an der Zeile – offen, aber die Datei ist nicht „unsicher“. */
 export function NebenOffen({ d }: { d: Datei }) {

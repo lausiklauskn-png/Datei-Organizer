@@ -109,7 +109,8 @@ function jsonAus(text: string): unknown {
   // Klaus 29.11.: beim Kopieren aus dem Chat kam die Antwort abgeschnitten an („…"vorgang":"Kfz-Scha“) – dann zählen die vollständigen
   // Einträge; was fehlt, steht bei „ohne Plan“ und lässt sich nachfordern.
   const teile = ganzeEintraege(block ?? t);
-  return teile.length ? { plan: teile, [ABGESCHNITTEN]: true } : undefined;
+  const nr = /"auftrag"\s*:\s*"([^"]{1,40})"/.exec(block ?? t)?.[1];
+  return teile.length ? { plan: teile, [ABGESCHNITTEN]: true, ...(nr ? { auftrag: nr } : {}) } : undefined;
 }
 
 const ABGESCHNITTEN = "\u0000abgeschnitten";
@@ -159,7 +160,7 @@ const VERDAECHTIG = /(?:^|\s)(?:\/|[A-Za-z]:\\|\.\.\/)|\b(?:rm|del|mv|cp|curl|wg
  * Sortierplan prüfen. `kennungen` = was hinausging (nur diese werden angenommen), `faecher` = feste Liste.
  * Ergebnis: angenommene Einträge, Meldungen (was verworfen wurde und warum), Kennungen ohne Plan.
  */
-export function planPruefen(antwort: string, kennungen: readonly string[], faecher: readonly string[] = KATEGORIEN, auftragId?: string): PlanErgebnis {
+export function planPruefen(antwort: string, kennungen: readonly string[], faecher: readonly string[] = KATEGORIEN, auftragId?: string, o: { idPflicht?: boolean } = {}): PlanErgebnis {
   const meldungen: string[] = [];
   const raus = new Map(faecher.map((f) => [kern(f), f]));
   const fachAus = (s: unknown): string | null => (typeof s === "string" ? raus.get(kern(s)) ?? null : null);
@@ -171,6 +172,10 @@ export function planPruefen(antwort: string, kennungen: readonly string[], faech
     // Klaus 29.11.: eine alte Antwort (anderer Auftrag) verteilt sonst ihre Kennungen auf die falschen Dateien.
     if ((roh as Record<string, unknown>)[ABGESCHNITTEN]) meldungen.push("Die Antwort war abgeschnitten – gelesen ist, was vollständig ankam. Den Rest mit „Fehlende nachfordern“ holen.");
     const nr = (roh as Record<string, unknown>).auftrag;
+    // Prüf-Sitzung 17.12. (Punkt 4): bei mehreren Teilen muss die Antwort ihre Auftragsnummer tragen – sonst landet sie womöglich beim falschen Teil
+    if (auftragId && o.idPflicht && !(typeof nr === "string" && nr.trim())) {
+      return { eintraege: [], meldungen: [`Der Antwort fehlt die Auftragsnummer (${auftragId}). Bei mehreren Teilen muss sie drinstehen – bitte die KI, den Plan mit "auftrag":"${auftragId}" zu schicken.`], fehlen: [...offen] };
+    }
     if (auftragId && typeof nr === "string" && nr.trim() && nr.trim() !== auftragId) {
       return { eintraege: [], meldungen: [`Diese Antwort gehört zu einem anderen Auftrag (${kurz(nr, 20)}). Bitte den aktuellen Auftrag an die KI geben und deren neue Antwort einfügen.`], fehlen: [...offen] };
     }

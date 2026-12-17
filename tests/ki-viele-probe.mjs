@@ -68,7 +68,9 @@ try {
     await p.locator("[data-ki-sieht] summary").click().catch(() => {});
     gesendet += text;
     const k = [...text.matchAll(/^=== (D\d+) ===$/gm)].map((m) => m[1]);
-    await p.locator("[data-ki-antwort]").fill(JSON.stringify({ plan: k.map((x) => ({ kennung: x, fach: "Verträge & Abonnements", sicher: "hoch", begruendung: "Mitteilung des Vereins." })) }));
+    // Mehrere Teile: die Antwort trägt ihre Auftragsnummer (wie im Auftrag verlangt; ohne wird sie abgewiesen – Prüf-Sitzung Punkt 4)
+    const auftragNr = /⟦AUFTRAG ([^⟧]+)⟧/.exec(text)?.[1];
+    await p.locator("[data-ki-antwort]").fill(JSON.stringify({ ...(auftragNr ? { auftrag: auftragNr } : {}), plan: k.map((x) => ({ kennung: x, fach: "Verträge & Abonnements", sicher: "hoch", begruendung: "Mitteilung des Vereins." })) }));
     const vor = await p.locator("[data-ki-zeile]").count();
     await p.locator("[data-ki-lesen]").click(); await p.waitForTimeout(300);
     return (await p.locator("[data-ki-zeile]").count()) - vor; // nur, was wirklich als Vorschlag gelesen wurde

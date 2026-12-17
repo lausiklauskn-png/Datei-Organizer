@@ -114,7 +114,9 @@ try {
   soll("Nachfrage nennt die fehlende Kennung", new RegExp(kennungen[0]).test(await page.locator("[data-ki-info]").innerText()) || /kopiert \(1 fehlen\)/.test(await page.locator("[data-ki-info]").innerText()));
   await page.locator("[data-ki-antwort]").fill(JSON.stringify({ plan: [{ kennung: kennungen[0], fach: "Versicherungen", sicher: "hoch" }] }));
   await page.locator("[data-ki-lesen]").click(); await page.waitForTimeout(300);
-  soll("Nachtrag kommt dazu, das Unsichere bleibt stehen, nichts fehlt mehr", await page.locator("[data-ki-zeile]").count() === 2 && await page.locator(`[data-ki-zeile=${kennungen[4]}]`).count() === 1 && await page.locator("[data-ki-nachfordern]").count() === 0);
+  // Prüf-Sitzung 17.12. (Punkt 6): ist die nachgeforderte Datei inzwischen fertig sortiert (alle Siebe beim Übernehmen), gibt es keine Plan-Zeile mehr – dann ein Hinweis
+  const nachtragFertig = await page.locator(`[data-ki-zeile=${kennungen[0]}]`).count() === 0 && /inzwischen fertig sortiert/.test(await page.locator("[data-ki-info]").innerText().catch(() => ""));
+  soll("Nachtrag kommt dazu (oder: inzwischen fertig – Hinweis statt Zeile), das Unsichere bleibt stehen, nichts fehlt mehr", (nachtragFertig || await page.locator("[data-ki-zeile]").count() === 2) && await page.locator(`[data-ki-zeile=${kennungen[4]}]`).count() === 1 && await page.locator("[data-ki-nachfordern]").count() === 0);
   soll("Kein Netzaufruf nach außen", fremd.length === 0, fremd.slice(0, 3).join(" "));
   soll("Keine Fehler in der Konsole", fehler.length === 0, fehler.slice(0, 3).join(" | "));
 } finally { await browser.close(); server.close(); }

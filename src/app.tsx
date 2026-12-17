@@ -42,7 +42,7 @@ import { leserWahl, leserWaehlen } from "./lesekern.ts";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
 import { pause } from "./pause.ts";
-import { gesiebt, hakenBereinigen, hakenFp, istFertig, mitHaken, zuBestaetigen } from "./ziel.tsx";
+import { gesiebt, hakenBereinigen, hakenFp, hakenGilt, istFertig, mitHaken, zuBestaetigen } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 
 export const FASSUNG = "0.4.44";
@@ -612,10 +612,11 @@ function useOrganizer() {
     const alle = basis.map((d) => {
       const x = nach.get(d.pfad);
       if (!x) return d;
+      if (hakenGilt(d)) return d; // Prüf-Sitzung 17.12. (Punkt 6): Bestätigtes (gültiger Haken) überschreibt kein Plan
       let n = d;
       // Was der Nutzer schon selbst bestätigt hat, bleibt; sonst gilt der Plan der großen KI.
       const nur = (f: FeldName, w?: string) => (d.bestaetigt?.[f] ? undefined : w);
-      const felder: Array<[FeldName, string | undefined]> = [["kategorie", x.kategorie], ["frist", nur("frist", x.frist)], ["schriftstueck", nur("schriftstueck", x.schriftstueck)], ["absender", nur("absender", x.absender)], ["betrifft", nur("betrifft", x.betrifft)]];
+      const felder: Array<[FeldName, string | undefined]> = [["kategorie", nur("kategorie", x.kategorie)], ["frist", nur("frist", x.frist)], ["schriftstueck", nur("schriftstueck", x.schriftstueck)], ["absender", nur("absender", x.absender)], ["betrifft", nur("betrifft", x.betrifft)]];
       for (const [feld, wert] of felder) {
         if (!wert) continue;
         const von = n.felder[feld]?.wert ?? "";
