@@ -224,6 +224,13 @@ jobs:
           git fetch -q --depth 1 origin db834e7682a99856973f50b1849245e17258f779 || true
           mkdir -p "$RUNNER_TEMP/alt-db8" && git archive db834e7682a99856973f50b1849245e17258f779 app testdaten | tar -x -C "$RUNNER_TEMP/alt-db8"
           if node tests/unsicher-probe.mjs --wurzel "$RUNNER_TEMP/alt-db8"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Frischer Auftrag – nie einen alten Auftrag kopieren (HS4/Klaus 17.12.)
+        run: node tests/ki-frisch-probe.mjs
+      - name: Frischer Auftrag – Gegenprobe gegen db834e7 (alte Auswahl-Kennung) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin db834e7682a99856973f50b1849245e17258f779 || true
+          mkdir -p "$RUNNER_TEMP/alt-db8f" && git archive db834e7682a99856973f50b1849245e17258f779 app testdaten | tar -x -C "$RUNNER_TEMP/alt-db8f"
+          if node tests/ki-frisch-probe.mjs --wurzel "$RUNNER_TEMP/alt-db8f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Maske Fachwörter – Gegenprobe gegen 1902268 (verdeckte „Lohnsteuer“, „Steuerklasse“ als Namen) muss ROT sein
         run: |
           git fetch -q --depth 1 origin 1902268e575b380b9952d317042285ddfe317916 || true

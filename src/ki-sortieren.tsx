@@ -61,7 +61,7 @@ export function lehrModellGeraet(): LehrModell | null {
 }
 export function lehrfaelleZahl(): number { try { return (JSON.parse(localStorage.getItem(LEHR) || "[]") as unknown[]).length; } catch { return 0; } }
 
-type Auftrag = { id: string; text: string; map: Record<string, string>; pfad: Record<string, string>; fassung: Record<string, string>; p: Pseudonymisierer };
+type Auftrag = { id: string; text: string; map: Record<string, string>; pfad: Record<string, string>; fassung: Record<string, string>; p: Pseudonymisierer; /** Auswahl beim Bauen (HS4 17.12.: nie einen alten Auftrag kopieren) */ auswahl?: string };
 type Zeile = PlanEintrag & { pfad: string; name: string; kern?: string; begruendungEcht: string; absenderEcht?: string; betrifftEcht?: string; vorgangEcht?: string; wahl: string; an: boolean; auge?: boolean; stift?: boolean };
 
 const textVon = (d: Datei) => d.volltext || d.kopfText || "";
@@ -137,7 +137,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   // Gemerkt wird, welche Kennungen schon einen Plan hatten; was fehlt, lässt sich mit einem Tipp nachfordern.
   const [gelesen, setGelesen] = useStand<Set<string>>("gelesen", new Set());
   // Eine neue Auswahl (andere Dateien) beginnt neu; dieselbe Auswahl (z. B. noch einmal „Mit KI bearbeiten“) macht beim nächsten Teil weiter.
-  const auswahlKey = nur ? `${nur.length}|${nur[0]}|${nur[nur.length - 1]}` : "";
+  // 0.4.45 (HS4 17.12.): die ganze Auswahl zählt (vorher nur Zahl, erste und letzte – eine andere Auswahl gleicher Länge nahm den alten Auftrag)
+  const auswahlKey = nur ? kurzHash(nur.join("\n")) : "";
   useEffect(() => {
     if (KI_STAND.auswahl === auswahlKey) return;
     const war = "auswahl" in KI_STAND; KI_STAND.auswahl = auswahlKey;
@@ -199,7 +200,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const nachPfad = new Map(teil.map((d) => [d.pfad, d.name]));
     const id = `S${Date.now().toString(36).toUpperCase()}${nr > 1 ? `-${nr}` : ""}`;
     const text = sortierAuftrag(gehen.map((s) => ({ kennung: s.kennung, text: s.fassung })), { heute: new Date().toISOString().slice(0, 10), auftragId: id, rueckfragen: fragenErst });
-    return { auftrag: { id, text, map: m.map, pfad, fassung: Object.fromEntries(gehen.map((s) => [s.kennung, s.fassung])), p },
+    return { auftrag: { id, text, map: m.map, pfad, fassung: Object.fromEntries(gehen.map((s) => [s.kennung, s.fassung])), p, auswahl: auswahlKey },
       zurueck: leck.map((s) => ({ name: nachPfad.get(s.pfad) || s.kennung, wert: String(s.leck), pfad: s.pfad })) };
   }
 
@@ -212,7 +213,18 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     setInfo(r.mitText ? { text: `Text erkannt bei ${r.mitText} von ${liste.length} – sie gehen mit dem Auftrag mit.` } : { text: `In ${liste.length === 1 ? "dieser Datei" : "diesen Dateien"} ist kein Text zu erkennen (z. B. ein Foto ohne Schrift). Sie gehen nicht an die KI.`, halt: true });
   }
 
+  // 0.4.45 (HS4 17.12., „immer dieselbe Kopie“): vor dem Kopieren prüfen, ob der Auftrag zur Auswahl und zum Stand passt – sonst neu bauen
+  async function aktuellerAuftrag(): Promise<Auftrag | null> {
+    if (!auftrag) return null;
+    const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
+    const pfade = Object.values(auftrag.pfad);
+    const veraltet = auftrag.auswahl !== auswahlKey || pfade.some((p) => { const d = nach.get(p); return !d || (!(nur?.length === 1) && !offenFuerKi(d)); });
+    if (!veraltet) return auftrag;
+    const neu = await erstellen();
+    return neu?.[0] ?? null;
+  }
   async function zurKi(url?: string) {
+    const auftrag = await aktuellerAuftrag();
     if (!auftrag) return;
     const ok = await kopieren(auftrag.text);
     // Kurze Bestätigung (Klaus 14.12., Testpunkt 5a): wohin einfügen, welcher Teil
@@ -222,7 +234,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     if (url) window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  function alsDatei() {
+  async function alsDatei() {
+    const auftrag = await aktuellerAuftrag();
     if (!auftrag) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([auftrag.text], { type: "text/markdown;charset=utf-8" }));
@@ -446,3 +459,6 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     {lehrN > 0 && <p className="leise" style={{ fontSize: 12, margin: "10px 0 0" }} data-ki-lehr>{lehrN} Lehrfälle · <button type="button" className="link-knopf" onClick={() => void lehrSpeichern()} data-ki-lehr-speichern>Als Datei speichern</button></p>}
   </section>;
 }
+
+/** Kurzer, fester Fingerabdruck einer Auswahl (FNV-1a), nur zum Vergleichen im Speicher. */
+function kurzHash(t: string): string { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return `${t.length}:${h.toString(36)}`; }
