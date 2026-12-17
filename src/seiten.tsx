@@ -15,7 +15,7 @@ import { offeneFuerNummer } from "../lib/archivnummer.ts";
 import { stichprobe, anteilText } from "../lib/stichprobe.ts";
 import { deutsch, kurzfassung, INDEX_DATEI } from "../lib/index-format.ts";
 import { verlaufOrdnen, type VerlaufOrdnung } from "./verlauf.ts";
-import { Ablaufbild, AlleHaken, Schnellwahl, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
+import { Ablaufbild, AlleHaken, Schnellwahl, TippPunkte, useTipp, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
 import { testordnerDa, ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
@@ -32,7 +32,7 @@ const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen 
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
 import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
-import { absenderKurz, listenName, namensVorschlag } from "./namens-vorschlag.ts";
+import { absenderKurz, listenName, nameHinweis, namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { leseWahlAbo, lesartJetzt, lesartSetzen, textNutzenJetzt, textNutzenSetzen } from "./lese-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -525,7 +525,7 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
     : istFertig(d) ? `✓ ${kurzfassung(d)}` : d.stufe <= 1 ? "" : kurzfassung(d); // 0.4.44: Ungesiebtes ohne Unterzeile („Noch nicht gesiebt.“ je Zeile war nur Lärm)
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}${stand ? "" : " ohne-unter"}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
-    <div className="zeile-text"><strong title={d.name}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={listenName(d)}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
+    <div className="zeile-text"><strong title={nameHinweis(d)}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={listenName(d)}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
       {stand && (d.doppeltVon && !d.auffaellig
         ? <button type="button" className="text-link grund" title={`${stand} – zur Karte „Doppelte: welche behalten?“`} onClick={zuDoppelten} data-ordner-stand data-ordner-doppelt>{stand}</button>
         : <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span>)}</div>
@@ -545,7 +545,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const fehler = z.uebergabeFehler[d.pfad] && !/nicht von dir bestätigt/i.test(z.uebergabeFehler[d.pfad]) ? z.uebergabeFehler[d.pfad] : "";
   return <div className={`pruef-zeile sicher mit-wahl haken-zeile${unsicher ? " unsicher-strich" : ""}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
     <input type="checkbox" className="zeilen-wahl" checked={fertig} onChange={(e) => z.hakenSetzen([d.pfad], e.target.checked)} aria-label={`${d.name} bestätigen`} title={fertig ? "Bestätigt – geht bei der Übergabe in die Akte" : "Bestätigen"} data-sicher-haken/>
-    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/></strong>
+    <div className="zeile-text"><strong title={nameHinweis(d)} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/></strong>
       {fehler ? <span className="grund" data-zeile-fehler title={fehler}>{fehler}</span> : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span> : null}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
@@ -620,7 +620,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
   const w = d.felder[feld];
   return <div className={`pruef-zeile mit-wahl${aendern ? " aendert" : ""}`} data-pruef={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`} data-pruef-wahl/>
-    <div className="zeile-text"><strong title={d.name}><span className="name"><MitteName name={listenName(d)}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}{stapelNeu(d.pfad) && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
+    <div className="zeile-text"><strong title={nameHinweis(d)}><span className="name"><MitteName name={listenName(d)}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}{stapelNeu(d.pfad) && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
       {z.uebergabeFehler[d.pfad] && <button type="button" className="text-link zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]} onClick={() => { setWas(feld); setAendern(true); }}>{z.uebergabeFehler[d.pfad]}</button>}{!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}
       <span className="grund" title={[w?.grund, felder.length > 1 ? `Noch offen: ${felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}` : ""].filter(Boolean).join(" · ")}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
       {felder.length > 1 && <span className="grund noch-offen">Noch offen: {felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}</span>}
@@ -736,6 +736,9 @@ function FotosOhneTextKarte({ z }: { z: AppZustand }) {
 }
 
 export function SortierenSeite({ z, gehe }: P) {
+  // 2.28.124 (Knopf antwortet sofort): Sieben blockiert den Browser – erst die Punkte am Knopf zeichnen, dann sieben
+  const [siebt, siebenRun] = useTipp(); const [siebWas, setSiebWas] = useState(0);
+  const sieben = (f: () => unknown, was = 1) => { setSiebWas(was); siebenRun(f); };
   // Zuerst, was im letzten Sieb neu hängen blieb (Marke „neu in Sieb N“), dann das Ältere.
   const neuOffen = (d: Datei) => istUnsicher(d, z.stufe);
   const offen = useMemo(() => { const l = z.dateien.filter(offenBei); return [...l.filter(neuOffen), ...l.filter((d) => !neuOffen(d))]; }, [z.dateien, z.stufe]);
@@ -774,8 +777,8 @@ export function SortierenSeite({ z, gehe }: P) {
     <section className="card" data-siebe>
       <Ablaufbild label="Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
       <div className="button-row" style={{ marginTop: 14 }}>
-        <button type="button" className="button primary" disabled={z.stufe >= 5} onClick={() => z.naechstes()} data-naechstes>Nächstes Sieb</button>
-        <button type="button" className="button" disabled={z.stufe >= 5} onClick={() => z.naechstes(5)} aria-label="Ganz durchsieben" title="Ganz durchsieben: alle Siebe nacheinander, hält an, wenn etwas zu prüfen ist" data-durchsieben><span className="nur-breit">Ganz durchsieben</span><span className="nur-schmal">Durchsieben</span></button>
+        <button type="button" className="button primary" disabled={z.stufe >= 5} aria-busy={siebt || undefined} onClick={() => sieben(() => z.naechstes())} data-naechstes><TippPunkte an={siebt && siebWas === 1}/>Nächstes Sieb</button>
+        <button type="button" className="button" disabled={z.stufe >= 5} aria-busy={siebt || undefined} onClick={() => sieben(() => z.naechstes(5), 5)} aria-label="Ganz durchsieben" title="Ganz durchsieben: alle Siebe nacheinander, hält an, wenn etwas zu prüfen ist" data-durchsieben><TippPunkte an={siebt && siebWas === 5}/><span className="nur-breit">Ganz durchsieben</span><span className="nur-schmal">Durchsieben</span></button>
         <button type="button" className="button symbol-handy" aria-label="Sieb zurück" title="Sieb zurück" disabled={!z.kannZurueck()} onClick={() => z.zurueck()} data-zurueck><Undo2 size={17}/><span className="knopf-wort">Sieb zurück</span></button>
       </div>
       <Meldung z={z} gehe={gehe}/>
@@ -815,7 +818,7 @@ export function SortierenSeite({ z, gehe }: P) {
       <div className="card-heading"><h2><ListenKopf id="arbeit" titel="In Arbeit" n={inArbeit.length} offen={aOffen} setOffen={setAOffen}/><span hidden data-in-arbeit-zahl>{inArbeit.length}</span></h2>
         <Info titel="In Arbeit" punkte={["Diese Briefe sind noch nicht durch alle Siebe.", "Bestätigen geht erst danach – unter „Fertig sortiert“."]}/></div>
       <div className="liste-kasten" data-liste-kasten="arbeit">{arbeitSichtbar.map((d) => <div key={d.pfad} className={`pruef-zeile in-arbeit-zeile${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-in-arbeit={d.pfad}>
-        <div className="zeile-text"><strong title={d.name} className="mit-mitte"><MitteName name={listenName(d)}/></strong></div></div>)}</div>
+        <div className="zeile-text"><strong title={nameHinweis(d)} className="mit-mitte"><MitteName name={listenName(d)}/></strong></div></div>)}</div>
       <MehrZeigen id="arbeit" n={inArbeit.length} offen={aOffen} setOffen={setAOffen}/>
     </section>}
     <DoppelteKarte z={z}/>

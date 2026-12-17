@@ -32,9 +32,22 @@ export function namensVorschlag(d: Datei, vorgang?: string): string {
 /** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): in den Listen steht statt „Stapel – Brief 3 von 12.pdf“ der Name „Art · Absender · Datum“, sobald die Siebe
  *  ihn kennen; der Dateiname bleibt im Hinweis der Zeile. Selbst umbenannte Dateien und alles ohne „Brief k von n“ behalten ihren Namen. */
 export const AUTO_BRIEF = /Brief \d+ von \d+/;
-export function listenName(d: Datei): string {
-  if (!AUTO_BRIEF.test(d.name) || d.stufe < 3) return d.name;
-  const art = lohnsteuerTitel(d) || (d.felder.schriftstueck?.wert && d.felder.schriftstueck.wert !== "unbekannt" ? d.felder.schriftstueck.wert : "");
-  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(d.felder.absender?.wert), datumKurz(d.felder.datum?.wert)].filter(Boolean);
+/** 2.28.124 (HS5/Klaus 17.12.: „Brief 14 von 15.pdf“, obwohl die KI Art, Absender und Datum genannt hatte): KI-Vorschläge zählen wie stufe ≥ 3 –
+ *  übernommene (Quelle „ki“/„du“) und, an der Plan-Zeile der KI-Karte, angezeigte (`vorschlag`). Vor dem 3. Sieb gilt nur, was sicher ist (kein Raten). */
+export function listenName(d: Datei, vorschlag?: { art?: string; absender?: string; datum?: string }): string {
+  if (!AUTO_BRIEF.test(d.name)) return d.name;
+  const f = d.felder, vonKi = (w?: { quelle: string }) => !!w && (w.quelle === "ki" || w.quelle === "du");
+  const frueh = d.stufe < 3;
+  if (frueh && !vorschlag && !vonKi(f.schriftstueck) && !vonKi(f.absender)) return d.name;
+  const nimm = (w?: { wert: string; sicher: boolean; quelle: string }) => (w && (!frueh || vonKi(w) || w.sicher) ? w.wert : "");
+  const artRoh = vorschlag?.art || lohnsteuerTitel(d) || nimm(f.schriftstueck);
+  const art = artRoh && artRoh !== "unbekannt" ? artRoh : "";
+  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(vorschlag?.absender || nimm(f.absender)), datumKurz(vorschlag?.datum || nimm(f.datum))].filter(Boolean);
   return teile.length >= 2 ? teile.join(" · ") : d.name;
+}
+
+/** 2.28.124: Hinweis an der Listenzeile – der Name und, wenn anders, der Dateiname (alter Name „… – Brief k von n.pdf“ bleibt so auffindbar). */
+export function nameHinweis(d: Datei): string {
+  const datei = d.pfad.split(" › ").pop()!.split("/").pop() || d.name;
+  return datei !== d.name ? `${d.name} · Datei: ${datei}` : d.name;
 }

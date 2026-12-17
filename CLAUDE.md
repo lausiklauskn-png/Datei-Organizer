@@ -47,7 +47,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Direkt mit Claude nie still (Klaus' Tablet 17.12., „alle 27“ → danach Anfangszustand):** Teile zu höchstens `DIREKT_TEIL` = 12; jeder Ausgang (Leck-Wächter,
   Fehler der Hülle, leere/unlesbare/abgeschnittene Antwort) steht in einer bleibenden Schlusszeile mit Grund je Teil (`direktEnde`, Sitzungsspeicher `do-ki-direkt-v1`);
   Neuladen mitten im Lauf → „wurde unterbrochen … noch einmal tippen“; während des Laufs setzt eine geänderte Liste die Karte nicht zurück (`KI_STAND.direktLaeuft`).
-  Probe `tests/ki-direkt-probe.mjs` (12), Gegenprobe gegen 25f730e ROT (7); `ki-teile` erwartet 7 Teile statt 2.
+  **Jede Menge (Klaus: 27, 50, 1500):** Warteschlange je Teil – ein Fehler betrifft nur seinen Teil; „abgeschnitten“ (FA #419 wirft einen Fehler statt Teiltext) →
+  Teil einmal halbiert neu geschickt (`teilNeu` mit halben Kennungen); Tagesgrenze/429 → anhalten mit Grund, „Direkt mit Claude“ macht mit dem Rest weiter (Vorschläge bleiben,
+  Kennungen zählen weiter, `erstellen(…, { ohnePfade })`); Kosten vorher geschätzt (`[data-ki-kosten]`); Laufzeile mit Punkten, Balken der fertigen Teile, laufendem
+  Streifen und „seit m:ss“ (`[data-ki-direkt-seit]`). **Namen:** `listenName(d, vorschlag?)` – übernommene KI-Felder (Quelle ki/du) und die Plan-Zeile zählen wie stufe ≥ 3,
+  vor dem 3. Sieb nur Sicheres; Hinweis der Zeile „Name · Datei: <Dateiname>“ (`nameHinweis`). Die Arbeitsdatei wird nicht umbenannt (Titel bei der Übergabe).
+  **Knopf antwortet sofort:** `:active` für alle Knöpfe; `useTipp`/`TippPunkte` (`src/ui.tsx`): erst Punkte am Knopf, dann rechnen – Nächstes Sieb, Ganz durchsieben, 20/30/50;
+  Haken bleiben sofort. Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 

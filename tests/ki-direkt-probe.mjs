@@ -27,8 +27,9 @@ const FOTOS = process.env.DO_FOTOS;
 async function foto(p, name, sel) { if (!FOTOS) return; for (const b of [360, 1280]) { await p.setViewportSize({ width: b, height: b === 360 ? 740 : 800 }); await p.waitForTimeout(250);
   await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: `${FOTOS}/${name}-${b}.png` }); } await p.setViewportSize({ width: 1280, height: 900 }); }
 
-const NOTIZEN = Array.from({ length: 27 }, (_, i) => ({ name: `Notiz_${String(i + 1).padStart(3, "0")}.txt`, mimeType: "text/plain",
+const notizen = (n) => Array.from({ length: n }, (_, i) => ({ name: `Notiz_${String(i + 1).padStart(3, "0")}.txt`, mimeType: "text/plain",
   buffer: Buffer.from(`Notiz ${i + 1} zum Verein\nWir treffen uns am Dienstag im Vereinsheim, bitte Kuchen mitbringen. Thema ${i + 1}: Sommerfest und Kasse.\nGezeichnet der Vorstand`) }));
+const NOTIZEN = notizen(27);
 
 // Die Hülle: window.__fall steuert die Antwort. Jede Frage wird mitgezählt (Kennungen je Frage).
 const HUELLE = () => {
@@ -46,19 +47,25 @@ const HUELLE = () => {
       if (f === "leer") return "";
       if (f === "kaputt") return "Entschuldigung, dabei kann ich nicht helfen.";
       if (f === "haengt") return new Promise(() => {});
+      // FA #419: abgeschnittene Antwort ist ein FEHLER mit Grund (kein Teiltext); mehr als 6 Briefe je Anfrage „passen nicht“
+      if (f === "grenze" && ks.length > 6) throw new Error("Antwort von Claude abgeschnitten (Grenze 8000 Token) – nichts übernommen");
+      if (f === "tages" && window.__fragen.length === 3) throw new Error("Claude: 429 – Tagesgrenze der Akte erreicht");
+      if (f === "langsam") await new Promise((ok) => setTimeout(ok, 5000));
       if (f === "abgeschnitten") { const s = planAus(text, nach); return nach ? planAus(text, nach.slice(0, Math.max(0, nach.length - 2))) : s.slice(0, Math.floor(s.length * 0.55)); }
+      if (f === "namen") { const id = text.match(/"auftrag"\s*:\s*"(S[^"]+)"/)?.[1];
+        return "```json\n" + JSON.stringify({ auftrag: id, plan: ks.map((x) => ({ kennung: x, fach: "Reisen & Freizeit", sicher: "hoch", art: "Termin", absender: "Sportverein Beispielstadt e.V.", begruendung: "Einladung des Vereins." })) }) + "\n```"; }
       return planAus(text, nach);
     } }) };
 };
 const browser = await chromium.launch();
-async function seite(fall) {
+async function seite(fall, dateien = NOTIZEN) {
   const k = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await k.addInitScript((f) => { window.__fall = sessionStorage.getItem("probe-fall") || f; try { localStorage.setItem("do-ki-rueckfragen", "aus"); } catch { /* */ } }, fall);
   await k.addInitScript(HUELLE);
   const p = await k.newPage(); p.setDefaultTimeout(GEGEN ? 5000 : 15000); const fehler = []; p.on("pageerror", (e) => fehler.push(String(e))); p.on("dialog", (d) => void d.accept());
   await p.goto(basis + "#ordner"); await p.waitForTimeout(500);
-  await p.locator("[data-dateien-eingabe]").setInputFiles(NOTIZEN);
-  await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]") && /27 Dateien|27 im Eingang/.test(document.body.innerText), null, { timeout: 120000 }).catch(() => {});
+  await p.locator("[data-dateien-eingabe]").setInputFiles(dateien);
+  await p.waitForFunction((n) => !document.querySelector("[data-ladeanzeige]") && new RegExp(`${n} Dateien|${n} im Eingang`).test(document.body.innerText), dateien.length, { timeout: 180000 }).catch(() => {});
   await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(600);
   return { k, p, fehler };
 }
@@ -89,7 +96,7 @@ try {
     console.log(`F: Fehler ${f} der Hülle`);
     const { k, p } = await seite(f);
     const t = await direkt(p);
-    soll(`F ${f}: bleibende Zeile mit Grund und nächstem Schritt („${t.trim().slice(0, 110)}“)`, new RegExp(f).test(t) && /noch einmal|erneut/i.test(t));
+    soll(`F ${f}: bleibende Zeile mit Grund und nächstem Schritt („${t.trim().slice(0, 110)}“)`, new RegExp(f).test(t) && (f === "429" ? /weiter/ : /noch einmal|erneut/i).test(t));
     await p.waitForTimeout(1500);
     soll(`F ${f}: Zeile steht nach 1,5 s noch`, new RegExp(f).test(await info(p)));
     if (f === "429") await foto(p, "ki-direkt-fehler", "[data-ki-info]");
@@ -112,6 +119,73 @@ try {
     const t = await info(p);
     soll(`N: nach dem Neuladen „wurde unterbrochen … noch einmal“ („${t.trim().slice(0, 120)}“)`, /unterbrochen/.test(t) && /noch einmal/.test(t));
     await foto(p, "ki-direkt-unterbrochen", "[data-ki-info]");
+    await k.close(); }
+  console.log("H: abgeschnitten als Fehler (FA #419) → Teil halbiert und neu geschickt");
+  { const { k, p } = await seite("grenze");
+    const t = await direkt(p);
+    const fr = await p.evaluate(() => window.__fragen); const zeilen = await p.locator("[data-ki-zeile]").count();
+    soll(`H: Teile zu 12 abgeschnitten → halbiert (${fr.join(", ")}), alle 27 Vorschläge da (${zeilen}; „${t.trim().slice(0, 80)}“)`, fr.includes(6) && zeilen === 27);
+    await k.close(); }
+  console.log("Tagesgrenze nach 2 Teilen → anhalten, „weiter“ schickt nur den Rest");
+  { const { k, p } = await seite("tages");
+    const t = await direkt(p);
+    const z1 = await p.locator("[data-ki-zeile]").count();
+    soll(`Tagesgrenze: angehalten mit Grund und „weiter“, ${z1} Vorschläge bleiben („${t.trim().slice(0, 100)}“)`, /Tagesgrenze/.test(t) && /weiter/.test(t) && z1 === 24);
+    await p.evaluate(() => { window.__fall = "gut"; window.__fragen = []; });
+    const t2 = await direkt(p);
+    const fr = await p.evaluate(() => window.__fragen); const z2 = await p.locator("[data-ki-zeile]").count();
+    soll(`„weiter“: nur die übrigen ${fr.reduce((a, b) => a + b, 0)} gehen hinaus, zusammen ${z2} Vorschläge („${t2.trim().slice(0, 60)}“)`, fr.reduce((a, b) => a + b, 0) === 3 && z2 === 27);
+    await k.close(); }
+  console.log("W: Warten auf Claude (5 s) – Punkte, laufender Streifen, Zeit läuft");
+  { const { k, p } = await seite("langsam", notizen(5));
+    await p.locator("[data-ki-direkt]").first().click().catch(() => {});
+    await p.waitForSelector("[data-ki-direkt-lauf]", { timeout: GEGEN ? 8000 : 20000 }).catch(() => {});
+    await p.waitForTimeout(1200);
+    const a = await p.locator("[data-ki-direkt-seit]").innerText().catch(() => "");
+    await p.waitForTimeout(2200);
+    const b = await p.locator("[data-ki-direkt-seit]").innerText().catch(() => "");
+    const st = await p.locator("[data-ki-warte-streifen]").evaluate((e) => getComputedStyle(e).animationName).catch(() => "");
+    const pkt = await p.locator("[data-ki-direkt-lauf] .stapel-aktiv").count();
+    soll(`W: Punkte (${pkt}), laufender Streifen (${st}) und Zeit läuft („${a}“ → „${b}“)`, pkt >= 1 && /ki-warte/.test(st) && a && b && a !== b);
+    await foto(p, "ki-direkt-wartet", "[data-ki-direkt-lauf]");
+    await k.close(); }
+  console.log("150 Briefe (abgeschnitten über 6 je Anfrage)");
+  { const { k, p } = await seite("grenze", notizen(150));
+    const kosten = await p.locator("[data-ki-kosten]").innerText().catch(() => "");
+    soll(`Kosten vor dem Start geschätzt („${kosten}“)`, /150 Briefe in \d+ Teilen · ca\. .+ Token/.test(kosten));
+    const t = await direkt(p);
+    const zeilen = await p.locator("[data-ki-zeile]").count(); const fr = await p.evaluate(() => window.__fragen);
+    soll(`150: alle Vorschläge da (${zeilen}), ${fr.length} Anfragen, keine über 12 („${t.trim().slice(0, 80)}“)`, zeilen === 150 && Math.max(...fr) <= 12);
+    await k.close(); }
+  console.log("Namen: „Brief k von n“ bekommt den Namen aus dem KI-Vorschlag (Siebe erst auf 1)");
+  { const briefe = Array.from({ length: 3 }, (_, i) => ({ name: `Scan_20261217_0815 – Brief ${i + 1} von 3.txt`, mimeType: "text/plain",
+      buffer: Buffer.from(`Sportverein Beispielstadt e.V.\nEinladung zur Mitgliederversammlung ${i + 1}\nWir laden herzlich ein. Tagesordnung folgt.\nDer Vorstand`) }));
+    const { k, p } = await seite("namen", briefe);
+    await direkt(p);
+    const n1 = await p.locator("[data-ki-zeile-name]").first().innerText().catch(() => "");
+    soll(`Plan-Zeile zeigt „Termin · Sportverein …“ statt des Zeitstempels („${n1}“)`, /^Termin · Sportverein/.test(n1));
+    await p.locator("[data-ki-bestaetigen]").first().click().catch(() => {}); await p.waitForTimeout(800);
+    await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(600);
+    const n2 = ((await p.locator("[data-ordner-name]").first().textContent().catch(() => "")) || "").replace(/\s+/g, " ").trim();
+    const tip = await p.locator("[data-ordner-zeile] strong").first().getAttribute("title").catch(() => "");
+    soll(`nach „Alles übernehmen“: Liste zeigt „Termin · Sportverein …“, alter Name im Hinweis (${JSON.stringify(n2)} / ${JSON.stringify(tip)})`, /^Termin · Sportverein/.test(n2) && /Brief 1 von 3|Brief \d von 3/.test(tip || ""));
+    await foto(p, "ki-namen", "[data-ordner-zeile]");
+    await k.close(); }
+  console.log("Knopf antwortet sofort (Handlung künstlich 2 s verzögert)");
+  { const { k, p } = await seite("langsam", notizen(27));
+    const binnen = async (sel, klick) => { await p.evaluate(() => { window.__tippVerzoegerung = 2000; });
+      const t0 = Date.now(); await p.locator(klick).first().click({ timeout: 3000 }).catch(() => {});
+      const ok = await p.waitForSelector(sel, { timeout: 150 }).then(() => true, () => false); return { ok, ms: Date.now() - t0 }; };
+    const a = await binnen("[data-naechstes] [data-tipp-punkte]", "[data-naechstes]");
+    soll(`„Nächstes Sieb“: Punkte am Knopf binnen 150 ms (${a.ms} ms)`, a.ok);
+    await p.waitForTimeout(2500);
+    const sw = await p.locator("[data-schnellwahl]").count();
+    const b = sw ? await binnen("[data-tipp-punkte]", "[data-schnellwahl]") : { ok: false, ms: -1 };
+    soll(`„20“ (Schnellwahl): Punkte binnen 150 ms (${b.ms} ms)`, b.ok);
+    await p.waitForTimeout(2500); await p.evaluate(() => { window.__tippVerzoegerung = 0; });
+    const t0 = Date.now(); await p.locator("[data-ki-direkt]").first().click().catch(() => {});
+    const c = await p.waitForSelector("[data-ki-bau] .stapel-aktiv, [data-ki-direkt-lauf] .stapel-aktiv", { timeout: 150 }).then(() => true, () => false);
+    soll(`„Direkt mit Claude“: Punkte binnen 150 ms (${Date.now() - t0} ms)`, c);
     await k.close(); }
   console.log("Gut: alles kommt an");
   { const { k, p } = await seite("gut");
