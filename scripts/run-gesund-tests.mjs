@@ -35,10 +35,19 @@ soll("Jugendamt: Schulbegleitung bei Autismus", istGesundheit(d("Stadt Beispiels
 soll("Arbeitgeber: Betriebliches Eingliederungsmanagement nach Depression", istGesundheit(d("Beispiel Logistik GmbH\nEinladung zum Betrieblichen Eingliederungsmanagement\nNach Ihrer längeren Abwesenheit wegen einer Depression möchten wir mit Ihnen sprechen.")));
 soll("Sanitätshaus: Inkontinenzmaterial", istGesundheit(d("Sanitätshaus Beispiel GmbH\nLieferschein\nInkontinenzvorlagen, 4 Packungen\nZuzahlung 10,00 EUR", "Rechnung")));
 
+console.log("H4 (5): Menschen-Unterlagen mit Tier-Wort in den ersten Zeilen bleiben Gesundheit");
+soll("Arztbrief, Beruf: Tierarzt", istGesundheit(d("Klinikum Beispielstadt\nInnere Medizin\nArztbrief\nPatient: Herr Tore Sandmoor, Beruf: Tierarzt\nAufnahme wegen Brustschmerz.", "Brief")));
+soll("D-Arzt-Bericht: Arbeitsunfall in der Tierklinik", istGesundheit(d("Unfallchirurgische Praxis am Markt\nDurchgangsarztbericht\nArbeitsunfall am 03.11.2026 in der Tierklinik Beispielstadt\nBiss in die rechte Hand, Wundversorgung.", "Brief")));
+soll("Hautarzt: Kleintierpraxis als Arbeitsplatz, Kontaktekzem", istGesundheit(d("Hautarztpraxis Beispiel\nTätigkeit in einer Kleintierpraxis\nBefund: Kontaktekzem beider Hände nach Desinfektionsmitteln.", "Befund")));
+soll("Gesundheitsamt: Meldung des Veterinäramts, Salmonellose", istGesundheit(d("Meldung des Veterinäramts\nan das Gesundheitsamt Beispielkreis\nVerdacht auf Salmonellose nach Kontakt mit Reptilien.", "Brief")));
+soll("Attest: Tierhaarallergie", istGesundheit(d("Tierhaarallergie – Bescheinigung\nÄrztliches Attest\nFrau Mara Testfeld kann wegen einer Tierhaarallergie nicht im Tierheim arbeiten.", "Bescheinigung")));
+
 console.log("Negativ (4): „Befund“ allein, Gutachten, Röntgen beim Pferd → geht mit");
 soll("Kfz-Gutachten mit „Befund“ (Art Befund)", !istGesundheit(d("Kfz-Sachverständigenbüro Beispiel\nGutachten zum Unfallschaden\nBefund: Stoßfänger vorn eingedrückt, Scheinwerfer gebrochen.\nUntersuchung des Fahrzeugs am 04.11.2026", "Befund")));
 soll("Baugutachten: Befund Feuchtigkeit", !istGesundheit(d("Ingenieurbüro Beispiel\nBaugutachten Kellerwand\nBefund: Feuchtigkeit bis 80 cm, Behandlung mit Horizontalsperre empfohlen.", "Befund")));
 soll("Baumgutachten: Diagnose Pilzbefall", !istGesundheit(d("Baumpflege Beispiel\nBaumgutachten Linde\nDiagnose: Pilzbefall am Stammfuß, Befund nach Untersuchung mit Resistograph.\nBehandlung: Kronenschnitt.")));
+soll("Tierarztrechnung (Kleintierpraxis) geht", !istGesundheit(d("Kleintierpraxis Dr. med. vet. Ilka Probestein\nRechnung Nr. 815\nImpfung und Untersuchung Katze „Mimi“, Befund unauffällig\n64,20 EUR", "Rechnung")));
+soll("Tierarztpraxis (enthält „arztpraxis“) geht", !istGesundheit(d("Tierarztpraxis am Deich\nDr. med. vet. Ilka Probestein\nRechnung Nr. 4711\nBehandlung und Impfung Hund „Bello“, Befund unauffällig\n78,40 EUR", "Rechnung")));
 soll("Pferdepraxis: Röntgen", !istGesundheit(d("Pferdepraxis am Deich\nRechnung Nr. 4711\nRöntgen Vorderbein, Befund ohne Besonderheiten\n120,00 EUR", "Rechnung")));
 
 console.log(`\nGesundheitsriegel: ${gruen} grün, ${rot} rot`);

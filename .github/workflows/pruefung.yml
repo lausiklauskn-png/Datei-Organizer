@@ -286,6 +286,12 @@ jobs:
           git fetch -q --depth 1 origin d8a3edf28058b913657e92d9f165ece70941bdb7 || true
           mkdir -p "$RUNNER_TEMP/alt-d8a3" && git archive d8a3edf28058b913657e92d9f165ece70941bdb7 src | tar -x -C "$RUNNER_TEMP/alt-d8a3"
           if node scripts/run-gesund-tests.mjs --wurzel "$RUNNER_TEMP/alt-d8a3"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Runde 5 (H4 Tier nur als Absender, D5 Schreibung und Leck) – Gegenprobe gegen 378f4d5 muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 378f4d51015730a4bad08742daa5cd7a616fa290 || true
+          mkdir -p "$RUNNER_TEMP/alt-378f" && git archive 378f4d51015730a4bad08742daa5cd7a616fa290 lib src | tar -x -C "$RUNNER_TEMP/alt-378f"
+          if node scripts/run-gesund-tests.mjs --wurzel "$RUNNER_TEMP/alt-378f"; then echo "Gegenprobe Gesundheit NICHT rot"; exit 1; else echo "Gegenprobe Gesundheit rot wie erwartet"; fi
+          if node scripts/run-maske-immer-tests.mjs --wurzel "$RUNNER_TEMP/alt-378f"; then echo "Gegenprobe Maske NICHT rot"; exit 1; else echo "Gegenprobe Maske rot wie erwartet"; fi
       - name: Kern Funde 11–15 (Kennzeichen, zweistellige Jahre, Lohnsteuer, Gehalt/Person/Absender) – Gegenprobe gegen 27f4e1e muss ROT sein
         run: |
           git fetch -q --depth 1 origin 27f4e1e75b7d4829926e2b49f1861ba25bebc156 || true

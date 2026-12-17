@@ -132,6 +132,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Nachteilsausgleich, Schulbegleitung, Insulin/Metformin, Inkontinenz/Sanitätshaus, Unterbringung (nur mit Beschluss/Gericht/Psychiatrie); Klauseln im Arbeitsvertrag zählen nicht.
   „Befund“ allein nicht (Art Befund, „Diagnose“ nur mit Menschen-Zusammenhang – Kfz-, Bau-, Baumgutachten gehen mit), Röntgen in Tier-/Pferdepraxis nicht.
   Probe `scripts/run-gesund-tests.mjs` (6 positiv, 4 negativ, im Bau), Gegenprobe gegen d8a3edf ROT (10).
+- **Runde 5 (HS4 17.12.):** H4 – die Tier-Ausnahme gilt nur, wenn der ABSENDER (Absenderfeld oder erste Zeile) eine Tierpraxis/Tierklinik ist und kein Menschen-Riegel
+  greift (`MENSCH`: Patient/Patientin, Arztbrief, Attest, Durchgangsarzt, Gesundheitsamt, ICD, Unfallversicherung/BG, Krankenkasse, Haut-/Zahn-/Haus-/Facharzt, Klinikum,
+  Diagnose mit Menschen-Zusammenhang); Hautarzt, Dermatologie, D-Arzt, Unfallchirurgie im Kopf; Allergie/Salmonellose/Infektionsschutz als Zustand. D5 – „immer verdecken“
+  nur in der Schreibung der Liste, GROSS und mit großem Anfang; klein nur, wenn der Eintrag klein ist oder ab 6 Buchstaben kein gewöhnliches Wort (`kleinErlaubt`: Stoppliste
+  der Maske + `KLEIN_WORT`) – „ich weiß nicht“, „schon lange“ bleiben; Leck der Maske nach dem Verdecken neu geprüft (`leckNoch`). Proben `run-gesund-tests` (17),
+  `run-maske-immer-tests` (16), Gegenprobe gegen 378f4d5 ROT (4 bzw. 2).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

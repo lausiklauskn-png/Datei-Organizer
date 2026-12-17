@@ -63,6 +63,12 @@ for (const mitFa of [false, true]) {
   const r3 = auftragMaskierenBreit(p, [stueck("Sehr geehrte Frau Lange, Ihr Name steht im Vertrag.")], { verdecken: ["Lange", "Name"], bleibt: [] }, {});
   const f3 = (r3.stuecke[0].fassung || "").replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "");
   soll(`D5 (${wo}): nie in einem Platzhalter`, /^[^⟦⟧]*(?:⟦[A-ZÄÖÜ]+-\d+⟧[^⟦⟧]*)+$/.test(f3) && !wort(f3, "Lange") && !/\bName\b/.test(f3), f3);
+  // Runde 5 (MITTEL): das gleichlautende kleine Wort bleibt; Leck nach dem Verdecken neu geprüft
+  const r5 = auftragMaskierenBreit(p, [stueck("Sehr geehrter Herr Weiß, ich weiß nicht, ob Frau Lange schon lange wartet.\nRose Herbst schreibt: Gruß, Ihre Rose Herbst")], { verdecken: ["Weiß", "Lange", "Rose", "Herbst"], bleibt: [] }, {});
+  const f5 = r5.stuecke[0].fassung || "";
+  // die gepinnte Maske (alter Weg) ersetzt Profil-Personen selbst ohne Rücksicht auf die Schreibung – die Regel gilt für die neue Maske
+  if (mitFa) soll(`D5 (${wo}): klein bleibt („ich weiß nicht“, „schon lange“), groß verdeckt (Herr Weiß, Frau Lange)`, /ich weiß nicht/.test(f5) && /schon lange wartet/.test(f5) && !/Herr Weiß|Frau Lange/.test(f5), f5);
+  soll(`D5 (${wo}): kein Leck mehr, wenn „immer verdecken“ den Wert verdeckt hat (Rose, Herbst)`, !/Rose|Herbst/.test(f5) && r5.stuecke[0].leck === null, `leck=${r5.stuecke[0].leck} | ${f5}`);
   // Runde 4 MITTEL: Aktenzeichen in Klammern
   const r4 = auftragMaskierenBreit(p, [stueck("In der Sache Brink gegen Sandmoor (Az. 4 O 77/26) wird Termin bestimmt auf den 12.03.2027.")], { verdecken: [], bleibt: [] }, {});
   const f4 = r4.stuecke[0].fassung || "";
