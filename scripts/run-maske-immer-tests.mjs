@@ -69,10 +69,10 @@ for (const mitFa of [false, true]) {
   // die gepinnte Maske (alter Weg) ersetzt Profil-Personen selbst ohne Rücksicht auf die Schreibung – die Regel gilt für die neue Maske
   if (mitFa) soll(`D5 (${wo}): klein bleibt („ich weiß nicht“, „schon lange“), groß verdeckt (Herr Weiß, Frau Lange)`, /ich weiß nicht/.test(f5) && /schon lange wartet/.test(f5) && !/Herr Weiß|Frau Lange/.test(f5), f5);
   soll(`D5 (${wo}): kein Leck mehr, wenn „immer verdecken“ den Wert verdeckt hat (Rose, Herbst)`, !/Rose|Herbst/.test(f5) && r5.stuecke[0].leck === null, `leck=${r5.stuecke[0].leck} | ${f5}`);
-  // Runde 6: andere Wörter mit gleichem Anfang bleiben (nur Genitiv -s/-es/-’s)
+  // Runde 7 (E1): gebeugte Formen werden wieder mit verdeckt (wie 7ee5e8b); „Kocher“ ≠ „Koch“ ist offen für die 124
   const r6 = auftragMaskierenBreit(p, [stueck("Herr Koch kauft einen Kocher. Frau Stein arbeitet bei Steine und Erden. Frau Rose schenkt Rosen. Kochs Hund und Steins Garten.")], { verdecken: ["Koch", "Stein", "Rose"], bleibt: [] }, {});
   const f6 = (r6.stuecke[0].fassung || "").replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "");
-  soll(`D5 (${wo}): „Kocher“, „Steine und Erden“, „Rosen“ bleiben; Koch, Stein, Rose, Kochs, Steins verdeckt`, /Kocher/.test(f6) && /Steine und Erden/.test(f6) && /Rosen/.test(f6) && !/\bKochs?\b|\bSteins?\b|\bRose\b/.test(f6), f6);
+  soll(`E1 (${wo}): gebeugte Formen verdeckt (Kochs, Steins, Rosen, Steine), kein Leck`, !/\bKochs?\b|\bSteins?\b|\bRosen?\b|\bSteine\b/.test(f6) && r6.stuecke[0].leck === null, f6);
   // Runde 4 MITTEL: Aktenzeichen in Klammern
   const r4 = auftragMaskierenBreit(p, [stueck("In der Sache Brink gegen Sandmoor (Az. 4 O 77/26) wird Termin bestimmt auf den 12.03.2027.")], { verdecken: [], bleibt: [] }, {});
   const f4 = r4.stuecke[0].fassung || "";

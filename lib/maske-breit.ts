@@ -90,7 +90,9 @@ export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: Mas
  *  nimmt die Profil-Personen nur noch im Namenszusammenhang. Ganzes Wort, jede Schreibung (groß/klein, Bindestrich/Leerzeichen zwischen
  *  Wortteilen), mit Beugung (-e, -en, -er, -es, -n, -s, -ns, -’s); nie in einem Platzhalter; „darf bleiben“ geht vor. */
 // HS4 17.12. (Runde 6): nur die Genitiv-Endungen (-s, -es, -’s) – „Koch“ ≠ „Kocher“, „Stein“ ≠ „Steine“, „Rose“ ≠ „Rosen“ (andere Wörter mit gleichem Anfang)
-const BEUGUNG = "(?:[eE][sS]|[sS]|['’][sS])?";
+// HS4 17.12. (Runde 7, E1): wieder wie 7ee5e8b – mit nur Genitiv blieben 12 Briefe dauerhaft zurück (gebeugte Formen fand die Leck-Prüfung).
+// „Koch“ trifft damit auch „Kocher“ (offen für die 124).
+const BEUGUNG = "(?:[eE](?:[nN]|[rR][nN]?|[sS])?|[nN][sS]?|[sS]|['’][sS])?";
 // HS4 17.12. (Runde 5): „Ich weiß nicht“, „schon lange“ – das gleichlautende kleine Wort bleibt. Klein nur, wenn der Eintrag selbst klein ist
 // oder ab 6 Buchstaben kein gewöhnliches Wort (Stoppliste der Maske + diese kleinen Wörter).
 const KLEIN_WORT = new Set(["morgen", "abends", "später", "sicher", "gerade", "wieder", "einmal", "anders", "zurück", "draußen", "drinnen", "ziemlich", "wirklich", "schließlich", "herbst", "winter", "sommer", "frühling"].map((w) => w.toLowerCase()));

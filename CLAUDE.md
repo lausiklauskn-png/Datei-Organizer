@@ -168,6 +168,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   dazu `organizer-index.json` im Ordner, wenn schreibbar); öffnest du den Ordner wieder, erkennt das Einlesen Bestätigtes daran. Dieselbe Datei noch einmal (Pfad + Inhalt)
   ersetzt eine von dir bearbeitete nicht. Nach Ersetzen/Neu beginnen gilt kein Stapel mehr als erledigt (`erledigtVergessen`, sonst kämen sie beim nächsten automatischen Lauf
   ungetrennt). Probe `tests/ersetzen-probe.mjs` (7), Gegenprobe gegen d3fc9c7 ROT (6).
+- **Runde 7 (HS4 17.12.):** E1 – „immer verdecken“ beugt wieder wie 7ee5e8b (-e, -en, -er, -ern, -n, -ns, -s, -’s; mit nur Genitiv blieben 12 Briefe dauerhaft zurück),
+  „Koch“ trifft damit auch „Kocher“ (MITTEL, offen für die 124). Gesundheit: vor der Tier-Ausnahme auch die Riegel (Krankheit/Behinderung, Erwerbsminderung, ICD) wie die FA;
+  „Rentenauskunft“ in `ERWERB_NICHT`. Proben `run-gesund-tests` (64), `run-maske-immer-tests` (18), Gegenprobe gegen e21415e ROT (3 bzw. 2).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

@@ -106,6 +106,11 @@ soll("Krankenkasse: Beitragsbescheinigung für die Steuer geht", !istGesundheit(
 soll("Gehaltsabrechnung mit Krankenkasse geht", !istGesundheit(d("Beispiel Logistik GmbH\nGehaltsabrechnung Dezember 2026\nKrankenkasse: AOK Beispielland\nAuszahlung 2.410,00 EUR", "Abrechnung")));
 soll("Meldebescheinigung zur Sozialversicherung geht", !istGesundheit(d("Beispiel Logistik GmbH\nMeldebescheinigung zur Sozialversicherung\nKrankenkasse: BKK Beispiel\nEntgelt 2026: 31.200 EUR", "Bescheinigung")));
 
+console.log("\nRunde 7: Riegel vor der Tier-Ausnahme, Rentenauskunft");
+soll("Tierpraxis: Epilepsie, kein Notdienst", istGesundheit(d("Tierarztpraxis am Deich\nDienstplan\nWegen Ihrer Epilepsie werden Sie nicht mehr zum Notdienst eingeteilt.")));
+soll("Veterinäramt: Depression, dienstunfähig", istGesundheit(d("Veterinäramt Beispielkreis\nPersonalangelegenheit\nNach Ihrer Depression wurden Sie für dienstunfähig erklärt.")));
+soll("Rentenauskunft (Erwerbsminderung) geht", !istGesundheit(d("Deutsche Rentenversicherung Beispiel\nRentenauskunft\nRente wegen voller Erwerbsminderung: 1.012,00 EUR monatlich (Stand 2026)")));
+
 console.log(`\nGesundheitsriegel: ${gruen} grün, ${rot} rot`);
 if (G) { console.log(rot >= 3 ? "Gegenprobe: ROT wie erwartet" : "Gegenprobe NICHT rot"); process.exit(rot >= 3 ? 1 : 0); }
 process.exit(rot ? 1 : 0);

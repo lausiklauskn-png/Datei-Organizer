@@ -21,7 +21,7 @@ const ZUSTAND = /(depressi|\bbem\b|wiedereingliederung|\badhs\b|autismus|autist|
 // HS4 17.12. (Runde 6, eine Regel mit der FA): Erwerbsminderung/Berufsunfähigkeit immer halten – nur die enge Ausnahmeliste geht mit
 // (Renteninformation, Beitragsrechnung, Versicherungsschein, Nachtrag zum Vertrag); „Wir erkennen die Berufsunfähigkeit an“ bleibt zurück.
 const ERWERB = /(erwerbsminderung|erwerbsgemindert|berufsunfähig)/i;
-const ERWERB_NICHT = /(renteninformation|beitragsrechnung|versicherungsschein|\bnachtrag\b)/i;
+const ERWERB_NICHT = /(renteninformation|rentenauskunft|beitragsrechnung|versicherungsschein|\bnachtrag\b)/i;
 // „Unterbringung“ nur als Maßnahme (Gericht/Beschluss/Psychiatrie/geschlossen), nicht im Hotel oder in der Jugendherberge
 const UNTERBRINGUNG = /unterbringung[^\n]{0,80}(beschluss|gericht|psychiatr|geschlossen|§\s*1906|psychkg)|(beschluss|gericht|psychiatr|geschlossen|§\s*1906|psychkg)[^\n]{0,80}unterbringung/i;
 // Tier: Tierarzt/Tierklinik/Pferdepraxis, „med. vet.“ – Röntgen und Befund dort sind keine Gesundheitsunterlage eines Menschen.
@@ -39,7 +39,9 @@ export const istGesundheit = (d: Datei) => { const kopf = (d.kopfText || d.vollt
   const absenderKopf = [d.felder.absender?.wert || "", ...kopf.split(/\n/).map((z) => z.trim()).filter(Boolean).slice(0, 1)].join("\n");
   // HS4 17.12. (Runde 6, D1): erst die Menschen-Riegel, dann die Tier-Ausnahme – schreibt die Tierpraxis als Arbeitgeber über ihre Mitarbeiterin
   // (Schwangerschaft, arbeitsunfähig, Unfallanzeige), bleibt es Gesundheit; „Diagnose“ allein (Kater, FORL) hebt die Ausnahme nicht auf.
-  if (TIER.test(absenderKopf) && !betreuung && !MENSCH.test(voll) && !UNTERBRINGUNG.test(voll)) return d.felder.kategorie?.wert === "Gesundheit & Pflege" && d.felder.kategorie?.quelle === "du";
+  // HS4 17.12. (Runde 7): vor der Tier-Ausnahme auch die Riegel (Krankheit/Behinderung, Erwerbsminderung, ICD) – wie die FA (gesundheit-ki.ts)
+  const riegel = (ZUSTAND.test(voll) && !vertrag) || (ERWERB.test(voll) && !ERWERB_NICHT.test(voll)) || ICD.test(voll);
+  if (TIER.test(absenderKopf) && !betreuung && !riegel && !MENSCH.test(voll) && !UNTERBRINGUNG.test(voll)) return d.felder.kategorie?.wert === "Gesundheit & Pflege" && d.felder.kategorie?.quelle === "du";
   const au = /\barbeitsunfähig/i.test(kopf) && !vertrag && /(bescheinigung|seit|voraussichtlich|erstbescheinigung|folgebescheinigung)/i.test(kopf);
   const befundArt = /^befund/i.test(d.felder.schriftstueck?.wert || "") && zusammenhang;
   const kopfZeilen = [d.felder.absender?.wert || "", ...kopf.split(/\n/).map((z) => z.trim()).filter(Boolean).slice(0, 3)].join("\n");
