@@ -1,6 +1,7 @@
 // Namensvorschlag für einen Brief (2.28.121, HS2 B7/B8): „<Vorgang> · <Absender kurz> · <Datum>“, z. B. „HU 2024 · DEKRA · 02.04.2024“.
 // Ohne Vorgang steht die Art vorn. Wird zum Titel bei der Übergabe (wie „Name ändern“).
 import type { Datei } from "../lib/typen.ts";
+import { rahmen } from "./rahmen.ts";
 
 const RECHTSFORM = /\b(gmbh|mbh|ag|kg|ohg|gbr|ug|e\.?\s?v\.?|se|co\.?|& co\.?|kgaa|haftungsbeschränkt)\b\.?/gi;
 /** Absender kurz: ohne Rechtsform, höchstens zwei Wörter und 24 Zeichen. */
@@ -32,16 +33,20 @@ const MIT_DATUM = /\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/;
 /** Empfänger/Person (eigener Name) aus dem Text: „Herrn/Frau ⏎ Vorname Nachname“ bzw. die Person der Datei – nie Titelteil. */
 function personen(d: Datei): string[] {
   const t = (d.volltext || d.kopfText || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 15);
-  const aus = [d.felder.betrifft?.wert || ""];
+  const aus = [d.felder.betrifft?.wert || "", ...ichNamen()];
   t.forEach((z, i) => { const m = /^(?:herrn?|frau)\b\s*(.*)$/i.exec(z); if (m) aus.push(m[1] || t[i + 1] || ""); });
   return aus.map(formKurzNamen).filter((x) => x.length >= 4);
 }
 const formKurzNamen = (x: string) => x.toLowerCase().replace(/[^a-zäöüß]/g, "");
+/** 2.28.124 (HS5, FA #412): Name und Namensteile des Handy-Besitzers aus der Akte (DO_RAHMEN.ich), wenn es sie gibt – nie in Titel oder Absender. */
+function ichNamen(): string[] { try { const i = rahmen()?.ich?.(); return i?.name ? [i.name, ...(i.teile || [])] : []; } catch { return []; } }
+const istIch = (a?: string) => { const k = formKurzNamen(a || ""); return k.length >= 4 && ichNamen().map(formKurzNamen).filter((x) => x.length >= 4).some((p) => p === k || (k.includes(p) && p.length >= 5)); };
 const formKurz = (x: string) => x.toLowerCase().replace(RECHTSFORM, " ").replace(/[^a-zäöüß0-9]/g, "");
 function vornSauber(vorn: string, absender?: string, d?: Datei): string {
   const abs = formKurz(absender || ""), leute = d ? personen(d) : [];
   // eigener Name auch mit Lesefehler-Leerzeichen („Nit zsche“): Vergleich ohne Leerzeichen, Teil des Namens genügt (Nachname)
-  const istPerson = (t: string) => { const k = formKurzNamen(t); return k.length >= 4 && leute.some((p) => p.includes(k) || k.includes(p)); };
+  // nur kurze Teile (höchstens drei Wörter) – „Kündigung bei Beispiel Verlag“ bleibt, auch wenn ein Namensteil darin vorkommt
+  const istPerson = (t: string) => { const k = formKurzNamen(t); return k.length >= 4 && t.trim().split(/\s+/).length <= 3 && leute.some((p) => p.includes(k) || k.includes(p)); };
   return vorn.split(/\s*·\s*/).map((t) => t.trim()).filter((t) => t && !NUR_FELDNAME.test(t) && !ISTKENNUNG(t) && !MIT_DATUM.test(t) && !istPerson(t)
     && !(abs && formKurz(t) && (abs.includes(formKurz(t)) || formKurz(t).includes(abs)))).join(" · ");
 }
@@ -59,7 +64,7 @@ const gehaltTitel = (d: Datei) => (d.gehalt || /^Abrechnungsmonat /.test(d.felde
 export function namensVorschlag(d: Datei, vorgang?: string): string {
   const roh = lohnsteuerTitel(d) || gehaltTitel(d) || vornSauber(ohneZeitraum((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()), d.felder.absender?.wert, d) || d.felder.schriftstueck?.wert || "";
   const vorn = roh.slice(0, 60);
-  return [vorn, absenderKurz(d.felder.absender?.wert), datumText(d, briefDatum(d))].filter(Boolean).join(" · ");
+  return [vorn, istIch(d.felder.absender?.wert) ? "" : absenderKurz(d.felder.absender?.wert), datumText(d, briefDatum(d))].filter(Boolean).join(" · ");
 }
 
 /** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): in den Listen steht statt „Stapel – Brief 3 von 12.pdf“ der Name „Art · Absender · Datum“, sobald die Siebe
@@ -75,7 +80,7 @@ export function listenName(d: Datei, vorschlag?: { art?: string; absender?: stri
   const nimm = (w?: { wert: string; sicher: boolean; quelle: string }) => (w && (!frueh || vonKi(w) || w.sicher) ? w.wert : "");
   const artRoh = lohnsteuerTitel(d) || gehaltTitel(d) || vorschlag?.art || nimm(f.schriftstueck);
   const art = artRoh && artRoh !== "unbekannt" ? artRoh : "";
-  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(vorschlag?.absender || nimm(f.absender)), (vorschlag?.datum ? datumKurz(vorschlag.datum) : datumText(d, briefDatum(d) ? nimm(f.datum) : ""))].filter(Boolean);
+  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), (istIch(vorschlag?.absender || nimm(f.absender)) ? "" : absenderKurz(vorschlag?.absender || nimm(f.absender))), (vorschlag?.datum ? datumKurz(vorschlag.datum) : datumText(d, briefDatum(d) ? nimm(f.datum) : ""))].filter(Boolean);
   return teile.length >= 2 ? teile.join(" · ") : d.name;
 }
 

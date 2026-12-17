@@ -26,6 +26,11 @@ soll(`2: Feldbeschriftung „Name Vorname“ nicht im Titel („${t2}“)`, /^Ar
 const text3 = "Muster Transport GmbH\nHerrn\nErik Nitzsche\nLindenweg 4\n12345 Beispielstadt\nMeldung zur Sozialversicherung\nAnmeldung 29.01.1996";
 const t3 = namensVorschlag(datei({ schriftstueck: F("Bescheinigung"), absender: F("Muster Transport GmbH"), datum: F("1996-01-29") }, text3), "Meldung zur Sozialversicherung · Anmeldung 29.01.1996 · Nit zsche");
 soll(`3: eigener Name (auch „Nit zsche“) und „Anmeldung <Datum>“ nicht im Titel („${t3}“)`, /^Meldung zur Sozialversicherung · Muster Transport · 29\.01\.1996$/.test(t3));
+// 4 eigener Name aus der Akte (DO_RAHMEN.ich, FA #412) – nie Absender, nie Titelteil
+globalThis.window = { DO_RAHMEN: { name: "Familienakte", uebergeben: async () => ({ ok: true }), ich: () => ({ name: "Erika Beispiel", teile: ["Erika", "Beispiel"] }) } };
+const t5 = namensVorschlag(datei({ schriftstueck: F("Brief"), absender: F("Erika Beispiel"), datum: F("2026-03-02") }), "Kündigung Mietvertrag · Erika Beispiel");
+soll(`4: eigener Name aus der Akte weder Absender noch Titelteil („${t5}“)`, t5 === "Kündigung Mietvertrag · 02.03.2026");
+delete globalThis.window;
 // unverändert gut
 const t4 = namensVorschlag(datei({ schriftstueck: F("Rechnung"), absender: F("Stadtwerke Beispielstadt GmbH"), datum: F("2026-11-03") }), "Strom 2026");
 soll(`gewöhnlicher Titel bleibt („${t4}“)`, t4 === "Strom 2026 · Stadtwerke Beispielstadt · 03.11.2026");
