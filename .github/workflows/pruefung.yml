@@ -217,6 +217,13 @@ jobs:
           git fetch -q --depth 1 origin 1902268e575b380b9952d317042285ddfe317916 || true
           mkdir -p "$RUNNER_TEMP/alt-19k" && git archive 1902268e575b380b9952d317042285ddfe317916 app testdaten | tar -x -C "$RUNNER_TEMP/alt-19k"
           if node tests/ki-teile-probe.mjs --wurzel "$RUNNER_TEMP/alt-19k"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Direkt mit Claude – nie still (2.28.124 – Teile zu 12, abgeschnitten, Leck, 429/500, leer, Neuladen)
+        run: node tests/ki-direkt-probe.mjs
+      - name: Direkt mit Claude – Gegenprobe gegen 25f730e (main vor 124) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 25f730e44c4c7fbdabe68a0b602d526b92907431 || true
+          mkdir -p "$RUNNER_TEMP/alt-25k" && git archive 25f730e44c4c7fbdabe68a0b602d526b92907431 app testdaten | tar -x -C "$RUNNER_TEMP/alt-25k"
+          if node tests/ki-direkt-probe.mjs --wurzel "$RUNNER_TEMP/alt-25k"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Unsicher nur bei Art/Bereich, Kennzeichen → Auto, Auge mit Rückmeldung (0.4.45, HS4/Klaus 17.12.)
         run: node tests/unsicher-probe.mjs
       - name: Unsicher/Auge – Gegenprobe gegen db834e7 (0.4.45 vor A/B) muss ROT sein

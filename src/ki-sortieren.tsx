@@ -96,6 +96,12 @@ export { istGesundheit };
 // erhalten, wenn die Karte neu gezeichnet wird (Seitenwechsel, Rahmen) – nur im Speicher dieser Sitzung, die Zuordnung der Platzhalter geht nie
 // auf die Platte. Eine neue Auswahl beginnt neu.
 const KI_STAND: Record<string, unknown> = {};
+/** 2.28.124 (HS5/Klaus 17.12.): Direkt mit Claude in Teilen zu höchstens 12 Briefen (vorher bis 50 in einer Anfrage). */
+export const DIREKT_TEIL = 12;
+const DIREKT_KEY = "do-ki-direkt-v1";
+type DirektMerker = { laeuft: boolean; n?: number; j?: number; zeit: number; ende?: { text: string; halt?: boolean } };
+function direktMerken(m: DirektMerker) { try { sessionStorage.setItem(DIREKT_KEY, JSON.stringify(m)); } catch { /* ohne Sitzungsspeicher: nur im Speicher */ } }
+function direktGemerkt(): DirektMerker | null { try { return JSON.parse(sessionStorage.getItem(DIREKT_KEY) || "null"); } catch { return null; } }
 function useStand<T>(k: string, anfang: T): [T, (v: T | ((a: T) => T)) => void] {
   const [v, setV] = useState<T>(() => (k in KI_STAND ? KI_STAND[k] as T : anfang));
   const set = useCallback((n: T | ((a: T) => T)) => setV((a) => { const w = typeof n === "function" ? (n as (a: T) => T)(a) : n; KI_STAND[k] = w; return w; }), [k]);
@@ -171,7 +177,15 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const [antwort, setAntwort] = useStand("antwort", "");
   const [zeilen, setZeilen] = useStand<Zeile[]>("zeilen", []);
   const [meldungen, setMeldungen] = useStand<string[]>("meldungen", []);
-  const [info, setInfo] = useStand<{ text: string; halt?: boolean } | null>("info", null);
+  // 2.28.124: lief „Direkt mit Claude“, als die Seite neu geladen wurde (z. B. von der Hülle), steht das hier – nie still auf dem Anfangszustand
+  const [info, setInfo] = useStand<{ text: string; halt?: boolean } | null>("info", (() => {
+    const m = direktGemerkt(); if (!m || Date.now() - m.zeit > 6 * 3600000) return null;
+    if (m.laeuft) {
+      const t = { text: `„Direkt mit Claude“ wurde unterbrochen${m.j && m.n ? ` (bei Teil ${m.j} von ${m.n})` : ""} – die Seite wurde neu geladen, die Antwort kam nicht mehr an. Nichts übernommen. „Direkt mit Claude“ noch einmal tippen.`, halt: true };
+      direktMerken({ laeuft: false, zeit: Date.now(), ende: t }); KI_STAND.info = t; return t; // im Sitzungsstand: übersteht auch ein zweites Aufbauen der Karte
+    }
+    return m.ende?.text ? m.ende : null;
+  })());
   // Klaus 29.11. (Gerätetest): die KI schickte nach den Rückfragen nur 2 von vielen – die übrigen blieben gelb, ohne Hinweis, wie es weitergeht.
   // Gemerkt wird, welche Kennungen schon einen Plan hatten; was fehlt, lässt sich mit einem Tipp nachfordern.
   const [gelesen, setGelesen] = useStand<Set<string>>("gelesen", new Set());
@@ -182,6 +196,9 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const auswahlKey = useMemo(() => kurzHash([...idents].sort().join("\n")), [idents]);
   useEffect(() => {
     if (KI_STAND.auswahl === auswahlKey) return;
+    // 2.28.124 (HS5/Klaus 17.12.): während „Direkt mit Claude“ läuft, setzt eine geänderte Liste die Karte nicht zurück (vorher stand danach alles
+    // wieder am Anfang – ohne Meldung, ohne Ergebnis)
+    if (KI_STAND.direktLaeuft) { KI_STAND.auswahl = auswahlKey; return; }
     // Mit Auswahl: jede andere Auswahl beginnt neu. Ohne Auswahl: nur, wenn Dateien dazukommen (neuer Stapel, „Leeren“ + neue gleichen Namens) –
     // eine entfernte oder fertig sortierte Datei lässt den laufenden Auftrag stehen.
     const vorher = KI_STAND.idents as Set<string> | undefined, modus = nur ? "wahl" : "alle";
@@ -201,14 +218,14 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const [rueckfragen, setRueckfragen] = useState(() => { try { return localStorage.getItem("do-ki-rueckfragen") !== "aus"; } catch { return true; } });
   const rueckfragenSetzen = (b: boolean) => { setRueckfragen(b); try { localStorage.setItem("do-ki-rueckfragen", b ? "an" : "aus"); } catch { /* nur für diese Sitzung */ } };
 
-  async function erstellen(extra: string[] = verdeckenExtra, o: { ohneRueckfragen?: boolean } = {}): Promise<Auftrag[] | null> { zaehlen("ki.gefragt");
+  async function erstellen(extra: string[] = verdeckenExtra, o: { ohneRueckfragen?: boolean; anzahl?: number } = {}): Promise<Auftrag[] | null> { zaehlen("ki.gefragt");
     // HS4 17.12. (Nachtrag c): nichts mehr offen → kein Auftrag, der Stand wird verworfen (nie „0 Aufträge“)
     if (!teil.length) { verwerfen(); setInfo({ text: "Nichts mehr offen – kein Auftrag nötig." }); return null; }
     setLaeuft(true); setInfo(null); setZeilen([]); setMeldungen([]);
     const p = await modul25();
     if (!p) { setLaeuft(false); setInfo({ text: "Das Pseudonymisieren ließ sich nicht laden – es geht nichts hinaus.", halt: true }); return null; }
     const alle: Auftrag[] = [], allesZurueck: Array<{ name: string; wert: string; pfad?: string }> = []; let gingen = 0;
-    const g = teilGroesse(teil.length), n = Math.max(1, Math.ceil(teil.length / g.anzahl));
+    const g0 = teilGroesse(teil.length), g = o.anzahl ? { je: g0.je, anzahl: Math.min(g0.anzahl, o.anzahl) } : g0, n = Math.max(1, Math.ceil(teil.length / g.anzahl));
     setBau({ k: 0, n: n + 1, text: `Übersicht wird vorbereitet … (${teil.length} ${teil.length === 1 ? "Datei" : "Dateien"})` }); await zeichnen();
     try {
     const uebersicht = uebersichtVon(teil, p);
@@ -350,20 +367,22 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   }
   /** HS4 17.12.: Leck-Prüfung der Akte vor dem Senden. Nennt sie Kennungen, bleiben nur diese Dateien zurück, der Rest wird neu gebaut und erneut
    *  geprüft; ohne Kennung bleibt der ganze Teil zurück. Ergebnis: der sendbare Auftrag oder null (Grund steht da). */
+  const nichtGesendet = useRef(""); // 2.28.124: Grund, warum sendbar() einen Teil zurückhielt (der Direkt-Weg nennt ihn in der Schlusszeile)
   async function sendbar(a: Auftrag, liste: Auftrag[] = auftraege.length ? auftraege : [a], fragen = rueckfragen): Promise<Auftrag | null> {
     const ohne = new Set(Object.keys(leckAus)); const neuAus: Record<string, string> = {};
     for (let runde = 0; runde < 3; runde++) { // höchstens dreimal neu bauen und prüfen
       const r = await rahmenLeckGenau(a.text);
       if (!r) { const n = Object.keys(neuAus).length; leckHinweis.current = n ? ` ${n} ${n === 1 ? "Datei bleibt" : "Dateien bleiben"} zurück (${[...new Set(Object.values(neuAus))].join("; ")}).` : ""; return a; }
       const k = r.kennungen.filter((x) => x in a.fassung);
-      if (!k.length) { setInfo({ text: `Nicht gesendet: ${r.grund}`, halt: true }); return null; }
+      if (!k.length) { nichtGesendet.current = r.grund; setInfo({ text: `Nicht gesendet: ${r.grund}`, halt: true }); return null; }
       for (const x of k) { ohne.add(x); neuAus[x] = r.grund; }
       setLeckAus((alt) => ({ ...alt, ...Object.fromEntries(k.map((x) => [x, r.grund])) }));
       setZurueck((alt) => [...alt, ...k.map((x) => ({ name: z.dateien.find((d) => d.pfad === a.pfad[x])?.name || x, wert: `Akte: ${r.grund}`, pfad: a.pfad[x] }))]);
       const b = await teilNeu(a, liste, ohne, fragen);
-      if (!b) { setInfo({ text: `Nicht gesendet: alle Dateien dieses Teils bleiben zurück (${r.grund}).`, halt: true }); return null; }
+      if (!b) { nichtGesendet.current = `alle Dateien bleiben zurück (${r.grund})`; setInfo({ text: `Nicht gesendet: alle Dateien dieses Teils bleiben zurück (${r.grund}).`, halt: true }); return null; }
       a = b;
     }
+    nichtGesendet.current = "die Leck-Prüfung der Akte fand immer wieder etwas";
     setInfo({ text: "Nicht gesendet: die Leck-Prüfung der Akte fand immer wieder etwas.", halt: true }); return null;
   }
   async function zurKi(url?: string) {
@@ -453,38 +472,54 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   async function direktAlle() {
     if (!kiDirekt || direkt) return; zaehlen("ki.direkt");
     const weg = await mitBau("Direkt mit Claude: Verbindung der Akte wird geholt …", () => kiDirekt!().catch((e: unknown) => ({ grund: `Direkt ging nicht: ${(e as Error)?.message || e}` })));
-    if ("grund" in weg) { setInfo({ text: `${weg.grund} – der Kopierweg geht weiter.`, halt: true }); return; }
+    if ("grund" in weg) { direktEnde({ text: `${weg.grund} – der Kopierweg geht weiter.`, halt: true }); return; }
     // HS4 17.12. (Nachtrag a, c): immer frisch aus dem, was jetzt offen ist – nie alte Aufträge (sonst ging Entferntes doppelt hinaus)
-    const liste = (await erstellen(verdeckenExtra, { ohneRueckfragen: true })) || [];
+    // 2.28.124 (HS5/Klaus 17.12.: 27 Briefe in EINEM Teil, danach nichts): Direkt in Teilen zu höchstens DIREKT_TEIL – die Antwort bleibt weit unter der
+    // Grenze der Akte (max_tokens), eine abgeschnittene Antwort trifft nur wenige Briefe
+    const liste = (await erstellen(verdeckenExtra, { ohneRueckfragen: true, anzahl: DIREKT_TEIL })) || [];
     if (!liste.length) return; // nichts offen – erstellen() hat es gesagt
     const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
     const offen = liste.filter((a) => Object.keys(a.fassung).some((kn) => { const d = nach.get(a.pfad[kn]); return !!d && offenFuerKi(d); }));
     const ctrl = new AbortController(); let vorschlaege = 0, fehler = "", gesendet = 0;
-    for (const [i, a0] of offen.entries()) {
-      let a = a0;
-      if (ctrl.signal.aborted) break;
-      setDirekt({ j: i + 1, n: offen.length, ctrl }); setAuftrag(a);
-      try {
-        const a2 = await sendbar(a, liste, false); if (!a2) continue; // Teil ganz zurückgehalten: weiter mit dem nächsten
-        const t = await weg.fragen(a2.text, ctrl.signal); a = a2; gesendet += Object.keys(a.fassung).length;
-        let { neu, meldungen: mld } = planZeilen(a, t);
-        // Direkt-Weg: fehlt ein Teil des Plans (abgeschnittene Antwort), einmal von selbst nachfordern – mit dem Auftrag, weil es kein Gespräch gibt
-        const fehlt = Object.keys(a.fassung).filter((kn) => !neu.some((x) => x.kennung === kn));
-        if (fehlt.length && neu.length && !ctrl.signal.aborted) {
-          const t2 = await weg.fragen(`${a.text}\n\nWICHTIG: Schicke den Plan nur für diese ${fehlt.length} Kennungen: ${fehlt.join(", ")} – nur ein JSON-Block, sonst nichts.`, ctrl.signal);
-          const r2 = planZeilen(a, t2); const da = new Set(neu.map((x) => x.kennung));
-          neu = [...neu, ...r2.neu.filter((x) => !da.has(x.kennung))]; mld = [...mld, ...r2.meldungen];
-        }
-        const neuK = new Set(neu.map((x) => x.kennung)); vorschlaege += neu.length;
-        setZeilen((alt) => [...alt.filter((x) => !neuK.has(x.kennung)), ...neu]);
-        setGelesen((g) => new Set([...g, ...neuK]));
-        if (mld.length) setMeldungen((m) => [...m, ...mld]);
-      } catch (e) { if (ctrl.signal.aborted) break; fehler = (e as Error)?.message || String(e); break; }
-    }
+    const gruende: string[] = []; // je Teil, was nicht geklappt hat – steht danach in der bleibenden Schlusszeile
+    KI_STAND.direktLaeuft = true; direktMerken({ laeuft: true, n: offen.length, zeit: Date.now() });
+    try {
+      for (const [i, a0] of offen.entries()) {
+        let a = a0;
+        if (ctrl.signal.aborted) break;
+        setDirekt({ j: i + 1, n: offen.length, ctrl }); setAuftrag(a); direktMerken({ laeuft: true, n: offen.length, j: i + 1, zeit: Date.now() });
+        try {
+          nichtGesendet.current = "";
+          const a2 = await sendbar(a, liste, false);
+          if (!a2) { gruende.push(`Teil ${i + 1}: nicht gesendet – ${nichtGesendet.current || "Leck-Prüfung der Akte"}`); continue; } // Teil zurückgehalten: weiter mit dem nächsten
+          const t = await weg.fragen(a2.text, ctrl.signal); a = a2; gesendet += Object.keys(a.fassung).length;
+          if (!String(t || "").trim()) { gruende.push(`Teil ${i + 1}: Claude hat nichts geantwortet`); continue; }
+          let { neu, meldungen: mld } = planZeilen(a, t);
+          // Direkt-Weg: fehlt ein Teil des Plans (abgeschnittene oder unlesbare Antwort), einmal von selbst nachfordern – mit dem Auftrag, weil es kein Gespräch gibt
+          const fehlt = Object.keys(a.fassung).filter((kn) => !neu.some((x) => x.kennung === kn));
+          if (fehlt.length && !ctrl.signal.aborted) {
+            const t2 = await weg.fragen(`${a.text}\n\nWICHTIG: Schicke den Plan nur für diese ${fehlt.length} Kennungen: ${fehlt.join(", ")} – nur ein JSON-Block, sonst nichts.`, ctrl.signal);
+            const r2 = planZeilen(a, t2); const da = new Set(neu.map((x) => x.kennung));
+            neu = [...neu, ...r2.neu.filter((x) => !da.has(x.kennung))]; mld = [...mld, ...r2.meldungen];
+          }
+          const ohnePlan = Object.keys(a.fassung).filter((kn) => !neu.some((x) => x.kennung === kn)).length;
+          if (!neu.length) gruende.push(`Teil ${i + 1}: kein lesbarer Plan in der Antwort${mld[0] ? ` (${mld[0]})` : ""}`);
+          else if (ohnePlan) gruende.push(`Teil ${i + 1}: ${ohnePlan} ohne Plan (Antwort abgeschnitten?)`);
+          const neuK = new Set(neu.map((x) => x.kennung)); vorschlaege += neu.length;
+          setZeilen((alt) => [...alt.filter((x) => !neuK.has(x.kennung)), ...neu]);
+          setGelesen((g) => new Set([...g, ...neuK]));
+          if (mld.length) setMeldungen((m) => [...m, ...mld]);
+        } catch (e) { if (ctrl.signal.aborted) break; fehler = (e as Error)?.message || String(e); break; }
+      }
+    } finally { KI_STAND.direktLaeuft = false; }
     const angehalten = ctrl.signal.aborted; setDirekt(null);
-    setInfo(fehler ? { text: `Direkt mit Claude unterbrochen: ${fehler}. ${vorschlaege} Vorschläge sind da – „Alles übernehmen“ oder erneut versuchen.`, halt: true }
-      : { text: `${angehalten ? "Angehalten – " : ""}${gesendet} Schriftstücke gesendet, ${vorschlaege} Vorschläge aus ${offen.length} Aufträgen. Prüfen und „Alles übernehmen“.` });
+    const rest = gruende.length ? ` · ${gruende.join(" · ")}` : "";
+    direktEnde(fehler ? { text: `Direkt mit Claude unterbrochen: ${fehler}. ${vorschlaege} Vorschläge sind da – „Alles übernehmen“ oder „Direkt mit Claude“ noch einmal (Erledigtes geht nicht noch einmal hinaus).${rest}`, halt: true }
+      : !vorschlaege ? { text: `${angehalten ? "Angehalten – " : ""}Keine Vorschläge von Claude (${gesendet} Schriftstücke gesendet, ${offen.length} ${offen.length === 1 ? "Teil" : "Teile"})${rest}. Noch einmal versuchen oder „Kopieren (Abo/Chat)“ nehmen.`, halt: true }
+      : { text: `${angehalten ? "Angehalten – " : ""}${gesendet} Schriftstücke gesendet, ${vorschlaege} Vorschläge aus ${offen.length} Aufträgen. Prüfen und „Alles übernehmen“.${rest}`, halt: gruende.length > 0 || undefined });
   }
+  /** 2.28.124: Schlusszeile des Direkt-Wegs – bleibt stehen und übersteht Neuzeichnen und Neuladen (Sitzungsspeicher). */
+  function direktEnde(i: { text: string; halt?: boolean }) { setInfo(i); direktMerken({ laeuft: false, ende: i, zeit: Date.now() }); }
 
   // Prüf-Sitzung 17.12. (Punkt 4): „Fehlende nachfordern“ nur, wenn aus DIESEM Auftrag schon etwas gelesen wurde – nach dem Weiterschalten
   // ist der neue Auftrag noch nie gesendet; dann heißt es „Auftrag k von n kopieren“.

@@ -44,6 +44,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   `textNutzen` ans Paket, `ocrGenau` (eigener Lesekern, `mitGenau`). Schlechte Textschicht liest das Paket schon selbst (`textschichtTaugt`), der Lauf liest ohnehin „Genau“.
 - **G:** KI-Karte: eine Fortschrittszeile mit Punkten und Balken (`[data-ki-bau]`) für Übersicht, Pseudonymisieren je Teil („Teil k von n · Datei a–b von m“), Neubau vor dem
   Kopieren und Schlüssel holen (Direkt); „Claude sortiert …“ mit Punkten.
+- **Direkt mit Claude nie still (Klaus' Tablet 17.12., „alle 27“ → danach Anfangszustand):** Teile zu höchstens `DIREKT_TEIL` = 12; jeder Ausgang (Leck-Wächter,
+  Fehler der Hülle, leere/unlesbare/abgeschnittene Antwort) steht in einer bleibenden Schlusszeile mit Grund je Teil (`direktEnde`, Sitzungsspeicher `do-ki-direkt-v1`);
+  Neuladen mitten im Lauf → „wurde unterbrochen … noch einmal tippen“; während des Laufs setzt eine geänderte Liste die Karte nicht zurück (`KI_STAND.direktLaeuft`).
+  Probe `tests/ki-direkt-probe.mjs` (12), Gegenprobe gegen 25f730e ROT (7); `ki-teile` erwartet 7 Teile statt 2.
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 
