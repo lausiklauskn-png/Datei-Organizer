@@ -19,10 +19,27 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const FACH_ENDE = /(steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
 const FACH_ANFANG = /^(einbehalten|gesamt|brutto|netto|steuer|lohn|kinder|kirchen|solidarit|sozial|renten|kranken|pflege|arbeitslos|arbeitgeber|arbeitnehmer|finanz|einkommen|umsatz|mehrwert)/i;
 const ORTSTEIL = /^(mitte|nord|süd|ost|west|innenstadt|altstadt|neustadt|zentrum)$/i;
-/** Ist das ein Fach-/Formularwort-Paar statt eines Namens? */
+// Prüf-Sitzung 17.12. (Punkt 10): statt nur einer Wortliste auch Hauptwort-Endungen (-ung, -heit, -keit, -schaft, -tion …) und
+// Stellen-Wörter (Jobcenter, Agentur, Gericht, …stadt) – sie sind keine Namen.
+const NOMEN_ENDE = /(ung|ungen|heit|heiten|keit|keiten|schaft|schaften|tion|tionen|sion|ität|nis|nisse|tum|ment|ismus|enz|anz)$/i;
+const STELLE = /(center|zentrum|agentur|behörde|gericht|kammer|verwaltung|werk|werke|bank|stadt|städte|dorf|hausen|heim|burg|kreis|land|bund)$/i;
+/** Eigenschaftswort vorn („Fristlose Kündigung“, „Ärztliches Attest“): gebeugte Endung nach -lich/-isch/-ig/-los/-bar/-sam/-haft. */
+const EIGENSCHAFT = /(lich|isch|ig|los|bar|sam|haft)(e|es|en|er|em)$/i;
+const istFachWort = (x: string) => /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x);
+/** Ist das ein Fach-/Formularwort-Paar statt eines Namens? (mindestens ein Fachwort) */
 export function fachwortPaar(v: string): boolean {
-  const w = v.split(/[\s-]+/).filter(Boolean);
-  return w.some((x) => /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x));
+  return v.split(/[\s-]+/).filter(Boolean).some(istFachWort);
+}
+/** Prüf-Sitzung 17.12. (Punkt 2): steht ein Fachwort neben einem Namen („Arbeitnehmer Tore Sandmoor“, „Tore Sandmoor Steuerklasse“),
+ *  bleibt nur das Fachwort lesbar – die übrigen Wörter (zusammenhängend) werden verdeckt. Ein Eigenschaftswort vorn macht die ganze
+ *  Wendung zum Begriff („Fristlose Kündigung“). Ergebnis: die Teile, die verdeckt werden sollen (leer = alles lesbar). */
+export function namensReste(v: string): string[] {
+  const w = v.split(/\s+/).filter(Boolean);
+  if (w.length >= 2 && EIGENSCHAFT.test(w[0])) return [];
+  const reste: string[] = []; let lauf: string[] = [];
+  for (const x of w) { if (istFachWort(x) || x.split("-").some(istFachWort)) { if (lauf.length) reste.push(lauf.join(" ")); lauf = []; } else lauf.push(x); }
+  if (lauf.length) reste.push(lauf.join(" "));
+  return reste.filter((r) => r.length >= 3);
 }
 const RECHTSFORM = "(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\\.\\s?V)";
 
@@ -36,9 +53,9 @@ export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: Mas
     if (!t || !t.trim()) continue;
     for (const w of maskieren(p, t, profil).moeglich || []) {
       const v = w.trim(), k = v.toLowerCase();
-      if (k.length < 3 || bleibt.some((b) => b.includes(k) || k.includes(b)) || fachwortPaar(v)) continue;
+      if (k.length < 3 || bleibt.some((b) => b.includes(k) || k.includes(b))) continue;
       if (new RegExp(`${esc(v)}[ \\t]+${RECHTSFORM}(?![\\p{L}])`, "u").test(alles)) continue;
-      aus.add(v);
+      for (const r of namensReste(v)) { const rk = r.toLowerCase(); if (bleibt.some((b) => b.includes(rk) || rk.includes(b))) continue; if (new RegExp(`${esc(r)}[ \\t]+${RECHTSFORM}(?![\\p{L}])`, "u").test(alles)) continue; aus.add(r); }
     }
   }
   return [...aus];
