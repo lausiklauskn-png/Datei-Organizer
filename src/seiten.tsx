@@ -1126,6 +1126,8 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>„Mit KI bearbeiten“ bei vielen Dateien: bis zu 50 je Auftrag, nach „Alles übernehmen“ kommt von selbst der nächste Teil; schon fertig Sortiertes geht nicht noch einmal mit.</li>
+        <li>Fachwörter wie „Lohnsteuer“ oder „Steuerklasse“ bleiben im Auftrag an die KI lesbar; Lohnsteuerbescheinigungen und Gehaltsabrechnungen erkennt der Organizer selbst.</li>
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
         <li>Ein Bearbeiten-Ort: das Auge zeigt nur Vorschau und Angaben, „Bearbeiten“ öffnet das Formular an der Zeile; es ist nie mehr als eines offen. Die sieben Felder stehen als Chips da.</li>

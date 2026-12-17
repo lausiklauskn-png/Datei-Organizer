@@ -9,6 +9,19 @@ function istGehaltsabrechnung(text) {
   const t = text.toLowerCase();
   return /(brutto|bezüge|entgelt|bruttolohn)/.test(t) && /(netto|auszahlung)/.test(t) && /(lohnsteuer|rentenversicherung|krankenversicherung|sv-nummer|sozialversicherung)/.test(t);
 }
+function istLohnsteuerBeleg(text) {
+  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 5);
+  return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohnsteuer\s*-?\s*(bescheinigung|karte)\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
+}
+const LOHN_WORT = /\b(lohnsteuer|steuerklasse|sozialversicherung|rentenversicherung|arbeitslosenversicherung|pflegeversicherung|solidarit(ä|ae)tszuschlag|kirchensteuer|arbeitslohn|bruttolohn|nettolohn|bruttoarbeitslohn|monatslohn|stundenlohn|entgelt\w*|gehalt\w*|lohnabrechnung|arbeitgeber\w*|arbeitnehmer\w*|personalnummer|sv-?nummer|kinderfreibetr(a|ä)g\w*)\b/gi;
+function lohnWoerter(text) {
+  return new Set((text.match(LOHN_WORT) || []).map((w) => w.toLowerCase().replace(/ae/g, "\xE4"))).size;
+}
+const hatRechnungsMerkmal = (text) => /(umsatzsteuer|\bust\b|\bust[.-]|mwst|mehrwertsteuer|rechnungsbetrag|rechnung\s*(nr|nummer|-nr)|zzgl\.?)/i.test(text);
+function rechnungIstLohn(text) {
+  if (hatRechnungsMerkmal(text)) return false;
+  return lohnWoerter(text) >= 2 && /\b(lohnsteuer|steuerklasse|monatslohn|stundenlohn|bruttolohn|nettolohn|gehalt\b|gehaltsabrechnung|lohnabrechnung|entgeltabrechnung)\b/i.test(text);
+}
 function gehaltLesen(text) {
   if (!istGehaltsabrechnung(text)) return null;
   const t = text.replace(/\r/g, "");
@@ -43,5 +56,9 @@ function gehaltLesen(text) {
 }
 export {
   gehaltLesen,
-  istGehaltsabrechnung
+  hatRechnungsMerkmal,
+  istGehaltsabrechnung,
+  istLohnsteuerBeleg,
+  lohnWoerter,
+  rechnungIstLohn
 };

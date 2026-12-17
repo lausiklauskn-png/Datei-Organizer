@@ -53,6 +53,9 @@ export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<Rah
   /** 9 (2.28.121, FA-Hauptstrang): nach „Freigeben“/Leeren gerufen – die Hülle gibt ihren Speicher mit frei. Ihr Knopf „Organizer leeren“
    *  schickt umgekehrt das Ereignis „do-rahmen-leeren“ an das Fenster des Organizers; der leert dann wie sein eigener Knopf. */
   speicherFrei?: () => unknown;
+  /** 12 (0.4.45, Vorschlag an die FA): „Direkt mit Claude“ über den Schlüssel der Hülle – Vertrag wie `StapelKi.direkt` des Pakets. Der Organizer
+   *  gibt nur bereits pseudonymisierten Auftragstext hinein und bekommt die Antwort als Text; `grund` = warum nicht (dann der Kopierweg). */
+  kiDirekt?: () => Promise<{ fragen: (auftrag: string, signal?: AbortSignal) => Promise<string> } | { grund: string }>;
   stapelOrdner?: { gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] } | null>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
 };
 const schriftOk = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0.75 && x <= 2;
@@ -79,7 +82,7 @@ export function rahmen(): Rahmen | null {
   const ziel = zielLesen(r.ziel);
   const objekt = (k: string, fn: string[]) => { const o = r[k] as Record<string, unknown> | undefined; return o && typeof o === "object" && fn.every((x) => typeof o[x] === "function") ? { [k]: o } : {}; };
   // Haken nur, wenn sie die richtige Art haben – sonst so, als gäbe es sie nicht.
-  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...f("wach"), ...f("speicherFrei"), ...objekt("lesart", ["lesen", "waehlen"]), ...objekt("stapelOrdner", ["gemerkt", "wieder"]), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
+  return { name: r.name, ...f("uebergeben"), ...(ziel ? { ziel } : {}), ...f("zielAendern"), ...f("fortschritt"), ...f("ocr"), ...f("lernen"), ...f("ordnerWaehlen"), ...f("wach"), ...f("speicherFrei"), ...f("kiDirekt"), ...objekt("lesart", ["lesen", "waehlen"]), ...objekt("stapelOrdner", ["gemerkt", "wieder"]), ...(schriftOk(r.schrift) ? { schrift: r.schrift } : {}) } as Rahmen;
 }
 /** Fortschritt an die Hülle (R6), wenn sie ihn haben will. text/wert/max wie im Ladebalken; null = Ende. */
 export function rahmenVorgang(id: string, v: { text: string; wert?: number; max?: number } | null) {

@@ -12,6 +12,18 @@ import type { Pseudonymisierer } from "./maske/ki-auftrag.ts";
 import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.ts";
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// 0.4.45 (Klaus 17.12.2026, Lohnsteuerbescheinigung): Formular- und Fachwörter sind keine Namen. „Einbehaltene Lohnsteuer“, „Steuerklasse Faktor“,
+// „Arbeitgeberanteil zur Rentenversicherung“ wurden als Wortpaar ⟦NAME-n⟧ verdeckt – die KI sah dann nicht, was für ein Schriftstück es ist.
+// Ein „möglicher Name“ bleibt lesbar, wenn eines seiner Wörter ein Fachwort ist (Endung oder Anfang wie unten) oder ein kleingeschriebenes
+// Füllwort enthält („zur“, „des“) – echte Personennamen haben beides nicht.
+const FACH_ENDE = /(steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
+const FACH_ANFANG = /^(einbehalten|gesamt|brutto|netto|steuer|lohn|kinder|kirchen|solidarit|sozial|renten|kranken|pflege|arbeitslos|arbeitgeber|arbeitnehmer|finanz|einkommen|umsatz|mehrwert)/i;
+const ORTSTEIL = /^(mitte|nord|süd|ost|west|innenstadt|altstadt|neustadt|zentrum)$/i;
+/** Ist das ein Fach-/Formularwort-Paar statt eines Namens? */
+export function fachwortPaar(v: string): boolean {
+  const w = v.split(/[\s-]+/).filter(Boolean);
+  return w.some((x) => /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x));
+}
 const RECHTSFORM = "(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\\.\\s?V)";
 
 /** Mögliche Namen über alle Texte – ohne Firmen/Stellen, die lesbar bleiben sollen, und ohne Wortpaare, die irgendwo mit
@@ -24,7 +36,7 @@ export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: Mas
     if (!t || !t.trim()) continue;
     for (const w of maskieren(p, t, profil).moeglich || []) {
       const v = w.trim(), k = v.toLowerCase();
-      if (k.length < 3 || bleibt.some((b) => b.includes(k) || k.includes(b))) continue;
+      if (k.length < 3 || bleibt.some((b) => b.includes(k) || k.includes(b)) || fachwortPaar(v)) continue;
       if (new RegExp(`${esc(v)}[ \\t]+${RECHTSFORM}(?![\\p{L}])`, "u").test(alles)) continue;
       aus.add(v);
     }
@@ -50,8 +62,24 @@ export function breitVerdecken(text: string, werte: string[], map: Record<string
 
 /** auftragMaskieren (PseudoDoc, gepinnt) mit der breiten Ergänzung. So rufen „Mit großer KI sortieren“ und der Pseudonymisierer
  *  die Maske auf. */
+/** Steuer-Identifikationsnummer (11 Ziffern, oft in Gruppen 2-3-3-3) nach ihrem Feldwort – die Maske ließ sie bis 0.4.44 stehen (Lohnsteuerbescheinigung). */
+const STEUER_ID = /((?:steuerliche\s+)?(?:identifikationsnummer|identifikations-nr\.?|steuer-?id(?:entifikationsnummer)?|idnr\.?)\s*:?\s*)(\d{2}\s?\d{3}\s?\d{3}\s?\d{3})(?!\d)/gi;
+export function steuerIdVerdecken(text: string, map: Record<string, string>): { text: string; map: Record<string, string>; neu: number } {
+  const ganz = { ...map }; let neu = 0;
+  let nr = Math.max(0, ...Object.keys(ganz).map((k) => Number(/^⟦STEUERID-(\d+)⟧$/.exec(k)?.[1] || 0)));
+  const aus = text.replace(STEUER_ID, (_m, feld: string, id: string) => {
+    let tok = Object.keys(ganz).find((k) => ganz[k] === id);
+    if (!tok) { tok = `⟦STEUERID-${++nr}⟧`; ganz[tok] = id; }
+    neu++; return feld + tok;
+  });
+  return { text: aus, map: ganz, neu };
+}
+
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}): { stuecke: Stueck[]; map: Record<string, string> } {
-  const r = auftragMaskieren(p, stuecke, korr, vorher);
+  const r0 = auftragMaskieren(p, stuecke, korr, vorher);
+  let m0 = r0.map;
+  const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; return v.neu ? { ...s, fassung: v.text, funde: s.funde + v.neu } : s; }) };
+  r.map = m0;
   const werte = moeglicheNamen(p, stuecke.map((s) => s.text || ""), { personen: korr.verdecken, stellen: [], nieVerdecken: korr.bleibt });
   if (!werte.length) return r;
   let map = r.map;

@@ -28,6 +28,26 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
 
+## 0.4.45 „Mit KI bearbeiten“ bei vielen Dateien (HS4/Klaus 17.12.2026 nachts, Tablet-Test 0.4.44, „so nicht benutzbar“) – nicht veröffentlicht, Merge erst nach HS4-„ok“
+
+- **Endlosschleife behoben:** der Stand der KI-Karte (Aufträge, laufender Teil, gelesene Pläne, Antwort) übersteht das Neuzeichnen (`useStand`/`KI_STAND` in
+  `src/ki-sortieren.tsx`, nur im Speicher der Sitzung); dieselbe Auswahl macht beim nächsten Teil weiter, eine andere beginnt neu. Nach „Alles übernehmen“ springt die
+  Karte selbst zum nächsten offenen Teil (`naechsterOffen`), Teile ohne Offenes werden übersprungen. Zeile „Auftrag k von n · x von y sortiert“ mit Balken (`[data-ki-teil]`),
+  Knopf „Auftrag k von n kopieren“. Mehrere gewählt → nur Offenes (`offenFuerKi`), „n schon fertig sortiert – gehen nicht mit“; eine einzelne Datei geht immer.
+- **Größere Teile:** `teilGroesse` – bis 20 Dateien je 3000 Zeichen, darüber je 1200 Zeichen und bis zu 50 je Auftrag (gleiche Last wie 20 × 3000 beim Pseudonymisieren).
+- **Direkt mit Claude** (Lösung B, nur wenn die Hülle es anbietet): `DO_RAHMEN.kiDirekt` (Vertrag wie `StapelKi.direkt` des Pakets: `fragen(auftrag, signal)` oder `grund`) →
+  „Direkt mit Claude (alle n)“: alle Teile nacheinander, pseudonymisiert, ohne Rückfragen, Balken und „Anhalten“, danach EIN „Alles übernehmen“. Die FA-Brücke braucht dafür
+  eine Zeile (Vorschlag an den FA-Hauptstrang); ohne bleibt der Kopierweg.
+- **„Nicht an die KI gegangen“:** Zeile antippen zeigt die Datei (Steckbrief), Text markierbar, „Liste kopieren“. Prüfregler `__kiLeckProbe` (nur Proben).
+- **Maske (nur Organizer, `lib/maske-breit.ts`):** Fach- und Formularwörter sind keine Namen (`fachwortPaar`: „Einbehaltene Lohnsteuer“, „Steuerklasse Faktor“, „Arbeitgeberanteil
+  zur Rentenversicherung“ blieben ⟦NAME-n⟧); Steuer-Identifikationsnummer nach Feldwort → ⟦STEUERID-n⟧ (`steuerIdVerdecken`; die enge Maske der FA ließ sie stehen – FA informiert).
+  Probe `scripts/run-maske-fach-tests.mjs` (15, im Bau), Gegenprobe gegen 1902268 ROT (10).
+- **Kern (FA zieht nach):** Lohnsteuerbescheinigung/-karte als Titel → Bescheinigung, Steuern & Behörden (`istLohnsteuerBeleg`, nur die ersten fünf Zeilen); eine „Rechnung“
+  mit zwei Lohnwörtern und ohne Rechnungsmerkmal (USt, „Rechnung Nr.“, Rechnungsbetrag) → Abrechnung, Rente, Arbeit & Sozialversicherung (`rechnungIstLohn`);
+  gelernter Arbeitgeber (Bereich „Rente, Arbeit …“) auch bei Lesefehlern („KLSUWERK“ ≈ „Kunstwerk“, `absenderAehnlich`) + Lohnwort → Abrechnung statt Rechnung
+  (unscharf nur für diese Regel, nie für den Bereich). Kern-Probe 173 (+6, Gegenprobe alter Kern 2 ROT); alle Prüfstapel (5946 Stücke) unverändert.
+- Probe `tests/ki-teile-probe.mjs` (13), Gegenprobe gegen 1902268 ROT (8); ki-viele und ki-sortieren auf Teile bis 50 umgestellt.
+
 ## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **1 Haken-Fix (Vorrang):** bestätigen lässt sich nur, was ALLE Siebe durch hat (`gesiebt` = `stufe ≥ 5`, `src/ziel.tsx`): Liste „Fertig sortiert“ mit dem

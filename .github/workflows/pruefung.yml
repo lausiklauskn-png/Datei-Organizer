@@ -176,6 +176,18 @@ jobs:
         run: node tests/ki-viele-probe.mjs
       - name: Mit KI bearbeiten – Gegenprobe gegen main 0a7afa9 (muss rot werden)
         run: node tests/ki-viele-probe.mjs --wurzel "$RUNNER_TEMP/dat-alt" --gegenprobe
+      - name: KI in Teilen (0.4.45 – nur Offenes, Teile bis 50, weiter beim nächsten Teil, Direkt mit Claude, Liste „Nicht an die KI gegangen“)
+        run: node tests/ki-teile-probe.mjs
+      - name: KI in Teilen – Gegenprobe gegen 1902268 (0.4.44) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 1902268e575b380b9952d317042285ddfe317916 || true
+          mkdir -p "$RUNNER_TEMP/alt-19k" && git archive 1902268e575b380b9952d317042285ddfe317916 app testdaten | tar -x -C "$RUNNER_TEMP/alt-19k"
+          if node tests/ki-teile-probe.mjs --wurzel "$RUNNER_TEMP/alt-19k"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Maske Fachwörter – Gegenprobe gegen 1902268 (verdeckte „Lohnsteuer“, „Steuerklasse“ als Namen) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 1902268e575b380b9952d317042285ddfe317916 || true
+          mkdir -p "$RUNNER_TEMP/alt-19m" && git archive 1902268e575b380b9952d317042285ddfe317916 lib src/public/vendor/maske | tar -x -C "$RUNNER_TEMP/alt-19m"
+          node scripts/run-maske-fach-tests.mjs --wurzel "$RUNNER_TEMP/alt-19m"
       - name: Release-Stand-Probe (Zahl der Dateien für die APK-Probe, 360 px)
         run: python3 tools/native/verify-signed-install.py --selbsttest && node tests/release-stand-probe.mjs
       - name: Release-Stand-Gegenprobe (app/ aus main 3cede34 muss rot sein)

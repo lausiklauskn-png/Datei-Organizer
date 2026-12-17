@@ -388,5 +388,28 @@ if (existsSync(fa)) {
   soll("Deutscher Brief mit „Bill“ im Namen bleibt unberührt", erkenneSchriftstueck("Sehr geehrter Herr Bill,\nanbei Ihre Rechnung Nr. 5").wert === "Rechnung");
 }
 
+// ---------- Lohnsteuer und Gehalt (0.4.45, Klaus 17.12.2026: Lohnsteuerbescheinigung/-karte als Rechnung vorgeschlagen) – erfundene Stücke ----------
+{
+  const { regelnAufAlle } = await import("../lib/lernen.ts");
+  const beleg = (n, t) => siebe({ pfad: n, name: n, art: "pdf", groesse: t.length, geaendert: 0, kopfText: t.slice(0, 1500), volltext: t, felder: {}, stufe: 1 }, 5);
+  const lstb = beleg("lstb.pdf", "Ausdruck der elektronischen Lohnsteuerbescheinigung für 2023\nWerbetechnik Sonnenschein GmbH, Industriestraße 4, 12345 Beispielstadt\nSteuerklasse Faktor\nBruttoarbeitslohn 38.400,00\nEinbehaltene Lohnsteuer 4.812,00\nFinanzamt Beispielstadt").felder;
+  const karte = beleg("karte.pdf", "Lohnsteuerkarte 2010\nArbeitgeber: Werbetechnik Sonnenschein GmbH\nSteuerklasse III Kinderfreibeträge 1,0\nKirchensteuer rk\nBruttoarbeitslohn 31.200,00 Lohnsteuer 2.100,00").felder;
+  soll("Lohnsteuerbescheinigung: Bescheinigung, Steuern & Behörden, beides sicher", lstb.schriftstueck?.wert === "Bescheinigung" && lstb.schriftstueck.sicher && lstb.kategorie?.wert === "Steuern & Behörden" && lstb.kategorie.sicher, JSON.stringify([lstb.schriftstueck, lstb.kategorie]));
+  soll("Lohnsteuerkarte: Bescheinigung (nie Rechnung), Steuern & Behörden", karte.schriftstueck?.wert === "Bescheinigung" && karte.schriftstueck.sicher && karte.kategorie?.wert === "Steuern & Behörden", JSON.stringify([karte.schriftstueck, karte.kategorie]));
+  // Gehalt mit Lücken der Texterkennung (kein „Netto“): drei Lohnwörter genügen
+  const lohn = beleg("lohn.pdf", "KLSUWERK WERBETECHNIK\nHerrn Jonas Feldmark\nEntgeltabrechnung November 2026\nSteuerklasse 3\nLohnsteuer 312,00\nSozialversicherung 588,10\nGesamtbrutto 3.210,00").felder;
+  soll("Entgeltabrechnung mit Lücken (ohne „Netto“): Abrechnung, Rente, Arbeit & Sozialversicherung", lohn.schriftstueck?.wert === "Abrechnung" && lohn.schriftstueck.sicher && lohn.kategorie?.wert === "Rente, Arbeit & Sozialversicherung", JSON.stringify([lohn.schriftstueck, lohn.kategorie]));
+  // Gegenprobe: eine echte Rechnung mit Netto/Brutto/MwSt bleibt Rechnung
+  const rg = beleg("rg.pdf", "Malerbetrieb Pinsel GmbH\nHerrn Jonas Feldmark\nRechnung Nr. 2026-117\nDatum 12.11.2026\nNetto 400,00 € zzgl. 19 % MwSt 76,00 € Brutto 476,00 €\nZahlbar bis 26.11.2026").felder;
+  soll("Gegenprobe: Rechnung mit Netto/Brutto/MwSt bleibt Rechnung", rg.schriftstueck?.wert === "Rechnung", JSON.stringify(rg.schriftstueck));
+  // Gelernter Arbeitgeber, von der Texterkennung anders gelesen („KLSUWERK“ ≈ „Kunstwerk“): „Rechnung“ mit einem Lohnwort → Gehaltsabrechnung
+  const regel = [{ wenn: { absender: "Kunstwerk Werbetechnik GmbH" }, feld: "kategorie", dann: "Rente, Arbeit & Sozialversicherung", anzahl: 10, stimmen: { "Rente, Arbeit & Sozialversicherung": 10 } }];
+  const halb = { pfad: "x.pdf", name: "x.pdf", art: "pdf", groesse: 1, geaendert: 0, stufe: 5, volltext: "KLSUWERK WERBETECHNIK\nMonatslohn November 3.210,00", kopfText: "", felder: { absender: { wert: "KLSUWERK WERBETECHNIK", sicher: false, grund: "", quelle: "regel" }, schriftstueck: { wert: "Rechnung", sicher: false, grund: "", quelle: "regel" }, kategorie: { wert: "Geld & Banken", sicher: false, grund: "", quelle: "regel" } } };
+  const [nach] = regelnAufAlle([halb], regel);
+  soll("Gelernter Arbeitgeber trotz Lesefehler (KLSUWERK ≈ Kunstwerk) + Lohnwort: Abrechnung statt Rechnung, Bereich nicht unscharf übernommen", nach.felder.schriftstueck?.wert === "Abrechnung" && nach.felder.kategorie?.wert === "Geld & Banken", JSON.stringify([nach.felder.schriftstueck, nach.felder.kategorie]));
+  const fremd = { ...halb, felder: { ...halb.felder, absender: { ...halb.felder.absender, wert: "Malerbetrieb Pinsel GmbH" } }, volltext: "Malerbetrieb Pinsel GmbH\nRechnung Arbeitslohn 3 Std. 135,00" };
+  soll("Gegenprobe: anderer Absender mit „Arbeitslohn“ in der Rechnung bleibt Rechnung", regelnAufAlle([fremd], regel)[0].felder.schriftstueck?.wert === "Rechnung");
+}
+
 console.log(`Kern: ${gruen} grün · ${rot} ROT`);
 process.exit(rot ? 1 : 0);

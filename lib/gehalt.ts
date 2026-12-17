@@ -24,6 +24,28 @@ export function istGehaltsabrechnung(text: string): boolean {
   return /(brutto|bezüge|entgelt|bruttolohn)/.test(t) && /(netto|auszahlung)/.test(t) && /(lohnsteuer|rentenversicherung|krankenversicherung|sv-nummer|sozialversicherung)/.test(t);
 }
 
+/** 0.4.45 (Klaus 17.12.2026, Tablet-Test): Lohnsteuerbescheinigung, Lohnsteuerkarte – eindeutig Lohn und Steuer, nie Rechnung. */
+export function istLohnsteuerBeleg(text: string): boolean {
+  // nur als Titel in den ersten Zeilen – „bitte senden Sie die Lohnsteuerbescheinigung“ in einem Brief ist keine (Messung 17.12.)
+  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 5);
+  return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohnsteuer\s*-?\s*(bescheinigung|karte)\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
+}
+/** Wörter, die nur auf Lohn- und Gehaltsunterlagen stehen (nicht „brutto/netto“ allein – die hat jede Rechnung mit Mehrwertsteuer). */
+const LOHN_WORT = /\b(lohnsteuer|steuerklasse|sozialversicherung|rentenversicherung|arbeitslosenversicherung|pflegeversicherung|solidarit(ä|ae)tszuschlag|kirchensteuer|arbeitslohn|bruttolohn|nettolohn|bruttoarbeitslohn|monatslohn|stundenlohn|entgelt\w*|gehalt\w*|lohnabrechnung|arbeitgeber\w*|arbeitnehmer\w*|personalnummer|sv-?nummer|kinderfreibetr(a|ä)g\w*)\b/gi;
+/** Wie viele verschiedene Lohnwörter im Text stehen. */
+export function lohnWoerter(text: string): number {
+  return new Set((text.match(LOHN_WORT) || []).map((w) => w.toLowerCase().replace(/ae/g, "ä"))).size;
+}
+/** Umsatzsteuer, „Rechnung Nr.“, Rechnungsbetrag, zzgl. – dann ist es eine Rechnung, auch mit Lohnwörtern. */
+export const hatRechnungsMerkmal = (text: string) => /(umsatzsteuer|\bust\b|\bust[.-]|mwst|mehrwertsteuer|rechnungsbetrag|rechnung\s*(nr|nummer|-nr)|zzgl\.?)/i.test(text);
+/** Was der Kern sonst „Rechnung“ nennen würde, ist mit mindestens zwei Lohnwörtern eine Gehaltsabrechnung (Texterkennung mit Lücken, kein „Netto“).
+ *  Nur als Korrektur einer „Rechnung“ – Steuerbescheide, Arbeitsverträge, Rentenbescheide tragen dieselben Wörter (Messung 17.12.). */
+export function rechnungIstLohn(text: string): boolean {
+  // Rechnungsmerkmale (Umsatzsteuer, „Rechnung Nr.“, Rechnungsbetrag) gehen vor: ein Lohnbüro oder eine Steuerkanzlei stellt Lohnabrechnungen in Rechnung
+  if (hatRechnungsMerkmal(text)) return false;
+  return lohnWoerter(text) >= 2 && /\b(lohnsteuer|steuerklasse|monatslohn|stundenlohn|bruttolohn|nettolohn|gehalt\b|gehaltsabrechnung|lohnabrechnung|entgeltabrechnung)\b/i.test(text);
+}
+
 export function gehaltLesen(text: string): Gehalt | null {
   if (!istGehaltsabrechnung(text)) return null;
   const t = text.replace(/\r/g, "");
