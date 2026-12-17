@@ -157,6 +157,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   an der Zeile springt zur KI-Karte (auch von Ordner/Finden, `karteHolen`, Hervorhebung); ohne Text „Erst Text lesen“ (liest, dann Karte, sonst Grund). Vorschau nie still
   (Frist 20 s, „Vorschau ging nicht: … · Erneut versuchen“). Plan-Grund bei 360 px als eigene Unterzeile. Stift-Formular rollt ins Bild (Klaus' Fall nicht nachgestellt, Schutz).
   Probe `tests/nachrunde6-probe.mjs` (8), Gegenprobe gegen 225138f ROT (7). Fotos `docs/vorschau/nachrunde6/`.
+- **Gesundheit ganzer Bereich (HS4 17.12., Nachtrag der Prüfung, 1050 Briefe):** Kranken-/Pflegekasse, AOK/BKK/IKK/hkk/KKH/DAK/Barmer/Ersatzkasse, Apotheke,
+  Pflegedienst/-heim, Senioren-/Altenheim, Sanitätshaus, Zahnzusatz als Absender oder in den ersten drei Zeilen → zurück (`KASSE`); geht mit: Beitragsbescheinigung für die Steuer,
+  Lohn-/Gehaltsabrechnung, Meldebescheinigung zur Sozialversicherung (`KASSE_NICHT`). D3 Fachrichtung im Kopf (`FACH_KOPF`: Dr. med ohne vet, MVZ, Heilkunde, Medizin ohne Tier/
+  Veterinär, patholog/radiolog/orthopäd, …iatrie, …ologie außer Techno-/Bio-/Öko-/Geo-/Theo-/Astro-/Sozio-…, Organ + Zentrum). D1: BEM, Wiedereingliederung, Schwerbehinderung,
+  Krebs(erkrankung), Arbeitsunfähigkeit heben die Tier-Ausnahme auf; Tier-Rechnung „Diagnose Kreuzbandriss“ geht. Probe `run-gesund-tests` (61), Gegenprobe gegen 9b98531 ROT (17).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

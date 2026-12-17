@@ -74,6 +74,38 @@ soll("Tierarztrechnung (Kleintierpraxis) geht", !istGesundheit(d("Kleintierpraxi
 soll("Tierarztpraxis (enthält „arztpraxis“) geht", !istGesundheit(d("Tierarztpraxis am Deich\nDr. med. vet. Ilka Probestein\nRechnung Nr. 4711\nBehandlung und Impfung Hund „Bello“, Befund unauffällig\n78,40 EUR", "Rechnung")));
 soll("Pferdepraxis: Röntgen", !istGesundheit(d("Pferdepraxis am Deich\nRechnung Nr. 4711\nRöntgen Vorderbein, Befund ohne Besonderheiten\n120,00 EUR", "Rechnung")));
 
+console.log("\nNachtrag D3: Fachrichtung im Kopf, ohne Arzt/„Befund“ → bleibt zurück");
+soll("Pathologisches Institut: Histologie, Karzinom", istGesundheit(d("Pathologisches Institut Beispielstadt\nHistologischer Bericht\nEingangsnummer 26-4711\nAdenokarzinom, R0.")));
+soll("Lungenzentrum: COPD", istGesundheit(d("Lungenzentrum am Deich\nKontrolltermin\nSpirometrie bei COPD Stadium II, Wiedervorstellung in 3 Monaten.")));
+soll("Endoskopie-Zentrum: Koloskopie", istGesundheit(d("Endoskopie-Zentrum Beispielstadt\nVorbereitung Ihrer Koloskopie am 12.01.2027\nBitte ab dem Vortag nur klare Flüssigkeiten.")));
+soll("Gefäßzentrum: Duplexsonographie, Stenose", istGesundheit(d("Gefäßzentrum Nord\nDuplexsonographie der Halsgefäße\nGeringgradige Stenose links, keine Intervention.")));
+soll("MVZ Kardiologie", istGesundheit(d("MVZ am Markt – Kardiologie\nTerminbestätigung\nLangzeit-EKG am 03.02.2027, 08:30 Uhr.")));
+soll("Kinder- und Jugendpsychiatrie", istGesundheit(d("Klinik für Kinder- und Jugendpsychiatrie Beispielstadt\nEinladung zum Erstgespräch am 10.02.2027.")));
+soll("Technologie-Firma geht", !istGesundheit(d("Beispiel Technologie GmbH\nAngebot Nr. 815\nServerwartung 2027: 1.200,00 EUR", "Angebot")));
+soll("Biologie-Nachhilfe geht", !istGesundheit(d("Nachhilfe Beispiel – Biologie und Chemie\nRechnung Nr. 12\n8 Stunden à 25,00 EUR", "Rechnung")));
+soll("Einkaufszentrum geht", !istGesundheit(d("Einkaufszentrum am Ring\nParkausweis 2027\nGültig für Ebene 2.")));
+soll("Tierklinik-Rechnung „Diagnose Kreuzbandriss“ geht", !istGesundheit(d("Tierklinik Beispielstadt GmbH\nRechnung Nr. 4712\nHund Bello – Diagnose Kreuzbandriss, Operation\n1.480,00 EUR", "Rechnung")));
+soll("Tierärztliche Medizin (Fachpraxis Tiermedizin) geht", !istGesundheit(d("Fachpraxis für Tiermedizin Beispiel\nRechnung Nr. 9\nImpfung Katze\n58,00 EUR", "Rechnung")));
+
+console.log("\nNachtrag D1: Riegel vor der Tier-Ausnahme");
+soll("Kleintierpraxis bescheinigt Arbeitsunfähigkeit", istGesundheit(d("Kleintierpraxis am Deich\nBescheinigung für unsere Mitarbeiterin\nArbeitsunfähigkeit vom 02.03. bis 06.03.2027.")));
+soll("Pferdeklinik nennt Schwerbehinderung", istGesundheit(d("Pferdeklinik Beispielhof\nZusatzurlaub\nWegen Ihrer Schwerbehinderung erhalten Sie fünf Tage Zusatzurlaub.")));
+soll("Veterinäramt: Wiedereingliederung nach Krebserkrankung", istGesundheit(d("Veterinäramt Beispielkreis\nPersonalstelle\nStufenweise Wiedereingliederung nach Ihrer Krebserkrankung ab 01.04.2027.")));
+soll("Tierklinik: BEM-Gespräch", istGesundheit(d("Tierklinik Beispielstadt GmbH\nEinladung zum BEM-Gespräch\nWir laden Sie zu einem Gespräch am 05.05.2027 ein.")));
+
+console.log("\nGanzer Bereich Gesundheit: Kassen, Apotheke, Pflege → bleibt zurück");
+soll("Krankenkasse: Kostenübernahme", istGesundheit(d("Krankenkasse Beispiel\nKostenübernahme\nWir übernehmen die Kosten für den Rollator.", "Bescheid")));
+soll("BKK: Familienversicherung", istGesundheit(d("Beispiel BKK\nFamilienversicherung\nIhr Kind ist ab 01.01.2027 familienversichert.")));
+soll("AOK: Mitgliedsbescheinigung", istGesundheit(d("AOK Beispielland\nMitgliedsbescheinigung\nSie sind seit 01.07.2020 bei uns versichert.", "Bescheinigung")));
+soll("Pflegekasse: Zuschuss Badumbau", istGesundheit(d("Pflegekasse bei der Krankenkasse Beispiel\nWohnumfeldverbessernde Maßnahme\nZuschuss für den Badumbau 4.180,00 EUR.", "Bescheid")));
+soll("Apotheken-Bon", istGesundheit(d("Apotheke am Markt\nBon 4711\nNasenspray 4,95 EUR\nSumme 4,95 EUR", "Rechnung")));
+soll("Pflegedienst-Rechnung", istGesundheit(d("Ambulanter Pflegedienst Beispiel\nRechnung Dezember 2026\nGrundpflege 22 Einsätze", "Rechnung")));
+soll("Seniorenheim-Rechnung", istGesundheit(d("Seniorenheim am Park\nHeimkostenrechnung Januar 2027\nUnterkunft und Verpflegung 2.310,00 EUR", "Rechnung")));
+soll("Zahnzusatzversicherung", istGesundheit(d("Beispiel Versicherung AG\nZahnzusatzversicherung\nErstattung Zahnreinigung 80,00 EUR.")));
+soll("Krankenkasse: Beitragsbescheinigung für die Steuer geht", !istGesundheit(d("Krankenkasse Beispiel\nBeitragsbescheinigung 2026\nzur Vorlage beim Finanzamt\nGezahlte Beiträge 4.812,00 EUR", "Bescheinigung")));
+soll("Gehaltsabrechnung mit Krankenkasse geht", !istGesundheit(d("Beispiel Logistik GmbH\nGehaltsabrechnung Dezember 2026\nKrankenkasse: AOK Beispielland\nAuszahlung 2.410,00 EUR", "Abrechnung")));
+soll("Meldebescheinigung zur Sozialversicherung geht", !istGesundheit(d("Beispiel Logistik GmbH\nMeldebescheinigung zur Sozialversicherung\nKrankenkasse: BKK Beispiel\nEntgelt 2026: 31.200 EUR", "Bescheinigung")));
+
 console.log(`\nGesundheitsriegel: ${gruen} grün, ${rot} rot`);
 if (G) { console.log(rot >= 3 ? "Gegenprobe: ROT wie erwartet" : "Gegenprobe NICHT rot"); process.exit(rot >= 3 ? 1 : 0); }
 process.exit(rot ? 1 : 0);
