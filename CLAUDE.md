@@ -109,7 +109,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Einstellungen › „Große KI“ (`GesundKiKarte`, `do-ki-gesundheit`); im Rahmen ändert die Karte den Schalter der Akte nie.
 - **Eine Platzhalter-Tabelle je Auftrag (HS4/Klaus 17.12.):** `erstellen` reicht die Zuordnung von Teil zu Teil weiter (`einTeil(…, { vorher })`), der Neubau vor dem Kopieren nimmt
   die vereinigte Tabelle aller Teile – dieselbe Nummer, derselbe Name, dasselbe Aktenzeichen = derselbe Platzhalter, auch über Teile zu 50; Rückweg Platzhalter → echter Wert an der Zeile.
-  Aktenzeichen/Az./Geschäftszeichen/Ihr Zeichen nach Feldwort → ⟦AKTENZEICHEN-n⟧ (`aktenzeichenVerdecken`, `maske-breit`; die Maske der FA ließ sie stehen – FA informiert).
+  Aktenzeichen/Az/AZ/Gz./Geschäfts-/Kassenzeichen/Ihr Zeichen → ⟦AKTENZEICHEN-n⟧ (`aktenzeichenVerdecken`, `maske-breit`; die Maske der FA ließ sie stehen – FA hat das Muster):
+  NUR das Zeichen selbst direkt hinter dem Feldwort (auch Folgezeile; Teile mit Ziffer/Schrägstrich/Bindestrich, kurze Buchstabengruppen), Ende an Komma, Gedankenstrich,
+  Doppelpunkt, zwei Leerzeichen, Datum oder dem ersten gewöhnlichen Wort – Frist/Termin/Betrag bleiben lesbar, „Ihr Zeichen, Ihre Nachricht vom …“ hat kein Zeichen (A1).
   Probe in `tests/ki-nachtrag-probe.mjs` (13) und `run-maske-funde` (11).
 - **Leck-Prüfung der Akte mit Kennungen (HS4 17.12.):** `rahmenLeckGenau` liest `{ leck, grund, kennung?, kennungen? }`; `sendbar` hält nur die genannten Dateien zurück (`leckAus`,
   Liste „Nicht an die KI gegangen“ mit „Akte: <Grund>“), baut den Teil neu (`teilNeu`) und prüft erneut; ohne Kennung bleibt der ganze Teil zurück (Direkt: nächster Teil).

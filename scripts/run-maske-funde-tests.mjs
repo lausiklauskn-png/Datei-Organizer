@@ -56,6 +56,12 @@ soll(`Klasse Name nach Rollenwort: Name verdeckt (lesbar: ${lesbarN.join(" | ") 
   const t1 = /Aktenzeichen (⟦[A-Z]+-\d+⟧)/.exec(f1)?.[1], t2 = /Ihr Zeichen: (⟦[A-Z]+-\d+⟧)/.exec(f2)?.[1];
   soll(`Aktenzeichen/Az./Geschäftszeichen verdeckt, gleicher Wert = gleicher Platzhalter (${t1}/${t2})`, !/345\/26|1234\/25|4711/.test(f1 + f2) && !!t1 && t1 === t2 && zwei.map[t1] === "12 O 345/26", (f1 + " | " + f2).replace(/\n/g, " ⏎ ")); }
 
+// A1 (HS4 17.12.): nur das Zeichen selbst, nicht der Rest der Zeile; Az/AZ/Gz./Kassenzeichen, Folgezeile; „Ihr Zeichen, Ihre Nachricht vom …“ ohne Zeichen
+{ const a1 = mask("Amtsgericht Beispielstadt\nAz. 3 C 1234/25 – Zahlungsfrist bis 15.01.2027\nIhr Zeichen, Ihre Nachricht vom 03.11.2026\nUnser Zeichen der Qualität\nAktenzeichen: 501 Js 4455/26, Termin am 12.02.2027\nKassenzeichen SAN-2026-0412  Betrag 45,00 EUR\nGeschäftszeichen\nIV-2-4711/26\nAZ 7 C 88/25");
+  const weg = ["1234/25", "4455/26", "SAN-2026-0412", "4711/26", "88/25"].filter((w) => a1.includes(w));
+  const bleibt = ["Zahlungsfrist bis", "Ihr Zeichen, Ihre Nachricht vom", "Unser Zeichen der Qualität", "Termin am", "Betrag 45,00 EUR"].filter((w) => !a1.includes(w));
+  soll(`A1: Zeichen verdeckt (noch da: ${weg.join(", ") || "keins"}), Frist/Termin/Betrag/Wendungen lesbar (fehlen: ${bleibt.join(" | ") || "keine"})`, !weg.length && !bleibt.length, a1.replace(/\n/g, " ⏎ ")); }
+
 // D3 (HS4 17.12.): Einzelwort-Name aus einer anderen Datei wird nicht als gewöhnliches Wort verdeckt
 { const d3 = auftragMaskierenBreit(p, [
     { kennung: "D01", pfad: "a", art: "text", text: "Lohnkonto 2003\nArbeitnehmer Kurz\nEintritt 01.04.1995", fassung: "", funde: 0, unsicher: [], leck: null, schon: false },

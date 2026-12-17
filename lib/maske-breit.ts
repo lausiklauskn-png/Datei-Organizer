@@ -116,21 +116,41 @@ export function steuerIdVerdecken(text: string, map: Record<string, string>): { 
   return { text: aus, map: ganz, neu };
 }
 
-// HS4/Klaus 17.12.: Aktenzeichen und Geschäftszeichen nach Feldwort (die Maske ließ „Aktenzeichen 12 O 345/26“, „Az.: 3 C 1234/25“ stehen, bei
-// „Geschäftszeichen“/„Ihr Zeichen“ nur Teile) – der Rest der Zeile wird ⟦AKTENZEICHEN-n⟧, gleicher Wert = gleicher Platzhalter (eine Tabelle je Auftrag).
-const AKTENZEICHEN = /(\b(?:Aktenzeichen|Az\.|Gesch(?:äfts|\.-)?zeichen|Gesch\.-Z\.|Ihr Zeichen|Unser Zeichen|Ihr Aktenzeichen|Unser Aktenzeichen)\s*:?[ \t]*)([^\n]*\d[^\n]*?)[ \t]*$/gmu;
+// HS4/Klaus 17.12.: Aktenzeichen, Geschäfts- und Kassenzeichen nach Feldwort (die Maske ließ „Aktenzeichen 12 O 345/26“ stehen). Verdeckt wird NUR das
+// Zeichen selbst – Teile mit Ziffer, Schrägstrich oder Bindestrich und kurze Buchstabengruppen („12 O 345/26“, „501 Js 4455/26“, „SAN-2026-0412“),
+// direkt hinter dem Feldwort (auch in der Folgezeile). Ende an Komma, Gedankenstrich, Doppelpunkt, zwei Leerzeichen oder dem ersten gewöhnlichen Wort –
+// Frist, Termin, Betrag dahinter bleiben lesbar; „Ihr Zeichen, Ihre Nachricht vom …“ und „Unser Zeichen der Qualität“ haben kein Zeichen.
+// Gleicher Wert = gleicher Platzhalter ⟦AKTENZEICHEN-n⟧ (eine Tabelle je Auftrag).
+const AZ_FELD = /(?<![\p{L}])(Aktenzeichen|Ihr Aktenzeichen|Unser Aktenzeichen|Az\.|Az|AZ|Gz\.|Gz|Geschäftszeichen|Gesch\.-Z\.|Kassenzeichen|Ihr Zeichen|Unser Zeichen|Mein Zeichen)(?![\p{L}])/gu;
+const AZ_TEIL = /^(?:⟦[A-ZÄÖÜ]+-\d+⟧|(?=[\p{L}\d./-]*\d)[\p{L}\d][\p{L}\d./-]*|[A-ZÄÖÜ]{1,4}|[A-ZÄÖÜ][a-zäöüß])$/u;
 export function aktenzeichenVerdecken(text: string, map: Record<string, string>): { text: string; map: Record<string, string>; neu: number } {
-  const ganz = { ...map }; let neu = 0;
+  const ganz = { ...map }; let neu = 0, aus = "", pos = 0;
   let nr = Math.max(0, ...Object.keys(ganz).map((k) => Number(/^⟦AKTENZEICHEN-(\d+)⟧$/.exec(k)?.[1] || 0)));
-  const aus = text.replace(AKTENZEICHEN, (_m, feld: string, wert: string) => {
-    if (/^⟦AKTENZEICHEN-\d+⟧$/.test(wert.trim())) return feld + wert;
-    // Teile, die die Maske schon verdeckt hat, zurück in den echten Wert (für Tabelle und Rückweg)
-    const echt = wert.replace(/⟦[A-ZÄÖÜ]+-\d+⟧/g, (t) => ganz[t] ?? t).replace(/\s+/g, " ").trim();
+  for (const m of text.matchAll(AZ_FELD)) {
+    const feldEnde = (m.index ?? 0) + m[0].length;
+    if (feldEnde < pos) continue;
+    // Trenner direkt hinter dem Feldwort: „:“, „ “, „.“ oder Zeilenende (Wert in der Folgezeile)
+    const vor = /^[ \t]*(?::|\.)?[ \t]*(?:\r?\n[ \t]*)?/.exec(text.slice(feldEnde))![0];
+    let i = feldEnde + vor.length;
+    const teile: Array<{ a: number; e: number; t: string }> = [];
+    while (i < text.length) {
+      const w = /^[^\s,;:]+/.exec(text.slice(i)); if (!w) break;
+      const t = w[0]; if (t === "–" || t === "-" || !AZ_TEIL.test(t) || /^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$/.test(t)) break; // ein Datum gehört nicht zum Zeichen
+      teile.push({ a: i, e: i + t.length, t }); i += t.length;
+      const nach = /^([ \t]?)(\S?)/.exec(text.slice(i))!; // genau ein Leerzeichen und weiter auf der Zeile, sonst Ende
+      if (nach[1] !== " " || !nach[2] || /[,;:]/.test(text[i] || "")) break;
+      i += 1;
+    }
+    // hinten keine reine Buchstabengruppe ohne Ziffer stehen lassen; mindestens ein Teil mit Ziffer
+    while (teile.length && !/\d/.test(teile[teile.length - 1].t)) teile.pop();
+    if (!teile.length || teile.every((x) => /^⟦AKTENZEICHEN-/.test(x.t))) continue;
+    const a = teile[0].a, e = teile[teile.length - 1].e, roh = text.slice(a, e);
+    const echt = roh.replace(/⟦[A-ZÄÖÜ]+-\d+⟧/g, (t) => ganz[t] ?? t).replace(/\s+/g, " ").trim();
     let tok = Object.keys(ganz).find((k) => /^⟦AKTENZEICHEN-/.test(k) && ganz[k] === echt);
     if (!tok) { tok = `⟦AKTENZEICHEN-${++nr}⟧`; ganz[tok] = echt; }
-    neu++; return feld + tok;
-  });
-  return { text: aus, map: ganz, neu };
+    aus += text.slice(pos, a) + tok; pos = e; neu++;
+  }
+  return { text: aus + text.slice(pos), map: ganz, neu };
 }
 
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}): { stuecke: Stueck[]; map: Record<string, string> } {
