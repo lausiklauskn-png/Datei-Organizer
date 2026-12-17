@@ -1,7 +1,7 @@
 import { innenKurz } from "../lib/innen.ts";
 import { ausZiehen } from "./quellen.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Camera, Play, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, Mic, ScanLine } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Archive, Camera, Play, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
@@ -235,6 +235,7 @@ export function OrdnerSeite({ z, gehe }: P) {
       `Er schreibt nur eine Datei dazu: ${INDEX_DATEI} (die Sortierung).`,
       "Die Familienakte holt sich Kopien und ordnet sie nach dieser Datei zu.",
     ]} mehr={<FesterBaum wurzel={SD_BAUM} label="Wo der Ordner auf der SD-Karte liegt"/>}/>}/>
+    <Zusammenfassung z={z} gehe={gehe}/>
     <ZielZeile/>
     {/* HS4 16.12.: gesperrte Wege sind antippbar und nennen den Grund (nie ein stummer grauer Knopf) */}
     <section className="card" data-ordner-wahl onClickCapture={(e) => { if (sperre && (e.target as HTMLElement).closest('[aria-disabled="true"]')) { e.preventDefault(); e.stopPropagation(); setSperrTipp(Date.now()); } }}>
@@ -375,6 +376,52 @@ function ZeileMehr({ d }: { z?: AppZustand; d: Datei }) {
 /** 0.4.44 (Klaus 16.12.): lange Listen stehen in einem eigenen Kasten, der innen scrollt (Höhe nach dem Fenster) – Kopfzeile mit Alle-Haken und „Weiter“
  *  bleibt sichtbar, die Seite wächst nicht endlos. Mehr als LISTE_MAX Zeilen zeichnen wir nicht (Rest über „Finden“). */
 const LISTE_MAX = 400;
+/** 0.4.45 (Klaus 17.12.): jede Liste ab Werk zu – der Kasten zeigt bis zu LISTE_ZU Zeilen, „Alle n zeigen ▾“ lässt ihn auf volle Länge wachsen,
+ *  „Weniger zeigen ▴“ zurück; die Kopfzeile mit der Zahl klappt ebenso. Zustand je Liste gemerkt (`do-liste-offen-v1`). So stehen Zusammenfassung,
+ *  Listenkopf und „Mit großer KI sortieren“ auf der ersten Bildschirmseite. */
+export const LISTE_ZU = 8;
+const LISTE_OFFEN = "do-liste-offen-v1";
+const listeOffenLesen = (): Record<string, boolean> => { try { const x = JSON.parse(localStorage.getItem(LISTE_OFFEN) || "{}"); return x && typeof x === "object" ? x : {}; } catch { return {}; } };
+const listeHoerer = new Set<() => void>();
+export function listeOeffnen(id: string, an: boolean) {
+  const o = listeOffenLesen(); o[id] = an; try { localStorage.setItem(LISTE_OFFEN, JSON.stringify(o)); } catch { /* gilt bis zum Neuladen */ }
+  listeHoerer.forEach((h) => h());
+}
+export function useListeOffen(id: string): [boolean, (an: boolean) => void] {
+  const [offen, setOffen] = useState(() => !!listeOffenLesen()[id]);
+  useEffect(() => { const h = () => setOffen(!!listeOffenLesen()[id]); listeHoerer.add(h); return () => { listeHoerer.delete(h); }; }, [id]);
+  return [offen, (an: boolean) => listeOeffnen(id, an)];
+}
+/** Zeilen, die der Kasten zeigt: zu = die ersten LISTE_ZU, offen = alle (höchstens LISTE_MAX). */
+export const listeSichtbar = <T,>(l: T[], offen: boolean) => l.slice(0, offen ? LISTE_MAX : LISTE_ZU);
+/** Kopfzeile mit Zahl, Tipp klappt auf/zu (nur bei mehr als LISTE_ZU Zeilen). */
+export function ListenKopf({ id, titel, n, offen, setOffen, badge = "" }: { id: string; titel: ReactNode; n: number; offen: boolean; setOffen: (b: boolean) => void; badge?: string }) {
+  const klappbar = n > LISTE_ZU;
+  const inhalt = <>{titel} <span className={`badge ${badge}`.trim()} data-liste-zahl={id}>{n}</span>{klappbar && (offen ? <ChevronUp size={16}/> : <ChevronDown size={16}/>)}</>;
+  return klappbar ? <button type="button" className="liste-kopf" aria-expanded={offen} onClick={() => setOffen(!offen)} title={offen ? "Weniger zeigen" : `Alle ${n} zeigen`} data-liste-kopf={id}>{inhalt}</button> : <span data-liste-kopf={id}>{inhalt}</span>;
+}
+/** Unter dem Kasten: „Alle n zeigen ▾“ / „Weniger zeigen ▴“. */
+export function MehrZeigen({ id, n, offen, setOffen }: { id: string; n: number; offen: boolean; setOffen: (b: boolean) => void }) {
+  if (n <= LISTE_ZU) return null;
+  return <div className="liste-mehr-zeile"><button type="button" className="button klein" aria-expanded={offen} aria-label={offen ? "Weniger zeigen" : `Alle ${Math.min(n, LISTE_MAX)} zeigen`} onClick={() => setOffen(!offen)} data-liste-mehr={id}>
+    {offen ? <><span className="nur-breit">Weniger zeigen</span><span className="nur-schmal">Weniger</span> <ChevronUp size={15}/></> : <><span className="nur-breit">Alle {Math.min(n, LISTE_MAX)} zeigen</span><span className="nur-schmal">Alle {Math.min(n, LISTE_MAX)}</span> <ChevronDown size={15}/></>}</button>
+    {offen && n > LISTE_MAX && <span className="leise" data-liste-rest>… und {n - LISTE_MAX} weitere – über „Finden“.</span>}</div>;
+}
+/** 0.4.45 (Klaus 17.12., Rückschritt in 0.4.44): grüne Zusammenfassung ohne Scrollen – „✓ n fertig · m unsicher · k in Arbeit“; Tipp zeigt alle Fertigen. */
+export function Zusammenfassung({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId) => void }) {
+  const zahl = useMemo(() => {
+    let fertig = 0, unsicher = 0, arbeit = 0;
+    for (const d of z.dateien) { if (gesperrt(d) || d.doppeltVon) continue; if (offenBei(d)) unsicher++; else if (gesiebt(d)) fertig++; else arbeit++; }
+    return { fertig, unsicher, arbeit };
+  }, [z.dateien]);
+  if (!z.dateien.length) return null;
+  const zeigen = () => { listeOeffnen("fertig", true); gehe("sortieren"); setTimeout(() => document.querySelector("[data-sicherliste]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 250); };
+  return <button type="button" className="zusammenfassung" onClick={zeigen} title="Alle fertig sortierten Dateien zeigen" data-zusammenfassung>
+    <span className="zf-fertig"><Check size={15}/>{zahl.fertig} fertig</span>
+    {zahl.unsicher > 0 && <span className="zf-unsicher" data-zf-unsicher>· {zahl.unsicher} unsicher</span>}
+    {zahl.arbeit > 0 && <span className="zf-arbeit" data-zf-arbeit>· {zahl.arbeit} in Arbeit</span>}
+    <ChevronRight size={15}/></button>;
+}
 /** Klaus 14.12.2026 (Testpunkt 1): die Dateien stehen schon auf der Ordner-Seite, gleich nach dem Holen – je Zeile Haken, Name als
  *  fetter Textlink (eine Zeile, „…“), darunter klein der Stand (Unsicheres orange), rechts Ansehen/Bearbeiten/Papierkorb als Symbole.
  *  Oben EIN Haken wie im Mail-Programm und „Mit KI bearbeiten (n)“. Was zuletzt aus dem Stapel kam, ist markiert (Testpunkt 2). */
@@ -382,10 +429,12 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const zuPruefen = z.dateien.filter(bittePruefen).length;
   const liste = nurPruefen ? z.dateien.filter(bittePruefen) : z.dateien;
-  const sichtbar = liste.slice(0, LISTE_MAX); // 0.4.44 (Klaus 16.12.): alles im eigenen, innen scrollenden Kasten statt „Alle n zeigen“ ohne Rückweg
+  const [offen, setOffen] = useListeOffen("ordner");
+  const sichtbar = listeSichtbar(liste, offen); // 0.4.45 (Klaus 17.12.): zu = 8 Zeilen, „Alle n zeigen ▾“ = volle Länge
   const gewaehlt = liste.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad);
   if (!z.dateien.length) return null;
   return <section className="card" data-ordner-liste>
+    <div className="card-heading"><h2><ListenKopf id="ordner" titel="Dateien" n={liste.length} offen={offen} setOffen={setOffen}/></h2></div>
     <div className="listen-leiste">
       <AlleHaken gesamt={liste.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(liste.map((d) => d.pfad)) : new Set())} data="data-ordner-alle"/>
       <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
@@ -394,8 +443,8 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
     </div>
     <div className="liste-kasten" data-liste-kasten="ordner">
       {sichtbar.map((d) => <OrdnerZeile key={d.pfad} z={z} d={d} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
-      {liste.length > sichtbar.length && <p className="leise" data-liste-rest>… und {liste.length - sichtbar.length} weitere – über „Finden“.</p>}
     </div>
+    <MehrZeigen id="ordner" n={liste.length} offen={offen} setOffen={setOffen}/>
   </section>;
 }
 function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gewaehlt: boolean; waehlen: (an: boolean) => void }) {
@@ -529,11 +578,13 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
   }, [z.dateien]);
   const [alle, setAlle] = useState(false);
   const [menue, setMenue] = useState(false);
+  const [lOffen, setLOffen] = useListeOffen("doppelt"); // vor dem frühen Ende (Reihenfolge der Hooks)
   if (!gruppen.length) return null;
   const kopien = (l: Datei[]) => l.filter((d) => d.doppeltVon).map((d) => d.pfad);
   const datum = (t: number) => t ? new Date(t).toLocaleDateString("de-DE") : "–";
   const alleNach = (juenger: boolean) => z.behalten(gruppen.map(([sha, l]) => ({ sha, pfad: [...l].sort((a, b) => juenger ? b.geaendert - a.geaendert : a.geaendert - b.geaendert)[0].pfad })), `Bei allen ${gruppen.length} Paaren die ${juenger ? "jüngere" : "ältere"} Datei behalten.`);
-  const sichtbar = gruppen.slice(0, LISTE_MAX); void alle; void setAlle;
+  void alle; void setAlle;
+  const sichtbar = listeSichtbar(gruppen, lOffen);
   return <section className="card" data-doppelte>
     <div className="card-heading"><h2>Doppelte: welche behalten? <span className="badge">{gruppen.length}</span></h2>
       <Info titel="Doppelt" punkte={["Gleicher Inhalt, Byte für Byte.", "Vorgewählt ist die Datei ohne „Kopie“ im Namen, sonst die ältere – du entscheidest per Haken.", "Die andere wird nur nicht weitergegeben. Die Originale auf dem Gerät bleiben unberührt.", "„Beide behalten“: z. B. Download und derselbe Befund als Mail-Anhang – keine gilt dann als Kopie.", "Geänderte Fassungen sind nie „doppelt“, sondern „ähnlich“: beide bleiben."]}/></div>
@@ -553,6 +604,7 @@ function DoppelteKarte({ z }: { z: AppZustand }) {
       {auge && l.some((d) => d.pfad === auge) && <div data-doppelt-ansicht><Steckbrief z={z} d={l.find((d) => d.pfad === auge)!}/></div>}
     </div>)}
     </div>
+    <MehrZeigen id="doppelt" n={gruppen.length} offen={lOffen} setOffen={setLOffen}/>
 
   </section>;
 }
@@ -564,8 +616,10 @@ function AkteKarte({ z }: { z: AppZustand }) {
   const [alle, setAlle] = useState(false);
   const gleich = useMemo(() => z.dateien.filter((d) => d.inAkte?.art === "gleich"), [z.dateien]);
   const aehnlich = useMemo(() => z.dateien.filter((d) => d.inAkte?.art === "aehnlich"), [z.dateien]);
+  const [lOffen, setLOffen] = useListeOffen("aehnlich"); // vor dem frühen Ende (Reihenfolge der Hooks)
   if (z.akte.status === "kein" && !gleich.length && !aehnlich.length) return null;
-  const sichtbar = aehnlich.slice(0, LISTE_MAX); void alle; void setAlle;
+  void alle; void setAlle;
+  const sichtbar = listeSichtbar(aehnlich, lOffen);
   const knopf = z.akte.status === "offen" ? "Neu abgleichen" : "Mit der Familienakte abgleichen";
   return <section className="card" data-akte-abgleich={z.akte.status}>
     <div className="card-heading"><h2>In der Familienakte {(gleich.length + aehnlich.length) > 0 && <span className="badge">{gleich.length + aehnlich.length}</span>}</h2>
@@ -591,6 +645,7 @@ function AkteKarte({ z }: { z: AppZustand }) {
       {auge === d.pfad && <div data-akte-ansicht><Steckbrief z={z} d={d}/></div>}
     </div>)}
     </div>
+    <MehrZeigen id="aehnlich" n={aehnlich.length} offen={lOffen} setOffen={setLOffen}/>
   </section>;
 }
 
@@ -616,6 +671,7 @@ export function SortierenSeite({ z, gehe }: P) {
   const inArbeit = useMemo(() => z.dateien.filter((d) => !offenBei(d) && !gesperrt(d) && !d.doppeltVon && !gesiebt(d)), [z.dateien]);
   const liegen = z.dateien.length - offen.length - sicher.length - inArbeit.length;
   const [alle, setAlle] = useState(false);
+  const [pOffen, setPOffen] = useListeOffen("pruefen"), [fOffen, setFOffen] = useListeOffen("fertig"), [aOffen, setAOffen] = useListeOffen("arbeit");
   // 2.28.121 (Klaus 15.12.): oben EIN Haken „Bestätigen (n)“ wie im Mail-Programm (Tipp = alle bestätigt, noch ein Tipp = alle zurück,
   // Teilauswahl = Strich), darunter nur Haken. Haken an = die Familienakte nimmt die Datei so an.
   const fertigZahl = useMemo(() => sicher.filter(istFertig).length, [sicher]);
@@ -629,7 +685,8 @@ export function SortierenSeite({ z, gehe }: P) {
     z.alleUebernehmen(zuNehmen); setWahl(new Set());
   };
   if (!z.dateien.length) return <><Seitentitel symbol={<ListChecks size={24}/>} titel="Sortieren"/><section className="card"><p>Noch kein Ordner gelesen.</p><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Ordner wählen</button></section></>;
-  const sichtbar = offen.slice(0, LISTE_MAX); void alle; void setAlle;
+  void alle; void setAlle;
+  const sichtbar = listeSichtbar(offen, pOffen), sicherSichtbar = listeSichtbar(sicher, fOffen), arbeitSichtbar = listeSichtbar(inArbeit, aOffen);
   return <>
     <Seitentitel symbol={<ListChecks size={24}/>} titel="Sortieren" info={<Info titel="Die Siebe" punkte={[
       "Jedes Sieb schaut genauer hin: erst die Art, dann der Briefkopf, dann Bereich und Nummern, dann der Absender, zuletzt der ganze Text.",
@@ -638,6 +695,7 @@ export function SortierenSeite({ z, gehe }: P) {
       "Gesperrte und doppelte Dateien bleiben liegen – sie werden nicht weitergegeben.",
       "„Ganz durchsieben“ läuft alle Siebe nacheinander und hält an, sobald etwas zu prüfen ist. Danach einfach noch einmal drücken.",
     ]}/>}/>
+    <Zusammenfassung z={z} gehe={gehe}/>
     <section className="card" data-siebe>
       <Ablaufbild label="Siebe" schritte={STUFEN.map((s): Schritt => ({ titel: s.name, unter: s.kurz, art: s.nr < z.stufe ? "gut" : s.nr === z.stufe ? "hervor" : "aus" }))}/>
       <div className="button-row" style={{ marginTop: 14 }}>
@@ -648,38 +706,42 @@ export function SortierenSeite({ z, gehe }: P) {
       <Meldung z={z} gehe={gehe}/>
     </section>
     <Abschluss z={z}/>
+    {/* 0.4.45 (Klaus 17.12., Erste Bildschirmseite): „Mit großer KI sortieren“ vor den Listen – auf einen Blick sichtbar */}
+    <KiSortierenKarte z={z}/>
     {offen.length === 0 ? <p className="status-zeile" data-nichts-offen>Bitte prüfen: nichts{z.stufe >= 5 ? " – alles sortiert." : "."}</p>
     : <section className="card" data-pruefliste>
-      <div className="card-heading"><h2>Bitte prüfen <span className="badge pruefen">{offen.length}</span>{neuZahl > 0 && neuZahl < offen.length && <span className="leise" style={{ marginLeft: 8, fontWeight: 400 }} data-neu-zahl>davon {neuZahl} neu aus Sieb {z.stufe}</span>}</h2>
+      <div className="card-heading"><h2><ListenKopf id="pruefen" titel="Bitte prüfen" n={offen.length} offen={pOffen} setOffen={setPOffen} badge="pruefen"/>{neuZahl > 0 && neuZahl < offen.length && <span className="leise" style={{ marginLeft: 8, fontWeight: 400 }} data-neu-zahl>davon {neuZahl} neu aus Sieb {z.stufe}</span>}</h2>
         <Info titel="Prüfen" punkte={["„Stimmt“ bestätigt den Vorschlag.", "Der Stift setzt einen eigenen Wert.", "Keine Zeit zum Prüfen? „Alle übernehmen“ bestätigt alle Vorschläge auf einmal – mit Haken nur die gewählten.", "Beides merkt sich der Organizer und lernt daraus.", "Rückgängig unter „Verlauf“."]}/></div>
       {<><div className="listen-leiste" data-pruef-leiste>
             <AlleHaken gesamt={offen.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(offen.map((d) => d.pfad)) : new Set())} data="data-pruef-alle"/>
             <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
             <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
           </div>
-          <div className="liste-kasten" data-liste-kasten="pruefen">{sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}</div></>}
+          <div className="liste-kasten" data-liste-kasten="pruefen">{sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}</div>
+          <MehrZeigen id="pruefen" n={offen.length} offen={pOffen} setOffen={setPOffen}/></>}
     </section>}
     {sicher.length > 0 && <section className="card" data-sicherliste>
-      <div className="card-heading"><h2 data-fertig-titel>Fertig sortiert</h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
+      <div className="card-heading"><h2 data-fertig-titel><ListenKopf id="fertig" titel="Fertig sortiert" n={sicher.length} offen={fOffen} setOffen={setFOffen}/></h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
         <Info titel="Bestätigen" punkte={["Haken an = bestätigt: geht bei der Übergabe so in die Akte. Der Haken oben bestätigt alle, noch ein Tipp nimmt alle zurück.", "Ein Strich links: ein Feld ist unsicher – der Stift zeigt welches.", "Hier steht nur, was durch alle Siebe ist. Ändert sich danach ein Feld, ist der Haken wieder weg.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
       {sicher.length === 0 ? <p className="leise">Noch nichts.</p>
         : <><div className="listen-leiste" data-bestaetigen-leiste>
             <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
           </div>
-          <div className="liste-kasten" data-liste-kasten="fertig">{gruppenNachAbsender(sicher.slice(0, LISTE_MAX)).map((g) => g.name
+          <div className="liste-kasten" data-liste-kasten="fertig">{gruppenNachAbsender(sicherSichtbar).map((g) => g.name
             ? <div key={`g:${g.name}`} className="absender-gruppe" data-absender-gruppe={g.name}>
                 <div className="gruppe-kopf"><AlleHaken gesamt={g.dateien.length} gewaehlt={g.dateien.filter(istFertig).length} setzen={(an) => z.hakenSetzen(g.dateien.map((d) => d.pfad), an)} data="data-gruppe-haken" text={`${g.name} (${g.dateien.length})`}/></div>
                 {g.dateien.map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}</div>
-            : g.dateien.map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>))}</div></>}
+            : g.dateien.map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>))}</div>
+          <MehrZeigen id="fertig" n={sicher.length} offen={fOffen} setOffen={setFOffen}/></>}
       {liegen > 0 && <p className="leise" style={{ marginTop: 10 }}>{liegen} gesperrt oder doppelt – sie bleiben liegen und werden nicht weitergegeben.</p>}
     </section>}
     {inArbeit.length > 0 && <section className="card" data-in-arbeit-liste>
-      <div className="card-heading"><h2>In Arbeit <span className="badge" data-in-arbeit-zahl>{inArbeit.length}</span></h2>
+      <div className="card-heading"><h2><ListenKopf id="arbeit" titel="In Arbeit" n={inArbeit.length} offen={aOffen} setOffen={setAOffen}/><span hidden data-in-arbeit-zahl>{inArbeit.length}</span></h2>
         <Info titel="In Arbeit" punkte={["Diese Briefe sind noch nicht durch alle Siebe.", "Bestätigen geht erst danach – unter „Fertig sortiert“."]}/></div>
-      <div className="liste-kasten" data-liste-kasten="arbeit">{inArbeit.slice(0, LISTE_MAX).map((d) => <div key={d.pfad} className={`pruef-zeile in-arbeit-zeile${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-in-arbeit={d.pfad}>
+      <div className="liste-kasten" data-liste-kasten="arbeit">{arbeitSichtbar.map((d) => <div key={d.pfad} className={`pruef-zeile in-arbeit-zeile${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-in-arbeit={d.pfad}>
         <div className="zeile-text"><strong title={d.name} className="mit-mitte"><MitteName name={listenName(d)}/></strong></div></div>)}</div>
+      <MehrZeigen id="arbeit" n={inArbeit.length} offen={aOffen} setOffen={setAOffen}/>
     </section>}
-    <KiSortierenKarte z={z}/>
     <DoppelteKarte z={z}/>
     <AkteKarte z={z}/>
     <FotosOhneTextKarte z={z}/>
@@ -828,8 +890,11 @@ export function FindenSeite({ z, gehe, ziel }: P) {
   const fid = useFormularId(), stiftBei = fid.startsWith("finden:") ? fid.slice(7) : ""; // 0.4.44: EIN Formular seitenweit
   const setStiftBei = (p: string) => p ? formularSetzen(`finden:${p}`, true) : formularSetzen(fid, false);
   // Rechte Karte einklappbar wie der Baum links (Klaus 18.11.2026), gemerkt.
-  const [listeZu, setListeZu] = useState(() => { try { return localStorage.getItem("do-finden-liste-zu") === "1"; } catch { return false; } });
-  const listeKlappen = () => setListeZu((z) => { try { localStorage.setItem("do-finden-liste-zu", z ? "0" : "1"); } catch { /* gilt bis zum Neuladen */ } return !z; });
+  // 0.4.45 (Klaus 17.12.: „Alle Dateien 278“ zeigte aufgeklappt keine Zeilen – die Liste war zugeklappt und gemerkt): nie mehr leer,
+  // zu = 8 Zeilen, „Alle n zeigen ▾“ = alle (höchstens 200), wie die übrigen Listen.
+  const [listeOffen, setListeOffen] = useListeOffen("finden");
+  const listeZu = !listeOffen;
+  const listeKlappen = () => setListeOffen(!listeOffen);
   // Höhe der Karten (Klaus 18.11.2026): höchstens so hoch wie das Fenster, darin rollen. Gemessen, wo die Karten anfangen
   // (Seite ganz oben), bis zum unteren Fensterrand, mindestens 300 px; untereinander (schmal) der Baum höchstens die halbe Höhe.
   const explorer = useRef<HTMLDivElement>(null);
@@ -862,13 +927,14 @@ export function FindenSeite({ z, gehe, ziel }: P) {
       <section className="card baum-karte" data-baum-karte><OrdnerBaum wurzel={wurzel} gewaehlt={knoten?.id || "alle"} waehlen={(k) => { setKnoten(k); setFrage(""); }} label={`Baum: ${sicht.name}`} wurzelTitel={WURZEL_TITEL[sicht.id] || "Alle Dateien"}/></section>
       <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
         <section className="card" data-liste>
-          <div className="card-heading"><h2><button type="button" className="liste-kopf" onClick={listeKlappen} aria-expanded={!listeZu} title={listeZu ? "Aufklappen" : "Einklappen"} data-liste-klapp>{listeZu ? <ChevronDown size={18}/> : <ChevronUp size={18}/>}{frage.trim() ? `Treffer für „${frage.trim()}“` : (knoten?.titel || "Alle Dateien")}</button></h2><span style={{ display: "inline-flex", gap: 10, alignItems: "center" }}>{liste.length > 0 && <button type="button" className="text-link" onClick={() => { const was = frage.trim() ? `${liste.length} Treffer` : knoten ? `„${knoten.titel}“ (${liste.length})` : `Alle ${liste.length} Dateien`; if (confirm(`${was} aus dem Organizer nehmen? Die Originale bleiben unverändert.`)) z.entfernen(liste.map((d) => d.pfad), was); }} aria-label="Alle in dieser Liste entfernen" title="Alle in dieser Liste aus dem Organizer nehmen (Originale bleiben)" data-entfernen-liste><Trash2 size={15}/></button>}<span className="badge">{liste.length}</span></span></div>
-          {!listeZu && <><ul className="dateiliste" data-liste-rollen>{liste.slice(0, 200).map((d) => <li key={d.pfad} className="datei-eintrag"><div className="datei-zeile-mit"><button type="button" className="datei-zeile" aria-current={gewaehlt === d.pfad} onClick={() => setGewaehlt(gewaehlt === d.pfad ? "" : d.pfad)} data-datei={d.pfad}>
+          <div className="card-heading"><h2><button type="button" className="liste-kopf" onClick={listeKlappen} aria-expanded={!listeZu} title={listeZu ? `Alle ${liste.length} zeigen` : "Weniger zeigen"} data-liste-klapp>{liste.length <= LISTE_ZU ? null : listeZu ? <ChevronDown size={18}/> : <ChevronUp size={18}/>}{frage.trim() ? `Treffer für „${frage.trim()}“` : (knoten?.titel || "Alle Dateien")}</button></h2><span style={{ display: "inline-flex", gap: 10, alignItems: "center" }}>{liste.length > 0 && <button type="button" className="text-link" onClick={() => { const was = frage.trim() ? `${liste.length} Treffer` : knoten ? `„${knoten.titel}“ (${liste.length})` : `Alle ${liste.length} Dateien`; if (confirm(`${was} aus dem Organizer nehmen? Die Originale bleiben unverändert.`)) z.entfernen(liste.map((d) => d.pfad), was); }} aria-label="Alle in dieser Liste entfernen" title="Alle in dieser Liste aus dem Organizer nehmen (Originale bleiben)" data-entfernen-liste><Trash2 size={15}/></button>}<span className="badge">{liste.length}</span></span></div>
+          {<><ul className="dateiliste" data-liste-rollen>{liste.slice(0, listeZu ? LISTE_ZU : 200).map((d) => <li key={d.pfad} className="datei-eintrag"><div className="datei-zeile-mit"><button type="button" className="datei-zeile" aria-current={gewaehlt === d.pfad} onClick={() => setGewaehlt(gewaehlt === d.pfad ? "" : d.pfad)} data-datei={d.pfad}>
             <DateiSymbol d={d}/><span className="zeile-text"><strong>{d.felder.absender?.wert && d.felder.schriftstueck?.wert ? `${d.felder.schriftstueck.wert} · ${d.felder.absender.wert}` : d.name}</strong><small title={d.pfad}>{d.pfad}{d.felder.datum ? ` · ${deutsch(d.felder.datum.wert)}` : ""}</small></span><Zustand d={d}/>
           </button><DateiAktionen z={z} d={d} auge={gewaehlt === d.pfad} setAuge={(b) => setGewaehlt(b ? d.pfad : "")} stift={stiftBei === d.pfad} setStift={(b) => setStiftBei(b ? d.pfad : "")}/></div>
             {stiftBei === d.pfad && <FeldAendern z={z} d={d} fertig={() => setStiftBei("")}/>}
             {gewaehlt === d.pfad && <div className="steckbrief-unter" data-steckbrief-unter><Steckbrief z={z} d={d} bearbeiten={() => { setGewaehlt(""); setStiftBei(d.pfad); }}/></div>}</li>)}</ul>
-          {liste.length > 200 && <p className="leise">Erste 200 von {liste.length}. Suche genauer.</p>}
+          <MehrZeigen id="finden" n={Math.min(liste.length, 200)} offen={listeOffen} setOffen={setListeOffen}/>
+          {!listeZu && liste.length > 200 && <p className="leise">Erste 200 von {liste.length}. Suche genauer.</p>}
           {liste.length === 0 && <p className="leise">Nichts gefunden.</p>}</>}
         </section>
       </div>
@@ -1126,6 +1192,8 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Oben steht wieder grün „✓ n fertig · m unsicher“ – ein Tipp zeigt alle fertig sortierten Dateien.</li>
+        <li>Lange Listen zeigen erst 8 Zeilen; „Alle n zeigen“ klappt die ganze Liste auf, „Weniger zeigen“ wieder zu – das bleibt gemerkt. „Mit großer KI sortieren“ steht vor den Listen.</li>
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
         <li>Ein Bearbeiten-Ort: das Auge zeigt nur Vorschau und Angaben, „Bearbeiten“ öffnet das Formular an der Zeile; es ist nie mehr als eines offen. Die sieben Felder stehen als Chips da.</li>

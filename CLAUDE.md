@@ -28,6 +28,19 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
 
+## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
+
+- **Grüne Zusammenfassung** `Zusammenfassung` (`src/seiten.tsx`, `[data-zusammenfassung]`) oben auf Ordner und Sortieren: „✓ n fertig · m unsicher · k in Arbeit“
+  (fertig = gesiebt und nichts offen, unsicher = offenes Feld, ohne Gesperrtes/Doppeltes); Tipp → Sortieren, „Fertig sortiert“ ganz offen.
+- **Listen ab Werk zu** (ersetzt den innen scrollenden Kasten aus Punkt 6): höchstens `LISTE_ZU` = 8 Zeilen, `MehrZeigen` „Alle n zeigen ▾“ / „Weniger zeigen ▴“
+  (Handy „Alle n“/„Weniger“), Kopfzeile mit Zahl `ListenKopf` klappt ebenso, Zustand je Liste in `do-liste-offen-v1` (`useListeOffen`, `listeOeffnen`); offen = volle
+  Länge (höchstens `LISTE_MAX`), kein innerer Scroll. Gilt für Ordner, Bitte prüfen, Fertig sortiert, In Arbeit, Doppelte, Ähnliche und die rechte Liste unter „Finden“
+  (nie mehr leer; das alte gemerkte „zu“ `do-finden-liste-zu` gilt nicht mehr).
+- **Erste Bildschirmseite:** bei 1280×800 und 360×740 Zusammenfassung, Listenkopf und „Mit großer KI sortieren“ ohne Scrollen – die KI-Karte steht darum vor den Listen.
+- **Finden:** Auswahlfelder oben/unten ohne Polster (Text „Zu prüfen“ war abgeschnitten, `.sicht-wahl select` ging vor), Höhe `--feld-hoehe` (rem); Wurzel „Alle Dateien“
+  zählt die Dateien (andere Wurzeln weiter die Ordner, 0.4.21).
+- Probe `tests/erste-seite-probe.mjs` (17, 275 Dateien), Gegenprobe gegen 1902268 ROT (14). Proben, die ganze Listen zählen, öffnen sie vorher (`do-liste-offen-v1`).
+
 ## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **1 Haken-Fix (Vorrang):** bestätigen lässt sich nur, was ALLE Siebe durch hat (`gesiebt` = `stufe ≥ 5`, `src/ziel.tsx`): Liste „Fertig sortiert“ mit dem
