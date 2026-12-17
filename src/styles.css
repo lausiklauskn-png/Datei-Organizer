@@ -750,3 +750,7 @@ strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; 
 .pruef-zeile.sicher .zeile-text strong:has(.neben-offen) { display: flex; align-items: center; gap: .375rem; }
 .pruef-zeile.sicher .zeile-text strong:has(.neben-offen) > .name-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pruef-zeile.sicher .neben-offen { flex: 0 0 auto; margin-left: 0; }
+/* 0.4.45 (Klaus 17.12., wie FA #414): Schnellwahl 20 · 30 · 50; die Leiste über langen Listen klebt oben (Aktionen nie nur am Listenende) */
+.schnellwahl { display: inline-flex; align-items: center; gap: .125rem; white-space: nowrap; }
+.schnellwahl .chip-knopf { height: 1.375rem; min-height: 0; padding: 0 .5rem; font-size: .8125rem; }
+.listen-leiste { position: sticky; top: 0; z-index: 3; background: var(--card, #fff); }

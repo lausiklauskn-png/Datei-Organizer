@@ -84,7 +84,15 @@ ${voll}`));
       const weitere = erkenneNummern(voll).filter((n) => !d.felder.nummern?.some((x) => x.art === n.art && x.wert === n.wert));
       d.felder.nummern = [...d.felder.nummern || [], ...weitere];
       const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
-      setze(d, "betrifft", (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" });
+      let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" };
+      if (!bz.sicher && ICH) {
+        try {
+          const t = ICH.imText(voll);
+          if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" };
+        } catch {
+        }
+      }
+      setze(d, "betrifft", bz);
       const kz = kennzeichenImText(voll)[0];
       if (kz) d.fahrzeug = kz;
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
@@ -105,6 +113,10 @@ let HAUSHALT = null;
 function haushaltSetzen(h) {
   HAUSHALT = h && Array.isArray(h.personen) ? h : null;
 }
+let ICH = null;
+function ichSetzen(i) {
+  ICH = i && i.name && typeof i.imText === "function" ? i : null;
+}
 function unsichereFelder(d, stufe) {
   if (gesperrt(d)) return [];
   const je = { 2: ["schriftstueck"], 3: ["kategorie"], 4: ["absender"], 5: ["betrifft"] };
@@ -124,6 +136,7 @@ export {
   STUFEN,
   gesperrt,
   haushaltSetzen,
+  ichSetzen,
   istUnsicher,
   offeneFelder,
   offeneNebenfelder,

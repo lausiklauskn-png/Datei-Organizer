@@ -15,7 +15,7 @@ import { offeneFuerNummer } from "../lib/archivnummer.ts";
 import { stichprobe, anteilText } from "../lib/stichprobe.ts";
 import { deutsch, kurzfassung, INDEX_DATEI } from "../lib/index-format.ts";
 import { verlaufOrdnen, type VerlaufOrdnung } from "./verlauf.ts";
-import { Ablaufbild, AlleHaken, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
+import { Ablaufbild, AlleHaken, Schnellwahl, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
 import { testordnerDa, ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
@@ -31,7 +31,7 @@ import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, 
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
-import { Abschluss, ZielZeile, gesiebt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
+import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { absenderKurz, listenName, namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -92,11 +92,11 @@ function WertWahl({ feld, wert, setWert, namen }: { feld: FeldName; wert: string
   return feld !== "kategorie" ? wahl : <>{wahl}<button type="button" className="button klein" onClick={() => { setNeu(true); setWert(""); }} title="Eigene Kategorie anlegen" data-neue-kategorie-knopf><Plus size={15}/>Neue Kategorie</button></>;
 }
 /** 0.4.45 (HS4/Klaus 17.12.): „unsicher“ = Art oder Bereich offen. Offener Absender/Person steht als Hinweis an der Zeile (`NebenOffen`). */
-export const offenBei = (d: Datei) => unsicherKern(d);
+export const offenBei = (d: Datei) => !hakenGilt(d) && unsicherKern(d); // Bestätigtes (Haken) ist nie „unsicher“ (HS4/Klaus 17.12. 05:54)
 const NEBEN_WORT: Record<string, string> = { absender: "Absender?", betrifft: "Person?" };
 /** Kleine Hinweise „Absender?“/„Person?“ an der Zeile – offen, aber die Datei ist nicht „unsicher“. */
 export function NebenOffen({ d }: { d: Datei }) {
-  const f = offeneNebenfelder(d); if (!f.length) return null;
+  const f = hakenGilt(d) ? [] : offeneNebenfelder(d); if (!f.length) return null; // Haken = alle Felder bestätigt
   return <span className="neben-offen">{f.map((x) => <span key={x} className="chip leise-chip" title={`${x === "betrifft" ? "Person" : "Absender"} noch offen – Stift zum Bestätigen oder Ändern`} data-offen-feld={x}>{NEBEN_WORT[x] || `${x}?`}</span>)}</span>;
 }
 
@@ -446,6 +446,7 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
     <div className="card-heading"><h2><ListenKopf id="ordner" titel="Dateien" n={liste.length} offen={offen} setOffen={setOffen}/></h2></div>
     <div className="listen-leiste">
       <AlleHaken gesamt={liste.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(liste.map((d) => d.pfad)) : new Set())} data="data-ordner-alle"/>
+      <Schnellwahl gesamt={liste.length} gewaehlt={gewaehlt.length} setzenN={(n) => setWahl(new Set(liste.slice(0, n).map((d) => d.pfad)))} data="data-ordner-schnell"/>
       <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
       {(zuPruefen > 0 || nurPruefen) && <button type="button" className={`chip-knopf${nurPruefen ? " an" : ""}`} aria-pressed={nurPruefen} onClick={() => setNurPruefen(!nurPruefen)} data-nur-pruefen>{/* 0.4.44 (Klaus 16.12.): auf dem Knopf steht, was passiert */}{nurPruefen ? "Alle zeigen" : <KurzWort lang={`Unsichere zeigen (${zuPruefen})`} kurz={`Unsichere (${zuPruefen})`}/>}</button>}
       <button type="button" className="text-link" onClick={() => gehe("sortieren")} data-ordner-sortieren>Weiter: Sortieren ›</button>
@@ -723,6 +724,7 @@ export function SortierenSeite({ z, gehe }: P) {
         <Info titel="Prüfen" punkte={["„Stimmt“ bestätigt den Vorschlag.", "Der Stift setzt einen eigenen Wert.", "Keine Zeit zum Prüfen? „Alle übernehmen“ bestätigt alle Vorschläge auf einmal – mit Haken nur die gewählten.", "Beides merkt sich der Organizer und lernt daraus.", "Rückgängig unter „Verlauf“."]}/></div>
       {<><div className="listen-leiste" data-pruef-leiste>
             <AlleHaken gesamt={offen.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(offen.map((d) => d.pfad)) : new Set())} data="data-pruef-alle"/>
+            <Schnellwahl gesamt={offen.length} gewaehlt={gewaehlt.length} setzenN={(n) => setWahl(new Set(offen.slice(0, n).map((d) => d.pfad)))} data="data-pruef-schnell"/>
             <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
             <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
           </div>

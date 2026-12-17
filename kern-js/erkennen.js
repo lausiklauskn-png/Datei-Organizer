@@ -31,7 +31,7 @@ const MONATE = ["januar", "februar", "m\xE4rz", "april", "mai", "juni", "juli", 
 function datumeImText(t) {
   const aus = [];
   for (const m of t.matchAll(/\b(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})\b/g)) {
-    const j = m[3].length === 2 ? 2e3 + Number(m[3]) : Number(m[3]);
+    const j = m[3].length === 2 ? jahrVoll(Number(m[3])) : Number(m[3]);
     const iso = isoDatum(j, Number(m[2]), Number(m[1]));
     if (iso) aus.push({ iso, pos: m.index ?? 0 });
   }
@@ -364,7 +364,7 @@ const MONAT_KURZ = { jan: 1, feb: 2, "m\xE4r": 3, mrz: 3, apr: 4, mai: 5, jun: 6
 function datumsStellen(t, bezug) {
   const aus = [];
   const mitJahr = (tag, monat, jahr) => {
-    if (jahr) return { iso: isoDatum(jahr.length === 2 ? 2e3 + Number(jahr) : Number(jahr), monat, tag), ohneJahr: false };
+    if (jahr) return { iso: isoDatum(jahr.length === 2 ? jahrVoll(Number(jahr)) : Number(jahr), monat, tag), ohneJahr: false };
     if (!bezug) return { iso: null, ohneJahr: true };
     const j = Number(bezug.slice(0, 4));
     const dies = isoDatum(j, monat, tag);
@@ -488,6 +488,9 @@ function absenderSauber(s) {
   const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ").replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
   return t.length >= 3 ? t : s;
 }
+function jahrVoll(jj, jetzt = (/* @__PURE__ */ new Date()).getFullYear()) {
+  return 2e3 + jj > jetzt + 1 ? 1900 + jj : 2e3 + jj;
+}
 export {
   SCHRIFTSTUECKE,
   absenderAusGruss,
@@ -504,6 +507,7 @@ export {
   erkenneNummern,
   erkenneSchriftstueck,
   isoDatum,
+  jahrVoll,
   kennzeichenImText,
   nameAusZeile,
   ocrRand

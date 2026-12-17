@@ -13,6 +13,16 @@ export function AlleHaken({ gesamt, gewaehlt, setzen, data, text }: { gesamt: nu
     <span className="alle-zahl" data-gewaehlt-zahl={gewaehlt}>{text ?? (gewaehlt ? `(${gewaehlt} gewählt)` : "Alle")}</span></label>;
 }
 
+/** 0.4.45 (Klaus 17.12., wie FA #414): Schnellwahl „20 · 30 · 50“ neben „Alle“ – hakt die ersten n der gezeigten Liste an, den Rest ab.
+ *  Nur Stufen kleiner als die Gesamtzahl; die gewählte Stufe ist hervorgehoben (Auswahlreihe). */
+export function Schnellwahl({ gesamt, gewaehlt, setzenN, data }: { gesamt: number; gewaehlt: number; setzenN: (n: number) => void; data?: string }) {
+  const stufen = [20, 30, 50].filter((n) => n < gesamt);
+  if (!stufen.length) return null;
+  return <span className="schnellwahl" role="group" aria-label="Die ersten … wählen" {...(data ? { [data]: "" } : {})}>
+    {stufen.map((n, i) => <span key={n}>{i > 0 && <span className="leise" aria-hidden="true"> · </span>}<button type="button" className={`chip-knopf${gewaehlt === n ? " gewaehlt" : ""}`} aria-pressed={gewaehlt === n} title={`Die ersten ${n} wählen`} onClick={() => setzenN(n)} data-schnellwahl={n}>{n}</button></span>)}
+  </span>;
+}
+
 /** Wort bis 600 px gekürzt (Knopf höchstens 33 % breit, Klaus „Handy kompakt“); der Knopf trägt das lange Wort als aria-label/title. */
 export function KurzWort({ lang, kurz }: { lang: ReactNode; kurz: ReactNode }) {
   return <><span className="nur-breit">{lang}</span><span className="nur-schmal">{kurz}</span></>;

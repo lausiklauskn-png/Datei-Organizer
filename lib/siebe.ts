@@ -101,7 +101,9 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       d.felder.nummern = [...(d.felder.nummern || []), ...weitere];
       // 0.4.45 (HS4/Klaus 17.12.): Person aus dem Haushalt der Hülle (Profil der Akte), wenn sie dort sicher erkannt wird; ein Kennzeichen ist das Fahrzeug, nicht die Person
       const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
-      setze(d, "betrifft", (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" });
+      let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" as const };
+      if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } }
+      setze(d, "betrifft", bz);
       const kz = kennzeichenImText(voll)[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
@@ -119,6 +121,10 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
 /** 0.4.45: Haushalt der Hülle (Personen, Fahrzeuge, Nummern aus dem Profil der Akte) – nur auf dem Gerät, ohne Hülle leer. */
 let HAUSHALT: Haushalt | null = null;
 export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; }
+/** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte. `imText` prüft IN der Akte, ob dein Name (alle Teile) oder deine Anschrift im Text steht – die Anschrift kommt nie hierher. */
+export type Ich = { name: string; imText: (text: string) => { name: boolean; anschrift: boolean } };
+let ICH: Ich | null = null;
+export function ichSetzen(i: Ich | null | undefined) { ICH = i && i.name && typeof i.imText === "function" ? i : null; }
 
 /** Felder, die nach dem gegebenen Sieb noch unsicher sind (nur die dieses Siebs). */
 export function unsichereFelder(d: Datei, stufe: number): string[] {

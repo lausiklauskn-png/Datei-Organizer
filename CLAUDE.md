@@ -62,7 +62,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (`DO_RAHMEN.haushalt` → `haushaltSetzen`, `lib/personen.ts`, freiwillig – FA-Brücke braucht eine Zeile). „Absender im Briefkopf → sicher“ **nicht** gebaut (44 von 93 so
   sicher gewordenen Absendern falsch). Prüfstapel 5946: unsicher 3433 → 1591, Bereich 37 neu sicher (30 richtig, 1 falsch, 6 ohne Soll), 3 Werte geändert (alle richtig).
 - **Auge mit Rückmeldung:** das Auge zeigt Foto/PDF gleich (kein zweiter Tipp), gedrückt + vier Punkte `[data-vorschau-laedt]`, bis die Vorschau da ist.
-- Probe `tests/unsicher-probe.mjs` (9; Auge ≤ 100 ms), Gegenprobe gegen db834e7 ROT (7); Kern 183.
+- **Eine Zählweise (HS4/Klaus 05:54):** Bestätigtes (gültiger Haken, `hakenGilt`) ist nie „unsicher“ (`offenBei`, `bittePruefen`) und zeigt keinen „Person?“-Hinweis;
+  „Unsichere zeigen (n)“ = Zusammenfassung. **Schnellwahl „20 · 30 · 50“** neben „Alle“ (`Schnellwahl` in `src/ui.tsx`, wie FA #414; nur Stufen < Gesamtzahl, wählt die
+  ersten n der gezeigten Liste) an „Dateien“ und „Bitte prüfen“; die Leiste über langen Listen klebt oben (`.listen-leiste` sticky).
+- **Person = du (FA #412):** `DO_RAHMEN.ich()`/`ichImText(text)` → `ichSetzen` (`lib/siebe.ts`): steht dein Name oder deine Anschrift im Text (Abgleich in der Akte), ist die Person „du“ (sicher).
+- **Zweistellige Jahre:** `jahrVoll` (`lib/erkennen.ts`) – „29.02.96“ → 1996 statt 2096.
+- Probe `tests/unsicher-probe.mjs` (13; Auge ≤ 100 ms), Gegenprobe gegen db834e7 ROT (10); Kern 185.
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

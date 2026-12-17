@@ -9,8 +9,8 @@ import { leseEml, kopfDekodieren } from "../lib/eml.ts";
 import { officeText } from "../lib/zip.ts";
 import { erkenneSchriftstueck, erkenneNummern, erkenneFrist, erkenneBetrag, erkenneBetrifft, erkenneAbsender, absenderAusGruss, erkenneKategorie, dringlichkeit, kennzeichenImText, erkenneDatum } from "../lib/erkennen.ts";
 import { personZuordnen } from "../lib/personen.ts";
-import { siebe, istUnsicher, unsicherKern, offeneNebenfelder, haushaltSetzen } from "../lib/siebe.ts";
-import { absenderSauber } from "../lib/erkennen.ts";
+import { siebe, istUnsicher, unsicherKern, offeneNebenfelder, haushaltSetzen, ichSetzen } from "../lib/siebe.ts";
+import { absenderSauber, jahrVoll } from "../lib/erkennen.ts";
 import { einlesen, doppelteMarkieren } from "../lib/einlesen.ts";
 import { pdfTextLesen } from "../lib/pdf-text.ts";
 import { textPdf } from "../lib/test-pdf.ts";
@@ -443,6 +443,11 @@ if (existsSync(fa)) {
   const mitH = mk("melde2.pdf", "Musterbau Technik GmbH\nMeldebescheinigung zur Sozialversicherung\nName des Versicherten Paula Erfunden\nZeitraum 2025");
   haushaltSetzen(null);
   soll(`Person aus dem Haushalt der Hülle statt „unbekannt“ (${mitH.felder.betrifft?.wert})`, mitH.felder.betrifft?.wert === "Paula Erfunden" && mitH.felder.betrifft.sicher);
+  ichSetzen({ name: "Paula Erfunden", imText: (t) => ({ name: false, anschrift: /Musterallee 9/.test(t) }) });
+  const ich = mk("ich.pdf", "Stadtwerke Beispielstadt GmbH\nMusterallee 9\n00000 Beispielstadt\nAbschlag Strom 2026\nBetrag 80,00 €");
+  ichSetzen(null);
+  soll(`Person = du, wenn deine Anschrift im Text steht (FA #412, ${ich.felder.betrifft?.wert})`, ich.felder.betrifft?.wert === "Paula Erfunden" && ich.felder.betrifft.sicher);
+  soll(`Zweistelliges Jahr: 96 → 1996 (${jahrVoll(96, 2026)}), 25 → 2025 (${jahrVoll(25, 2026)}), 27 → 2027 (${jahrVoll(27, 2026)})`, jahrVoll(96, 2026) === 1996 && jahrVoll(25, 2026) === 2025 && jahrVoll(27, 2026) === 2027);
 }
 
 console.log(`Kern: ${gruen} grün · ${rot} ROT`);

@@ -43,7 +43,7 @@ const MONATE = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "a
 export function datumeImText(t: string): Array<{ iso: string; pos: number }> {
   const aus: Array<{ iso: string; pos: number }> = [];
   for (const m of t.matchAll(/\b(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})\b/g)) {
-    const j = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    const j = m[3].length === 2 ? jahrVoll(Number(m[3])) : Number(m[3]);
     const iso = isoDatum(j, Number(m[2]), Number(m[1]));
     if (iso) aus.push({ iso, pos: m.index ?? 0 });
   }
@@ -353,7 +353,7 @@ const MONAT_KURZ: Record<string, number> = { jan: 1, feb: 2, "mär": 3, mrz: 3, 
 function datumsStellen(t: string, bezug?: string): Array<{ iso: string; pos: number; ende: number; ohneJahr: boolean }> {
   const aus: Array<{ iso: string; pos: number; ende: number; ohneJahr: boolean }> = [];
   const mitJahr = (tag: number, monat: number, jahr: string | undefined): { iso: string | null; ohneJahr: boolean } => {
-    if (jahr) return { iso: isoDatum(jahr.length === 2 ? 2000 + Number(jahr) : Number(jahr), monat, tag), ohneJahr: false };
+    if (jahr) return { iso: isoDatum(jahr.length === 2 ? jahrVoll(Number(jahr)) : Number(jahr), monat, tag), ohneJahr: false };
     if (!bezug) return { iso: null, ohneJahr: true };
     const j = Number(bezug.slice(0, 4)); const dies = isoDatum(j, monat, tag);
     // bis zu drei Wochen vor dem Briefdatum gilt noch dasselbe Jahr (Brief nennt einen gerade vergangenen Tag), sonst das nächste
@@ -484,3 +484,6 @@ export function absenderSauber(s: string): string {
     .replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
   return t.length >= 3 ? t : s;
 }
+
+/** 0.4.45 (HS4/Klaus 17.12.): zweistelliges Jahr – liegt „20JJ“ mehr als ein Jahr in der Zukunft, ist „19JJ“ gemeint („29.02.96“ → 1996, nicht 2096). */
+export function jahrVoll(jj: number, jetzt = new Date().getFullYear()): number { return 2000 + jj > jetzt + 1 ? 1900 + jj : 2000 + jj; }

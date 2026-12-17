@@ -27,6 +27,7 @@ const txt = (name, s) => ({ name, mimeType: "text/plain", buffer: Buffer.from(s)
 const MELDE = txt("Meldebescheinigung_2025.txt", "Musterbau Technik GmbH\nIndustriestraße 4, 00000 Beispielstadt\nMeldebescheinigung zur Sozialversicherung\nJahresmeldung 2025\nVersicherungsnummer 00 000000 X 000\nName des Versicherten Paula Erfunden\nBeitragsgruppe 1111\nZeitraum 01.01.2025 – 31.12.2025\nBruttoarbeitsentgelt 30.000 €");
 const GLAS = txt("Autoglas_Rechnung.txt", "Glasblitz Autoglas Service\nRechnung Nr. 4711\nDatum: 03.11.2026\nFahrzeug: amtl. Kennzeichen XY-AB 123\nScheibentausch Frontscheibe\nGesamt 480,00 € inkl. 19 % USt");
 const NOTIZ = txt("Notiz_unklar.txt", "Notiz\nDienstag nicht vergessen, das Ding mitbringen. Danke!");
+const NOTIZEN = Array.from({ length: 24 }, (_, i) => txt(`Zettel_${String(i + 1).padStart(2, "0")}.txt`, `Zettel ${i + 1}\nNicht vergessen: das Ding Nummer ${i + 1} mitbringen.`));
 const FOTO = { name: "Foto_Zettel.png", mimeType: "image/png", buffer: await readFile(join(fileURLToPath(new URL("..", import.meta.url)), "src/public/icon-192.png")) };
 
 const browser = await chromium.launch();
@@ -35,8 +36,8 @@ try {
   await k.addInitScript(() => { try { localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, pruefen: true, fertig: true, arbeit: true, doppelt: true, aehnlich: true, finden: true })); } catch { /* */ } });
   const p = await k.newPage(); p.setDefaultTimeout(G ? 5000 : 15000); const fehler = []; p.on("pageerror", (e) => fehler.push(String(e))); p.on("dialog", (d) => void d.accept());
   await p.goto(basis + "#ordner"); await p.waitForTimeout(500);
-  await p.locator("[data-dateien-eingabe]").setInputFiles([MELDE, GLAS, NOTIZ, FOTO]);
-  await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]") && /4 Dateien|4 im Eingang/.test(document.body.innerText), null, { timeout: G ? 20000 : 60000 }).catch(() => {});
+  await p.locator("[data-dateien-eingabe]").setInputFiles([MELDE, GLAS, NOTIZ, FOTO, ...NOTIZEN]);
+  await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]") && /28 Dateien|28 im Eingang/.test(document.body.innerText), null, { timeout: G ? 20000 : 60000 }).catch(() => {});
   await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(400);
   for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(600); }
   await p.waitForTimeout(500);
@@ -46,8 +47,21 @@ try {
   soll("Meldebescheinigung (nur Person offen) steht unter „Fertig sortiert“, nicht unter „Bitte prüfen“", await melde.count() === 1, await p.locator("main").innerText().catch(() => "").then((t) => t.slice(0, 300)));
   soll("… mit Hinweis „Person?“ an der Zeile (leise, kein roter Knopf)", await melde.locator('[data-offen-feld="betrifft"]').count() === 1 && /Person\?/.test(await melde.innerText().catch(() => "")));
   const zf = await p.locator("[data-zusammenfassung]").innerText().catch(() => "");
-  soll(`Zusammenfassung zählt nur Art/Bereich offen als unsicher („${zf.trim()}“)`, /1 unsicher/.test(zf));
+  soll(`Zusammenfassung zählt nur Art/Bereich offen als unsicher („${zf.trim()}“)`, /25 unsicher/.test(zf));
   soll("Unklare Notiz (Bereich offen) bleibt unsicher", await p.locator('[data-sicher="Notiz_unklar.txt"]').count() === 0);
+
+  console.log("Eine Zählweise: „Unsichere zeigen (n)“ = Zusammenfassung; Bestätigtes nie unsicher");
+  await melde.locator("[data-sicher-haken]").check().catch(() => {}); await p.waitForTimeout(300);
+  soll("Haken an der Meldebescheinigung: „Person?“ ist weg (alle Felder bestätigt)", await melde.locator("[data-offen-feld]").count() === 0);
+  await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(400);
+  const nUns = Number(((await p.locator("[data-nur-pruefen]").innerText().catch(() => "")) || "").match(/\((\d+)\)/)?.[1] || -1);
+  soll(`Ordner: „Unsichere zeigen (${nUns})“ zählt wie die Zusammenfassung (25)`, nUns === 25);
+  console.log("Schnellwahl 20 · 30 · 50");
+  const stufen = await p.locator("[data-ordner-schnell] [data-schnellwahl]").allInnerTexts().catch(() => []);
+  soll(`Neben „Alle“ nur Stufen kleiner als die Gesamtzahl (${stufen.join("·")} bei 28)`, stufen.join(",") === "20");
+  await p.locator('[data-ordner-schnell] [data-schnellwahl="20"]').click().catch(() => {}); await p.waitForTimeout(150);
+  soll("„20“ wählt die ersten 20 und ist hervorgehoben", Number(await p.locator("[data-ordner-liste] [data-gewaehlt-zahl]").getAttribute("data-gewaehlt-zahl").catch(() => "0")) === 20 && await p.locator('[data-schnellwahl="20"][aria-pressed="true"]').count() === 1);
+  await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(400);
 
   console.log("Kennzeichen → Auto & Mobilität, Fahrzeug statt Person");
   const glas = p.locator('[data-sicher="Autoglas_Rechnung.txt"]');

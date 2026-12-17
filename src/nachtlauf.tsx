@@ -27,6 +27,7 @@ import { Aktiv, laufText, phaseVon, useBewegung } from "../stapel-werkzeug/aktiv
 import { phaseText } from "../stapel-werkzeug/aktiv-text.ts";
 import type { AppZustand } from "./app.tsx";
 import type { Quelle, QuellDatei } from "./quellen.ts";
+import { hakenGilt } from "./ziel.tsx";
 
 const MERKER = "do-nachtlauf-v1";
 export type NachtStand = {
@@ -89,7 +90,7 @@ export function pruefGruendeSetzen(pfad: string, neu: string[]) { if (neu.length
 // alle Felder sicher hat (bekannte Serie, gelernter Absender) – der Hinweis bleibt am Brief („Nochmal genau lesen“). Andere Gründe (übersprungen,
 // zweimal ohne Fortschritt, „Seite passt evtl. zu Brief k“) zählen weiter.
 // 0.4.45 (HS4/Klaus 17.12.): unsicher = Art oder Bereich offen (offener Absender/Person nur als Hinweis an der Zeile)
-export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => unsicherKern(d) || pruefGruende(d.pfad).some((g) => !/schlecht gelesen/.test(g));
+export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => !hakenGilt(d) && (unsicherKern(d) || pruefGruende(d.pfad).some((g) => !/schlecht gelesen/.test(g)));
 
 // ---------- Motor (stapel-werkzeug/nachtlauf.ts) ----------
 // 0.4.44 (HS4 16.12.): eine PDF je Schub – die Datei wird erst geholt, wenn sie dran ist. Mit 6 holte der Lauf fünf Dateien im Voraus; hing das Holen,
