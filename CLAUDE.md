@@ -54,7 +54,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   vor dem 3. Sieb nur Sicheres; Hinweis der Zeile „Name · Datei: <Dateiname>“ (`nameHinweis`). Die Arbeitsdatei wird nicht umbenannt (Titel bei der Übergabe).
   **Knopf antwortet sofort:** `:active` für alle Knöpfe; `useTipp`/`TippPunkte` (`src/ui.tsx`): erst Punkte am Knopf, dann rechnen – Nächstes Sieb, Ganz durchsieben, 20/30/50;
   Haken bleiben sofort. **Fortschritt nie ohne Bewegung (Regel FA 2.28.121 C):** `Ladebalken` mit Punkten und Dateiname in jeder Phase, Übergabe meldet jede
-  Datei, „PDFs werden geholt“ und „Erst Text erkennen“ mit Punkten (Probe in `do124-probe`, 23). Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
+  Datei, „PDFs werden geholt“ und „Erst Text erkennen“ mit Punkten (Probe in `do124-probe`, 23). **Kein Heute-Datum (HS5/FA, Klaus' Titel = Übergabetag):** das
+  Ersatz-Datum der Siebe („kein Datum im Text – Änderungsdatum der Datei“) wird nie bestätigt (`ohneErsatzDatum` vor „Alles übernehmen“, Haken, „Alle übernehmen/bestätigen“,
+  Feld bleibt leer) und steht in keinem Namen (`briefDatum` in `namensVorschlag`/`listenName`); getrennte Briefe haben kein eigenes Änderungsdatum (`geaendert = 0`). Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 

@@ -82,7 +82,8 @@ function freierPfad(name: string, belegt: Set<string>, ordner = TEIL_ORDNER) {
 export async function alsQuellDatei(t: StapelTeil, belegt: Set<string>, ordner = TEIL_ORDNER, ziel: Quelle | null | undefined = zJetzt?.quelle): Promise<QuellDatei> {
   const bytes = new Uint8Array(await t.datei.arrayBuffer());
   const pfad = freierPfad(t.datei.name, belegt, ordner);
-  const geaendert = t.datei.lastModified || Date.now(), name = pfad.split("/").pop()!;
+  // 2.28.124: ein getrennter Brief hat kein eigenes Änderungsdatum (lastModified wäre der Moment des Trennens = „heute“ – die Siebe nahmen es als Datum)
+  const geaendert = 0, name = pfad.split("/").pop()!;
   const imOrdner = await arbeitAblegen(ziel, pfad, bytes);
   // Von Hand an der Trennlinie gesetzt (Paket FA #384): Titel/Datum reisen mit und gelten als „von dir“
   // Titel/Datum von der Trennlinie, Kopfzeile (Paket 122) als Vorgang – nur was da ist

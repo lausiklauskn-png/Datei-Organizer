@@ -169,6 +169,9 @@ try {
     const n2 = ((await p.locator("[data-ordner-name]").first().textContent().catch(() => "")) || "").replace(/\s+/g, " ").trim();
     const tip = await p.locator("[data-ordner-zeile] strong").first().getAttribute("title").catch(() => "");
     soll(`nach „Alles übernehmen“: Liste zeigt „Termin · Sportverein …“, alter Name im Hinweis (${JSON.stringify(n2)} / ${JSON.stringify(tip)})`, /^Termin · Sportverein/.test(n2) && /Brief 1 von 3|Brief \d von 3/.test(tip || ""));
+    // HS5/FA: ohne Datum im Brief kein „heute“ (Moment des Einlesens/Trennens) im Namen – Klaus' Titel trugen den Übergabetag
+    const heute = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+    soll(`kein Heute-Datum im Namen ohne Briefdatum („${n2}“)`, !!n2 && !n2.includes(heute));
     await foto(p, "ki-namen", "[data-ordner-zeile]");
     await k.close(); }
   console.log("Knopf antwortet sofort (Handlung künstlich 2 s verzögert)");

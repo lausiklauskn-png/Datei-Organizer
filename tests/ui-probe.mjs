@@ -97,6 +97,8 @@ try {
   console.log("Sortieren");
   await page.locator("[data-nav=sortieren]").click();
   await page.locator("[data-naechstes]").click();
+  // 2.28.124 (Knopf antwortet sofort): erst die Punkte am Knopf, dann wird gesiebt – auf den Schritt warten
+  await page.waitForFunction(() => /Kopf/.test(document.querySelector("[data-siebe] [aria-current=step]")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
   soll("„Nächstes Sieb“ geht einen Schritt", (await page.locator("[data-siebe] [aria-current=step]").innerText()).includes("Kopf"));
   await page.locator("[data-zurueck]").click();
   soll("„Sieb zurück“ geht zurück", (await page.locator("[data-siebe] [aria-current=step]").innerText()).includes("Art"));

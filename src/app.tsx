@@ -47,7 +47,7 @@ import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, k
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
 import { pause } from "./pause.ts";
 import { gesiebt, hakenBereinigen, hakenFp, hakenGilt, istFertig, mitHaken, offenFuerKi, zuBestaetigen } from "./ziel.tsx";
-import { namensVorschlag } from "./namens-vorschlag.ts";
+import { briefDatum, namensVorschlag } from "./namens-vorschlag.ts";
 
 export const FASSUNG = "0.4.44";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
@@ -570,15 +570,18 @@ function useOrganizer() {
 
   // Alles auf einmal übernehmen (Klaus 18.11.: „Was ist, wenn man keine Zeit hat zum Prüfen?“): für jede gewählte Datei wird in jedem
   // offenen Feld der Vorschlag bestätigt – wie „Stimmt“ an der einzelnen Zeile (Verlauf, Lernen). Felder ohne Vorschlag bleiben offen.
+  /** 2.28.124 (HS5/FA: Klaus' Titel trugen den Übergabetag): das Ersatz-Datum der Siebe (Änderungsdatum der Datei, „kein Datum im Text“) wird nie
+   *  bestätigt – vor jedem Bestätigen fällt es weg, das Feld bleibt leer („keine Angabe“), Index und Titel bleiben ohne Datum. */
+  const ohneErsatzDatum = (d: Datei): Datei => { if (!d.felder.datum || briefDatum(d)) return d; const { datum: _weg, ...rest } = d.felder; void _weg; return { ...d, felder: rest }; };
   const alleUebernehmen = useCallback((pfade: string[]) => { zaehlen("pruef.alle-uebernehmen");
     const wahl = new Set(pfade), zeit = new Date().toISOString();
     const neuV: Korrektur[] = [];
     let r = regeln, ohne = 0, stueck = 0;
     const alle = dateien.map((d) => {
       if (!wahl.has(d.pfad)) return d;
-      let n = d, etwas = false;
-      for (const feld of offeneFelder(d) as FeldName[]) {
-        const wert = d.felder[feld]?.wert;
+      const d0 = ohneErsatzDatum(d); let n = d0, etwas = d0 !== d;
+      for (const feld of offeneFelder(d0) as FeldName[]) {
+        const wert = d0.felder[feld]?.wert;
         if (!wert) { ohne++; continue; }
         const k: Korrektur = { zeit, pfad: d.pfad, feld, von: wert, zu: wert, bestaetigt: true };
         n = korrigiereDatei(n, feld, wert); r = lernen(r, n, k); neuV.push(k); etwas = true; feldZaehlen(feld, false);
@@ -599,7 +602,7 @@ function useOrganizer() {
   const hakenSetzen = useCallback((pfade: string[], an: boolean) => {
     const wahl = new Set(pfade); if (!wahl.size) return;
     // 0.4.44: nur fertig gesiebte Briefe lassen sich bestätigen; der Haken merkt den Stand der Felder (ändert sich ein Feld, verfällt er)
-    setDateien((alt) => { const n = alt.map((d) => !wahl.has(d.pfad) ? d : an ? (gesiebt(d) ? { ...d, haken: true, hakenFp: hakenFp(d) } : d) : { ...d, haken: false, hakenFp: undefined }); dateienRef.current = n; return n; });
+    setDateien((alt) => { const n = alt.map((d) => !wahl.has(d.pfad) ? d : an ? (gesiebt(d) ? (() => { const e = ohneErsatzDatum(d); return { ...e, haken: true, hakenFp: hakenFp(e) }; })() : d) : { ...d, haken: false, hakenFp: undefined }); dateienRef.current = n; return n; });
     if (an) setUebergabeFehler((f) => { const n = { ...f }; for (const x of pfade) delete n[x]; return n; });
     zaehlen(an ? "pruef.haken-an" : "pruef.haken-aus");
   }, []);
@@ -610,9 +613,9 @@ function useOrganizer() {
     let r = regeln, stueck = 0, ohne = 0;
     const alle = dateien.map((d) => {
       if (!wahl.has(d.pfad)) return d;
-      let n = d, etwas = false;
-      for (const feld of zuBestaetigen(d)) {
-        const wert = (d.felder as Record<string, { wert?: string } | undefined>)[feld]?.wert;
+      const d0 = ohneErsatzDatum(d); let n = d0, etwas = d0 !== d;
+      for (const feld of zuBestaetigen(d0)) {
+        const wert = (d0.felder as Record<string, { wert?: string } | undefined>)[feld]?.wert;
         if (!wert) { ohne++; continue; }
         const k: Korrektur = { zeit, pfad: d.pfad, feld: feld as FeldName, von: wert, zu: wert, bestaetigt: true };
         n = korrigiereDatei(n, feld as FeldName, wert); r = lernen(r, n, k); neuV.push(k); etwas = true;
@@ -644,7 +647,7 @@ function useOrganizer() {
       const x = nach.get(d.pfad);
       if (!x) return d;
       if (hakenGilt(d)) return d; // Prüf-Sitzung 17.12. (Punkt 6): Bestätigtes (gültiger Haken) überschreibt kein Plan
-      let n = d;
+      let n = ohneErsatzDatum(d);
       // Was der Nutzer schon selbst bestätigt hat, bleibt; sonst gilt der Plan der großen KI.
       const nur = (f: FeldName, w?: string) => (d.bestaetigt?.[f] ? undefined : w);
       const felder: Array<[FeldName, string | undefined]> = [["kategorie", nur("kategorie", x.kategorie)], ["frist", nur("frist", x.frist)], ["schriftstueck", nur("schriftstueck", x.schriftstueck)], ["absender", nur("absender", x.absender)], ["betrifft", nur("betrifft", x.betrifft)]];

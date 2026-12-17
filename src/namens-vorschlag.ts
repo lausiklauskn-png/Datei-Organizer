@@ -23,10 +23,13 @@ function lohnsteuerTitel(d: Datei): string {
   const m = /lohnsteuer\s*-?\s*(bescheinigung|karte)\b[^\n]{0,40}?\b((?:19|20)\d{2})\b/i.exec(t.split("\n").slice(0, 8).join("\n"));
   return m ? `Lohnsteuer${m[1].toLowerCase()} ${m[2]}` : "";
 }
+/** 2.28.124 (HS5/FA, Klaus' Titel „… · 17.12.2026“ = Übergabetag): ohne Datum im Text setzen die Siebe das Änderungsdatum der Datei (unsicher) –
+ *  bei getrennten Briefen ist das der Moment des Trennens. Das gehört in keinen Namen: nur ein Datum aus dem Brief zählt. */
+export const briefDatum = (d: Datei): string | undefined => { const w = d.felder.datum; return w && !(w.quelle === "regel" && !w.sicher && /kein Datum im Text|Änderungsdatum/.test(w.grund)) ? w.wert : undefined; };
 export function namensVorschlag(d: Datei, vorgang?: string): string {
   const roh = lohnsteuerTitel(d) || vornSauber((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim(), d.felder.absender?.wert) || d.felder.schriftstueck?.wert || "";
   const vorn = roh.slice(0, 60);
-  return [vorn, absenderKurz(d.felder.absender?.wert), datumKurz(d.felder.datum?.wert)].filter(Boolean).join(" · ");
+  return [vorn, absenderKurz(d.felder.absender?.wert), datumKurz(briefDatum(d))].filter(Boolean).join(" · ");
 }
 
 /** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): in den Listen steht statt „Stapel – Brief 3 von 12.pdf“ der Name „Art · Absender · Datum“, sobald die Siebe
@@ -42,7 +45,7 @@ export function listenName(d: Datei, vorschlag?: { art?: string; absender?: stri
   const nimm = (w?: { wert: string; sicher: boolean; quelle: string }) => (w && (!frueh || vonKi(w) || w.sicher) ? w.wert : "");
   const artRoh = vorschlag?.art || lohnsteuerTitel(d) || nimm(f.schriftstueck);
   const art = artRoh && artRoh !== "unbekannt" ? artRoh : "";
-  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(vorschlag?.absender || nimm(f.absender)), datumKurz(vorschlag?.datum || nimm(f.datum))].filter(Boolean);
+  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(vorschlag?.absender || nimm(f.absender)), datumKurz(vorschlag?.datum || (briefDatum(d) ? nimm(f.datum) : ""))].filter(Boolean);
   return teile.length >= 2 ? teile.join(" · ") : d.name;
 }
 
