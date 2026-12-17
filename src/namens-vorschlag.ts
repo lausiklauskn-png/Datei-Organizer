@@ -6,6 +6,8 @@ const RECHTSFORM = /\b(gmbh|mbh|ag|kg|ohg|gbr|ug|e\.?\s?v\.?|se|co\.?|& co\.?|kg
 /** Absender kurz: ohne Rechtsform, höchstens zwei Wörter und 24 Zeichen. */
 export function absenderKurz(a?: string): string {
   if (!a || a === "unbekannt") return "";
+  // 2.28.124 (HS5): eine Kennung („09081168N031“) oder eine Überschrift („Meldung zur Sozialversicherung“) ist kein Absender – nie zu „Meldung zur“ kappen
+  if (ISTKENNUNG(a) || /^(meldung|bescheinigung|abrechnung|mitteilung|bescheid|nachweis)\s+(zur|zum|der|über|für|des)\b/i.test(a.trim())) return "";
   // 2.28.124 (HS5/FA: „B&R …“ wurde „B R“): „&“ bleibt im Namen; ein freistehendes „&“ zählt nicht als Wort („Müller & Söhne“ = zwei Wörter)
   const toks = a.replace(RECHTSFORM, " ").replace(/,+/g, " ").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   const aus: string[] = []; let woerter = 0;
@@ -21,11 +23,27 @@ export const ohneZeitraum = (t: string) => t.replace(ZEITRAUM, " ").replace(/\s+
 const datumKurz = (iso?: string) => iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "";
 // 0.4.45 (Klaus 17.12.: „Arbeitsverhältnis · Kunstwerk Werbetechnik GmbH · Pers.-Nr. · Kunstwerk Werbetechnik · 15.01.2025“): Absender nur einmal,
 // Feldnamen ohne Wert („Pers.-Nr.“) raus; Lohnsteuerbescheinigung/-karte heißt „Lohnsteuerbescheinigung 2024 · Arbeitgeber · Datum“.
-const NUR_FELDNAME = /^(pers\.?\s*-?\s*nr\.?|personal-?nr\.?|personalnummer|kd\.?\s*-?\s*nr\.?|kunden-?nr\.?|kundennummer|nr\.?|az\.?|aktenzeichen|vertrags-?nr\.?|steuer-?nr\.?|id-?nr\.?)\s*:?$/i;
+// 2.28.124 (HS5, Klaus' Bibliothek): auch Feldbeschriftungen wie „Name Vorname“, „Anschrift“, „Geburtsdatum“ sind nie ein Titelteil
+const NUR_FELDNAME = /^(pers\.?\s*-?\s*nr\.?|personal-?nr\.?|personalnummer|kd\.?\s*-?\s*nr\.?|kunden-?nr\.?|kundennummer|nr\.?|az\.?|aktenzeichen|vertrags-?nr\.?|steuer-?nr\.?|id-?nr\.?|(?:name|nachname|vorname|familienname)(?:[\s,/]+(?:name|nachname|vorname|familienname))*|anschrift|adresse|straße|strasse|wohnort|plz\s*(?:\/\s*)?ort|geburtsdatum|geb\.?\s*datum|versicherungs-?nr\.?|versicherungsnummer|sv-?nummer|rv-?nummer)\s*:?$/i;
+/** Kennung/Nummer statt Wort („09081168N031“): mindestens 4 Ziffern, kein Leerzeichen */
+const ISTKENNUNG = (t: string) => !/\s/.test(t.trim()) && (t.match(/\d/g) || []).length >= 4;
+/** Ein Ereignis mit Datum („Anmeldung 29.01.1996“) gehört nicht nach vorn – das Datum steht hinten. */
+const MIT_DATUM = /\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/;
+/** Empfänger/Person (eigener Name) aus dem Text: „Herrn/Frau ⏎ Vorname Nachname“ bzw. die Person der Datei – nie Titelteil. */
+function personen(d: Datei): string[] {
+  const t = (d.volltext || d.kopfText || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 15);
+  const aus = [d.felder.betrifft?.wert || ""];
+  t.forEach((z, i) => { const m = /^(?:herrn?|frau)\b\s*(.*)$/i.exec(z); if (m) aus.push(m[1] || t[i + 1] || ""); });
+  return aus.map(formKurzNamen).filter((x) => x.length >= 4);
+}
+const formKurzNamen = (x: string) => x.toLowerCase().replace(/[^a-zäöüß]/g, "");
 const formKurz = (x: string) => x.toLowerCase().replace(RECHTSFORM, " ").replace(/[^a-zäöüß0-9]/g, "");
-function vornSauber(vorn: string, absender?: string): string {
-  const abs = formKurz(absender || "");
-  return vorn.split(/\s*·\s*/).map((t) => t.trim()).filter((t) => t && !NUR_FELDNAME.test(t) && !(abs && formKurz(t) && (abs.includes(formKurz(t)) || formKurz(t).includes(abs)))).join(" · ");
+function vornSauber(vorn: string, absender?: string, d?: Datei): string {
+  const abs = formKurz(absender || ""), leute = d ? personen(d) : [];
+  // eigener Name auch mit Lesefehler-Leerzeichen („Nit zsche“): Vergleich ohne Leerzeichen, Teil des Namens genügt (Nachname)
+  const istPerson = (t: string) => { const k = formKurzNamen(t); return k.length >= 4 && leute.some((p) => p.includes(k) || k.includes(p)); };
+  return vorn.split(/\s*·\s*/).map((t) => t.trim()).filter((t) => t && !NUR_FELDNAME.test(t) && !ISTKENNUNG(t) && !MIT_DATUM.test(t) && !istPerson(t)
+    && !(abs && formKurz(t) && (abs.includes(formKurz(t)) || formKurz(t).includes(abs)))).join(" · ");
 }
 function lohnsteuerTitel(d: Datei): string {
   const t = d.volltext || d.kopfText || "";
@@ -39,7 +57,7 @@ export const briefDatum = (d: Datei): string | undefined => { const w = d.felder
 const datumText = (d: Datei, iso?: string) => { const g = d.felder.datum?.grund || ""; return iso && iso === d.felder.datum?.wert && g.startsWith("Abrechnungsmonat ") ? g.slice(17) : datumKurz(iso); };
 const gehaltTitel = (d: Datei) => (d.gehalt || /^Abrechnungsmonat /.test(d.felder.datum?.grund || "") ? "Gehaltsabrechnung" : "");
 export function namensVorschlag(d: Datei, vorgang?: string): string {
-  const roh = lohnsteuerTitel(d) || gehaltTitel(d) || vornSauber(ohneZeitraum((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()), d.felder.absender?.wert) || d.felder.schriftstueck?.wert || "";
+  const roh = lohnsteuerTitel(d) || gehaltTitel(d) || vornSauber(ohneZeitraum((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()), d.felder.absender?.wert, d) || d.felder.schriftstueck?.wert || "";
   const vorn = roh.slice(0, 60);
   return [vorn, absenderKurz(d.felder.absender?.wert), datumText(d, briefDatum(d))].filter(Boolean).join(" · ");
 }
