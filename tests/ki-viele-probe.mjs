@@ -30,7 +30,7 @@ const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(() => { window.open = () => null; });
-  const p = await ctx.newPage(); const fehler = []; p.on("pageerror", (e) => fehler.push(String(e))); p.on("dialog", (d) => d.accept());
+  const p = await ctx.newPage(); p.setDefaultTimeout(G ? 5000 : 30000); /* Gegenprobe: schnell und laut rot statt langer Wartezeiten (CI-Grenze 45 min) */ const fehler = []; p.on("pageerror", (e) => fehler.push(String(e))); p.on("dialog", (d) => d.accept());
   await p.goto(basis + "#ordner"); await p.waitForTimeout(500);
   await p.locator("main input[type=file][multiple]:not([webkitdirectory])").first().setInputFiles(dateien);
   await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 180000 }); await p.waitForTimeout(800);
@@ -55,7 +55,7 @@ try {
   const ohne = Number(await p.locator("[data-ki-ohne-text]").getAttribute("data-ki-ohne-text").catch(() => "0"));
   soll(`Gewählte ohne lesbaren Text stehen mit Namen da (${ohne}), mit „Erst Text erkennen“`, ohne > 0 && /Notiz_/.test(await p.locator("[data-ki-ohne-text]").innerText().catch(() => "")) && await p.locator("[data-ki-text-erkennen]").count() === 1);
   await p.locator("[data-ki-erstellen]").click().catch(() => {});
-  await p.waitForSelector("[data-ki-wege]", { timeout: 120000 }).catch(() => {});
+  await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 120000 }).catch(() => {});
   const info = await p.locator("[data-ki-info]").innerText().catch(() => "");
   const teile = Number(info.match(/in (\d+) Aufträgen/)?.[1] || 1), mitText = gewaehlt - ohne;
   soll(`Aufträge in Teilen zu höchstens 20: ${teile} für ${mitText} Dateien`, teile === Math.ceil(mitText / 20) && teile > 1, info);
@@ -84,7 +84,7 @@ try {
   soll(`Abbruch in Teil 3: Teil 1–2 bleiben übernommen (${zeilen12} Vorschläge, offen danach ${offenNach} statt ${gewaehlt})`, zeilen12 === Math.min(40, mitText) && offenNach <= gewaehlt - zeilen12);
   // Rest wiederholbar: alles Offene noch einmal wählen, beauftragen, Teil für Teil
   await p.locator("[data-pruef-alle]").check().catch(() => {}); await p.locator("[data-ki-bearbeiten]").click().catch(() => {});
-  await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: 120000 }).catch(() => {});
+  await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 120000 }).catch(() => {});
   const rest = Number((await p.locator("[data-ki-info]").innerText().catch(() => "")).match(/in (\d+) Aufträgen/)?.[1] || 1);
   for (let t = 0; t < rest; t++) vorschlaege += await teilLesen();
   await p.locator("[data-ki-bestaetigen]").click().catch(() => {}); await p.waitForTimeout(800);

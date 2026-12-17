@@ -77,6 +77,26 @@ jobs:
           git fetch -q --depth 1 origin 68aa7335632636137ce59d681726a26fd1a9906a
           mkdir -p "$RUNNER_TEMP/alt-68" && git archive 68aa7335632636137ce59d681726a26fd1a9906a app testdaten | tar -x -C "$RUNNER_TEMP/alt-68"
           if node tests/ziel-probe.mjs --wurzel "$RUNNER_TEMP/alt-68"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+
+
+  # Zweiter Teil der Oberflächen-Proben, parallel zum ersten (17.12.2026: ein Job lief über 45 Minuten und wurde abgebrochen – auch auf main).
+  # Keine Probe fällt weg; der erste Teil baut und prüft app/, dieser Teil prüft den eingecheckten Stand.
+  pruefung-2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Browser
+        run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Alter Stand 0a7afa9 für die Gegenproben (Ordnerwahl, Mit KI bearbeiten)
+        run: |
+          git fetch -q --depth 1 origin 0a7afa953269247488657dc541a00c786a676a57
+          mkdir -p "$RUNNER_TEMP/dat-alt" && git archive 0a7afa953269247488657dc541a00c786a676a57 app testdaten | tar -x -C "$RUNNER_TEMP/dat-alt"
       - name: Nachtlauf-Probe (2.28.120 – ganz im Organizer, nichts an die Akte ohne Klick)
         run: node tests/nachtlauf-probe.mjs
       - name: Nachtlauf-Probe – Gegenprobe gegen 6f45476 (vor dem Nachtlauf) muss ROT sein
