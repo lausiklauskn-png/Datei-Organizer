@@ -41,6 +41,18 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   zählt die Dateien (andere Wurzeln weiter die Ordner, 0.4.21).
 - Probe `tests/erste-seite-probe.mjs` (17, 275 Dateien), Gegenprobe gegen 1902268 ROT (14). Proben, die ganze Listen zählen, öffnen sie vorher (`do-liste-offen-v1`).
 
+## 0.4.45 (Punkt 7 Teil 2, HS4/Klaus 17.12.2026; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
+
+- **Nochmal genau lesen:** im Steckbrief (Auge) eines Briefs mit „Seite n schlecht gelesen“ Grund + Knopf `[data-genau-lesen]` („Liest genau … Seite i von n“). `genauLesen`
+  (`src/text-neu.ts`) liest mit den Lese-Diensten des Pakets (`stapelDiensteDo`), Lesart „Genau“ (Hülle `DO_RAHMEN.lesart`, sonst `leserWahl`), danach die Wahl von vorher;
+  eigener Schlüssel je Lesen (das Paket hält Name|Größe im Speicher, `stapelVergessen` leert nur IndexedDB). Danach `mitNeuemText`: Felder neu aus den Sieben, `bestaetigt` bleibt;
+  Gründe „schlecht gelesen“ ersetzt (`pruefGruendeSetzen` in `src/nachtlauf.tsx`), übrige bleiben. Während des Laufs gesperrt (`LAUF_GESPERRT`). Liest den ganzen Brief (Teile sind kurz).
+- **Text bearbeiten:** „Erkannter Text“ → `[data-text-bearbeiten]` → Feld, Speichern = `z.textBerichtigen`: ersetzte Wörter (Zeile für Zeile, gleich viele Wörter) werden Lernpaare
+  (`do-lernpaare-v1`, Paket `lernpaarMerken`), `stapelDiensteDo.lernpaare` wendet sie beim nächsten Lesen an; Text neu gesiebt.
+- **Fehler aus 121 C behoben:** „Im Hintergrund vorbereiten“ (Einzelne Dateien → Stapel-Fenster) las dieselbe PDF zusätzlich und ersetzte am Ende die Liste samt den Briefen des
+  Laufs (`imHintergrund` war nie gefüllt). Ein ganzer Stapel, der schon in der Liste steht, bekommt den Text des Laufs (`motorUebergeben` → `z.textSetzen`).
+- Probe `tests/genau-lesen-probe.mjs` (11), Gegenprobe gegen 1902268 ROT (9). Offen aus Punkt 7: Trennen eingebettet (mit FA).
+
 ## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **1 Haken-Fix (Vorrang):** bestätigen lässt sich nur, was ALLE Siebe durch hat (`gesiebt` = `stufe ≥ 5`, `src/ziel.tsx`): Liste „Fertig sortiert“ mit dem

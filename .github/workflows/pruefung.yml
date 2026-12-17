@@ -195,6 +195,13 @@ jobs:
           git fetch -q --depth 1 origin 1902268e575b380b9952d317042285ddfe317916 || true
           mkdir -p "$RUNNER_TEMP/alt-19e" && git archive 1902268e575b380b9952d317042285ddfe317916 app testdaten | tar -x -C "$RUNNER_TEMP/alt-19e"
           if node tests/erste-seite-probe.mjs --wurzel "$RUNNER_TEMP/alt-19e"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Nochmal genau lesen und Text bearbeiten (0.4.45 Punkt 7 Teil 2 – Genau-Lesen, Lernpaare, Hintergrund liest nicht doppelt)
+        run: node tests/genau-lesen-probe.mjs
+      - name: Genau lesen – Gegenprobe gegen 1902268 (0.4.44, vor Punkt 7 Teil 2) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 1902268e575b380b9952d317042285ddfe317916 || true
+          mkdir -p "$RUNNER_TEMP/alt-190" && git archive 1902268e575b380b9952d317042285ddfe317916 app testdaten | tar -x -C "$RUNNER_TEMP/alt-190"
+          if node tests/genau-lesen-probe.mjs --wurzel "$RUNNER_TEMP/alt-190"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Ordnerwahl mit Unterordnern (2 PDFs + Unterordner 1 PDF = 3)
         run: node tests/ordnerwahl-probe.mjs
       - name: Ordnerwahl – Gegenprobe gegen main 0a7afa9 (muss rot werden)

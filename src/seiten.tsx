@@ -25,6 +25,7 @@ import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx"
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
+import { SCHLECHT } from "./text-neu.ts";
 import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
@@ -754,7 +755,27 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
   const [bild, setBild] = useState<string | null>(null);
   const [pdf, setPdf] = useState<{ bilder: string[]; seiten: number } | "laedt" | null>(null);
   const [gross, setGross] = useState(false);
-  useEffect(() => { setBild(null); setPdf(null); setGross(false); }, [d.pfad]);
+  // 0.4.45 Punkt 7 Teil 2: „Nochmal genau lesen“ (Seite i von n) und „Text bearbeiten“ (Entwurf im Feld)
+  const [genau, setGenau] = useState<{ seite: number; n: number } | null>(null);
+  const [entwurf, setEntwurf] = useState<string | null>(null);
+  const laeuft = useLaufAktiv();
+  useEffect(() => { setBild(null); setPdf(null); setGross(false); setEntwurf(null); }, [d.pfad]);
+  const schlecht = pruefGruende(d.pfad).filter((g) => SCHLECHT.test(g));
+  const genauLesenJetzt = async () => {
+    setGenau({ seite: 0, n: 0 });
+    try {
+      const e = await z.nochmalGenau(d.pfad, (seite, n) => setGenau({ seite, n }));
+      if (!e) z.setMeldung({ text: "Original nur nach dem Einlesen in dieser Sitzung erreichbar. Ordner neu wählen.", art: "halt" });
+      else z.setMeldung({ text: e.schlecht.length ? `Genau gelesen (${e.seiten} ${e.seiten === 1 ? "Seite" : "Seiten"}) – noch unsicher: ${e.schlecht.join(", ")}. Text bearbeiten oder selbst prüfen.` : `Genau gelesen (${e.seiten} ${e.seiten === 1 ? "Seite" : "Seiten"}) – alle Seiten gut lesbar, Angaben neu vorgeschlagen.`, art: e.schlecht.length ? "halt" : undefined });
+    } catch (x) { z.setMeldung({ text: `Genau lesen ging nicht: ${(x as Error).message || x}. Später noch einmal.`, art: "fehler" }); }
+    finally { setGenau(null); }
+  };
+  const textSpeichern = () => {
+    if (entwurf === null) return;
+    if (entwurf === (d.volltext || "")) { setEntwurf(null); return; }
+    const n = z.textBerichtigen(d.pfad, entwurf); setEntwurf(null);
+    z.setMeldung({ text: `Text gespeichert, Angaben neu vorgeschlagen${n ? ` · ${n} ${n === 1 ? "Wort" : "Wörter"} gemerkt – die Texterkennung liest ${n === 1 ? "es" : "sie"} künftig so` : ""}.` });
+  };
   // Drucken, was gerade offen ist: der zuletzt geöffnete Steckbrief ist das Ziel des Drucker-Knopfs im Kopf.
   const druckbar = !d.auffaellig && (d.art === "bild" || d.art === "pdf" || !!d.volltext);
   useEffect(() => {
@@ -812,13 +833,27 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
       <button type="button" className="button klein" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} aria-label="Entfernen" title="Aus dem Organizer nehmen (Original bleibt)" data-entfernen><Trash2 size={15}/></button>
       <Info titel="Original" punkte={["Öffnet die Datei aus dem Ordner. Sie wird nicht verändert.", "Gesperrte Dateien öffnet der Organizer nicht."]}/>
     </div>
+    {schlecht.length > 0 && !d.auffaellig && <div className="button-row" style={{ marginTop: 8 }} data-schlecht-gelesen>
+      <span className="grund">{schlecht.join(" · ")}</span>
+      <button type="button" className="button klein" aria-disabled={laeuft || !!genau} title={laeuft ? LAUF_GESPERRT : "Liest diesen Brief mit der Texterkennung „Genau“ neu und schlägt die Angaben neu vor – was du bestätigt hast, bleibt"}
+        onClick={() => { if (laeuft) { z.setMeldung({ text: LAUF_GESPERRT, art: "halt" }); return; } if (!genau) void genauLesenJetzt(); }} data-genau-lesen>
+        {genau ? (genau.n ? `Liest genau … Seite ${genau.seite} von ${genau.n}` : "Liest genau …") : "Nochmal genau lesen"}</button>
+    </div>}
     {pdf === "laedt" && <p className="leise" role="status">Vorschau wird gezeichnet …</p>}
     {pdf && pdf !== "laedt" && <div data-pdf-vorschau>
       {pdf.bilder.map((u, i) => <img key={u} src={u} alt={`${d.name}, Seite ${i + 1}`} className={`vorschau-bild ${gross ? "gross" : ""}`} onClick={() => setGross(!gross)} title={gross ? "Tippen: kleiner" : "Tippen: größer"}/>)}
       <p className="leise">{pdf.seiten > pdf.bilder.length ? `Seite 1–${pdf.bilder.length} von ${pdf.seiten}. ` : ""}<button type="button" className="text-link" onClick={() => oeffnen(false)} data-pdf-ganz>Ganze PDF öffnen</button></p>
     </div>}
     {bild && <img src={bild} alt={`Foto ${d.name}`} className={`vorschau-bild ${gross ? "gross" : ""}`} onClick={() => setGross(!gross)} title={gross ? "Tippen: kleiner" : "Tippen: größer"}/>}
-    {d.volltext && <details style={{ marginTop: 10 }}><summary className="leise">Erkannter Text</summary><pre style={{ whiteSpace: "pre-wrap", fontSize: ".8rem", maxHeight: 260, overflow: "auto" }}>{d.volltext.slice(0, 3000)}</pre></details>}
+    {d.volltext && <details style={{ marginTop: 10 }} open={entwurf !== null || undefined} data-erkannter-text><summary className="leise">Erkannter Text</summary>
+      {entwurf === null
+        ? <><pre style={{ whiteSpace: "pre-wrap", fontSize: ".8rem", maxHeight: 260, overflow: "auto" }}>{d.volltext.slice(0, 3000)}</pre>
+          <button type="button" className="button klein" onClick={() => setEntwurf(d.volltext || "")} title="Lesefehler selbst berichtigen – berichtigte Wörter merkt sich die Texterkennung (nur auf diesem Gerät)" data-text-bearbeiten><Pencil size={15}/>Text bearbeiten</button></>
+        : <><textarea className="text-feld" value={entwurf} onChange={(e) => setEntwurf(e.target.value)} rows={10} aria-label="Erkannter Text" data-text-feld
+            style={{ width: "100%", boxSizing: "border-box", fontSize: ".8rem", fontFamily: "inherit", maxHeight: 320 }}/>
+          <div className="button-row"><button type="button" className="button klein" onClick={textSpeichern} data-text-speichern>Speichern</button>
+            <button type="button" className="button klein" onClick={() => setEntwurf(null)} data-text-abbrechen>Abbrechen</button></div></>}
+    </details>}
   </section>;
 }
 
@@ -1194,6 +1229,8 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Oben steht wieder grün „✓ n fertig · m unsicher“ – ein Tipp zeigt alle fertig sortierten Dateien.</li>
         <li>Lange Listen zeigen erst 8 Zeilen; „Alle n zeigen“ klappt die ganze Liste auf, „Weniger zeigen“ wieder zu – das bleibt gemerkt. „Mit großer KI sortieren“ steht vor den Listen.</li>
+        <li>Schlecht gelesene Briefe: im Auge „Nochmal genau lesen“ – liest den Brief mit „Genau“ neu und schlägt die Angaben neu vor; was du bestätigt hast, bleibt.</li>
+        <li>„Erkannter Text“ lässt sich bearbeiten: berichtigte Wörter merkt sich die Texterkennung (nur auf diesem Gerät) und liest sie künftig richtig.</li>
         <li>Bestätigen geht erst, wenn ein Brief durch alle Siebe ist („Fertig sortiert“); alles andere steht unter „In Arbeit“.</li>
         <li>Ändert sich nach dem Haken ein Feld (Sieb, KI, Stift), ist der Haken wieder weg – nichts geht ungesehen in die Akte.</li>
         <li>Ein Bearbeiten-Ort: das Auge zeigt nur Vorschau und Angaben, „Bearbeiten“ öffnet das Formular an der Zeile; es ist nie mehr als eines offen. Die sieben Felder stehen als Chips da.</li>
