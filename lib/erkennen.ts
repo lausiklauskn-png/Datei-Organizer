@@ -61,9 +61,21 @@ export function isoDatum(j: number, m: number, t: number): string | null {
   return d.toISOString().slice(0, 10);
 }
 
-export function erkenneDatum(kopf: string): Wert | undefined {
+/** 2.28.124 (Klaus' Versicherungsnachweis, Formular; wie Paket `benennen.ts` @ FA 702c08d): Datum in Kästchen „24 | 02 | 97“ gilt immer als Datum,
+ *  nur mit Leerzeichen getrennt („24 02 97“, Texterkennung ohne Striche) nur in der Zeile eines Datumsworts oder direkt darunter. */
+const DATUM_WORT = /\b(?:datum(?:\s+der\s+ausstellung)?|ausgestellt(?:\s+am)?|ausstellungsdatum|bescheiddatum|rechnungsdatum|druckdatum)\b/i;
+export function kaestchenDatum(text: string): string {
+  const z = text.split("\n");
+  return z.map((l, i) => {
+    let x = l.replace(/(?<![\d|])(\d{1,2})\s*\|\s*(\d{1,2})\s*\|\s*(\d{4}|\d{2})(?![\d|])/g, "$1.$2.$3");
+    if (DATUM_WORT.test(x) || (i > 0 && DATUM_WORT.test(z[i - 1]))) x = x.replace(/(?<![\d.])(\d{2})\s+(\d{2})\s+(\d{4}|\d{2})(?![\d.])/g, "$1.$2.$3");
+    return x;
+  }).join("\n");
+}
+export function erkenneDatum(kopf0: string): Wert | undefined {
+  const kopf = kaestchenDatum(kopf0);
   // „Datum: 12.03.2026“ oder „Sellenbrück, (den) 12.03.2026“ – „den“/„vom“ allein (Termin „am Mittwoch, den …“, „Vertrag vom …“) zählen nicht
-  const m = kopf.match(/(?:datum|briefdatum)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/i) || kopf.match(/(?:^|\n)[^\n]{0,60}?[A-ZÄÖÜ][a-zäöüß-]+(?:\s[a-zäöüßA-ZÄÖÜ.-]+)?,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\s*(?:\n|$)/) || kopf.match(/[A-ZÄÖÜ][a-zäöüß-]+,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/);
+  const m = kopf.match(/(?:datum(?:\s+der\s+ausstellung)?|briefdatum)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/i) || kopf.match(/(?:^|\n)[^\n]{0,60}?[A-ZÄÖÜ][a-zäöüß-]+(?:\s[a-zäöüßA-ZÄÖÜ.-]+)?,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\s*(?:\n|$)/) || kopf.match(/[A-ZÄÖÜ][a-zäöüß-]+,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/);
   if (m) { const d = datumeImText(m[1])[0]; if (d) return w(d.iso, true, `Briefdatum „${m[0].trim()}“`); }
   // eine Zeile, die nur ein Datum trägt (rechtsbündig im Briefkopf)
   const zeile = kopf.slice(0, 1200).match(/(?:^|\n)[ \t]*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4}|\d{1,2}\.\s?(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)\s\d{4})[ \t]*(?:\n|$)/i);

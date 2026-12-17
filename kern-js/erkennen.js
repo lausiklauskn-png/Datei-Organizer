@@ -47,8 +47,18 @@ function isoDatum(j, m, t) {
   if (d.getUTCMonth() !== m - 1) return null;
   return d.toISOString().slice(0, 10);
 }
-function erkenneDatum(kopf) {
-  const m = kopf.match(/(?:datum|briefdatum)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/i) || kopf.match(/(?:^|\n)[^\n]{0,60}?[A-ZÄÖÜ][a-zäöüß-]+(?:\s[a-zäöüßA-ZÄÖÜ.-]+)?,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\s*(?:\n|$)/) || kopf.match(/[A-ZÄÖÜ][a-zäöüß-]+,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/);
+const DATUM_WORT = /\b(?:datum(?:\s+der\s+ausstellung)?|ausgestellt(?:\s+am)?|ausstellungsdatum|bescheiddatum|rechnungsdatum|druckdatum)\b/i;
+function kaestchenDatum(text) {
+  const z = text.split("\n");
+  return z.map((l, i) => {
+    let x = l.replace(/(?<![\d|])(\d{1,2})\s*\|\s*(\d{1,2})\s*\|\s*(\d{4}|\d{2})(?![\d|])/g, "$1.$2.$3");
+    if (DATUM_WORT.test(x) || i > 0 && DATUM_WORT.test(z[i - 1])) x = x.replace(/(?<![\d.])(\d{2})\s+(\d{2})\s+(\d{4}|\d{2})(?![\d.])/g, "$1.$2.$3");
+    return x;
+  }).join("\n");
+}
+function erkenneDatum(kopf0) {
+  const kopf = kaestchenDatum(kopf0);
+  const m = kopf.match(/(?:datum(?:\s+der\s+ausstellung)?|briefdatum)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/i) || kopf.match(/(?:^|\n)[^\n]{0,60}?[A-ZÄÖÜ][a-zäöüß-]+(?:\s[a-zäöüßA-ZÄÖÜ.-]+)?,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\s*(?:\n|$)/) || kopf.match(/[A-ZÄÖÜ][a-zäöüß-]+,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/);
   if (m) {
     const d = datumeImText(m[1])[0];
     if (d) return w(d.iso, true, `Briefdatum \u201E${m[0].trim()}\u201C`);
@@ -555,6 +565,7 @@ export {
   erkenneSchriftstueck,
   isoDatum,
   jahrVoll,
+  kaestchenDatum,
   kennzeichenImText,
   nameAusZeile,
   ocrRand

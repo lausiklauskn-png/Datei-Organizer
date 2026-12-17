@@ -1,6 +1,7 @@
 // Titel (namensVorschlag) – Funde aus Klaus' Bibliothek (2.28.124, HS5), nur erfundene Muster.
 //  1 Kennung („09081168N031“) nie als Titelteil/Absender, Überschrift „Meldung zur Sozialversicherung“ nie zu „Meldung zur“ gekappt
 //  2 Feldbeschriftung („Name Vorname“) nie im Titel
+//  5 Formular-Datum in Kästchen („24 | 02 | 97“) im Datumsfeld und im Listennamen
 //  3 eigener Name/Empfänger (auch „Nit zsche“ mit Lesefehler) und Ereignis mit Datum („Anmeldung 29.01.1996“) nie im Titel
 //   node scripts/run-titel-tests.mjs                        → grün
 //   node scripts/run-titel-tests.mjs --wurzel <alter Stand> → Gegenprobe mit src/namens-vorschlag.ts eines alten Stands: muss ROT werden (exit 1)
@@ -31,6 +32,15 @@ globalThis.window = { DO_RAHMEN: { name: "Familienakte", uebergeben: async () =>
 const t5 = namensVorschlag(datei({ schriftstueck: F("Brief"), absender: F("Erika Beispiel"), datum: F("2026-03-02") }), "Kündigung Mietvertrag · Erika Beispiel");
 soll(`4: eigener Name aus der Akte weder Absender noch Titelteil („${t5}“)`, t5 === "Kündigung Mietvertrag · 02.03.2026");
 delete globalThis.window;
+// 5 Formular-Datum in Kästchen (Klaus' Versicherungsnachweis; Paket @ FA 702c08d liest es ebenso): Datumsfeld und Listenname
+{ const { erkenneDatum } = await import(pathToFileURL(`${wurzel}/lib/erkennen.ts`).href);
+  const { listenName } = await import(pathToFileURL(`${wurzel}/src/namens-vorschlag.ts`).href);
+  const f1 = erkenneDatum("Versicherungsnachweis\nMusterkasse Beispielstadt\nDatum der Ausstellung\n24 | 02 | 97\nName Vorname");
+  const f2 = erkenneDatum("Meldung zur Sozialversicherung\nDatum der Ausstellung 24 02 97\nVersicherungsnummer 12 345678 B 012");
+  const f3 = erkenneDatum("Musterkasse Beispielstadt\nKontonummer 12 34 56\nBescheinigung");
+  const l = listenName({ ...datei({ schriftstueck: F("Bescheinigung"), absender: F("Musterkasse Beispielstadt"), datum: f1 ? { ...f1, quelle: "regel" } : undefined }), name: "scan – Brief 1 von 3.pdf", stufe: 5 });
+  soll(`5: Kästchen-Datum „24 | 02 | 97“ und „24 02 97“ nach „Datum der Ausstellung“ → 24.02.1997, Zahlengruppen ohne Datumswort nicht (${f1?.wert}, ${f2?.wert}, ${f3?.wert ?? "–"}; „${l}“)`,
+    f1?.wert === "1997-02-24" && f2?.wert === "1997-02-24" && !f3 && /24\.02\.1997/.test(l)); }
 // unverändert gut
 const t4 = namensVorschlag(datei({ schriftstueck: F("Rechnung"), absender: F("Stadtwerke Beispielstadt GmbH"), datum: F("2026-11-03") }), "Strom 2026");
 soll(`gewöhnlicher Titel bleibt („${t4}“)`, t4 === "Strom 2026 · Stadtwerke Beispielstadt · 03.11.2026");
