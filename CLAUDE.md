@@ -55,6 +55,31 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   „Lohnsteuerbescheinigung 2024 · Arbeitgeber · Datum“ (`namensVorschlag`, `listenName`). „Läuft weiter … (bei PDF k von N)“ = dieselbe Nummer wie die Laufzeile (`weiterBei`).
 - Probe `tests/ki-teile-probe.mjs` (18), Gegenprobe gegen 1902268 ROT; ki-viele und ki-sortieren auf Teile bis 50 umgestellt; Kern 177.
 
+## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
+
+- **Grüne Zusammenfassung** `Zusammenfassung` (`src/seiten.tsx`, `[data-zusammenfassung]`) oben auf Ordner und Sortieren: „✓ n fertig · m unsicher · k in Arbeit“
+  (fertig = gesiebt und nichts offen, unsicher = offenes Feld, ohne Gesperrtes/Doppeltes); Tipp → Sortieren, „Fertig sortiert“ ganz offen.
+- **Listen ab Werk zu** (ersetzt den innen scrollenden Kasten aus Punkt 6): höchstens `LISTE_ZU` = 8 Zeilen, `MehrZeigen` „Alle n zeigen ▾“ / „Weniger zeigen ▴“
+  (Handy „Alle n“/„Weniger“), Kopfzeile mit Zahl `ListenKopf` klappt ebenso, Zustand je Liste in `do-liste-offen-v1` (`useListeOffen`, `listeOeffnen`); offen = volle
+  Länge (höchstens `LISTE_MAX`), kein innerer Scroll. Gilt für Ordner, Bitte prüfen, Fertig sortiert, In Arbeit, Doppelte, Ähnliche und die rechte Liste unter „Finden“
+  (nie mehr leer; das alte gemerkte „zu“ `do-finden-liste-zu` gilt nicht mehr).
+- **Erste Bildschirmseite:** bei 1280×800 und 360×740 Zusammenfassung, Listenkopf und „Mit großer KI sortieren“ ohne Scrollen – die KI-Karte steht darum vor den Listen.
+- **Finden:** Auswahlfelder oben/unten ohne Polster (Text „Zu prüfen“ war abgeschnitten, `.sicht-wahl select` ging vor), Höhe `--feld-hoehe` (rem); Wurzel „Alle Dateien“
+  zählt die Dateien (andere Wurzeln weiter die Ordner, 0.4.21).
+- Probe `tests/erste-seite-probe.mjs` (17, 275 Dateien), Gegenprobe gegen 1902268 ROT (14). Proben, die ganze Listen zählen, öffnen sie vorher (`do-liste-offen-v1`).
+
+## 0.4.45 (Punkt 7 Teil 2, HS4/Klaus 17.12.2026; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
+
+- **Nochmal genau lesen:** im Steckbrief (Auge) eines Briefs mit „Seite n schlecht gelesen“ Grund + Knopf `[data-genau-lesen]` („Liest genau … Seite i von n“). `genauLesen`
+  (`src/text-neu.ts`) liest mit den Lese-Diensten des Pakets (`stapelDiensteDo`), Lesart „Genau“ (Hülle `DO_RAHMEN.lesart`, sonst `leserWahl`), danach die Wahl von vorher;
+  eigener Schlüssel je Lesen (das Paket hält Name|Größe im Speicher, `stapelVergessen` leert nur IndexedDB). Danach `mitNeuemText`: Felder neu aus den Sieben, `bestaetigt` bleibt;
+  Gründe „schlecht gelesen“ ersetzt (`pruefGruendeSetzen` in `src/nachtlauf.tsx`), übrige bleiben. Während des Laufs gesperrt (`LAUF_GESPERRT`). Liest den ganzen Brief (Teile sind kurz).
+- **Text bearbeiten:** „Erkannter Text“ → `[data-text-bearbeiten]` → Feld, Speichern = `z.textBerichtigen`: ersetzte Wörter (Zeile für Zeile, gleich viele Wörter) werden Lernpaare
+  (`do-lernpaare-v1`, Paket `lernpaarMerken`), `stapelDiensteDo.lernpaare` wendet sie beim nächsten Lesen an; Text neu gesiebt.
+- **Fehler aus 121 C behoben:** „Im Hintergrund vorbereiten“ (Einzelne Dateien → Stapel-Fenster) las dieselbe PDF zusätzlich und ersetzte am Ende die Liste samt den Briefen des
+  Laufs (`imHintergrund` war nie gefüllt). Ein ganzer Stapel, der schon in der Liste steht, bekommt den Text des Laufs (`motorUebergeben` → `z.textSetzen`).
+- Probe `tests/genau-lesen-probe.mjs` (11), Gegenprobe gegen 1902268 ROT (9). Offen aus Punkt 7: Trennen eingebettet (mit FA).
+
 ## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **1 Haken-Fix (Vorrang):** bestätigen lässt sich nur, was ALLE Siebe durch hat (`gesiebt` = `stufe ≥ 5`, `src/ziel.tsx`): Liste „Fertig sortiert“ mit dem
