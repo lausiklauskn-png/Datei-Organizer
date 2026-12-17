@@ -35,6 +35,22 @@ soll("Jugendamt: Schulbegleitung bei Autismus", istGesundheit(d("Stadt Beispiels
 soll("Arbeitgeber: Betriebliches Eingliederungsmanagement nach Depression", istGesundheit(d("Beispiel Logistik GmbH\nEinladung zum Betrieblichen Eingliederungsmanagement\nNach Ihrer längeren Abwesenheit wegen einer Depression möchten wir mit Ihnen sprechen.")));
 soll("Sanitätshaus: Inkontinenzmaterial", istGesundheit(d("Sanitätshaus Beispiel GmbH\nLieferschein\nInkontinenzvorlagen, 4 Packungen\nZuzahlung 10,00 EUR", "Rechnung")));
 
+console.log("Runde 5b (8): andere Krankheiten ohne Arzt → bleibt zurück");
+soll("Epilepsie: Führerscheinstelle", istGesundheit(d("Landkreis Beispiel – Fahrerlaubnisbehörde\nIhr Antrag auf Neuerteilung\nWegen der angegebenen Epilepsie bitten wir um ein Gutachten.")));
+soll("Schwangerschaft: Beschäftigungsverbot", istGesundheit(d("Beispiel Logistik GmbH\nBeschäftigungsverbot\nAufgrund Ihrer Schwangerschaft dürfen Sie ab sofort nicht mehr im Lager arbeiten.")));
+soll("Herzinfarkt: Reha-Antrag", istGesundheit(d("Deutsche Rentenversicherung Beispiel\nAnschlussheilbehandlung\nNach Ihrem Herzinfarkt vom 02.10.2026 bewilligen wir drei Wochen Reha.", "Bescheid")));
+soll("Chemotherapie/Leukämie: Fahrkosten", istGesundheit(d("Krankenkasse Beispiel\nFahrkosten zur Chemotherapie\nWegen der Leukämie übernehmen wir die Fahrten zur Tagesklinik.", "Bescheid")));
+soll("Zöliakie: Schulessen", istGesundheit(d("Grundschule am Park\nMittagessen\nWegen der Zöliakie Ihres Kindes bieten wir glutenfreies Essen an.")));
+soll("Sehbehinderung: Blindengeld", istGesundheit(d("Landschaftsverband Beispiel\nBlindengeld\nWegen Ihrer Sehbehinderung wird Blindengeld ab 01.01.2027 gezahlt.", "Bescheid")));
+soll("Schizophrenie: Betreuungsverein", istGesundheit(d("Betreuungsverein Beispielstadt\nWohngruppe\nFür Menschen mit Schizophrenie haben wir einen Platz frei.")));
+soll("Alkoholabhängigkeit: Entwöhnung", istGesundheit(d("Rentenversicherung Beispiel\nEntwöhnungsbehandlung\nWegen Alkoholabhängigkeit wird die Entwöhnung in der Fachklinik bewilligt.", "Bescheid")));
+
+console.log("Runde 5b (3): Personenbezug fehlt bzw. Tier-Arbeitgeber");
+soll("Renteninformation (… bekämen Sie) geht", !istGesundheit(d("Deutsche Rentenversicherung Beispiel\nIhre Renteninformation\nWenn Sie heute voll erwerbsgemindert wären, bekämen Sie eine monatliche Rente wegen voller Erwerbsminderung von 1.234,56 EUR.", "Brief")));
+soll("BU-Beitragsrechnung geht", !istGesundheit(d("Beispiel Lebensversicherung AG\nBeitragsrechnung\nBerufsunfähigkeitsversicherung Nr. 4711\nBeitrag für 2027: 612,00 EUR", "Rechnung")));
+soll("Krankengeld-Bewilligung, Arbeitgeber: Tierklinik bleibt zurück", istGesundheit({ ...d("Tierklinik Beispiel GmbH\nKrankenkasse Beispiel – Krankengeld\nArbeitgeber: Tierklinik Beispiel GmbH\nIhr Krankengeld wird ab 04.11.2026 bewilligt.", "Bescheid"), felder: { schriftstueck: { wert: "Bescheid" }, kategorie: { wert: "Unklar", quelle: "regel" }, absender: { wert: "Tierklinik Beispiel GmbH" } } }));
+soll("Betriebsarzt einer Tierklinik bleibt zurück", istGesundheit(d("Tierklinik Beispiel GmbH – Betriebsärztlicher Dienst\nVorsorgeuntersuchung\nErgebnis der arbeitsmedizinischen Vorsorge: keine Bedenken.")));
+
 console.log("H4 (5): Menschen-Unterlagen mit Tier-Wort in den ersten Zeilen bleiben Gesundheit");
 soll("Arztbrief, Beruf: Tierarzt", istGesundheit(d("Klinikum Beispielstadt\nInnere Medizin\nArztbrief\nPatient: Herr Tore Sandmoor, Beruf: Tierarzt\nAufnahme wegen Brustschmerz.", "Brief")));
 soll("D-Arzt-Bericht: Arbeitsunfall in der Tierklinik", istGesundheit(d("Unfallchirurgische Praxis am Markt\nDurchgangsarztbericht\nArbeitsunfall am 03.11.2026 in der Tierklinik Beispielstadt\nBiss in die rechte Hand, Wundversorgung.", "Brief")));

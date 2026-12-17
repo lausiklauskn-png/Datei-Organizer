@@ -136,8 +136,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   greift (`MENSCH`: Patient/Patientin, Arztbrief, Attest, Durchgangsarzt, Gesundheitsamt, ICD, Unfallversicherung/BG, Krankenkasse, Haut-/Zahn-/Haus-/Facharzt, Klinikum,
   Diagnose mit Menschen-Zusammenhang); Hautarzt, Dermatologie, D-Arzt, Unfallchirurgie im Kopf; Allergie/Salmonellose/Infektionsschutz als Zustand. D5 – „immer verdecken“
   nur in der Schreibung der Liste, GROSS und mit großem Anfang; klein nur, wenn der Eintrag klein ist oder ab 6 Buchstaben kein gewöhnliches Wort (`kleinErlaubt`: Stoppliste
-  der Maske + `KLEIN_WORT`) – „ich weiß nicht“, „schon lange“ bleiben; Leck der Maske nach dem Verdecken neu geprüft (`leckNoch`). Proben `run-gesund-tests` (17),
-  `run-maske-immer-tests` (16), Gegenprobe gegen 378f4d5 ROT (4 bzw. 2).
+  der Maske + `KLEIN_WORT`) – „ich weiß nicht“, „schon lange“ bleiben; Leck der Maske nach dem Verdecken neu geprüft (`leckNoch`). Proben `run-gesund-tests` (29),
+  `run-maske-immer-tests` (16), Gegenprobe gegen 378f4d5 ROT (16 bzw. 2).
+  Runde 5b: Krankheitsnamen/-endungen ohne Arzt (…krankheit, …erkrankung, …therapie, …sucht/…abhängig, Epilepsie, Krebs, Leukämie, Infarkt, Schwangerschaft/
+  Beschäftigungsverbot, Demenz, Schizophrenie, Zöliakie, Diabetes, schwerhörig, Blindengeld/Sehbehinderung, Entwöhnung, Krankengeld, …behinderung auch im Wort außer
+  Verkehrs-/Bau-/Bahnbehinderung); Erwerbsminderung/Berufsunfähigkeit nur mit Personenbezug (`ERWERB_PERSON`), Renteninformation und BU-Beitragsrechnung gehen
+  (`ERWERB_NICHT`); Menschen-Riegel auch Krankengeld, Betriebsarzt, Arbeitsmedizin, „ärztlich“ (nicht „tierärztlich“).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
