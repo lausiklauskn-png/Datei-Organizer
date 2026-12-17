@@ -125,7 +125,7 @@ try {
   const grosseBriefe = [...o.st.arbeit.keys()].filter((n) => /scan_gross/.test(n)).length;
   soll(`G2: Scan über 30 MB wurde getrennt (${grosseBriefe} Briefe aus scan_gross.pdf im Arbeitsordner)`, grosseBriefe >= 2);
   soll("G2: „über 30 MB (ungetrennt)“ steht nirgends", !/30 MB/.test(erg1) && !(await listePfade(p)).includes("scan_gross.pdf"));
-  await foto(p, "f-lese-wahl", "[data-lese-wahl]");
+  await p.locator("[data-lese-zusammen]").click().catch(() => {}); await foto(p, "f-lese-wahl", "[data-lese-wahl]"); await p.locator("[data-lese-zusammen]").click().catch(() => {});
 
   console.log("A: Neuladen, „Einzelne Dateien“ dazu, dann Vorschau eines getrennten Briefs");
   await p.waitForTimeout(1500); await p.reload(); await p.waitForTimeout(2500);
@@ -199,6 +199,7 @@ try {
 
   console.log("F: Lesen-Wahl an der Ordner-Karte (im Rahmen: Wahl der Akte)");
   const lw = await p.locator("[data-lese-wahl]").count();
+  await p.locator("[data-lese-zusammen]").click().catch(() => {}); await p.waitForTimeout(150);
   soll("„Lesen: Genau · Schnell“ und „PDF mit Text“ sind sichtbar", lw === 1 && await p.locator("[data-lese-genau]").isVisible().catch(() => false) && await p.locator("[data-lese-selbst]").isVisible().catch(() => false));
   await p.locator("[data-lese-genau]").click().catch(() => {}); await p.locator("[data-lese-selbst]").click().catch(() => {}); await p.waitForTimeout(200);
   const rw = await p.evaluate(() => ({ l: window.__lesart, t: window.__textNutzen }));

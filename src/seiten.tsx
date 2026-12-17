@@ -489,7 +489,10 @@ export function LeseWahlZeile() {
   const lesart = useSyncExternalStore(leseWahlAbo, lesartJetzt), nutzen = useSyncExternalStore(leseWahlAbo, textNutzenJetzt);
   const chip = (an: boolean, text: string, titel: string, tun: () => void, attr: Record<string, string>) =>
     <button type="button" role="radio" aria-checked={an} className={`chip-knopf${an ? " gewaehlt" : ""}`} title={titel} onClick={tun} {...attr}>{text}</button>;
-  return <div className="lese-wahl" data-lese-wahl>
+  // eine Zeile (Klaus' erste Bildschirmseite: der Listenkopf muss bei 360 × 740 ohne Scrollen sichtbar bleiben); Tipp öffnet die beiden Auswahlreihen
+  return <details className="lese-wahl" data-lese-wahl>
+    <summary className="leise" data-lese-zusammen>Lesen: {lesart === "genau" ? "Genau" : "Schnell"} · PDF mit Text: {nutzen ? "vorhandenen nutzen" : "immer selbst lesen"}</summary>
+    <div className="lese-wahl-reihen">
     <div className="weg-wahl" role="radiogroup" aria-label="Texterkennung" data-lese-lesart={lesart}><span className="leise">Lesen:</span>
       {chip(lesart === "genau", "Genau", "Weniger Lesefehler, braucht länger – der automatische Lauf liest immer „Genau“", () => lesartSetzen("genau"), { "data-lese-genau": "" })}
       {chip(lesart === "schnell", "Schnell", "Schneller, mehr Lesefehler", () => lesartSetzen("schnell"), { "data-lese-schnell": "" })}</div>
@@ -501,7 +504,7 @@ export function LeseWahlZeile() {
       "PDF mit Text: steht in einer PDF schon Text, nimmt die App ihn – aber nur, wenn er taugt (genug echte Wörter). Sonst liest sie die Seite selbst. „Immer selbst lesen“ liest jede Seite selbst.",
       ...(rahmen() ? ["Das ist dieselbe Wahl wie in den Einstellungen der Akte."] : []),
     ]}/>
-  </div>;
+  </div></details>;
 }
 /** 2.28.124 (E): zur Karte „Doppelte: welche behalten?“ auf „Sortieren“ – nach dem Seitenwechsel ins Bild holen und kurz hervorheben. */
 function zuDoppelten() {
