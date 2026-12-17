@@ -109,6 +109,9 @@ function useOrganizer() {
   const [meldung, setMeldung] = useState<Meldung>(null);
   const [fortschritt, setFortschritt] = useState<Fortschritt | null>({ phase: "stand", fertig: 0, gesamt: 0 });
   const [geladen, setGeladen] = useState(false);
+  /** 2.28.124 (HS5): eine Ordnerwahl („Zuletzt“, Ablage, Auswahl) vor dem Laden des gemerkten Stands wartet, bis er da ist – sonst sah sie eine
+   *  leere Liste und ersetzte den gemerkten Stand still. Danach gilt die Regel „ergänzen, nie still ersetzen“. */
+  const geladenRef = useRef(false); const geladenWarte = useRef<Array<() => void>>([]);
   // Angefangenes Einlesen (große Mengen in Blöcken): gemerkt nach jedem Block, „Weitermachen“ liest den Rest.
   const [angefangen, setAngefangen] = useState<Lauf | null>(null);
   /** Gewählter Ordner, noch nicht gelesen (HS2 121 C12): dann steht gleich „▶ Alles automatisch verarbeiten“ da, ohne Umweg über das Stapel-Fenster. */
@@ -150,7 +153,7 @@ function useOrganizer() {
       try {
         const st = await arbeitRef.current.laden();
         const quelle = st || z;
-        if (quelle) { setDateien(hakenBereinigen(quelle.dateien)); setStufe(quelle.stufe); setVerlauf(quelle.verlauf as Korrektur[]); setRegeln(quelle.regeln as Lernregel[]); setOrdnerName(quelle.ordnerName); setQuelleArt(quelle.quelle); }
+        if (quelle) { dateienRef.current = hakenBereinigen(quelle.dateien); ordnerRef.current = quelle.ordnerName || ""; setDateien(dateienRef.current); setStufe(quelle.stufe); setVerlauf(quelle.verlauf as Korrektur[]); setRegeln(quelle.regeln as Lernregel[]); setOrdnerName(quelle.ordnerName); setQuelleArt(quelle.quelle); }
         langeTexte.current = (st?.langeTexte as Record<string, string>) || {};
         setAngefangen(await arbeitRef.current.laufLaden<Lauf>());
       } catch (e) {
@@ -159,9 +162,10 @@ function useOrganizer() {
       }
     } else {
       setAngefangen(await laufLaden());
-      if (z) { setDateien(hakenBereinigen(z.dateien)); setStufe(z.stufe); setVerlauf(z.verlauf); setRegeln(z.regeln); setOrdnerName(z.ordnerName); setQuelleArt(z.quelle); }
+      if (z) { dateienRef.current = hakenBereinigen(z.dateien); ordnerRef.current = z.ordnerName || ""; setDateien(dateienRef.current); setStufe(z.stufe); setVerlauf(z.verlauf); setRegeln(z.regeln); setOrdnerName(z.ordnerName); setQuelleArt(z.quelle); }
     }
     setGeladen(true); setFortschritt((f) => (f?.phase === "stand" ? null : f));
+    geladenRef.current = true; for (const f of geladenWarte.current.splice(0)) f();
   })(); }, []);
   // Backup (0.4.36): „seit dem Backup geändert“ – jede Änderung nach dem Laden zählt, das Laden selbst nicht.
   const ersterStand = useRef(true);
@@ -187,6 +191,10 @@ function useOrganizer() {
   }, [geladen, arbeitFehlt, arbeit, dateien, stufe, verlauf, regeln, ordnerName, quelleArt]);
 
   const einlesenAus = useCallback(async (q: Quelle, dazu = false, o: { direkt?: boolean; stapel?: boolean } = {}) => {
+    if (!geladenRef.current) {
+      setMeldung({ text: `Lädt die gemerkte Liste … danach kommt „${q.name}“ dazu.` });
+      await new Promise<void>((ok) => geladenWarte.current.push(ok));
+    }
     // HS4/Klaus 17.12. (0.4.44 im Rahmen: eine PDF über „Einzelne Dateien“ ersetzte 415 sortierte Dateien): steht schon etwas in der Liste,
     // kommt Neues immer DAZU. Derselbe Ordner noch einmal (z. B. „Zuletzt“) ergänzt ebenso; ein ANDERER Ordner ersetzt nur nach Rückfrage
     // (Abbrechen = dazu), und vorher wird der Stand gesichert (organizer-index.json im Ordner bzw. im Gerätespeicher).

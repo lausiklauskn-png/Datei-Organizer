@@ -70,6 +70,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   kein Ereignis mit Datum („Anmeldung 29.01.1996“) im Titel; Überschrift als Absender („Meldung zur …“) nie zu „Meldung zur“ gekappt (`vornSauber`, `absenderKurz`).
   Probe `scripts/run-titel-tests.mjs` (5, im Bau), Gegenprobe gegen 25f730e ROT (4).
   Prüfstapel 7632: Betrag 0 geändert, Datum 38 → Abrechnungsmonat + 12 ohne Geburts-/Eintrittsdatum, Absender 3 (Arbeitgeber statt „erstellt am“), Nummern 7 Müll weg. Probe `ki-direkt` jetzt 26 (Gegenprobe gegen 25f730e ROT 22); `ki-nachtrag` a: Briefe mit Vorschlag gehen nicht noch einmal hinaus. Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
+- **Ordnerwahl vor dem Laden (HS5 17.12.):** „Zuletzt“, Ablage, Auswahl vor dem Laden des gemerkten Stands warten („Lädt die gemerkte Liste … danach kommt „X“ dazu“, `geladenRef`/`geladenWarte` in `src/app.tsx`) und ergänzen dann – vorher sahen sie eine leere Liste und ersetzten still. Probe `tests/ersetzen-probe.mjs` E (Speicher 2,5 s gesperrt), main ROT (12 → 1). Windows-Abnahme „Zuletzt“ erwartet jetzt „ergänzt, gleiche Zahl“. Übergabe: „Abbrechen“ wirkt auch beim Vorbereiten.
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 
