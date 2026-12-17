@@ -33,7 +33,7 @@ const mkCtx = async (w, h) => { const k = await browser.newContext({ viewport: {
 async function laden(k, dateien) {
   const p = await k.newPage(); p.setDefaultTimeout(G ? 5000 : 15000); p.on("dialog", (d) => void d.accept());
   await p.goto(basis + "#ordner"); await p.waitForTimeout(500);
-  await p.locator("[data-dateien-eingabe]").setInputFiles(dateien);
+  await p.locator("[data-dateien-eingabe]").setInputFiles(dateien, { timeout: 120000 }); // 31 MB: eigene Frist, auch in der Gegenprobe (dort sonst 5 s)
   await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 120000 }).catch(() => {});
   await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(400);
   for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
