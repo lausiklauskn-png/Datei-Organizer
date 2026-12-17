@@ -80,7 +80,9 @@ export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], ko
   let m0 = r0.map;
   const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; return v.neu ? { ...s, fassung: v.text, funde: s.funde + v.neu } : s; }) };
   r.map = m0;
-  const werte = moeglicheNamen(p, stuecke.map((s) => s.text || ""), { personen: korr.verdecken, stellen: [], nieVerdecken: korr.bleibt });
+  // 0.4.45 (HS4/Klaus 17.12.): Arztnamen („Dr. med. Anna Beispiel“, „Dr. Kraus“) sind Personen
+  const aerzte = [...new Set(stuecke.flatMap((s) => [...(s.text || "").matchAll(/\bDr\.\s*(?:(?:med|dent|rer\.\s*nat|phil)\.\s*)*((?:[A-ZÄÖÜ][a-zäöüß]+[-\s]){0,2}[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?)/g)].map((m) => m[1].trim())))].filter((x) => x.length >= 3);
+  const werte = [...moeglicheNamen(p, stuecke.map((s) => s.text || ""), { personen: korr.verdecken, stellen: [], nieVerdecken: korr.bleibt }), ...aerzte.filter((a) => !korr.bleibt.includes(a))];
   if (!werte.length) return r;
   let map = r.map;
   const fertig = r.stuecke.map((s) => {

@@ -231,6 +231,13 @@ jobs:
           git fetch -q --depth 1 origin db834e7682a99856973f50b1849245e17258f779 || true
           mkdir -p "$RUNNER_TEMP/alt-db8f" && git archive db834e7682a99856973f50b1849245e17258f779 app testdaten | tar -x -C "$RUNNER_TEMP/alt-db8f"
           if node tests/ki-frisch-probe.mjs --wurzel "$RUNNER_TEMP/alt-db8f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Knopf nennt Teile, Gesundheit ab Werk nicht an die KI (HS4/Klaus 17.12. 06:40)
+        run: node tests/ki-gesund-probe.mjs
+      - name: Knopf/Gesundheit – Gegenprobe gegen db834e7 muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin db834e7682a99856973f50b1849245e17258f779 || true
+          mkdir -p "$RUNNER_TEMP/alt-db8g" && git archive db834e7682a99856973f50b1849245e17258f779 app testdaten | tar -x -C "$RUNNER_TEMP/alt-db8g"
+          if node tests/ki-gesund-probe.mjs --wurzel "$RUNNER_TEMP/alt-db8g"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Maske Fachwörter – Gegenprobe gegen 1902268 (verdeckte „Lohnsteuer“, „Steuerklasse“ als Namen) muss ROT sein
         run: |
           git fetch -q --depth 1 origin 1902268e575b380b9952d317042285ddfe317916 || true
