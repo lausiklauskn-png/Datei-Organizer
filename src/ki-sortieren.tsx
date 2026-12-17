@@ -2,7 +2,7 @@
 // (lib/ki-sortieren.ts), Plan zurück, Liste zum Ändern, Bestätigen. Kein Netzweg: Zwischenablage + Seite öffnet sich, oder Datei für eine
 // Claude-Code-Sitzung. Der Plan ist Daten, nie Anweisung. Lehrfälle bleiben auf dem Gerät.
 import { zaehlen } from "./lernbericht.ts";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Bot, Check, Copy, Download, Sparkles, X } from "lucide-react";
 import type { Datei } from "../lib/typen.ts";
 import { gesperrt, offeneFelder } from "../lib/siebe.ts";
@@ -18,7 +18,7 @@ import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { Info, KurzWort } from "./ui.tsx";
 import type { AppZustand } from "./app.tsx";
 import { formularSetzen, useFormularId } from "./formular.ts";
-import { rahmen, rahmenLeck } from "./rahmen.ts";
+import { rahmen, rahmenLeck, rahmenLeckGenau } from "./rahmen.ts";
 import { offenFuerKi } from "./ziel.tsx";
 
 const KIS = [
@@ -282,57 +282,83 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
 
   // 0.4.45 (HS4 17.12., „immer dieselbe Kopie“): vor dem Kopieren prüfen, ob der Auftrag zur Auswahl und zum Stand passt – sonst neu bauen
   /** Stand der Karte ganz verwerfen. */
-  function verwerfen() { setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); }
+  function verwerfen() { setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setLeckAus({}); }
   // HS4 17.12. (Nachtrag a–c, Grundregel): der Auftragstext wird NIE aufbewahrt – bei jedem Kopieren/Senden neu gebaut aus den jetzt vorhandenen,
   // noch offenen Dateien und ihrem jetzigen Text (Kennungen und Auftragsnummer bleiben). Ist im Teil nichts mehr offen, geht es zum nächsten
   // offenen Teil; ist nirgends mehr etwas offen, wird der Stand verworfen.
-  async function aktuellerAuftrag(): Promise<Auftrag | null> {
-    if (!auftrag) return null;
-    if (!!nur && auftrag.auswahl !== auswahlKey) { const neu = await erstellen(); return neu?.[0] ?? null; }
+  // HS4 17.12.: Dateien, die die Leck-Prüfung der Akte nennt, bleiben für diesen Auftrag zurück (Kennung → Grund)
+  const [leckAus, setLeckAus] = useStand<Record<string, string>>("leckAus", {});
+  const leckHinweis = useRef(""); // „n Dateien bleiben zurück (Grund)“ – hängt sich an die Bestätigung des Kopierens
+  /** Offene Kennungen eines Teils: Datei da, Text da, offen, Gesundheit erlaubt, dieselbe Datei wie beim Bauen, nicht von der Akte zurückgehalten. */
+  function offenIn(a: Auftrag, nach: Map<string, Datei>, ohne: Set<string>): string[] {
+    const einzeln = nur?.length === 1;
+    return Object.keys(a.pfad).filter((kn) => { const d = nach.get(a.pfad[kn]);
+      return !ohne.has(kn) && !!d && textVon(d).trim().length > 20 && (einzeln || offenFuerKi(d)) && (gesundFrei || !istGesundheit(d)) && (!a.ident?.[kn] || a.ident[kn] === identVon(d)); }).sort();
+  }
+  /** Einen Teil neu bauen (Grundregel: nie aufbewahren) – aus den jetzt offenen Dateien, ohne `ohne`, mit der Tabelle aller Teile. */
+  async function teilNeu(ziel: Auftrag, liste: Auftrag[], ohne: Set<string>, fragen = rueckfragen): Promise<Auftrag | null> {
     const p = await modul25(); if (!p) return null;
     const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
-    const einzeln = nur?.length === 1;
-    const offenIn = (a: Auftrag) => Object.keys(a.pfad).filter((kn) => { const d = nach.get(a.pfad[kn]);
-      return !!d && textVon(d).trim().length > 20 && (einzeln || offenFuerKi(d)) && (gesundFrei || !istGesundheit(d)) && (!a.ident?.[kn] || a.ident[kn] === identVon(d)); }).sort();
-    const liste = auftraege.length ? auftraege : [auftrag];
-    const start = Math.max(0, liste.findIndex((a) => a.id === auftrag.id));
-    const ziel = [...liste.slice(start), ...liste.slice(0, start)].find((a) => offenIn(a).length);
-    if (!ziel) { verwerfen(); setInfo({ text: "Im Auftrag ist nichts mehr offen – verworfen. „Auftrag erstellen“ baut einen neuen aus dem, was jetzt offen ist." }); return null; }
-    const kn = offenIn(ziel);
+    const kn = offenIn(ziel, nach, ohne);
+    if (!kn.length) return null;
     // Übersicht über alle noch offenen Dateien aller Teile, mit ihren festen Kennungen
     const firmenAlle = new Set(firmenBleiben(liste.flatMap((a) => Object.values(a.pfad)).map((pf) => nach.get(pf)?.felder.absender?.wert)));
-    const ueb: Uebersicht = liste.flatMap((a) => offenIn(a).map((k2) => { const d = nach.get(a.pfad[k2])!; const ab2 = d.felder.absender?.wert?.replace(/\s+/g, " ").trim();
+    const ueb: Uebersicht = liste.flatMap((a) => offenIn(a, nach, ohne).map((k2) => { const d = nach.get(a.pfad[k2])!; const ab2 = d.felder.absender?.wert?.replace(/\s+/g, " ").trim();
       return { kennung: k2, datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: absenderSicher(p, firmenAlle, ab2) }; })).sort((x, y) => x.kennung.localeCompare(y.kennung));
-    const r = einTeil(p, kn.map((k2) => nach.get(ziel.pfad[k2])!), 0, verdeckenExtra, teilGroesse(teil.length || kn.length).je, 1, rueckfragen, ueb, { kennungen: kn, id: ziel.id, vorher: Object.assign({}, ...liste.map((a) => a.map)) });
-    const neu: Auftrag = { ...r.auftrag, teile: ziel.teile, auswahl: ziel.auswahl };
+    const r = einTeil(p, kn.map((k2) => nach.get(ziel.pfad[k2])!), 0, verdeckenExtra, teilGroesse(teil.length || kn.length).je, 1, fragen, ueb, { kennungen: kn, id: ziel.id, vorher: Object.assign({}, ...liste.map((a) => a.map)) });
+    const neu: Auftrag = { ...r.auftrag, pfad: { ...ziel.pfad, ...r.auftrag.pfad }, ident: { ...(ziel.ident || {}), ...(r.auftrag.ident || {}) }, teile: ziel.teile, auswahl: ziel.auswahl };
     setAuftraege((l) => l.map((a) => (a.id === ziel.id ? neu : a)));
     setAuftrag(neu);
     const hier = new Set(kn.map((k2) => ziel.pfad[k2]));
     setZurueck((alt) => [...alt.filter((x) => !x.pfad || !hier.has(x.pfad)), ...r.zurueck]);
     return Object.keys(neu.fassung).length ? neu : (setInfo({ text: "Alle Dateien dieses Teils halten noch echte Angaben zurück (Liste unten) – nichts gesendet.", halt: true }), null);
   }
-  /** Prüf-Sitzung 17.12. (3b): vor jedem Kopieren/Senden die Leck-Prüfung der Akte (ihre Personen); Treffer = nicht senden, Grund zeigen. */
-  async function leckHalt(text: string): Promise<boolean> {
-    const grund = await rahmenLeck(text);
-    if (grund) setInfo({ text: `Nicht gesendet: ${grund}`, halt: true });
-    return !!grund;
+  async function aktuellerAuftrag(): Promise<Auftrag | null> {
+    if (!auftrag) return null;
+    if (!!nur && auftrag.auswahl !== auswahlKey) { const neu = await erstellen(); return neu?.[0] ?? null; }
+    const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
+    const ohne = new Set(Object.keys(leckAus));
+    const liste = auftraege.length ? auftraege : [auftrag];
+    const start = Math.max(0, liste.findIndex((a) => a.id === auftrag.id));
+    const ziel = [...liste.slice(start), ...liste.slice(0, start)].find((a) => offenIn(a, nach, ohne).length);
+    if (!ziel) { verwerfen(); setInfo({ text: "Im Auftrag ist nichts mehr offen – verworfen. „Auftrag erstellen“ baut einen neuen aus dem, was jetzt offen ist." }); return null; }
+    return teilNeu(ziel, liste, ohne);
+  }
+  /** HS4 17.12.: Leck-Prüfung der Akte vor dem Senden. Nennt sie Kennungen, bleiben nur diese Dateien zurück, der Rest wird neu gebaut und erneut
+   *  geprüft; ohne Kennung bleibt der ganze Teil zurück. Ergebnis: der sendbare Auftrag oder null (Grund steht da). */
+  async function sendbar(a: Auftrag, liste: Auftrag[] = auftraege.length ? auftraege : [a], fragen = rueckfragen): Promise<Auftrag | null> {
+    const ohne = new Set(Object.keys(leckAus)); const neuAus: Record<string, string> = {};
+    for (let runde = 0; runde < 6; runde++) {
+      const r = await rahmenLeckGenau(a.text);
+      if (!r) { const n = Object.keys(neuAus).length; leckHinweis.current = n ? ` ${n} ${n === 1 ? "Datei bleibt" : "Dateien bleiben"} zurück (${[...new Set(Object.values(neuAus))].join("; ")}).` : ""; return a; }
+      const k = r.kennungen.filter((x) => x in a.fassung);
+      if (!k.length) { setInfo({ text: `Nicht gesendet: ${r.grund}`, halt: true }); return null; }
+      for (const x of k) { ohne.add(x); neuAus[x] = r.grund; }
+      setLeckAus((alt) => ({ ...alt, ...Object.fromEntries(k.map((x) => [x, r.grund])) }));
+      setZurueck((alt) => [...alt, ...k.map((x) => ({ name: z.dateien.find((d) => d.pfad === a.pfad[x])?.name || x, wert: `Akte: ${r.grund}`, pfad: a.pfad[x] }))]);
+      const b = await teilNeu(a, liste, ohne, fragen);
+      if (!b) { setInfo({ text: `Nicht gesendet: alle Dateien dieses Teils bleiben zurück (${r.grund}).`, halt: true }); return null; }
+      a = b;
+    }
+    setInfo({ text: "Nicht gesendet: die Leck-Prüfung der Akte fand immer wieder etwas.", halt: true }); return null;
   }
   async function zurKi(url?: string) {
-    const auftrag = await aktuellerAuftrag();
-    if (!auftrag || await leckHalt(auftrag.text)) return;
+    const a0 = await aktuellerAuftrag(); if (!a0) return;
+    const auftrag = await sendbar(a0); if (!auftrag) return;
     const ok = await kopieren(auftrag.text);
     // Kurze Bestätigung (Klaus 14.12., Testpunkt 5a): wohin einfügen, welcher Teil
     const ziel = KIS.find((x) => x.url === url)?.name;
     const kk = Math.max(0, auftraege.findIndex((a) => a.id === auftrag.id));
     const teilText = auftraege.length > 1 ? ` ${kk + 1} von ${auftraege.length}` : "";
     const zahl = Object.keys(auftrag.fassung).length;
-    setInfo(ok ? { text: `Auftrag${teilText} kopiert – ${zahl} ${zahl === 1 ? "Schriftstück" : "Schriftstücke"} – jetzt ${ziel ? `in ${ziel}` : "bei der KI"} einfügen und senden. Die Antwort unten einfügen.` } : { text: "Kopieren ging nicht. „Als Datei“ nehmen.", halt: true });
+    const zurueckText = leckHinweis.current; leckHinweis.current = "";
+    setInfo(ok ? { text: `Auftrag${teilText} kopiert – ${zahl} ${zahl === 1 ? "Schriftstück" : "Schriftstücke"} – jetzt ${ziel ? `in ${ziel}` : "bei der KI"} einfügen und senden. Die Antwort unten einfügen.${zurueckText}` } : { text: "Kopieren ging nicht. „Als Datei“ nehmen.", halt: true });
     if (url) window.open(url, "_blank", "noopener,noreferrer");
   }
 
   async function alsDatei() {
-    const auftrag = await aktuellerAuftrag();
-    if (!auftrag || await leckHalt(auftrag.text)) return;
+    const a0 = await aktuellerAuftrag(); if (!a0) return;
+    const auftrag = await sendbar(a0); if (!auftrag) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([auftrag.text], { type: "text/markdown;charset=utf-8" }));
     a.download = `Sortieren-${auftrag.id}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -412,12 +438,13 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
     const offen = liste.filter((a) => Object.keys(a.fassung).some((kn) => { const d = nach.get(a.pfad[kn]); return !!d && offenFuerKi(d); }));
     const ctrl = new AbortController(); let vorschlaege = 0, fehler = "", gesendet = 0;
-    for (const [i, a] of offen.entries()) {
+    for (const [i, a0] of offen.entries()) {
+      let a = a0;
       if (ctrl.signal.aborted) break;
       setDirekt({ j: i + 1, n: offen.length, ctrl }); setAuftrag(a);
       try {
-        const lk = await rahmenLeck(a.text); if (lk) { fehler = `nicht gesendet – ${lk}`; break; }
-        const t = await weg.fragen(a.text, ctrl.signal); gesendet += Object.keys(a.fassung).length;
+        const a2 = await sendbar(a, liste, false); if (!a2) continue; // Teil ganz zurückgehalten: weiter mit dem nächsten
+        const t = await weg.fragen(a2.text, ctrl.signal); a = a2; gesendet += Object.keys(a.fassung).length;
         let { neu, meldungen: mld } = planZeilen(a, t);
         // Direkt-Weg: fehlt ein Teil des Plans (abgeschnittene Antwort), einmal von selbst nachfordern – mit dem Auftrag, weil es kein Gespräch gibt
         const fehlt = Object.keys(a.fassung).filter((kn) => !neu.some((x) => x.kennung === kn));

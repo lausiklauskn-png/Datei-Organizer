@@ -147,15 +147,21 @@ export function aktePartner(w: Window | null, o: { signal?: AbortSignal } = {}):
 
 /** Leck-Prüfung der Hülle auswerten (Prüf-Sitzung 17.12., Punkt 3b): null = nichts gefunden (oder keine Hülle), sonst der Grund.
  *  Scheitert die Prüfung selbst, geht nichts hinaus (lieber nicht senden als ungeprüft). */
-export async function rahmenLeck(text: string): Promise<string | null> {
+export async function rahmenLeck(text: string): Promise<string | null> { return (await rahmenLeckGenau(text))?.grund ?? null; }
+/** Wie rahmenLeck, dazu die Kennungen der betroffenen Dateien (FA: `{ leck, grund, kennung?, kennungen? }`, „=== D07 ===“). Ohne Kennungen = ganzer Text. */
+export async function rahmenLeckGenau(text: string): Promise<{ grund: string; kennungen: string[] } | null> {
   const f = rahmen()?.leckPruefen; if (!f) return null;
+  const allg = "Die Akte hat darin noch eine echte Angabe gefunden.";
   try {
     const r = await Promise.resolve(f(text));
-    if (r === true) return "Die Akte hat darin noch eine echte Angabe gefunden.";
+    if (r === true) return { grund: allg, kennungen: [] };
     if (r && typeof r === "object") {
-      const o = r as { leck?: unknown; ja?: unknown; grund?: unknown };
-      if (o.leck === true || o.ja === true) return typeof o.grund === "string" && o.grund.trim() ? o.grund.trim().slice(0, 200) : "Die Akte hat darin noch eine echte Angabe gefunden.";
+      const o = r as { leck?: unknown; ja?: unknown; grund?: unknown; kennung?: unknown; kennungen?: unknown };
+      if (o.leck === true || o.ja === true) {
+        const k = [...(Array.isArray(o.kennungen) ? o.kennungen : []), o.kennung].filter((x): x is string => typeof x === "string" && /^[A-Z]\d{1,4}$/.test(x.trim())).map((x) => x.trim());
+        return { grund: typeof o.grund === "string" && o.grund.trim() ? o.grund.trim().slice(0, 200) : allg, kennungen: [...new Set(k)] };
+      }
     }
     return null;
-  } catch (e) { return `Die Leck-Prüfung der Akte ging nicht (${(e as Error)?.message || e}) – nichts gesendet.`; }
+  } catch (e) { return { grund: `Die Leck-Prüfung der Akte ging nicht (${(e as Error)?.message || e}) – nichts gesendet.`, kennungen: [] }; }
 }

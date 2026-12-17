@@ -158,6 +158,22 @@ try {
     soll(`Rückweg: an der Zeile steht die echte Nummer („${zeile.replace(/\s+/g, " ").slice(0, 120)}“)`, /12 O 345\/26/.test(zeile));
     await k.close(); }
 
+  console.log("L: Leck-Prüfung der Akte nennt Kennungen → nur diese Datei bleibt zurück, der Rest geht");
+  { const k = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await k.addInitScript(() => { window.__kopiert = []; window.open = () => null;
+      try { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__kopiert.push(t); } }, configurable: true }); } catch { /* */ }
+      try { localStorage.setItem("do-ki-weg", "kopieren"); localStorage.setItem("do-ki-rueckfragen", "aus"); localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, pruefen: true, fertig: true, arbeit: true })); } catch { /* */ }
+      window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }), leckPruefen: async (t) => {
+        const kn = [...t.matchAll(/=== (D\d+) ===\n([^=]*)/g)].filter((m) => /MARKE-ZWEI/.test(m[2])).map((m) => m[1]);
+        return kn.length ? { leck: true, grund: "Name aus der Akte (erfunden)", kennungen: kn } : { leck: false, grund: "" }; } }; });
+    const { p } = await laden(k, [brief(1, " MARKE-EINS"), brief(2, " MARKE-ZWEI"), brief(3, " MARKE-DREI")]);
+    for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(800);
+    const t = await letzte(p), info = await p.locator("[data-ki-info]").innerText().catch(() => "");
+    soll(`gesendet ohne MARKE-ZWEI (${!/MARKE-ZWEI/.test(t)}), mit den anderen (${/MARKE-EINS/.test(t) && /MARKE-DREI/.test(t)}), Hinweis („${info.slice(0, 70)}“)`, !!t && !/MARKE-ZWEI/.test(t) && /MARKE-EINS/.test(t) && /MARKE-DREI/.test(t) && /1 Datei bleibt zurück/.test(info));
+    await k.close(); }
+
   console.log("Z: Zahlenzeile und Zahl in der Bestätigung");
   { const k = await mkCtx(false);
     const { p } = await laden(k, [brief(1), brief(2), brief(3), txt("leer.txt", "ok"), txt("doppelt.txt", brief(1).buffer.toString()), txt("arzt.txt", "Arztbrief vom 05.11.2026\nDiagnose: Hypertonie")]);

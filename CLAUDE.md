@@ -110,7 +110,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Eine Platzhalter-Tabelle je Auftrag (HS4/Klaus 17.12.):** `erstellen` reicht die Zuordnung von Teil zu Teil weiter (`einTeil(…, { vorher })`), der Neubau vor dem Kopieren nimmt
   die vereinigte Tabelle aller Teile – dieselbe Nummer, derselbe Name, dasselbe Aktenzeichen = derselbe Platzhalter, auch über Teile zu 50; Rückweg Platzhalter → echter Wert an der Zeile.
   Aktenzeichen/Az./Geschäftszeichen/Ihr Zeichen nach Feldwort → ⟦AKTENZEICHEN-n⟧ (`aktenzeichenVerdecken`, `maske-breit`; die Maske der FA ließ sie stehen – FA informiert).
-  Probe in `tests/ki-nachtrag-probe.mjs` (12) und `run-maske-funde` (11).
+  Probe in `tests/ki-nachtrag-probe.mjs` (13) und `run-maske-funde` (11).
+- **Leck-Prüfung der Akte mit Kennungen (HS4 17.12.):** `rahmenLeckGenau` liest `{ leck, grund, kennung?, kennungen? }`; `sendbar` hält nur die genannten Dateien zurück (`leckAus`,
+  Liste „Nicht an die KI gegangen“ mit „Akte: <Grund>“), baut den Teil neu (`teilNeu`) und prüft erneut; ohne Kennung bleibt der ganze Teil zurück (Direkt: nächster Teil).
+  Zeile für Zeile wird im Organizer nirgends verdeckt (Aufträge, Antworten, Co-Pilot: ganzer Text; Korrekturlesen bleibt auf dem Gerät).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
