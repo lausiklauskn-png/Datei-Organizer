@@ -609,6 +609,9 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 .button.nur-symbol, .button.klein.nur-symbol { width: var(--knopf-hoehe); min-width: var(--knopf-hoehe); min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 0; }
 @media (max-width: 600px) { .button.symbol-handy { width: var(--knopf-hoehe); min-width: var(--knopf-hoehe); height: var(--knopf-hoehe); min-height: var(--knopf-hoehe); padding: 0; } }
 main input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), main select { height: var(--feld-hoehe); min-height: 0; padding-top: 0; padding-bottom: 0; font-size: .8125rem; box-sizing: border-box; }
+/* 0.4.45 (Klaus 17.12., „Zu prüfen“ oben/unten abgeschnitten): die Polster der einzelnen Auswahlfelder (.sicht-wahl 9 px …) gingen vor – im 28-px-Feld blieb
+   kein Platz für die Schrift. Jetzt gilt für JEDE Auswahl: oben/unten 0, Zeilenhöhe normal, Höhe wächst mit der Schrift (rem). */
+main select, main .sicht-wahl select, main .listen-leiste .sicht-wahl select, main .pruef-aktionen select, main .feld-aendern select, main .sr-test-kopf select { padding-top: 0; padding-bottom: 0; line-height: normal; height: var(--feld-hoehe); }
 .suchfeld { height: var(--such-hoehe); box-sizing: border-box; }
 .suchfeld input, main .suchfeld input { height: calc(var(--such-hoehe) - 2px); padding: 0; }
 .chip, .badge { height: var(--chip-hoehe); box-sizing: border-box; display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; line-height: 1; font-size: .75rem; font-weight: 600; }
@@ -710,7 +713,14 @@ html.im-rahmen main { padding-bottom: 4rem; }
 .pruef-zeile.in-arbeit-zeile { background: #fff; border-color: var(--line); grid-template-columns: minmax(0, 1fr); }
 .pruef-zeile.in-arbeit-zeile strong { color: var(--text, #102a43); font-weight: 500; }
 /* 0.4.44 (Klaus 16.12.): lange Listen in einem eigenen Kasten, der innen scrollt – Höhe nach dem Fenster; Kopfzeile (Alle-Haken, „Weiter“) bleibt sichtbar */
-.liste-kasten { max-height: max(15rem, calc(100dvh - 15rem)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+/* 0.4.45 (Klaus 17.12.): kein innerer Scroll mehr – zu zeigt der Kasten bis zu 8 Zeilen, „Alle n zeigen ▾“ lässt ihn auf volle Länge wachsen */
+.liste-kasten { overflow: visible; }
+.liste-mehr-zeile { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .375rem; }
+.zusammenfassung { display: inline-flex; align-items: center; gap: .375rem; flex-wrap: wrap; min-height: var(--knopf-hoehe); padding: 0 .75rem; margin: 0 0 .5rem;
+  border-radius: 999px; border: 1px solid #9fd3b4; background: #e8f6ee; color: #155f3a; font-size: .8125rem; font-weight: 600; cursor: pointer; max-width: 100%; }
+.zusammenfassung .zf-fertig { display: inline-flex; align-items: center; gap: .25rem; }
+.zusammenfassung .zf-unsicher { color: #8a5300; }
+.zusammenfassung .zf-arbeit { color: var(--muted, #52606d); font-weight: 500; }
 .liste-kasten > :first-child { margin-top: 0; }
 .pruef-zeile.ordner-zeile.ohne-unter { background: #fff; border-color: var(--line); } /* 0.4.44: Ungesiebtes ist kein Warnfall */
 /* 0.4.44: Feld-Chips im Bearbeiten-Formular (alle sieben sichtbar, umbrechen); noch offene Felder fett */

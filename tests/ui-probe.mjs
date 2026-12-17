@@ -40,9 +40,13 @@ let gruen = 0, rot = 0;
 const soll = (name, bed, mehr = "") => { if (bed) { gruen++; console.log(`  ✓ ${name}`); } else { rot++; console.log(`  ✗ ROT: ${name}${mehr ? ` – ${mehr}` : ""}`); } };
 
 const browser = await chromium.launch();
+// 0.4.45 (HS4/Klaus 17.12.): Listen ab Werk zu (8 Zeilen) – diese Probe zählt Zeilen in ganzen Listen, darum in jedem Kontext offen (zu prüft erste-seite-probe)
+{ const neu = browser.newContext.bind(browser); browser.newContext = async (...a) => { const c = await neu(...a); await c.addInitScript(() => { try { if (!localStorage.getItem("do-liste-offen-v1")) localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, pruefen: true, fertig: true, arbeit: true, doppelt: true, aehnlich: true, finden: true })); } catch { /* */ } }); return c; }; }
 try {
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
+  // 0.4.45 (HS4/Klaus 17.12.): Listen ab Werk zu (8 Zeilen) – diese Probe zählt Zeilen in ganzen Listen, darum hier offen (zu prüft erste-seite-probe)
+  await page.addInitScript(() => { try { if (!localStorage.getItem("do-liste-offen-v1")) localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, pruefen: true, fertig: true, arbeit: true, doppelt: true, aehnlich: true, finden: true })); } catch { /* */ } });
   await page.addInitScript(() => { addEventListener("DOMContentLoaded", () => new MutationObserver(() => { const e = document.querySelector("[data-ladeanzeige]"); if (e) sessionStorage.setItem("probe-lade", (sessionStorage.getItem("probe-lade") || "") + " " + e.getAttribute("data-ladeanzeige")); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true })); });
   const fehler = [];
   page.on("pageerror", (e) => fehler.push(String(e)));
@@ -199,7 +203,8 @@ try {
   { const m = await page.evaluate(() => ({ h: document.querySelector("[data-liste]").getBoundingClientRect().height, fenster: innerHeight, rollt: (() => { const u = document.querySelector("[data-liste-rollen]"); return u.scrollHeight > u.clientHeight; })() }));
     soll("Liste rechts höchstens fensterhoch, rollt innen", m.h <= m.fenster && m.rollt, JSON.stringify(m)); }
   await page.locator("[data-liste-klapp]").click();
-  soll("Liste rechts lässt sich einklappen", await page.locator("[data-liste] [data-datei]").count() === 0);
+  { const n0 = await page.locator("[data-liste] [data-datei]").count(); // 0.4.45: zu = höchstens 8 Zeilen, nie leer
+    soll(`Liste rechts lässt sich einklappen – auf höchstens 8 Zeilen, nie leer (${n0})`, n0 >= 1 && n0 <= 8); }
   await page.locator("[data-liste-klapp]").click();
   soll("Gesperrte stehen oben im Baum", (await page.locator("[data-ordnerbaum] > li > ul > li").first().innerText()).includes("Auffällig"));
   await page.locator("[data-sicht]").selectOption("absender");

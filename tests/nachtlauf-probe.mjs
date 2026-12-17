@@ -21,6 +21,8 @@ const browser = await chromium.launch();
 try {
   // Im Rahmen der Familienakte (Hülle mit Zähler): so testet Klaus, und so lässt sich „nichts geht ohne Klick an die Akte“ zählen.
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  // 0.4.45: Listen ab Werk zu (8 Zeilen) – diese Probe zählt alle Zeilen, darum hier offen
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem("do-liste-offen-v1")) localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, pruefen: true, fertig: true, arbeit: true, doppelt: true, aehnlich: true, finden: true })); } catch { /* */ } });
   await ctx.addInitScript(() => { window.__uebergeben = 0; window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => { window.__uebergeben++; return { ok: true }; } }; });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000); const fehler = []; // kurze Wartezeit: gegen den alten Stand fehlen Knöpfe, die Gegenprobe soll schnell rot werden p.on("pageerror", (e) => fehler.push(String(e)));
   let waehler = 0; p.on("filechooser", () => { waehler++; });
