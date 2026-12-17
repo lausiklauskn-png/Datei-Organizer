@@ -52,6 +52,6 @@ try {
   soll("keine Fehler in Seite und Konsole", fehler.length === 0, fehler.slice(0, 3).join(" | "));
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
-if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet ≥ 2)`); process.exit(rot >= 2 ? 0 : 1); }
+if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet ≥ 2)`); process.exit(rot >= 2 ? 1 : 0); } // rot genug = Fehlercode (die CI erwartet bei der Gegenprobe einen Fehlercode)
 console.log(`Knopf/Gesundheit: ${gruen} grün · ${rot} ROT`);
 process.exit(rot ? 1 : 0);
