@@ -16,6 +16,7 @@ import { herunterladen, nativSpeichern } from "./quellen.ts";
 import { DateiAktionen, FeldAendern, Steckbrief } from "./seiten.tsx";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { Info, KurzWort } from "./ui.tsx";
+import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import type { AppZustand } from "./app.tsx";
 import { formularSetzen, useFormularId } from "./formular.ts";
 import { rahmen, rahmenLeck, rahmenLeckGenau } from "./rahmen.ts";
@@ -190,6 +191,11 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     if (neuBeginnen) { setGesundEinmal(false); setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }
   }, [auswahlKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [laeuft, setLaeuft] = useState(false);
+  // 2.28.124 (G, HS5/Klaus 17.12.: „Wird pseudonymisiert … Teil 3 von 3“ ohne Bewegung): EINE Fortschrittszeile mit Punkten und Balken für alles, was
+  // vor dem Kopieren/Senden rechnet (Übersicht, Pseudonymisieren je Teil, Neubau und Prüfung vor dem Kopieren, Schlüssel holen) – nie still.
+  const [bau, setBau] = useState<{ k: number; n: number; text: string } | null>(null);
+  const zeichnen = () => new Promise<void>((ok) => setTimeout(ok, (globalThis as { __kiBauPause?: number }).__kiBauPause ?? 40)); // Proben/Fotos dürfen verlängern // dem Browser Zeit geben, Zeile und Balken zu zeichnen, bevor gerechnet wird
+  async function mitBau<T>(text: string, f: () => Promise<T>): Promise<T> { setBau({ k: 0, n: 1, text }); await zeichnen(); try { return await f(); } finally { setBau(null); } }
   const [fragen, setFragen] = useState("");
   // Klaus 28.11.: die KI soll erst nachfragen, bevor der Plan zurückkommt. Ab Werk an, gemerkt.
   const [rueckfragen, setRueckfragen] = useState(() => { try { return localStorage.getItem("do-ki-rueckfragen") !== "aus"; } catch { return true; } });
@@ -203,16 +209,21 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     if (!p) { setLaeuft(false); setInfo({ text: "Das Pseudonymisieren ließ sich nicht laden – es geht nichts hinaus.", halt: true }); return null; }
     const alle: Auftrag[] = [], allesZurueck: Array<{ name: string; wert: string; pfad?: string }> = []; let gingen = 0;
     const g = teilGroesse(teil.length), n = Math.max(1, Math.ceil(teil.length / g.anzahl));
+    setBau({ k: 0, n: n + 1, text: `Übersicht wird vorbereitet … (${teil.length} ${teil.length === 1 ? "Datei" : "Dateien"})` }); await zeichnen();
+    try {
     const uebersicht = uebersichtVon(teil, p);
     let gemeinsam: Record<string, string> = {}; // dieselbe Nummer/derselbe Name in Teil 1 und Teil 2 = derselbe Platzhalter
     for (let t = 0; t < n; t++) {
-      setInfo({ text: `Wird pseudonymisiert … Teil ${t + 1} von ${n}` });
-      await new Promise((ok) => setTimeout(ok, 0));
+      const ab = t * g.anzahl, bis = Math.min(teil.length, (t + 1) * g.anzahl);
+      setBau({ k: t + 1, n: n + 1, text: `Wird pseudonymisiert … Teil ${t + 1} von ${n} · Datei ${ab + 1}–${bis} von ${teil.length}` });
+      await zeichnen();
       const r = einTeil(p, teil.slice(t * g.anzahl, (t + 1) * g.anzahl), t * g.anzahl, extra, g.je, t + 1, o.ohneRueckfragen ? false : rueckfragen, uebersicht, { vorher: gemeinsam });
       gemeinsam = r.auftrag.map;
       alle.push(r.auftrag); allesZurueck.push(...r.zurueck); gingen += Object.keys(r.auftrag.fassung).length;
     }
     for (const a of alle) a.teile = alle.length;
+    } catch (e) { setLaeuft(false); setBau(null); setInfo({ text: `Pseudonymisieren ging nicht: ${(e as Error)?.message || e}. Es ist nichts hinausgegangen.`, halt: true }); return null; }
+    setBau(null);
     setZurueck(allesZurueck); setGelesen(new Set());
     setAuftraege(alle); setAuftrag(alle[0]);
     setLaeuft(false);
@@ -356,8 +367,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     setInfo({ text: "Nicht gesendet: die Leck-Prüfung der Akte fand immer wieder etwas.", halt: true }); return null;
   }
   async function zurKi(url?: string) {
-    const a0 = await aktuellerAuftrag(); if (!a0) return;
-    const auftrag = await sendbar(a0); if (!auftrag) return;
+    const auftrag = await mitBau("Auftrag wird frisch gebaut und geprüft …", async () => { const a0 = await aktuellerAuftrag(); return a0 ? sendbar(a0) : null; }); if (!auftrag) return;
     const ok = await kopieren(auftrag.text);
     // Kurze Bestätigung (Klaus 14.12., Testpunkt 5a): wohin einfügen, welcher Teil
     const ziel = KIS.find((x) => x.url === url)?.name;
@@ -370,8 +380,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   }
 
   async function alsDatei() {
-    const a0 = await aktuellerAuftrag(); if (!a0) return;
-    const auftrag = await sendbar(a0); if (!auftrag) return;
+    const auftrag = await mitBau("Auftrag wird frisch gebaut und geprüft …", async () => { const a0 = await aktuellerAuftrag(); return a0 ? sendbar(a0) : null; }); if (!auftrag) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([auftrag.text], { type: "text/markdown;charset=utf-8" }));
     a.download = `Sortieren-${auftrag.id}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -443,7 +452,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   };
   async function direktAlle() {
     if (!kiDirekt || direkt) return; zaehlen("ki.direkt");
-    const weg = await kiDirekt().catch((e: unknown) => ({ grund: `Direkt ging nicht: ${(e as Error)?.message || e}` }));
+    const weg = await mitBau("Direkt mit Claude: Verbindung der Akte wird geholt …", () => kiDirekt!().catch((e: unknown) => ({ grund: `Direkt ging nicht: ${(e as Error)?.message || e}` })));
     if ("grund" in weg) { setInfo({ text: `${weg.grund} – der Kopierweg geht weiter.`, halt: true }); return; }
     // HS4 17.12. (Nachtrag a, c): immer frisch aus dem, was jetzt offen ist – nie alte Aufträge (sonst ging Entferntes doppelt hinaus)
     const liste = (await erstellen(verdeckenExtra, { ohneRueckfragen: true })) || [];
@@ -556,7 +565,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     </div> : <>
       {auftraege.length > 1 && <p className="status-zeile" data-ki-teil={`${k + 1}/${auftraege.length}`}><b>Auftrag {k + 1} von {auftraege.length}</b> · {fortschritt.fertig} von {fortschritt.gesamt} sortiert
         <progress value={fortschritt.fertig} max={Math.max(1, fortschritt.gesamt)} aria-label="Sortiert" style={{ marginLeft: 8, verticalAlign: "middle", width: "6rem" }}/></p>}
-      {direkt && <p className="status-zeile" role="status" data-ki-direkt-lauf>Claude sortiert … Teil {direkt.j} von {direkt.n}
+      {direkt && <p className="status-zeile" role="status" data-ki-direkt-lauf><Aktiv/>Claude sortiert … Teil {direkt.j} von {direkt.n}
         <progress value={direkt.j - 1} max={direkt.n} aria-label="Direkt mit Claude" style={{ marginLeft: 8, verticalAlign: "middle", width: "6rem" }}/>
         <button type="button" className="button klein" onClick={() => direkt.ctrl.abort()} data-ki-direkt-anhalten>Anhalten</button></p>}
       <div className="button-row" data-ki-wege>
@@ -586,7 +595,9 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
       <div className="button-row">{weg === "kopieren" && <button type="button" className="button primary" disabled={!antwort.trim()} onClick={lesen} data-ki-lesen>Plan lesen</button>}
         {fehlend.length > 0 && <button type="button" className="button" onClick={() => void nachfordern()} title={fehlend.join(", ")} data-ki-nachfordern><Copy size={15}/>Fehlende nachfordern ({fehlend.length})</button>}</div>
     </>}
-    {info && <p className={`status-zeile ${info.halt ? "halt" : ""}`} role="status" aria-live="polite" data-ki-info>{info.text}</p>}
+    {bau && <div className="ki-bau" data-ki-bau={`${bau.k}/${bau.n}`}><p className="status-zeile" role="status" aria-live="polite"><Aktiv/><span>{bau.text}</span></p>
+      <progress value={bau.k} max={Math.max(1, bau.n)} aria-label="Fortschritt" data-ki-bau-balken/></div>}
+    {info && !bau && <p className={`status-zeile ${info.halt ? "halt" : ""}`} role="status" aria-live="polite" data-ki-info>{info.text}</p>}
     {auftrag && zurueck.length > 0 && <div className="meldung halt" data-ki-zurueck-liste>
       <strong>Nicht an die KI gegangen ({zurueck.length})</strong> – darin stand nach dem Verdecken noch eine echte Angabe. Die Liste bleibt auf diesem Gerät.
       {/* 0.4.45 (Klaus 17.12.: „Antippen/Kopieren geht nicht“): Zeile antippen = ansehen (Steckbrief), Text markierbar, ganze Liste kopierbar */}

@@ -377,3 +377,10 @@ jobs:
           git fetch -q --depth 1 origin e77d554fd84f7a72bdf77bb64327507ba3008b53
           mkdir -p "$RUNNER_TEMP/alt-00" && git archive e77d554fd84f7a72bdf77bb64327507ba3008b53 app testdaten | tar -x -C "$RUNNER_TEMP/alt-00"
           if node tests/weiter-update-probe.mjs --alt "$RUNNER_TEMP/alt-32w" --wurzel "$RUNNER_TEMP/alt-00"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 2.28.124 (Nachtlauf über „Scans“ – Vorschau aus dem Arbeitsordner, große Scans, kein ungetrennter Stapel, Zahlen, Lesen-Wahl, KI-Fortschritt, Leeren)
+        run: node tests/do124-probe.mjs
+      - name: 2.28.124 – Gegenprobe gegen 25f730e (main vor 124) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 25f730e44c4c7fbdabe68a0b602d526b92907431 || true
+          mkdir -p "$RUNNER_TEMP/alt-25f" && git archive 25f730e44c4c7fbdabe68a0b602d526b92907431 app testdaten | tar -x -C "$RUNNER_TEMP/alt-25f"
+          if node tests/do124-probe.mjs --wurzel "$RUNNER_TEMP/alt-25f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi

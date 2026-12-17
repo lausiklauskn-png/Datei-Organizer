@@ -28,6 +28,25 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Probe** `tests/knopfmass-probe.mjs` läuft in der normalen CI und blockiert den Merge: alle Maße bei 360 × 740 und 1280 × 800, große Schrift
   (130 %: alles wächst mit, nichts abgeschnitten, kein Überlauf); Selbst-Gegenprobe: ein 40-px-Knopf und ein Knopf über die volle Breite werden rot.
 
+## 2.28.124 Nachtlauf über „Scans“ (HS5/Klaus 17.12.2026, Zweig `claude/do-124`) – nicht veröffentlicht, Fassung nicht erhöht, Merge erst nach HS5-„ok“
+
+- **A Vorschau/Übergabe getrennter Briefe:** `z.original` öffnet `_Organizer-Arbeit` über den Eintrag (`arbeitOeffnenRef`, Art/Name/merkId), nicht über `ordnerName`;
+  liefert es nichts, sagt `z.warumNicht(pfad)` den Grund – in der Karte (`[data-vorschau-fehler]`), bei „Jetzt lesen“ und „Teilen“. **B:** ein echter Ordner übernimmt
+  Name und Quelle, solange die Liste nur aus „Einzelnen Dateien“ stammt (`ordnerUebernimmt`); „Einzelne Dateien“ dazu wechselt nie Quelle/Namen.
+- **C:** übersprungener Stapel (Motor: Inhalt erledigt) kommt nie mehr ungetrennt dazu – „schon getrennt“ (Briefe in der Liste, Merker `do-stapel-briefe-v1`) bzw.
+  „schon erledigt“ (übergeben/entfernt); nur inhaltsgleich mit einem Stapel DIESES Laufs → wie bisher als Doppel. **D:** „Leeren“ vergisst wie „Neu beginnen“ Motor-Erledigtes,
+  Stapel → Briefe, gemerkte Stände und die Stelle von „Stapel prüfen“ (`stapelVergessenAlle`).
+- **E:** Ordner-Zeile „doppelt von <Name>“ (Tipp → Karte „Doppelte“), „gesperrt“ nur bei Auffälligem; Lauf-Ergebnis „… · x von N · n übersprungen (Grund)“ (`ausgelassen`);
+  Liste „Briefe“. **G2:** der automatische Lauf nimmt PDFs bis `NACHT_BIS` = 200 MB (Motor liest Seite für Seite), Text des Laufs gilt auch über 30 MB; „Jetzt lesen“ im Lauf
+  merkt vor („Wartet – liest nach dem automatischen Lauf“). **G3:** Zeitgrenzen-Zeile verschwindet, sobald die Vorschau da ist.
+- **F:** Ordner-Karte „Lesen: Genau · Schnell“ und „PDF mit Text: Vorhandenen nutzen · Immer selbst lesen“ (`LeseWahlZeile`, `src/lese-wahl.ts`); im Rahmen über
+  `DO_RAHMEN.lesart` und neu `DO_RAHMEN.textNutzen = { lesen(): boolean, waehlen(b), hoeren? }` (FA baut die Brücke), sonst eigene Wahl (`do-text-nutzen-v1`); Dienste reichen
+  `textNutzen` ans Paket, `ocrGenau` (eigener Lesekern, `mitGenau`). Schlechte Textschicht liest das Paket schon selbst (`textschichtTaugt`), der Lauf liest ohnehin „Genau“.
+- **G:** KI-Karte: eine Fortschrittszeile mit Punkten und Balken (`[data-ki-bau]`) für Übersicht, Pseudonymisieren je Teil („Teil k von n · Datei a–b von m“), Neubau vor dem
+  Kopieren und Schlüssel holen (Direkt); „Claude sortiert …“ mit Punkten.
+- Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
+  Fotos `docs/vorschau/124/`.
+
 ## 0.4.45 „Mit KI bearbeiten“ bei vielen Dateien (HS4/Klaus 17.12.2026 nachts, Tablet-Test 0.4.44, „so nicht benutzbar“) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **Endlosschleife behoben:** der Stand der KI-Karte (Aufträge, laufender Teil, gelesene Pläne, Antwort) übersteht das Neuzeichnen (`useStand`/`KI_STAND` in

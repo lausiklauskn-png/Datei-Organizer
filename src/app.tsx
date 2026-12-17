@@ -19,7 +19,7 @@ import { istGesundheit, lehrModellGeraet } from "./ki-sortieren.tsx";
 import { archivnummernVergeben } from "../lib/archivnummer.ts";
 import { indexLesen, organizerIndex, INDEX_DATEI, TEXT_MAX as TEXT_JE_DATEI } from "../lib/index-format.ts";
 import { pdfLeser } from "./pdf.ts";
-import { ausHandle, eingangAbholen, erlaubnisPruefen, herunterladen, nativerEingang, ordnerWahlMoeglich, SCAN_ORDNER, nativGemerkt, nativSpeichern, nativWieder, testOrdner, type Quelle, type QuellDatei } from "./quellen.ts";
+import { ausHandle, eingangAbholen, erlaubnisPruefen, herunterladen, nativerEingang, ordnerWahlMoeglich, SCAN_ORDNER, ARBEIT_ORDNER, nativGemerkt, nativSpeichern, nativWieder, testOrdner, type Quelle, type QuellDatei } from "./quellen.ts";
 import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loeschen, ordnerHolen, ordnerMerken, speichern, wertHolen, wertMerken } from "./zustand.ts";
 /** Sicherung des Stands vor einem Ersetzen/„Neu beginnen“, je Ordnername (HS4/Klaus 17.12.) */
 const SICHERUNG_KEY = "sicherung-vor-ersetzen:";
@@ -37,9 +37,10 @@ import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPrue
 import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sicherungDa, speicherEinspielen, useAutoBackup } from "./sicherung.tsx";
 import { standZusammen, type OrganizerStand } from "../lib/organizer-sicherung.ts";
 import { StapelFenster, StapelMeldung, fuerStapel, stapelBeimHolen, stapelOffenNachholen, stapelWartetLeeren, stapelWartetPfade } from "./stapel-fenster.tsx";
-import { NachtlaufWeiter, erledigtVergessen, pruefGruende, pruefGruendeSetzen } from "./nachtlauf.tsx";
+import { NachtlaufWeiter, briefeVergessen, erledigtVergessen, pruefGruende, pruefGruendeSetzen } from "./nachtlauf.tsx";
+import { STAPEL_SPEICHER } from "./stapel-namen.ts";
 import { genauLesen, gruendeNeu, lernpaareAusBerichtigung, mitNeuemText } from "./text-neu.ts";
-import { stapelDiensteDo } from "./stapel-anschluss.tsx";
+import { stapelDiensteDo, standAlleVergessen } from "./stapel-anschluss.tsx";
 import { leserWahl, leserWaehlen } from "./lesekern.ts";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
@@ -97,8 +98,13 @@ function useOrganizer() {
   const [regeln, setRegeln] = useState<Lernregel[]>([]);
   const [ordnerName, setOrdnerName] = useState("");
   const ordnerRef = useRef(""); ordnerRef.current = ordnerName;
+  const quelleArtRef = useRef(""); // gesetzt nach quelleArt (unten)
   const [quelleArt, setQuelleArt] = useState("");
   const [quelle, setQuelle] = useState<Quelle | null>(null);
+  quelleArtRef.current = quelleArt;
+  /** 2.28.124 (B): ein echter Ordner (nativ/ordner/test) übernimmt Namen und Quelle, solange die Liste nur aus „Einzelnen Dateien“ stammt; umgekehrt
+   *  wechselt „Einzelne Dateien“ dazuholen nie Quelle oder Namen (sonst fanden Vorschau, „Jetzt lesen“ und Übergabe die Briefe im Arbeitsordner nicht). */
+  const ordnerUebernimmt = (q: Quelle) => q.art !== "auswahl" && (!ordnerRef.current || quelleArtRef.current === "auswahl" || !quelleArtRef.current);
   const [meldung, setMeldung] = useState<Meldung>(null);
   const [fortschritt, setFortschritt] = useState<Fortschritt | null>({ phase: "stand", fertig: 0, gesamt: 0 });
   const [geladen, setGeladen] = useState(false);
@@ -202,6 +208,7 @@ function useOrganizer() {
     // 2.28.121 (HS2 C12): ein Ordner, den die App wieder öffnen kann, mit PDFs → erst nur gewählt; vorn steht „▶ Alles automatisch verarbeiten“,
     // daneben „Selbst prüfen“ (Stapel-Fenster) und „Nur einlesen“. Nichts wird gelesen oder kopiert, bevor du wählst.
     if (!o.direkt && !o.stapel && (q.art === "nativ" || q.art === "ordner") && liste.some(fuerStapel)) {
+      if (dazu && ordnerUebernimmt(q)) { setOrdnerName(q.name); setQuelleArt(q.art); }
       setGewaehlt({ q, liste, dazu }); setQuelle(q); setFortschritt(null); setMeldung(null); return;
     }
     if (!o.direkt && q.art !== "test" && stapelBeimHolen(q, liste, dazu)) { setFortschritt(null); setMeldung(null); return; }
@@ -252,6 +259,9 @@ function useOrganizer() {
           if (kopien && !qd.gemerkt) await kopien.merken(qd.pfad, bytes);
           ganzGeladen++;
         }
+        // 2.28.124 (G2): Text, den der automatische Lauf Seite für Seite gelesen hat, gilt auch für große Dateien (über 30 MB nicht in einem Zug lesbar)
+        const bek = qd.text?.trim() ? qd.text : "";
+        if (bek) teile = teile.map((t, k) => (k === 0 && !t.auffaellig && !(t.volltext || "").trim() ? { ...t, volltext: bek, kopfText: bek.slice(0, 1500), textQuelle: "ocr" as const, textGrund: undefined } : t));
         if (qd.vorgabe) teile = teile.map((t) => mitVorgabe(t, qd.vorgabe!));
         originale.current.set(qd.pfad, qd);
         // C: mit Arbeitsordner bleibt im Speicher nur der Anfang langer Texte; der ganze Text kommt in den Arbeitsordner.
@@ -316,7 +326,7 @@ function useOrganizer() {
       if (stufe >= 4) alle = absenderVereinheitlichen(alle);
       stapel.current = [];
       eingelesenZaehlen(alle.filter((d) => pfade.has(d.pfad)));
-      dateienRef.current = alle; setDateien(alle); setFortschritt(null); if (!ordnerName) { setOrdnerName(q.name); setQuelleArt(q.art); if (!stufe) setStufe(1); }
+      dateienRef.current = alle; setDateien(alle); setFortschritt(null); if (!ordnerRef.current || ordnerUebernimmt(q)) { setOrdnerName(q.name); setQuelleArt(q.art); if (q.art !== "auswahl") setQuelle(q); if (!stufe) setStufe(1); }
       const dopp = alle.filter((d) => pfade.has(d.pfad) && d.doppeltVon).length;
       setMeldung({ text: `${frisch.length} ${frisch.length === 1 ? "Datei" : "Dateien"} hinzugefügt – jetzt ${alle.length} im Eingang${dopp ? ` · ${dopp} davon doppelt (gleicher Inhalt liegt schon da)` : ""}${weiter}.`, art: dopp ? "halt" : undefined });
       return;
@@ -739,7 +749,11 @@ function useOrganizer() {
     } catch (e) { setMeldung({ text: `Speichern nicht möglich: ${(e as Error).message}`, art: "fehler" }); }
   }, [indexText, quelle]);
 
+  /** Warum `original` null gab (2.28.124: nie still – die Karte zeigt den Grund). */
+  const originalGrund = useRef(new Map<string, string>());
+  const warumNicht = useCallback((pfad: string) => originalGrund.current.get(pfad) || "Original nicht erreichbar. Ordner neu wählen.", []);
   const original = useCallback(async (pfad: string): Promise<Blob | null> => {
+    originalGrund.current.delete(pfad);
     // Anhang einer Mail: aus der Mail neu lesen
     const haupt = pfad.split(" › ")[0];
     let q = originale.current.get(haupt) as QuellDatei | undefined;
@@ -755,13 +769,21 @@ function useOrganizer() {
       } catch { /* bleibt unerreichbar */ }
       return null;
     };
-    // Brief im Arbeitsordner neben der Quelle (2.28.121): über die wieder geöffnete Quelle lesen.
-    if (!q && arbeitEintrag(haupt)) { const w = await oeffne(true); const b = w ? await arbeitLesen(w, haupt) : null; if (b) q = { pfad: haupt, name: haupt.split("/").pop() || haupt, geaendert: 0, groesse: b.length, lesen: async () => b, gemerkt: true }; }
+    // Brief im Arbeitsordner neben der Quelle (2.28.121): über die wieder geöffnete Quelle lesen. 2.28.124 (HS5/Klaus 17.12.): die Quelle steht im
+    // Eintrag selbst (Art, Name, merkId) – nicht über `ordnerName`, der nach „Einzelne Dateien“ „Ausgewählte Dateien“ hieß und den Arbeitsordner nie fand.
+    const ae = arbeitEintrag(haupt);
+    if (!q && ae) {
+      const w = quelle?.arbeit && quelle.name === ae.quelle ? quelle : await arbeitOeffnenRef.current(ae).catch(() => null);
+      const b = w ? await arbeitLesen(w, haupt) : null;
+      if (b) q = { pfad: haupt, name: haupt.split("/").pop() || haupt, geaendert: 0, groesse: b.length, lesen: async () => b, gemerkt: true };
+      else originalGrund.current.set(pfad, w ? `„${ae.name}“ fehlt im Arbeitsordner „${ae.quelle}/${ARBEIT_ORDNER}“.` : `Ordner „${ae.quelle}“ ist gerade nicht erreichbar – der Brief liegt dort in „${ARBEIT_ORDNER}“. Ordner „${ae.quelle}“ neu wählen.`);
+    }
     if (!q) {
       try { const wieder = await oeffne(); if (wieder) for (const qd of await wieder.dateien()) if (!originale.current.has(qd.pfad)) originale.current.set(qd.pfad, qd); } catch { /* bleibt unerreichbar */ }
       q = originale.current.get(haupt) as QuellDatei | undefined;
     }
-    if (!q) return null;
+    if (!q) { if (!originalGrund.current.has(pfad)) originalGrund.current.set(pfad, `Original nicht erreichbar – „${ordnerName || "der Ordner"}“ ist gerade nicht geöffnet. Ordner neu wählen.`); return null; }
+    originalGrund.current.delete(pfad);
     const bytes = await q.lesen();
     if (haupt === pfad) return new Blob([bytes as BlobPart]);
     const teile = await einlesenTeile(bytes, haupt);
@@ -864,8 +886,12 @@ function useOrganizer() {
     return (vorher || nachher ? ` Speicher freigegeben: ${mb(vorher)} → ${mb(nachher)}.` : "")
       + (r?.entfernt ? ` Arbeitsordner geräumt: ${r.entfernt} ${r.entfernt === 1 ? "Brief" : "Briefe"} entfernt.` : "");
   }, [arbeitOeffnen]);
+  const stapelVergessenAlle = () => {
+    erledigtVergessen(); briefeVergessen(); stapelWartetLeeren(); void standAlleVergessen().catch(() => {});
+    try { localStorage.removeItem(STAPEL_SPEICHER.stelle); } catch { /* egal */ }
+  };
   const neuBeginnen = useCallback(async () => {
-    await standSichern("vor „Neu beginnen“"); erledigtVergessen();
+    await standSichern("vor „Neu beginnen“"); stapelVergessenAlle();
     const frei = await allesFreigeben();
     await loeschen(); stapel.current = []; originale.current.clear(); setAngefangen(null);
     setDateien([]); setStufe(0); setVerlauf([]); setRegeln([]); setOrdnerName(""); setQuelleArt(""); setQuelle(null); setMeldung({ text: `Alles zurückgesetzt. Die Originale im Ordner sind unverändert.${frei}` });
@@ -875,6 +901,9 @@ function useOrganizer() {
   // an den Originalen und am Ordner selbst wird nichts geändert oder gelöscht (auch die Index-Datei im Ordner bleibt).
   const leeren = useCallback(async () => {
     const n = dateien.length;
+    // 2.28.124 (D, Klaus 17.12.): wie „Neu beginnen“ – erledigte Stapel und die Zuordnung Stapel → Briefe vergessen (sonst legte der nächste Lauf
+    // jeden Stapel ungetrennt dazu bzw. übersprang ihn), „Stapel prüfen“ vergisst den gemerkten Stapel samt Stelle.
+    stapelVergessenAlle();
     const frei = await allesFreigeben();
     await loeschen(); stapel.current = []; originale.current.clear(); setAngefangen(null);
     setDateien([]); setStufe(0); setVerlauf([]); setOrdnerName(""); setQuelleArt(""); setQuelle(null);
@@ -961,7 +990,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
