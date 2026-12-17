@@ -75,6 +75,8 @@ let gruende: Record<string, string[]> = (() => { try { const x = JSON.parse(loca
 const gruendeSchreiben = () => { try { localStorage.setItem(GRUENDE, JSON.stringify(gruende)); } catch { /* nur diese Sitzung */ } };
 /** Gründe, warum diese Datei geprüft werden soll (leer = keine) – die Liste filtert danach mit. */
 export const pruefGruende = (pfad: string): string[] => gruende[pfad] || [];
+/** 0.4.45 („Nochmal genau lesen“): Gründe einer Datei ersetzen (leer = keine mehr); die Liste zeichnet über `abo` neu. */
+export function pruefGruendeSetzen(pfad: string, neu: string[]) { if (neu.length) gruende[pfad] = neu; else delete gruende[pfad]; gruendeSchreiben(); hoerer.forEach((h) => h()); }
 /** „bitte prüfen“: offene Felder der Siebe ODER ein Grund aus dem Motor. */
 export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => offeneFelder(d).length > 0 || pruefGruende(d.pfad).length > 0;
 
@@ -131,6 +133,9 @@ async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt:
     // ganz: das Original – mit den Bytes, die der Motor schon hat (nicht noch einmal vom Ordner lesen)
     const f = teile[0].datei || q.file;
     if (!inListe(pfad)) neu = [d ? { ...d, ...(f ? { lesen: async () => new Uint8Array(await f.arrayBuffer()) } : {}), ...(teile[0].text.trim() ? { text: teile[0].text } : {}) } : await alsQuellDatei(teile[0], belegt, "", schub.q)];
+    // 0.4.45: steht der Stapel schon in der Liste (z. B. aus „Einzelne Dateien“) und hat noch keinen Text, bekommt er den gelesenen Text des Laufs
+    // (vorher blieb er leer – Absender „unbekannt“, nichts zu bearbeiten, „Nochmal genau lesen“ ohne Vergleich)
+    else if (teile[0].text.trim() && !((zAktuell() || z).dateien.find((x) => x.pfad === pfad)?.volltext || "").trim()) (zAktuell() || z).textSetzen(pfad, teile[0].text);
   } else for (const t of teile) neu.push(await alsQuellDatei(t, belegt, TEIL_ORDNER, schub.q));
   // 0.4.44 (HS3 16.12., Punkt 5): Teile einzeln einlesen – bei einem großen Scan (41 Teile) hing das Einlesen aller Teile in einem Zug; so steht
   // nach jedem Teil ein Stand in der Zeile, und ein Stillstand trifft nur einen Teil.
