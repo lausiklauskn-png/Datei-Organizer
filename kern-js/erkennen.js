@@ -356,8 +356,6 @@ function erkenneBetrifft(text) {
   if (feld) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${feld[2].split("\n")[0].trim().split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld");
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld \u201EFamilie \u2026\u201C");
-  const k = kennzeichenImText(text)[0];
-  if (k) return w(`Fahrzeug ${k}`, true, "Kennzeichen im Text");
   if (/sehr geehrte damen und herren|liebe eltern|liebe kundin|lieber kunde/i.test(text)) return w("allgemein", false, "allgemeine Anrede");
   return void 0;
 }
@@ -486,9 +484,14 @@ function dringlichkeit(frist, heute) {
   const tage = (Date.parse(`${frist}T12:00:00Z`) - Date.parse(`${heute}T12:00:00Z`)) / 864e5;
   return tage <= 7 ? "diese Woche" : "sp\xE4ter";
 }
+function absenderSauber(s) {
+  const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ").replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
+  return t.length >= 3 ? t : s;
+}
 export {
   SCHRIFTSTUECKE,
   absenderAusGruss,
+  absenderSauber,
   datumeImText,
   dringlichkeit,
   englischesFeld,

@@ -9,7 +9,7 @@ import { akteListeHolen, tresorPlugin } from "./pro-tresor.ts";
 import { srHier } from "./sr-zustand.ts";
 import { bildLeser, kernLeser, ocrGleichzeitig } from "./vendor.ts";
 import { leseEml } from "../lib/eml.ts";
-import { gesperrt, siebe, istUnsicher, offeneFelder } from "../lib/siebe.ts";
+import { gesperrt, haushaltSetzen, siebe, istUnsicher, offeneFelder, unsicherKern } from "../lib/siebe.ts";
 import { absenderVereinheitlichen } from "../lib/abgleich.ts";
 const DOPPELT_SCHLUESSEL = "datei-organizer-doppelt-wahl";
 const AKTE_BEHALTEN_SCHLUESSEL = "datei-organizer-akte-behalten";
@@ -128,6 +128,8 @@ function useOrganizer() {
   const markieren = useCallback((l: Datei[]) => akteAbgleichen(doppelteMarkieren(l, doppeltWahl.current), akteListe.current, akteBehalten.current), []);
 
   // gemerkten Stand holen
+  // 0.4.45 (HS4 17.12.): Haushalt der Hülle (Profil der Akte) – Person aus dem Haushalt statt „unbekannt“
+  useEffect(() => { const h = rahmen()?.haushalt; if (h) Promise.resolve().then(h).then(haushaltSetzen).catch(() => {}); }, []);
   useEffect(() => { (async () => {
     const z = await laden();
     if (arbeitRef.current) {
@@ -1029,7 +1031,7 @@ export function App() {
   useEffect(() => { zaehlen(`seite.${seite}`); }, [seite]); // Lernbericht: welche Seiten genutzt werden (nur Zähler)
   const gehe = useCallback((s: SeitenId) => { location.hash = s; setSeite(s); window.scrollTo({ top: 0 }); }, []);
   const imRahmen = !!rahmen();
-  const offen = useMemo(() => z.dateien.filter((d) => offeneFelder(d).length > 0).length, [z.dateien]);
+  const offen = useMemo(() => z.dateien.filter((d) => unsicherKern(d)).length, [z.dateien]); // 0.4.45: wie „unsicher“ (Art/Bereich)
   const [ziel, setZiel] = useState<FindenZiel>(null);
   // Handy (Klaus 17.11.): die runden Knöpfe des Kopfs stecken hinter einem Pfeil, damit der Kopf zwei Zeilen hoch bleibt.
   const [mehr, setMehr] = useState(false);

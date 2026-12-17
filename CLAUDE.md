@@ -54,6 +54,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   „Seite n schlecht gelesen“ allein zählt nicht als unsicher, wenn alle Felder sicher sind (`bittePruefen`). Titel ohne doppelten Absender und ohne „Pers.-Nr.“, Lohnsteuer
   „Lohnsteuerbescheinigung 2024 · Arbeitgeber · Datum“ (`namensVorschlag`, `listenName`). „Läuft weiter … (bei PDF k von N)“ = dieselbe Nummer wie die Laufzeile (`weiterBei`).
 - Probe `tests/ki-teile-probe.mjs` (18), Gegenprobe gegen 1902268 ROT; ki-viele und ki-sortieren auf Teile bis 50 umgestellt; Kern 177.
+- **„unsicher“ nur bei Art oder Bereich (HS4/Klaus 17.12. 05:30, PR nach #177):** `unsicherKern`/`offeneNebenfelder` (`lib/siebe.ts`); `offenBei`, `bittePruefen`, Zusammenfassung,
+  Filter „Unsichere zeigen“ nehmen nur noch Art/Bereich; offener Absender/Person = leiser Hinweis „Absender?“/„Person?“ an der Zeile (`NebenOffen`, `[data-offen-feld]`).
+  Die FA-Regel (`istFertig`) ist unverändert – der Haken bestätigt weiter alle sieben Felder. Kern: Meldebescheinigung zur Sozialversicherung → Bescheinigung, Rente/Arbeit/SV,
+  Absender Arbeitgeber bzw. Krankenkasse (`istMeldebescheinigung`, `meldeAbsender`); Kfz-Kennzeichen → unsicherer Bereich „Auto & Mobilität“ sicher (nicht bei „Motorrad“),
+  Kennzeichen als `Datei.fahrzeug` (Index `fahrzeug`) statt Person „Fahrzeug …“; Absender ohne „TAN …“/Ziffernfolgen ≥ 6 (`absenderSauber`); Person aus dem Haushalt der Hülle
+  (`DO_RAHMEN.haushalt` → `haushaltSetzen`, `lib/personen.ts`, freiwillig – FA-Brücke braucht eine Zeile). „Absender im Briefkopf → sicher“ **nicht** gebaut (44 von 93 so
+  sicher gewordenen Absendern falsch). Prüfstapel 5946: unsicher 3433 → 1591, Bereich 37 neu sicher (30 richtig, 1 falsch, 6 ohne Soll), 3 Werte geändert (alle richtig).
+- **Auge mit Rückmeldung:** das Auge zeigt Foto/PDF gleich (kein zweiter Tipp), gedrückt + vier Punkte `[data-vorschau-laedt]`, bis die Vorschau da ist.
+- Probe `tests/unsicher-probe.mjs` (9; Auge ≤ 100 ms), Gegenprobe gegen db834e7 ROT (7); Kern 183.
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

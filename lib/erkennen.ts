@@ -340,8 +340,7 @@ export function erkenneBetrifft(text: string): Wert | undefined {
   if (feld) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${feld[2].split("\n")[0].trim().split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld");
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld „Familie …“");
-  const k = kennzeichenImText(text)[0];
-  if (k) return w(`Fahrzeug ${k}`, true, "Kennzeichen im Text");
+  // 0.4.45 (HS4/Klaus 17.12.): ein Kennzeichen ist der Bezug „Fahrzeug“ (Datei.fahrzeug, Sieb 5), nicht die Person
   if (/sehr geehrte damen und herren|liebe eltern|liebe kundin|lieber kunde/i.test(text)) return w("allgemein", false, "allgemeine Anrede");
   return undefined;
 }
@@ -477,4 +476,11 @@ export function dringlichkeit(frist: string | undefined, heute: string): "Frist 
   if (frist < heute) return "Frist überschritten";
   const tage = (Date.parse(`${frist}T12:00:00Z`) - Date.parse(`${heute}T12:00:00Z`)) / 864e5;
   return tage <= 7 ? "diese Woche" : "später";
+}
+
+/** 0.4.45 (HS4/Klaus 17.12.): Absender ohne Reste wie „TAN 22198786“ oder lange Ziffernfolgen („Betriebsstätte West TAN 22198786“ → „Betriebsstätte West“). */
+export function absenderSauber(s: string): string {
+  const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ")
+    .replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
+  return t.length >= 3 ? t : s;
 }

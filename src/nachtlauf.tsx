@@ -11,7 +11,7 @@ import { Info } from "./ui.tsx";
 import { pause } from "./pause.ts";
 import { herzschlag, letzterHerzschlag, stillstandAb } from "./herzschlag.ts";
 import { fotoAufbereiten, pdfAusSeiten } from "./scan.ts";
-import { offeneFelder } from "../lib/siebe.ts";
+import { unsicherKern, offeneFelder } from "../lib/siebe.ts";
 import { alsQuellDatei, fuerStapel, zAktuell } from "./stapel-fenster.tsx";
 import { stapelDiensteDo, wachGeteilt } from "./stapel-anschluss.tsx";
 import { STAPEL_SPEICHER, TEIL_ORDNER } from "./stapel-namen.ts";
@@ -88,7 +88,8 @@ export function pruefGruendeSetzen(pfad: string, neu: string[]) { if (neu.length
 // 0.4.45 (Klaus 17.12.: „Unsichere zeigen (250)“ bei ~280 Dateien): „Seite n schlecht gelesen“ allein macht eine Datei nicht unsicher, wenn der Kern
 // alle Felder sicher hat (bekannte Serie, gelernter Absender) – der Hinweis bleibt am Brief („Nochmal genau lesen“). Andere Gründe (übersprungen,
 // zweimal ohne Fortschritt, „Seite passt evtl. zu Brief k“) zählen weiter.
-export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => offeneFelder(d).length > 0 || pruefGruende(d.pfad).some((g) => !/schlecht gelesen/.test(g));
+// 0.4.45 (HS4/Klaus 17.12.): unsicher = Art oder Bereich offen (offener Absender/Person nur als Hinweis an der Zeile)
+export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => unsicherKern(d) || pruefGruende(d.pfad).some((g) => !/schlecht gelesen/.test(g));
 
 // ---------- Motor (stapel-werkzeug/nachtlauf.ts) ----------
 // 0.4.44 (HS4 16.12.): eine PDF je Schub – die Datei wird erst geholt, wenn sie dran ist. Mit 6 holte der Lauf fünf Dateien im Voraus; hing das Holen,

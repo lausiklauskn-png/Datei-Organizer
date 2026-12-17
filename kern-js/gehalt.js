@@ -13,6 +13,17 @@ function istLohnsteuerBeleg(text) {
   const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 5);
   return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohnsteuer\s*-?\s*(bescheinigung|karte)\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
 }
+function istMeldebescheinigung(text) {
+  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6);
+  return kopf.some((z) => /^meldebescheinigung\s+zur\s+sozialversicherung\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
+}
+function meldeAbsender(text) {
+  const ag = arbeitgeberZeile(text);
+  if (ag) return ag;
+  const z = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  const kk = z.find((x) => /\b(krankenkasse|AOK|BKK|IKK|DAK|Barmer|Techniker Krankenkasse|Ersatzkasse|Knappschaft)\b/i.test(x) && x.length <= 80 && !/^meldebescheinigung/i.test(x));
+  return kk ? kk.replace(/\s+/g, " ").trim() : null;
+}
 function arbeitgeberZeile(text) {
   const z = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12);
   const feld = z.map((x) => /\barbeitgeber\s*:\s*(.{3,80}?)(?=\s{2,}|\s*[,;·|]|\s+arbeitnehmer|$)/i.exec(x)?.[1]).find(Boolean);
@@ -67,6 +78,8 @@ export {
   hatRechnungsMerkmal,
   istGehaltsabrechnung,
   istLohnsteuerBeleg,
+  istMeldebescheinigung,
   lohnWoerter,
+  meldeAbsender,
   rechnungIstLohn
 };

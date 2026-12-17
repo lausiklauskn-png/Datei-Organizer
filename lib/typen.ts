@@ -86,6 +86,8 @@ export type Datei = {
   archivnummer?: string;
   /** Gelesene Gehaltsabrechnung (Zeitraum, Brutto, Netto, Abzüge, Steuer-ID …), nur bei Gehaltsabrechnungen. */
   gehalt?: import("./gehalt.ts").Gehalt;
+  /** 0.4.45 (HS4/Klaus 17.12.): Kfz-Kennzeichen aus dem Text – Bezug „Fahrzeug“, nicht die Person. */
+  fahrzeug?: string;
   /** Felder, die der Nutzer bestätigt oder korrigiert hat. */
   bestaetigt?: Partial<Record<FeldName, true>>;
 };

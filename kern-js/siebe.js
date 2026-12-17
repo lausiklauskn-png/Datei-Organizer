@@ -1,6 +1,7 @@
 // Erzeugt aus Datei-Organizer lib/siebe.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
-import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, lohnWoerter, rechnungIstLohn } from "./gehalt.js";
-import { absenderAusGruss, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.js";
+import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.js";
+import { personZuordnen } from "./personen.js";
+import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.js";
 import { FOTOS } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
@@ -36,7 +37,7 @@ function siebe(datei, stufe, regeln = []) {
       setze(d, "schriftstueck", { wert: "Foto", sicher: true, grund: d.bild?.aufnahme ? "Bild ohne lesbaren Text, Aufnahmedaten vorhanden" : "Bild ohne lesbaren Text", quelle: "regel" });
       if (d.bild?.aufnahme) setze(d, "datum", { wert: d.bild.aufnahme.slice(0, 10), sicher: true, grund: `Aufnahme laut Foto-Daten${d.bild.modell ? ` (${d.bild.modell})` : ""}`, quelle: "regel" });
     } else {
-      const art = istLohnsteuerBeleg(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte erkannt", quelle: "regel" } : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abz\xFCge)", quelle: "regel" } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}
+      const art = istLohnsteuerBeleg(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte erkannt", quelle: "regel" } : istMeldebescheinigung(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" } : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abz\xFCge)", quelle: "regel" } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}
 ${voll}`);
       setze(d, "schriftstueck", art?.wert === "Rechnung" && rechnungIstLohn(voll) ? { wert: "Abrechnung", sicher: true, grund: `Gehaltsabrechnung erkannt (${lohnWoerter(voll)} Lohnw\xF6rter wie Lohnsteuer, Steuerklasse, Entgelt \u2013 keine Rechnung)`, quelle: "regel" } : art);
       const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" } : erkenneDatum(kopf);
@@ -46,20 +47,35 @@ ${voll}`);
   if (stufe >= 3 && d.stufe < 3) {
     if (d.art === "bild" && textOhne(d)) setze(d, "kategorie", { wert: FOTOS, sicher: true, grund: "Foto ohne lesbaren Text \u2013 selbst zuordnen oder aus dem Organizer nehmen (Sortieren \u203A Fotos ohne Text)", quelle: "regel" });
     else if (istLohnsteuerBeleg(voll)) setze(d, "kategorie", { wert: "Steuern & Beh\xF6rden", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte", quelle: "regel" });
+    else if (istMeldebescheinigung(voll)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" });
     else if (istGehaltsabrechnung(voll) || /^Gehaltsabrechnung erkannt \(\d+ Lohnwörter/.test(d.felder.schriftstueck?.grund || "")) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
     else setze(d, "kategorie", bereichMitModell(erkenneKategorie(`${d.email?.betreff || ""}
 ${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}
 ${voll}`));
+    {
+      const kz = textOhne(d) ? void 0 : kennzeichenImText(voll)[0];
+      const k = d.felder.kategorie, fahrzeugBereich = k?.wert === "Auto & Mobilit\xE4t";
+      if (kz && k && !k.sicher && fahrzeugBereich) setze(d, "kategorie", { ...k, sicher: true, grund: `${k.grund} \u2013 Kfz-Kennzeichen ${kz} im Text` });
+      else if (kz && !k?.sicher && k?.wert !== "Motorrad" && /\b(amtl\.?\s*)?kennzeichen\b|\bkfz\b|\bpkw\b|\bfahrzeug\w*/i.test(voll))
+        setze(d, "kategorie", { wert: "Auto & Mobilit\xE4t", sicher: true, grund: `Kfz-Kennzeichen ${kz} im Text`, quelle: "regel" });
+    }
     d.felder.nummern = erkenneNummern(kopf + "\n" + (d.email?.betreff || ""));
   }
   if (stufe >= 4 && d.stufe < 4) {
     if (d.email?.von) setze(d, "absender", { wert: absenderName(d.email.von), sicher: true, grund: "Absender der E-Mail", quelle: "regel" });
     else if (!textOhne(d)) {
       const kopfW = erkenneAbsender(kopf), gruss = absenderAusGruss(voll), regel = kopfW || gruss;
-      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : null;
-      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: "Arbeitgeber auf der Lohnsteuerbescheinigung", quelle: "regel" } : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
+      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : null;
+      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : "Arbeitgeber/Krankenkasse auf der Meldebescheinigung", quelle: "regel" } : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
     } else if (d.art === "bild") setze(d, "absender", { wert: d.bild?.modell ? `eigenes Foto (${d.bild.modell})` : "eigenes Foto", sicher: true, grund: "Foto ohne Text", quelle: "regel" });
     else setze(d, "absender", { wert: "unbekannt", sicher: false, grund: "kein lesbarer Text (Scan ohne Textebene?)", quelle: "regel" });
+    {
+      const a = d.felder.absender;
+      if (a && a.wert !== "unbekannt" && !d.email?.von) {
+        const sauber = absenderSauber(a.wert);
+        if (sauber !== a.wert) setze(d, "absender", { ...a, wert: sauber });
+      }
+    }
     absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -67,7 +83,10 @@ ${voll}`));
     if (!textOhne(d)) {
       const weitere = erkenneNummern(voll).filter((n) => !d.felder.nummern?.some((x) => x.art === n.art && x.wert === n.wert));
       d.felder.nummern = [...d.felder.nummern || [], ...weitere];
-      setze(d, "betrifft", erkenneBetrifft(voll) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" });
+      const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
+      setze(d, "betrifft", (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" });
+      const kz = kennzeichenImText(voll)[0];
+      if (kz) d.fahrzeug = kz;
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
       setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));
       setze(d, "betrag", erkenneBetrag(voll));
@@ -82,6 +101,10 @@ ${voll}`));
   d.stufe = Math.max(d.stufe, stufe);
   return d;
 }
+let HAUSHALT = null;
+function haushaltSetzen(h) {
+  HAUSHALT = h && Array.isArray(h.personen) ? h : null;
+}
 function unsichereFelder(d, stufe) {
   if (gesperrt(d)) return [];
   const je = { 2: ["schriftstueck"], 3: ["kategorie"], 4: ["absender"], 5: ["betrifft"] };
@@ -92,12 +115,19 @@ function unsichereFelder(d, stufe) {
 }
 const istUnsicher = (d, stufe) => unsichereFelder(d, stufe).length > 0;
 const offeneFelder = (d) => [2, 3, 4, 5].filter((s) => s <= d.stufe).flatMap((s) => unsichereFelder(d, s));
+const KERN_FELDER = ["schriftstueck", "kategorie"];
+const unsicherKern = (d) => offeneFelder(d).some((f) => f === "schriftstueck" || f === "kategorie");
+const offeneNebenfelder = (d) => offeneFelder(d).filter((f) => f !== "schriftstueck" && f !== "kategorie");
 export {
+  KERN_FELDER,
   KOPF_ZEICHEN,
   STUFEN,
   gesperrt,
+  haushaltSetzen,
   istUnsicher,
   offeneFelder,
+  offeneNebenfelder,
   siebe,
+  unsicherKern,
   unsichereFelder
 };

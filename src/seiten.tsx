@@ -6,7 +6,7 @@ import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
 import type { Datei, FeldName } from "../lib/typen.ts";
-import { STUFEN, offeneFelder, gesperrt, istUnsicher } from "../lib/siebe.ts";
+import { STUFEN, offeneFelder, offeneNebenfelder, gesperrt, istUnsicher, unsicherKern } from "../lib/siebe.ts";
 import { ALLE_BEHALTEN } from "../lib/einlesen.ts";
 import { SICHTEN, baum, dateienUnter, suche, type BaumKnoten } from "../lib/sichten.ts";
 import { KATEGORIEN, FOTOS, UNKLAR } from "../lib/kategorien.ts";
@@ -26,6 +26,7 @@ import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernberic
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { SCHLECHT } from "./text-neu.ts";
+import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
@@ -90,7 +91,14 @@ function WertWahl({ feld, wert, setWert, namen }: { feld: FeldName; wert: string
   // Klaus 16.11.: „Unklar“ in der Liste ist keine neue Kategorie – darum zusätzlich ein eigener, sichtbarer Knopf.
   return feld !== "kategorie" ? wahl : <>{wahl}<button type="button" className="button klein" onClick={() => { setNeu(true); setWert(""); }} title="Eigene Kategorie anlegen" data-neue-kategorie-knopf><Plus size={15}/>Neue Kategorie</button></>;
 }
-export const offenBei = (d: Datei) => offeneFelder(d).length > 0;
+/** 0.4.45 (HS4/Klaus 17.12.): „unsicher“ = Art oder Bereich offen. Offener Absender/Person steht als Hinweis an der Zeile (`NebenOffen`). */
+export const offenBei = (d: Datei) => unsicherKern(d);
+const NEBEN_WORT: Record<string, string> = { absender: "Absender?", betrifft: "Person?" };
+/** Kleine Hinweise „Absender?“/„Person?“ an der Zeile – offen, aber die Datei ist nicht „unsicher“. */
+export function NebenOffen({ d }: { d: Datei }) {
+  const f = offeneNebenfelder(d); if (!f.length) return null;
+  return <span className="neben-offen">{f.map((x) => <span key={x} className="chip leise-chip" title={`${x === "betrifft" ? "Person" : "Absender"} noch offen – Stift zum Bestätigen oder Ändern`} data-offen-feld={x}>{NEBEN_WORT[x] || `${x}?`}</span>)}</span>;
+}
 
 /** Belegung der Kopien im Gerätespeicher (0.4.42): Zahl, Größe, Grenze – eine kleine Zeile, Erklärung hinter ⓘ. */
 function KopienStand({ z }: { z: AppZustand }) {
@@ -476,7 +484,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const fehler = z.uebergabeFehler[d.pfad] && !/nicht von dir bestätigt/i.test(z.uebergabeFehler[d.pfad]) ? z.uebergabeFehler[d.pfad] : "";
   return <div className={`pruef-zeile sicher mit-wahl haken-zeile${unsicher ? " unsicher-strich" : ""}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
     <input type="checkbox" className="zeilen-wahl" checked={fertig} onChange={(e) => z.hakenSetzen([d.pfad], e.target.checked)} aria-label={`${d.name} bestätigen`} title={fertig ? "Bestätigt – geht bei der Übergabe in die Akte" : "Bestätigen"} data-sicher-haken/>
-    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button></strong>
+    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/></strong>
       {fehler ? <span className="grund" data-zeile-fehler title={fehler}>{fehler}</span> : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span> : null}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
@@ -754,12 +762,16 @@ export function SortierenSeite({ z, gehe }: P) {
 export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bearbeiten?: () => void }) {
   const [bild, setBild] = useState<string | null>(null);
   const [pdf, setPdf] = useState<{ bilder: string[]; seiten: number } | "laedt" | null>(null);
+  // 0.4.45 (HS4/Klaus 17.12.): das Auge gibt sofort Rückmeldung – gedrückt und vier Punkte, bis die Vorschau da ist (das Holen des Originals dauert manchmal)
+  const [holt, setHolt] = useState(false);
   const [gross, setGross] = useState(false);
   // 0.4.45 Punkt 7 Teil 2: „Nochmal genau lesen“ (Seite i von n) und „Text bearbeiten“ (Entwurf im Feld)
   const [genau, setGenau] = useState<{ seite: number; n: number } | null>(null);
   const [entwurf, setEntwurf] = useState<string | null>(null);
   const laeuft = useLaufAktiv();
   useEffect(() => { setBild(null); setPdf(null); setGross(false); setEntwurf(null); }, [d.pfad]);
+  // Auge = Vorschau: Foto und PDF werden beim Öffnen gleich gezeigt (vorher erst nach einem zweiten Tipp auf „Ansehen“)
+  useEffect(() => { if (!d.auffaellig && (d.art === "pdf" || d.art === "bild")) void oeffnen(true); }, [d.pfad]); // eslint-disable-line react-hooks/exhaustive-deps
   const schlecht = pruefGruende(d.pfad).filter((g) => SCHLECHT.test(g));
   const genauLesenJetzt = async () => {
     setGenau({ seite: 0, n: 0 });
@@ -786,15 +798,20 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
   const f = d.felder;
   const zeile = (name: string, w?: { wert: string; sicher: boolean; grund: string; quelle: string }, anzeige?: string) => w ? <><dt>{name}</dt><dd><span className="feld-wert">{anzeige ?? w.wert}{w.quelle === "du" ? <span className="badge du">von dir</span> : w.quelle === "ki" ? <span className="badge du">von KI</span> : w.quelle === "gelernt" ? <span className="badge du">gelernt</span> : !w.sicher ? <span className="badge pruefen">unsicher</span> : null}</span><span className="grund">{w.grund}</span></dd></> : null;
   const oeffnen = async (anzeigen: boolean) => {
+    if (anzeigen && d.art === "pdf" && pdf && pdf !== "laedt") { setPdf(null); return; }
+    if (anzeigen && d.art === "bild" && bild) { setBild(null); return; }
+    if (anzeigen) setHolt(true);
+    try { await oeffnenJetzt(anzeigen); } finally { setHolt(false); }
+  };
+  const oeffnenJetzt = async (anzeigen: boolean) => {
+    if (anzeigen && d.art === "pdf") setPdf("laedt");
     const b = await z.original(d.pfad);
-    if (!b) { z.setMeldung({ text: "Original nur nach dem Einlesen in dieser Sitzung erreichbar. Ordner neu wählen.", art: "halt" }); return; }
+    if (!b) { if (pdf === "laedt" || anzeigen) setPdf(null); z.setMeldung({ text: "Original nur nach dem Einlesen in dieser Sitzung erreichbar. Ordner neu wählen.", art: "halt" }); return; }
     const url = URL.createObjectURL(d.art === "bild" ? new Blob([b], { type: "image/jpeg" }) : d.art === "pdf" ? new Blob([b], { type: "application/pdf" }) : b);
     if (anzeigen && d.art === "bild") { setBild(url); return; }
     if (anzeigen && d.art === "pdf") {
       // Vorschau des Originals in der App (Klaus 16.11.) – ein neues Fenster geht am Handy oft nicht auf.
       URL.revokeObjectURL(url);
-      if (pdf && pdf !== "laedt") { setPdf(null); return; }
-      setPdf("laedt");
       try { const { pdfVorschau } = await import("./pdf.ts"); setPdf(await pdfVorschau(new Uint8Array(await b.arrayBuffer()))); }
       catch { setPdf(null); z.setMeldung({ text: "Die Vorschau dieser PDF ließ sich nicht zeichnen.", art: "halt" }); }
       return;
@@ -820,14 +837,14 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
       {d.inAkte && <><dt>{d.inAkte.art === "gleich" ? "Schon in der Akte" : "Ähnlich wie in der Akte"}</dt><dd className="grund" data-in-akte-grund>{d.inAkte.grund}</dd></>}
       {d.aehnlich && <><dt>Ähnlich</dt><dd className="grund" data-aehnlich-grund>{d.aehnlich.grund}</dd></>}
       {d.innen && innenKurz(d.innen) && <><dt>Aus der Datei</dt><dd data-innen>{innenKurz(d.innen)}</dd></>}
-      {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Person", f.betrifft)}
+      {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Person", f.betrifft)}{d.fahrzeug && <><dt>Fahrzeug</dt><dd data-fahrzeug>{d.fahrzeug}</dd></>}
       {zeile("Datum", f.datum, f.datum && deutsch(f.datum.wert))}{zeile("Frist", f.frist, f.frist && `${deutsch(f.frist.wert)} · ${dringlichkeit(f.frist.wert, heute())}`)}{zeile("Betrag", f.betrag)}
       {f.nummern?.length ? <><dt>Nummern</dt><dd>{f.nummern.map((n) => <span key={n.art + n.wert} className="chip" style={{ marginRight: 4 }}>{n.art}: {n.wert}</span>)}</dd></> : null}
       {d.bild && <><dt>Foto</dt><dd>{[d.bild.aufnahme && deutsch(d.bild.aufnahme), [d.bild.hersteller, d.bild.modell].filter(Boolean).join(" "), d.bild.breite && `${d.bild.breite}×${d.bild.hoehe}`, d.bild.gps && "mit Ort"].filter(Boolean).join(" · ")}</dd></>}
       {d.email && <><dt>Mail</dt><dd>{d.email.betreff}{d.email.anhaenge.length ? ` · ${d.email.anhaenge.length} Anhang/Anhänge` : ""}</dd></>}
     </dl>
     <div className="button-row" style={{ marginTop: 12 }}>
-      {!d.auffaellig && <button type="button" className="button klein" aria-label="Ansehen" title="Ansehen" onClick={() => oeffnen(true)} data-original><Eye size={15}/></button>}
+      {!d.auffaellig && <button type="button" className="button klein" aria-label="Ansehen" title="Ansehen" aria-pressed={holt || !!pdf || !!bild} onClick={() => oeffnen(true)} data-original><Eye size={15}/></button>}
       {!d.auffaellig && <button type="button" className="button klein symbol-handy" aria-label="Teilen" title="Teilen" onClick={teilen} data-teilen><Share2 size={15}/><span className="knopf-wort">Teilen</span></button>}
       {bearbeiten && <button type="button" className="button klein" aria-label="Bearbeiten" title="Bearbeiten – öffnet das Formular an der Zeile" onClick={bearbeiten} data-steckbrief-bearbeiten><Pencil size={15}/></button>}
       <button type="button" className="button klein" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} aria-label="Entfernen" title="Aus dem Organizer nehmen (Original bleibt)" data-entfernen><Trash2 size={15}/></button>
@@ -839,7 +856,7 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
         onClick={() => { if (laeuft) { z.setMeldung({ text: LAUF_GESPERRT, art: "halt" }); return; } if (!genau) void genauLesenJetzt(); }} data-genau-lesen>
         {genau ? (genau.n ? `Liest genau … Seite ${genau.seite} von ${genau.n}` : "Liest genau …") : "Nochmal genau lesen"}</button>
     </div>}
-    {pdf === "laedt" && <p className="leise" role="status">Vorschau wird gezeichnet …</p>}
+    {(holt || pdf === "laedt") && <p className="leise status-zeile" role="status" data-vorschau-laedt><Aktiv/><span>{pdf === "laedt" ? "Vorschau wird gezeichnet …" : "Datei wird geholt …"}</span></p>}
     {pdf && pdf !== "laedt" && <div data-pdf-vorschau>
       {pdf.bilder.map((u, i) => <img key={u} src={u} alt={`${d.name}, Seite ${i + 1}`} className={`vorschau-bild ${gross ? "gross" : ""}`} onClick={() => setGross(!gross)} title={gross ? "Tippen: kleiner" : "Tippen: größer"}/>)}
       <p className="leise">{pdf.seiten > pdf.bilder.length ? `Seite 1–${pdf.bilder.length} von ${pdf.seiten}. ` : ""}<button type="button" className="text-link" onClick={() => oeffnen(false)} data-pdf-ganz>Ganze PDF öffnen</button></p>
@@ -1227,6 +1244,7 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>„Unsicher“ heißt nur noch: Art oder Bereich offen. Fehlt nur Absender oder Person, steht leise „Absender?“/„Person?“ an der Zeile. Ein Kfz-Kennzeichen ordnet in „Auto &amp; Mobilität“ ein; das Auge zeigt die Vorschau gleich und mit Punkten, bis sie da ist.</li>
         <li>„Mit KI bearbeiten“ bei vielen Dateien: bis zu 50 je Auftrag, nach „Alles übernehmen“ kommt von selbst der nächste Teil; schon fertig Sortiertes geht nicht noch einmal mit.</li>
         <li>Fachwörter wie „Lohnsteuer“ oder „Steuerklasse“ bleiben im Auftrag an die KI lesbar; Lohnsteuerbescheinigungen und Gehaltsabrechnungen erkennt der Organizer selbst.</li>
         <li>Oben steht wieder grün „✓ n fertig · m unsicher“ – ein Tipp zeigt alle fertig sortierten Dateien.</li>

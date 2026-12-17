@@ -9,7 +9,8 @@ import { leseEml, kopfDekodieren } from "../lib/eml.ts";
 import { officeText } from "../lib/zip.ts";
 import { erkenneSchriftstueck, erkenneNummern, erkenneFrist, erkenneBetrag, erkenneBetrifft, erkenneAbsender, absenderAusGruss, erkenneKategorie, dringlichkeit, kennzeichenImText, erkenneDatum } from "../lib/erkennen.ts";
 import { personZuordnen } from "../lib/personen.ts";
-import { siebe, istUnsicher } from "../lib/siebe.ts";
+import { siebe, istUnsicher, unsicherKern, offeneNebenfelder, haushaltSetzen } from "../lib/siebe.ts";
+import { absenderSauber } from "../lib/erkennen.ts";
 import { einlesen, doppelteMarkieren } from "../lib/einlesen.ts";
 import { pdfTextLesen } from "../lib/pdf-text.ts";
 import { textPdf } from "../lib/test-pdf.ts";
@@ -424,6 +425,24 @@ if (existsSync(fa)) {
   soll("Lohnsteuerbescheinigung: Absender = Arbeitgeber (Zeile mit Rechtsform), Person ohne Straße", lag.absender?.wert === "KUNSTWERK WERBETECHNIK GMBH" && lag.absender.sicher && lag.betrifft?.wert === "Herr Feldmark", JSON.stringify([lag.absender, lag.betrifft]));
   const fremd = { ...halb, felder: { ...halb.felder, absender: { ...halb.felder.absender, wert: "Malerbetrieb Pinsel GmbH" } }, volltext: "Malerbetrieb Pinsel GmbH\nRechnung Arbeitslohn 3 Std. 135,00" };
   soll("Gegenprobe: anderer Absender mit „Arbeitslohn“ in der Rechnung bleibt Rechnung", regelnAufAlle([fremd], regel)[0].felder.schriftstueck?.wert === "Rechnung");
+}
+
+{ // 0.4.45 (HS4/Klaus 17.12.): „unsicher“ nur bei Art/Bereich; Meldebescheinigung; TAN-Reste; Kennzeichen → Auto, Fahrzeug ≠ Person; Person aus dem Haushalt
+  const mk = (name, text) => siebe({ pfad: name, name, art: "pdf", groesse: text.length, geaendert: 0, kopfText: text.slice(0, 1500), volltext: text, felder: {}, stufe: 1 }, 5);
+  const melde = mk("melde.pdf", "Musterbau Technik GmbH\nIndustriestraße 4, 00000 Beispielstadt\nMeldebescheinigung zur Sozialversicherung\nJahresmeldung 2025\nVersicherungsnummer 00 000000 X 000\nName des Versicherten Paula Erfunden\nBeitragsgruppe 1111\nZeitraum 01.01.2025 – 31.12.2025\nBruttoarbeitsentgelt 30.000 €");
+  soll(`Meldebescheinigung: Bescheinigung, Rente/Arbeit/SV, Absender Arbeitgeber (${melde.felder.schriftstueck?.wert} / ${melde.felder.kategorie?.wert} / ${melde.felder.absender?.wert})`,
+    melde.felder.schriftstueck?.wert === "Bescheinigung" && melde.felder.schriftstueck.sicher && melde.felder.kategorie?.wert === "Rente, Arbeit & Sozialversicherung" && melde.felder.kategorie.sicher && melde.felder.absender?.wert === "Musterbau Technik GmbH");
+  soll(`Art + Bereich sicher, nur Person offen → nicht „unsicher“, Hinweis „Person?“ (${offeneNebenfelder(melde).join(",")})`, !unsicherKern(melde) && offeneNebenfelder(melde).includes("betrifft"));
+  soll("Gegenprobe: Bereich offen → „unsicher“", unsicherKern({ ...melde, felder: { ...melde.felder, kategorie: { ...melde.felder.kategorie, sicher: false } } }));
+  soll(`Absender ohne TAN/Ziffernfolge („${absenderSauber("Betriebsstätte West TAN 22198786")}“), Kundennummer mit Buchstaben bleibt („${absenderSauber("KD-NR.: BF-40020771")}“)`,
+    absenderSauber("Betriebsstätte West TAN 22198786") === "Betriebsstätte West" && absenderSauber("Darlehen 0000000000") === "Darlehen" && absenderSauber("KD-NR.: BF-40020771") === "KD-NR.: BF-40020771");
+  const glas = mk("glas.pdf", "Glasblitz Autoglas Service\nRechnung Nr. 4711\nDatum: 03.11.2026\nFahrzeug: amtl. Kennzeichen XY-AB 123\nScheibentausch Frontscheibe\nGesamt 480,00 € inkl. 19 % USt");
+  soll(`Kennzeichen → Bereich Auto & Mobilität sicher (${glas.felder.kategorie?.wert}, ${glas.felder.kategorie?.sicher}), Fahrzeug eigenes Feld (${glas.fahrzeug}), nicht Person (${glas.felder.betrifft?.wert})`,
+    glas.felder.kategorie?.wert === "Auto & Mobilität" && glas.felder.kategorie.sicher && glas.fahrzeug === "XY-AB 123" && !/Fahrzeug/.test(glas.felder.betrifft?.wert || ""));
+  haushaltSetzen({ name: "Erfunden", personen: [{ vorname: "Paula", name: "Erfunden", anrede: "Frau" }] });
+  const mitH = mk("melde2.pdf", "Musterbau Technik GmbH\nMeldebescheinigung zur Sozialversicherung\nName des Versicherten Paula Erfunden\nZeitraum 2025");
+  haushaltSetzen(null);
+  soll(`Person aus dem Haushalt der Hülle statt „unbekannt“ (${mitH.felder.betrifft?.wert})`, mitH.felder.betrifft?.wert === "Paula Erfunden" && mitH.felder.betrifft.sicher);
 }
 
 console.log(`Kern: ${gruen} grün · ${rot} ROT`);
