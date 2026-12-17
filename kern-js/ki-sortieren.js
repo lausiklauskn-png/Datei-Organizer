@@ -20,6 +20,7 @@ const KI_ARTEN_FEIN = {
   "Steuerbescheid": "Bescheid"
 };
 const KI_ARTEN = [...SCHRIFTSTUECKE.filter((a) => a !== "Foto" && a !== "Unklar"), ...Object.keys(KI_ARTEN_FEIN)];
+const AUSSCHLUSS_REGEL = "Bevor du fragst oder \u201Eniedrig\u201C w\xE4hlst: pr\xFCfe, ob die Antwort aus den \xFCbrigen Unterlagen dieses Auftrags folgt (Zeitr\xE4ume, Eintritt/K\xFCndigung, Absender, Aktenzeichen, Reihenfolge der Daten). Gibt es im fraglichen Zeitraum nur EINE passende Stelle, Firma oder einen Vertrag, ordne zu und frage nicht. Frage nur, wenn nach dem Ausschluss wirklich zwei oder mehr M\xF6glichkeiten bleiben. Ordnest du so zu: sicher h\xF6chstens \u201Emittel\u201C, und die begruendung beginnt mit \u201EAusschluss:\u201C und nennt kurz den Grund (z. B. \u201EAusschluss: Mai 2024 nur \u27E6FIRMA\u27E7, K\xFCndigung zum 31.10.\u201C).";
 const UNSICHTBAR = /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]|[\u{E0000}-\u{E007F}]/gu;
 const STEUER = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const rein = (t) => t.replace(UNSICHTBAR, "").replace(STEUER, "").normalize("NFC");
@@ -48,6 +49,8 @@ function sortierAuftrag(stuecke, o = {}) {
     "",
     "Arten (nur diese):",
     ...KI_ARTEN.map((a) => `- ${a}`),
+    "",
+    AUSSCHLUSS_REGEL,
     ...o.rueckfragen ? ["", "Erst nachfragen: Ist dir bei einzelnen Schriftst\xFCcken etwas unklar (Fach, Art, Frist, Vorgang, ob doppelt), stelle zuerst h\xF6chstens 8 kurze, nummerierte Fragen, jeweils mit der Kennung (z. B. \u201ED07: \u2026\u201C), und warte auf meine Antworten. Platzhalter bleiben Platzhalter. Ist nichts unklar, gleich den Plan.", "Nach meinen Antworten (oder wenn nichts unklar ist):"] : [],
     "",
     "Der Plan enth\xE4lt jedes Schriftst\xFCck genau einmal \u2013 alle Kennungen, auch die ohne Frage oder ohne Zweifel.",
@@ -58,6 +61,16 @@ function sortierAuftrag(stuecke, o = {}) {
     "",
     "Schriftst\xFCcke:"
   );
+  if (o.uebersicht?.length) {
+    const hier = new Set(stuecke.map((s) => s.kennung));
+    z.splice(
+      z.length - 2,
+      0,
+      "",
+      "\xDCbersicht aller Schriftst\xFCcke dieses Auftrags (auch aus anderen Teilen; nur zum Abgleichen \u2013 einen Plan brauchst du nur f\xFCr die Schriftst\xFCcke unten):",
+      ...o.uebersicht.map((u) => `- ${u.kennung}${hier.has(u.kennung) ? " (unten)" : ""}: ${[u.datum, u.art, u.absender].map((x) => rein(x || "").replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean).join(" \xB7 ") || "ohne Angaben"}`)
+    );
+  }
   for (const s of stuecke) {
     const t = rein(s.text).trim();
     z.push("", `=== ${s.kennung} ===`, t.length > max ? `${t.slice(0, max)}
@@ -302,6 +315,7 @@ function echteLecks(text, map, firmen = []) {
   return aus;
 }
 export {
+  AUSSCHLUSS_REGEL,
   FACHREGEL,
   FACHREGEL_RESTE,
   KI_ARTEN,

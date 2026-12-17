@@ -79,6 +79,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   als fetter Textlink, Tipp öffnet den Steckbrief; „Rückfragen der KI beantworten“ (`Rueckfragen`, `[data-ki-rueckfragen-box]`): eingefügte Fragen je Zeile mit Kennung, Datei (Auge)
   und Antwortfeld; „Antworten kopieren“ verdeckt die Antworten mit derselben Maske und denselben Platzhaltern (Leck → nichts kopiert). Dateinamen gehen nie in den Auftrag.
   Probe `tests/ki-kennungen-probe.mjs` (6), Gegenprobe gegen d6e8d0b ROT.
+- **Ausschlussverfahren (HS4 17.12. 05:45):** jeder Auftrag trägt `AUSSCHLUSS_REGEL` (`lib/ki-sortieren.ts`): erst aus den übrigen Unterlagen schließen (Zeiträume,
+  Eintritt/Kündigung, Absender, Aktenzeichen), nur fragen, wenn danach zwei oder mehr Möglichkeiten bleiben; so Zugeordnetes = höchstens „mittel“, `begruendung` „Ausschluss: …“
+  (steht an der Plan-Zeile). Dazu in jedem Teil eine Übersicht aller Kennungen des Auftrags (`uebersicht`: Datum · Art · Absender nur als Firma, `uebersichtVon`; Personen-Absender
+  nie, was die Leck-Prüfung findet, verliert den Absender). Direkt-Weg = dieselbe Übersicht in jedem Teil. Probe `tests/ki-ausschluss-probe.mjs` (6), Gegenprobe gegen cbc145f ROT (4).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

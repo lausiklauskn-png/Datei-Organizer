@@ -1246,6 +1246,7 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>„Mit großer KI sortieren“: die KI schließt erst aus den übrigen Unterlagen (Zeiträume, Kündigung, Absender) und fragt nur, wenn danach mehrere Möglichkeiten bleiben; so Zugeordnetes steht als „mittel · Ausschluss: …“ mit Grund.</li>
         <li>„Mit großer KI sortieren“: unter „Kennungen“ siehst du, welche Datei D01, D02 … ist; Rückfragen der KI fügst du ein und beantwortest sie je Datei – die Antworten gehen verdeckt hinaus.</li>
         <li>„Unsicher“ heißt nur noch: Art oder Bereich offen. Fehlt nur Absender oder Person, steht leise „Absender?“/„Person?“ an der Zeile. Ein Kfz-Kennzeichen ordnet in „Auto &amp; Mobilität“ ein; das Auge zeigt die Vorschau gleich und mit Punkten, bis sie da ist.</li>
         <li>„Mit KI bearbeiten“ bei vielen Dateien: bis zu 50 je Auftrag, nach „Alles übernehmen“ kommt von selbst der nächste Teil; schon fertig Sortiertes geht nicht noch einmal mit.</li>

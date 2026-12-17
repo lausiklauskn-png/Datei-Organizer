@@ -62,6 +62,7 @@ export function lehrModellGeraet(): LehrModell | null {
 export function lehrfaelleZahl(): number { try { return (JSON.parse(localStorage.getItem(LEHR) || "[]") as unknown[]).length; } catch { return 0; } }
 
 type Auftrag = { id: string; text: string; map: Record<string, string>; pfad: Record<string, string>; fassung: Record<string, string>; p: Pseudonymisierer; /** Auswahl beim Bauen (HS4 17.12.: nie einen alten Auftrag kopieren) */ auswahl?: string };
+type Uebersicht = Array<{ kennung: string; datum?: string; art?: string; absender?: string }>;
 type Zeile = PlanEintrag & { pfad: string; name: string; kern?: string; begruendungEcht: string; absenderEcht?: string; betrifftEcht?: string; vorgangEcht?: string; wahl: string; an: boolean; auge?: boolean; stift?: boolean };
 
 const textVon = (d: Datei) => d.volltext || d.kopfText || "";
@@ -173,10 +174,11 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     if (!p) { setLaeuft(false); setInfo({ text: "Das Pseudonymisieren ließ sich nicht laden – es geht nichts hinaus.", halt: true }); return null; }
     const alle: Auftrag[] = [], allesZurueck: Array<{ name: string; wert: string; pfad?: string }> = []; let gingen = 0;
     const g = teilGroesse(teil.length), n = Math.max(1, Math.ceil(teil.length / g.anzahl));
+    const uebersicht = uebersichtVon(teil);
     for (let t = 0; t < n; t++) {
       setInfo({ text: `Wird pseudonymisiert … Teil ${t + 1} von ${n}` });
       await new Promise((ok) => setTimeout(ok, 0));
-      const r = einTeil(p, teil.slice(t * g.anzahl, (t + 1) * g.anzahl), t * g.anzahl, extra, g.je, t + 1, o.ohneRueckfragen ? false : rueckfragen);
+      const r = einTeil(p, teil.slice(t * g.anzahl, (t + 1) * g.anzahl), t * g.anzahl, extra, g.je, t + 1, o.ohneRueckfragen ? false : rueckfragen, uebersicht);
       alle.push(r.auftrag); allesZurueck.push(...r.zurueck); gingen += Object.keys(r.auftrag.fassung).length;
     }
     setZurueck(allesZurueck); setGelesen(new Set());
@@ -185,8 +187,15 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     setInfo({ text: `${gingen} Dateien pseudonymisiert${n > 1 ? ` in ${n} Aufträgen` : ""}${allesZurueck.length ? ` · ${allesZurueck.length} nicht an die KI gegangen (noch echte Angaben darin, Liste unten)${extra.length ? " – auch nach dem Verdecken; die bitte selbst prüfen" : ""}` : ""}. Firmen und Behörden bleiben lesbar.${!nur && offenZahl > teil.length ? ` Noch ${offenZahl - teil.length} offen – die kommen mit dem nächsten Auftrag.` : ""}` });
     return alle;
   }
+  /** Ausschlussverfahren (HS4 17.12.): eine Übersicht über ALLE Dateien des Auftrags (Kennung, Datum, Art, Absender nur als Firma) –
+   *  gleich in jedem Teil, damit die KI auch über Teilgrenzen hinweg aus Zeiträumen schließen kann. Personen-Absender gehen nicht mit. */
+  function uebersichtVon(dateien: Datei[]): Uebersicht {
+    const firmenAlle = new Set(firmenBleiben(dateien.map((d) => d.felder.absender?.wert)));
+    return dateien.map((d, i) => { const a = d.felder.absender?.wert?.replace(/\s+/g, " ").trim();
+      return { kennung: kennungAus(i), datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: a && firmenAlle.has(a) ? a : undefined }; });
+  }
   /** Ein Teil: pseudonymisieren, prüfen, Auftrag bauen. Kennungen laufen über alle Teile (D01 … D100), damit keine doppelt vorkommt. */
-  function einTeil(p: Pseudonymisierer, stueckDateien: Datei[], ab: number, extra: string[], je = KI_TEXT, nr = 1, fragenErst = rueckfragen): { auftrag: Auftrag; zurueck: Array<{ name: string; wert: string; pfad?: string }> } {
+  function einTeil(p: Pseudonymisierer, stueckDateien: Datei[], ab: number, extra: string[], je = KI_TEXT, nr = 1, fragenErst = rueckfragen, uebersicht: Uebersicht = []): { auftrag: Auftrag; zurueck: Array<{ name: string; wert: string; pfad?: string }> } {
     const teil = stueckDateien;
     const pfad: Record<string, string> = {};
     let firmen = firmenBleiben(teil.map((d) => d.felder.absender?.wert));
@@ -216,7 +225,9 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const gehen = m.stuecke.filter((s) => !s.leck);
     const nachPfad = new Map(teil.map((d) => [d.pfad, d.name]));
     const id = `S${Date.now().toString(36).toUpperCase()}${nr > 1 ? `-${nr}` : ""}`;
-    const text = sortierAuftrag(gehen.map((s) => ({ kennung: s.kennung, text: s.fassung })), { heute: new Date().toISOString().slice(0, 10), auftragId: id, rueckfragen: fragenErst });
+    // Übersicht nur mit Datum, Art und Firmen-Absender; was die Prüfung darin noch findet, verliert den Absender
+    const ueb = uebersicht.map((u) => u.absender && echteLecks(u.absender, m.map, firmen).length ? { ...u, absender: undefined } : u);
+    const text = sortierAuftrag(gehen.map((s) => ({ kennung: s.kennung, text: s.fassung })), { heute: new Date().toISOString().slice(0, 10), auftragId: id, rueckfragen: fragenErst, uebersicht: ueb.length > 1 ? ueb : undefined });
     return { auftrag: { id, text, map: m.map, pfad, fassung: Object.fromEntries(gehen.map((s) => [s.kennung, s.fassung])), p, auswahl: auswahlKey },
       zurueck: leck.map((s) => ({ name: nachPfad.get(s.pfad) || s.kennung, wert: String(s.leck), pfad: s.pfad })) };
   }
