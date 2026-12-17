@@ -113,6 +113,24 @@ try {
     soll(`Zeile „5 Gesundheitsunterlagen gehen nicht mit · Diese 5 jetzt mitsenden“ („${zeile.replace(/\s+/g, " ").slice(0, 80)}“)`, /5 Gesundheitsunterlagen gehen nicht mit/.test(zeile) && /Diese 5 jetzt mitsenden/.test(zeile));
     await k.close(); }
 
+  console.log("D2: Gesundheitsriegel – weitere Fachrichtungen; Heizungs-„Diagnose“ und AU-Klausel im Arbeitsvertrag halten nicht");
+  { const k = await mkCtx(false);
+    const POS = [txt("p1.txt", "Ärztliche Bescheinigung\nzur Vorlage beim Arbeitgeber\nausgestellt am 03.11.2026\nPOS-EINS"),
+      txt("p2.txt", "Orthopädische Gemeinschaftspraxis am Park\nTermin zur Nachkontrolle am 12.11.2026\nPOS-ZWEI"),
+      txt("p3.txt", "Mutterpass\nUntersuchung in der 20. Woche\nPOS-DREI"),
+      txt("p4.txt", "Medikationsplan\nIbuprofen 400 mg morgens\nstand 03.11.2026\nPOS-VIER"),
+      txt("p5.txt", "Bescheid über den Pflegegrad\nPflegegrad 2 ab 01.12.2026\nPOS-FUENF")];
+    const NEG = [txt("n1.txt", "Heizungsbau Beispiel GmbH\nWartungsbericht\nDiagnose: Brenner verschmutzt, Fehlercode E04\nKosten 89,00 EUR\nNEG-EINS"),
+      txt("n2.txt", "Arbeitsvertrag\nzwischen Beispiel GmbH und dem Arbeitnehmer\n§ 7 Im Falle der Arbeitsunfähigkeit ist der Arbeitgeber unverzüglich zu informieren.\nNEG-ZWEI")];
+    const { p } = await laden(k, [...POS, ...NEG, brief(1, " MARKE-EINS")]);
+    for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const t = await letzte(p);
+    const posDrin = ["POS-EINS", "POS-ZWEI", "POS-DREI", "POS-VIER", "POS-FUENF"].filter((w) => t.includes(w)), negFehlt = ["NEG-EINS", "NEG-ZWEI"].filter((w) => !t.includes(w));
+    soll(`Gesundheit bleibt hier (drin: ${posDrin.join(",") || "keine"}), Heizung/Arbeitsvertrag gehen mit (fehlen: ${negFehlt.join(",") || "keine"})`, posDrin.length === 0 && negFehlt.length === 0 && /MARKE-EINS/.test(t));
+    await k.close(); }
+
   console.log("Ü: Übersicht nur aus personensicheren Angaben (HS4-Warnung aus FA #415)");
   { const k = await mkCtx(false);
     await k.addInitScript(() => { window.__kiLeckProbe = "XQ-LECK-7"; });

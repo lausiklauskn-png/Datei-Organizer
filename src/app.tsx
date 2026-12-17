@@ -15,7 +15,7 @@ const DOPPELT_SCHLUESSEL = "datei-organizer-doppelt-wahl";
 const AKTE_BEHALTEN_SCHLUESSEL = "datei-organizer-akte-behalten";
 import { korrigieren as korrigiereDatei, lernen, regelnAufAlle } from "../lib/lernen.ts";
 import { lehrAnwenden } from "../lib/lehrmodell.ts";
-import { lehrModellGeraet } from "./ki-sortieren.tsx";
+import { istGesundheit, lehrModellGeraet } from "./ki-sortieren.tsx";
 import { archivnummernVergeben } from "../lib/archivnummer.ts";
 import { indexLesen, organizerIndex, INDEX_DATEI, TEXT_MAX as TEXT_JE_DATEI } from "../lib/index-format.ts";
 import { pdfLeser } from "./pdf.ts";
@@ -42,7 +42,7 @@ import { leserWahl, leserWaehlen } from "./lesekern.ts";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
 import { pause } from "./pause.ts";
-import { gesiebt, hakenBereinigen, hakenFp, hakenGilt, istFertig, mitHaken, zuBestaetigen } from "./ziel.tsx";
+import { gesiebt, hakenBereinigen, hakenFp, hakenGilt, istFertig, mitHaken, offenFuerKi, zuBestaetigen } from "./ziel.tsx";
 import { namensVorschlag } from "./namens-vorschlag.ts";
 
 export const FASSUNG = "0.4.44";
@@ -650,9 +650,11 @@ function useOrganizer() {
     });
     if (!neuV.length) { setMeldung({ text: "Nichts übernommen.", art: "halt" }); return 0; }
     const fertig = regelnAufAlle(alle, r);
-    const offen = fertig.filter((d) => !gesperrt(d) && offeneFelder(d).length > 0).length;
+    const offenL = fertig.filter((d) => !gesperrt(d) && !d.doppeltVon && offenFuerKi(d)), offen = offenL.length;
+    const gesund = offenL.filter(istGesundheit).length; // HS4 17.12.: zurückgehaltene Gesundheitsunterlagen beim Namen nennen
     setRegeln(r); setVerlauf((v) => [...v, ...neuV]); dateienRef.current = fertig; stufeRef.current = 5; setDateien(fertig); setStufe(5);
-    setMeldung(offen ? { text: `Sortierplan übernommen bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}. Noch ${offen} bei „Bitte prüfen“ – weiter mit dem nächsten Auftrag unten bei „Mit großer KI sortieren“ (oder sie waren nicht dabei).`, art: "halt" }
+    const gText = gesund ? `${gesund} ${gesund === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet` : "";
+    setMeldung(offen ? { text: `Sortierplan übernommen bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}. ${gesund === offen ? `${gText} (gehen ab Werk nicht an die KI) – bitte selbst einordnen.` : `Noch ${offen} offen${gesund ? `, davon ${gText}` : ""} – weiter mit dem nächsten Auftrag unten bei „Mit großer KI sortieren“ (oder sie waren nicht dabei).`}`, art: "halt" }
       : { text: `Sortierplan übernommen bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}. Alles fertig sortiert. Zurücknehmen geht unter „Verlauf“.` });
     return stueck;
   }, [dateien, regeln, stufe]);

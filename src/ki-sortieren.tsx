@@ -90,10 +90,17 @@ const identVon = (d: Datei) => `${d.pfad}|${d.groesse}|${d.geaendert}`; // ohne 
 /** Gesundheitsunterlage (Bereich „Gesundheit & Pflege“ oder Arzt/Praxis/Befund im Kopf) – ab Werk nicht an die KI. */
 // HS4 17.12. (G1): Bereich „Gesundheit & Pflege“, Art Befund/Arztbrief/Rezept/Verordnung/AU/Attest, ein Arzt im Kopf oder ein ICD-Fund
 const GESUND_ART = /^(befund|arztbrief|rezept|verordnung|attest|arbeitsunfähig|krankmeldung|entlassungsbericht|heil|überweisung)/i;
-const GESUND_KOPF = /(\bdr\.\s*med\.|\bdres\.|\bpraxis\s+dr\b|arztbrief|befundbericht|arbeitsunfähigkeit|krankmeldung|entlassungsbericht|\bverordnung\s+(physio|heilmittel|krankengymnastik|ergo|logo)|\brezept\b|röntgen|radiolog|zahnarzt|hausarzt|facharzt|praxis für|klinikum|krankenhaus|\bdiagnose\b|\bicd\b)/i;
-const ICD = /\b(?:icd|diagnose)[^\n]{0,40}?\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/i;
+// HS4 17.12. (D2): weitere Fachrichtungen und Unterlagen; „Diagnose“ nur mit Gesundheits-Zusammenhang (nicht „Diagnose der Heizung“),
+// „Arbeitsunfähigkeit“ nur als Bescheinigung/Krankmeldung (eine Klausel im Arbeitsvertrag zählt nicht), Betreuungsbeschluss nur mit Diagnose.
+const GESUND_KOPF = /(\bdr\.\s*med\.|\bdres\.|\bpraxis\s+dr\b|arztbrief|befundbericht|arbeitsunfähigkeitsbescheinigung|krankmeldung|krankschreibung|entlassungsbericht|\bverordnung\s+(physio|heilmittel|krankengymnastik|ergo|logo)|\brezept\b|röntgen|radiolog|zahnarzt|hausarzt|facharzt|praxis für|klinikum|krankenhaus|ärztlich|\battest\b|orthopäd|kardiolog|neurolog|psychotherap|physiotherap|mutterpass|medikation|medikamentenplan|pflegegrad|\bicd\b)/i;
+const GESUND_ZUSAMMENHANG = /(patient|behandl|befund|therap|ärzt|\barzt|praxis|klinik|symptom|beschwerden|medikament|untersuchung)/i;
+const ICD = /\bicd(?:-?10)?\b[^\n]{0,40}?\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/i; // „Diagnose … E04“ allein reicht nicht (Heizung)
 export const istGesundheit = (d: Datei) => { const kopf = (d.kopfText || d.volltext || "").slice(0, 800);
-  return d.felder.kategorie?.wert === "Gesundheit & Pflege" || GESUND_ART.test(d.felder.schriftstueck?.wert || "") || GESUND_KOPF.test(kopf) || ICD.test(d.volltext || kopf); };
+  const voll = d.volltext || kopf, vertrag = /\barbeitsvertrag|\banstellungsvertrag/i.test(kopf);
+  const diagnose = /\bdiagnose/i.test(voll) && GESUND_ZUSAMMENHANG.test(voll);
+  const betreuung = /betreuungsbeschluss/i.test(voll) && /\bdiagnose/i.test(voll);
+  const au = /\barbeitsunfähig/i.test(kopf) && !vertrag && /(bescheinigung|seit|voraussichtlich|erstbescheinigung|folgebescheinigung)/i.test(kopf);
+  return d.felder.kategorie?.wert === "Gesundheit & Pflege" || GESUND_ART.test(d.felder.schriftstueck?.wert || "") || (GESUND_KOPF.test(kopf) && !(vertrag && !/ärztlich|attest/i.test(kopf))) || ICD.test(voll) || diagnose || betreuung || au; };
 
 // 0.4.45 (Klaus 17.12., Endlosschleife „wieder D01–D20“): der Stand der Karte (Aufträge, welcher Teil dran ist, gelesene Pläne, Antwort) bleibt
 // erhalten, wenn die Karte neu gezeichnet wird (Seitenwechsel, Rahmen) – nur im Speicher dieser Sitzung, die Zuordnung der Platzhalter geht nie
@@ -328,7 +335,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
    *  geprüft; ohne Kennung bleibt der ganze Teil zurück. Ergebnis: der sendbare Auftrag oder null (Grund steht da). */
   async function sendbar(a: Auftrag, liste: Auftrag[] = auftraege.length ? auftraege : [a], fragen = rueckfragen): Promise<Auftrag | null> {
     const ohne = new Set(Object.keys(leckAus)); const neuAus: Record<string, string> = {};
-    for (let runde = 0; runde < 6; runde++) {
+    for (let runde = 0; runde < 3; runde++) { // höchstens dreimal neu bauen und prüfen
       const r = await rahmenLeckGenau(a.text);
       if (!r) { const n = Object.keys(neuAus).length; leckHinweis.current = n ? ` ${n} ${n === 1 ? "Datei bleibt" : "Dateien bleiben"} zurück (${[...new Set(Object.values(neuAus))].join("; ")}).` : ""; return a; }
       const k = r.kennungen.filter((x) => x in a.fassung);

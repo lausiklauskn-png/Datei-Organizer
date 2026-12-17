@@ -114,6 +114,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Leck-Prüfung der Akte mit Kennungen (HS4 17.12.):** `rahmenLeckGenau` liest `{ leck, grund, kennung?, kennungen? }`; `sendbar` hält nur die genannten Dateien zurück (`leckAus`,
   Liste „Nicht an die KI gegangen“ mit „Akte: <Grund>“), baut den Teil neu (`teilNeu`) und prüft erneut; ohne Kennung bleibt der ganze Teil zurück (Direkt: nächster Teil).
   Zeile für Zeile wird im Organizer nirgends verdeckt (Aufträge, Antworten, Co-Pilot: ganzer Text; Korrekturlesen bleibt auf dem Gerät).
+- **Vorab-Prüfung #181 (HS4 17.12., D1–D4):** D1 höchstens drei Runden Neubau/Prüfung. D2 Gesundheitsriegel erweitert (ärztlich, Attest, Orthopäd/Kardiolog/Neurolog/
+  Psychotherap/Physiotherap, Mutterpass, Medikation, Pflegegrad, Betreuungsbeschluss mit Diagnose); „Diagnose“ nur mit Gesundheits-Zusammenhang, ICD nur mit „ICD“,
+  „Arbeitsunfähigkeit“ als Klausel im Arbeitsvertrag zählt nicht. D3 Einzelwort-Namen aus ANDEREN Dateien nur nach Anrede/Titel (`auftragMaskierenBreit`); was die FA-Maske selbst
+  wortweise ersetzt („Herr Kurz … Kurz gesagt“ in derselben Datei), behebt FA M6 (Pin). D4 Name über die Drei-Wort-Grenze der Maske ganz verdeckt („Hauke Deichgraf“),
+  Berufe/Rollen (`BERUF_ENDE`, `ROLLE`) und Namen nach einer Einrichtung (`EINRICHTUNG`, „Krankenkasse Schirmchen BKK“) lesbar. Meldung nach dem Übernehmen nennt
+  zurückgehaltene Gesundheitsunterlagen („1 Gesundheitsunterlage nicht gesendet“). Proben `run-maske-funde` (13), `ki-nachtrag` (14).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

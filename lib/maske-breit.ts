@@ -30,7 +30,12 @@ const KOPF_ENDE = /(gruppe|gruppen|stelle|stellen|schlüssel|stufe|träger|bezug
 const TITEL = /^(dr|dres|prof|med|dent|dipl)\.?$/i;
 /** Eigenschaftswort vorn („Fristlose Kündigung“, „Ärztliches Attest“): gebeugte Endung nach -lich/-isch/-ig/-los/-bar/-sam/-haft. */
 const EIGENSCHAFT = /(lich|isch|ig|los|bar|sam|haft)(e|es|en|er|em)$/i;
-const istFachWort = (x: string) => /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x) || GESUND_WORT.test(x) || TITEL.test(x) || KOPF_ENDE.test(x);
+// HS4 17.12. (D4): Berufe/Rollen als zusammengesetzte Wörter („Industriekauffrau“, „Bezirksschornsteinfeger“) und „Beruf“ selbst sind keine Namen
+const BERUF_ENDE = /^.{3,}(kauffrau|kaufmann|kaufleute|angestellte|angestellter|arbeiter|arbeiterin|techniker|technikerin|ingenieur|ingenieurin|meister|meisterin|lehrer|lehrerin|erzieher|erzieherin|beamtin|beamter|feger|fegerin|berater|beraterin|prüfer|prüferin|helfer|helferin|pfleger|pflegerin|verkäufer|verkäuferin|sachbearbeiter|sachbearbeiterin)$/i;
+const ROLLE = /^(beruf|tätigkeit|bevollmächtigte|bevollmächtigter|kontoinhaber|kontoinhaberin|ansprechpartner|ansprechpartnerin|sachbearbeiter|sachbearbeiterin|inhaber|inhaberin)$/i;
+/** Kopf einer Einrichtung: was direkt danach steht, ist ihr Name („Krankenkasse Schirmchen BKK“, „Sparkasse Beispielhausen“). */
+const EINRICHTUNG = /^(krankenkasse|pflegekasse|kasse|sparkasse|kreissparkasse|bank|volksbank|raiffeisenbank|versicherung|stadtwerke|werke|verlag|verein|klinik|klinikum|schule|gemeinde|stadt|amtsgericht|landgericht|finanzamt|jobcenter|agentur)$/i;
+const istFachWort = (x: string) => BERUF_ENDE.test(x) || ROLLE.test(x) || /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x) || GESUND_WORT.test(x) || TITEL.test(x) || KOPF_ENDE.test(x);
 /** Gebeugtes Eigenschaftswort („Allgemeine“, „Private“, „Maßgebendes“, „Erster“, „Neuer“) – nur vor einem Fachwort ausgewertet. */
 const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll)(e|er|es|en|em)$/i.test(x)
   || (x.length >= 6 && /(t|st|ch|at|ell|end|er|ig|al|iv|ein|isch|lich|ar)(e|er|es|en|em)$/i.test(x));
@@ -47,18 +52,21 @@ export function namensReste(v: string): string[] {
   // Name („Steuerpflichtiger Tore Sandmoor“), gilt die Regel nicht – der Name wird verdeckt.
   { const ersterFach = w.findIndex((x) => istFachWort(x) || x.split("-").some(istFachWort));
     if (w.length >= 2 && ersterFach > 0 && w.slice(0, ersterFach).every(istEigenschaft) && w.slice(ersterFach).every((x) => istFachWort(x) || x.split("-").some(istFachWort))) return []; }
-  const reste: string[] = []; let lauf: string[] = [];
-  for (const x of w) { if (istFachWort(x) || x.split("-").some(istFachWort)) { if (lauf.length) reste.push(lauf.join(" ")); lauf = []; } else lauf.push(x); }
-  if (lauf.length) reste.push(lauf.join(" "));
+  const reste: string[] = []; let lauf: string[] = [], nachEinrichtung = false;
+  for (const x of w) {
+    if (istFachWort(x) || x.split("-").some(istFachWort)) { if (lauf.length && !nachEinrichtung) reste.push(lauf.join(" ")); lauf = []; nachEinrichtung = EINRICHTUNG.test(x); }
+    else lauf.push(x);
+  }
+  if (lauf.length && !nachEinrichtung) reste.push(lauf.join(" "));
   return reste.filter((r) => r.length >= 3);
 }
-const RECHTSFORM = "(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\\.\\s?V)";
+const RECHTSFORM = "(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\\.\\s?V|eG|KGaA|VVaG|BKK|IKK|AOK|LKK)";
 
 /** Mögliche Namen über alle Texte – ohne Firmen/Stellen, die lesbar bleiben sollen, und ohne Wortpaare, die irgendwo mit
  *  Rechtsform stehen. */
-export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: MaskeProfil): string[] {
+export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: MaskeProfil, allesText?: string): string[] {
   const bleibt = [...(profil.stellen || []), ...(profil.nieVerdecken || [])].map((s) => s.trim().toLowerCase()).filter((s) => s.length >= 3);
-  const alles = texte.join("\n");
+  const alles = allesText ?? texte.join("\n");
   const aus = new Set<string>();
   for (const t of texte) {
     if (!t || !t.trim()) continue;
@@ -66,7 +74,12 @@ export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: Mas
       const v = w.trim(), k = v.toLowerCase();
       if (k.length < 3 || bleibt.some((b) => b.includes(k) || k.includes(b))) continue;
       if (new RegExp(`${esc(v)}[ \\t]+${RECHTSFORM}(?![\\p{L}])`, "u").test(alles)) continue;
-      for (const r of namensReste(v)) { const rk = r.toLowerCase(); if (bleibt.some((b) => b.includes(rk) || rk.includes(b))) continue; if (new RegExp(`${esc(r)}[ \\t]+${RECHTSFORM}(?![\\p{L}])`, "u").test(alles)) continue; aus.add(r); }
+      for (const r0 of namensReste(v)) {
+        // HS4 17.12. (D4): die Maske meldet höchstens drei Wörter („… Bezirksschornsteinfeger Hauke“) – folgt dem Rest im Text ein weiteres
+        // großgeschriebenes Wort, das kein Fachwort ist („Deichgraf“), gehört es zum Namen
+        const weiter = new RegExp(`(?<![\\p{L}])${esc(r0)}[ \\t]+(\\p{Lu}[\\p{Ll}-]+)(?![\\p{L}])`, "u").exec(alles)?.[1];
+        const r = weiter && !istFachWort(weiter) && !new RegExp(`${esc(weiter)}[ \\t]+${RECHTSFORM}`, "u").test(alles) ? `${r0} ${weiter}` : r0;
+        const rk = r.toLowerCase(); if (bleibt.some((b) => b.includes(rk) || rk.includes(b))) continue; if (new RegExp(`${esc(r)}[ \\t]+${RECHTSFORM}(?![\\p{L}])`, "u").test(alles)) continue; aus.add(r); }
     }
   }
   return [...aus];
@@ -134,14 +147,30 @@ export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], ko
       ...[...t.matchAll(/\bDres\.\s*(?:med\.\s*)?([A-ZÄÖÜ][a-zäöüß]+(?:\s*(?:,|und|&)\s*[A-ZÄÖÜ][a-zäöüß]+)*)/g)].flatMap((m) => m[1].split(/\s*(?:,|und|&)\s*/)),
       ...[...t.matchAll(/\b(?:(?:behandelnde[rn]?\s+)?(?:Arzt|Ärztin|Hausarzt|Hausärztin|Zahnarzt|Zahnärztin))\s*:?[ \t]+([A-ZÄÖÜ][a-zäöüß]{2,})(?![\p{L}])/gu)].map((m) => m[1]),
     ].map((x) => x.trim()); }))].filter((x) => x.length >= 3 && !/^(Dr|Med|Praxis|Der|Die|Das|Für)$/i.test(x));
-  const werte = [...moeglicheNamen(p, stuecke.map((s) => s.text || ""), { personen: korr.verdecken, stellen: [], nieVerdecken: korr.bleibt }), ...aerzte.filter((a) => !korr.bleibt.includes(a))];
-  if (!werte.length) return r;
+  // HS4 17.12. (D3, wie FA M6): ein Einzelwort-Name aus EINER Datei wird in anderen Dateien nicht als gewöhnliches Wort verdeckt („Im ⟦NAME⟧ sinkt
+  // der Abschlag“, „Lange Wartezeiten …“) – dort nur im Namenszusammenhang (nach Herr/Frau/Dr./Familie). Mehrwort-Namen gelten überall.
+  const texte = stuecke.map((s) => s.text || "");
+  const profilB = { personen: korr.verdecken, stellen: [], nieVerdecken: korr.bleibt };
+  const alleWerte = [...moeglicheNamen(p, texte, profilB), ...aerzte.filter((a) => !korr.bleibt.includes(a))];
+  if (!alleWerte.length) return r;
+  const einzel = (w: string) => !/\s/.test(w.trim());
+  const eigene = stuecke.map((s) => new Set(s.text ? [...moeglicheNamen(p, [s.text], profilB, texte.join("\n")), ...aerzte.filter((a) => (s.text || "").includes(a))] : []));
   let map = r.map;
-  const fertig = r.stuecke.map((s) => {
+  const fertig = r.stuecke.map((s, i) => {
     if (!s.fassung) return s;
-    const b = breitVerdecken(s.fassung, werte, map);
+    const hier = alleWerte.filter((w) => !einzel(w) || eigene[i].has(w));
+    const b = breitVerdecken(s.fassung, hier, map);
     map = b.map;
-    return { ...s, fassung: b.text, funde: s.funde + b.neu };
+    // Einzelwörter aus anderen Dateien nur nach Anrede/Titel
+    const fremd = alleWerte.filter((w) => einzel(w) && !eigene[i].has(w));
+    let text = b.text, neu = b.neu;
+    for (const w of fremd) {
+      const re = new RegExp(`((?:Herrn?|Frau|Dr\\.|Familie|Fam\\.)\\s+)${esc(w)}(?![\\p{L}\\p{N}])`, "gu");
+      if (!re.test(text)) continue;
+      const tok = Object.keys(map).find((k) => map[k] === w) || (() => { const n = Math.max(0, ...Object.keys(map).map((k) => Number(/^⟦NAME-(\d+)⟧$/.exec(k)?.[1] || 0))) + 1; const t = `⟦NAME-${n}⟧`; map = { ...map, [t]: w }; return t; })();
+      re.lastIndex = 0; text = text.replace(re, (_m, vor: string) => { neu++; return vor + tok; });
+    }
+    return { ...s, fassung: text, funde: s.funde + neu };
   });
   return { stuecke: fertig, map };
 }

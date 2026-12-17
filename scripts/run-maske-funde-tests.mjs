@@ -56,6 +56,15 @@ soll(`Klasse Name nach Rollenwort: Name verdeckt (lesbar: ${lesbarN.join(" | ") 
   const t1 = /Aktenzeichen (⟦[A-Z]+-\d+⟧)/.exec(f1)?.[1], t2 = /Ihr Zeichen: (⟦[A-Z]+-\d+⟧)/.exec(f2)?.[1];
   soll(`Aktenzeichen/Az./Geschäftszeichen verdeckt, gleicher Wert = gleicher Platzhalter (${t1}/${t2})`, !/345\/26|1234\/25|4711/.test(f1 + f2) && !!t1 && t1 === t2 && zwei.map[t1] === "12 O 345/26", (f1 + " | " + f2).replace(/\n/g, " ⏎ ")); }
 
+// D3 (HS4 17.12.): Einzelwort-Name aus einer anderen Datei wird nicht als gewöhnliches Wort verdeckt
+{ const d3 = auftragMaskierenBreit(p, [
+    { kennung: "D01", pfad: "a", art: "text", text: "Lohnkonto 2003\nArbeitnehmer Kurz\nEintritt 01.04.1995", fassung: "", funde: 0, unsicher: [], leck: null, schon: false },
+    { kennung: "D02", pfad: "b", art: "text", text: "Stadtwerke Beispielstadt GmbH\nKurz gesagt: der Abschlag bleibt.", fassung: "", funde: 0, unsicher: [], leck: null, schon: false }], { verdecken: [], bleibt: [] }, {});
+  soll(`D3: „Kurz gesagt“ in Datei 2 bleibt lesbar, „Arbeitnehmer ⟦NAME⟧“ in Datei 1 (${d3.stuecke[1].fassung.split("\n")[2]})`, /Kurz gesagt/.test(d3.stuecke[1].fassung) && !/Arbeitnehmer Kurz/.test(d3.stuecke[0].fassung)); }
+// D4: Name nach einer Rolle über die Drei-Wort-Grenze ganz verdeckt; Beruf und Krankenkasse lesbar
+{ const d4 = mask("Bevollmächtigter Bezirksschornsteinfeger Hauke Deichgraf\nFeuerstättenschau 2026\nBeruf Industriekauffrau\nKrankenkasse Schirmchen BKK");
+  soll(`D4: „Hauke Deichgraf“ ganz verdeckt, „Beruf Industriekauffrau“ und „Krankenkasse Schirmchen BKK“ lesbar`, !/Hauke|Deichgraf/.test(d4) && /Beruf Industriekauffrau/.test(d4) && /Krankenkasse Schirmchen BKK/.test(d4), d4.replace(/\n/g, " ⏎ ")); }
+
 // G2
 const fb = firmenBleiben(["Praxis Dr. Distelkamp", "Stadtwerke Beispielstadt GmbH"]);
 soll(`G2: „Praxis Dr. Distelkamp“ bleibt nicht als Firma lesbar (${JSON.stringify(fb)})`, !fb.some((f) => /Distelkamp/.test(f)) && fb.includes("Stadtwerke Beispielstadt GmbH"));
