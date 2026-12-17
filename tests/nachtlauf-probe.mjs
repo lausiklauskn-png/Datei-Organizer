@@ -61,6 +61,13 @@ try {
   // 123 (FA #407): sichtbar kurz „PDF k/N · liest S. i/n“, der lange Wortlaut „PDF k von N · Seite i von n · Name“ hinter ▾ (und als Hinweis)
   const lang = await p.locator("[data-nachtlauf] [data-lauf-details]").textContent().catch(() => "") || "";
   soll("Läuft mit EINER kurzen Zeile „PDF k/N · liest S. i/n“ + „Anhalten“ + ▾; lang „PDF k von N · Seite i von n · Name“ hinter ▾", /PDF \d+\/\d+ · (liest|erkennt) S\. \d+\/\d+/.test(laeuft) && !/von \d+/.test(laeuft) && /PDF \d+ von \d+ · Seite \d+ von \d+ · \S/.test(lang) && await p.locator("[data-nacht-anhalten]").count() === 1 && await p.locator("[data-lauf-pfeil]").count() === 1, `${laeuft} | ${lang}`);
+  if (process.env.DO_FOTOS) { const fs = await import("node:fs"); fs.mkdirSync(process.env.DO_FOTOS, { recursive: true });
+    const vp = p.viewportSize(); for (const b of [360, 1280]) { await p.setViewportSize({ width: b, height: 800 }); await p.waitForTimeout(250);
+      await p.locator("[data-nachtlauf]").screenshot({ path: `${process.env.DO_FOTOS}/laufzeile-kurz-${b}.png` }).catch(() => {});
+      await p.locator("[data-lauf-pfeil]").click().catch(() => {}); await p.waitForTimeout(150);
+      await p.locator("[data-nachtlauf]").screenshot({ path: `${process.env.DO_FOTOS}/laufzeile-auf-${b}.png` }).catch(() => {});
+      await p.locator("[data-lauf-pfeil]").click().catch(() => {}); }
+    if (vp) await p.setViewportSize(vp); }
   soll("Die Zeile steht fest oben (sticky)", await p.locator('[data-nachtlauf="laeuft"]').evaluate((e) => getComputedStyle(e).position).catch(() => "") === "sticky");
   let doppelt = 0; for (let i = 0; i < 15; i++) { if (await p.locator("[data-ladeanzeige]:visible").count()) doppelt++; await p.waitForTimeout(150); }
   soll(`Während des Laufs nur EINE Fortschrittsanzeige (zweiter Balken ${doppelt}× gesehen)`, doppelt === 0);
