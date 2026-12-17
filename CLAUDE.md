@@ -202,7 +202,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   ohne sie gingen „Grüßen Ole Brink, …“, „An: Mara Testfeld, …“, „zwischen Ole Brink und …“ lesbar hinaus. Alles „Mögliche“ wird danach als
   ganzes Wortpaar ⟦NAME-n⟧ (wie bis 0.4.40), außer es steht irgendwo mit Rechtsform oder soll bleiben. Alle drei Wege: `auftragMaskierenBreit`
   (KI sortieren, Pseudonymisierer), `organizerTor` (Co-Pilot). Lecktest `scripts/run-maske-leck-tests.mjs` (14) im Bau, Gegenprobe
-  `--ohne-breit` (8 ROT) im Bau, `--alt` gegen die Maske aus 0.4.40 (ROT: Rufnummer am Satzende) in der CI. Kern-Bereiche DO = FA byte-gleich.
+  `--ohne-breit` (8 ROT; seit Maske @ fb9fce5 mit FA #413-Härtung noch 2 ROT – die enge Maske fängt mehr selbst) im Bau, `--alt` gegen die Maske aus 0.4.40 (ROT: Rufnummer am Satzende) in der CI. Kern-Bereiche DO = FA byte-gleich.
 
 - **A3/A4 0.4.41 (Klaus 10.12.: Liste kompakt, keine Extrazeilen):** Sortieren-Zeile bleibt eine kurze Zeile (≤ 64 px bei 360 px), Namen „Anfang…Ende“
   (`MitteName`); „Name ändern“ (= Titel bei der Übergabe, `z.umbenennen`) und „Mit KI einordnen“ nur für diese Datei (`kiNurSetzen`) erst im Stift-Bereich.
