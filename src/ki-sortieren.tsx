@@ -217,7 +217,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   // vor dem Kopieren/Senden rechnet (Übersicht, Pseudonymisieren je Teil, Neubau und Prüfung vor dem Kopieren, Schlüssel holen) – nie still.
   const [bau, setBau] = useState<{ k: number; n: number; text: string } | null>(null);
   const zeichnen = () => new Promise<void>((ok) => setTimeout(ok, (globalThis as { __kiBauPause?: number }).__kiBauPause ?? 40)); // Proben/Fotos dürfen verlängern // dem Browser Zeit geben, Zeile und Balken zu zeichnen, bevor gerechnet wird
-  async function mitBau<T>(text: string, f: () => Promise<T>): Promise<T> { setBau({ k: 0, n: 1, text }); await zeichnen(); try { return await f(); } finally { setBau(null); } }
+  // keine Extra-Pause: was danach kommt, wartet ohnehin (Nachladen, Leck-Prüfung der Akte) – die Zeile ist beim nächsten Bild da
+  async function mitBau<T>(text: string, f: () => Promise<T>): Promise<T> { setBau({ k: 0, n: 1, text }); try { return await f(); } finally { setBau(null); } }
   const [fragen, setFragen] = useState("");
   // Klaus 28.11.: die KI soll erst nachfragen, bevor der Plan zurückkommt. Ab Werk an, gemerkt.
   const [rueckfragen, setRueckfragen] = useState(() => { try { return localStorage.getItem("do-ki-rueckfragen") !== "aus"; } catch { return true; } });
