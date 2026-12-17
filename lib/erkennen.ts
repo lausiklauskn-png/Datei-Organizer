@@ -69,8 +69,10 @@ export function erkenneDatum(kopf: string): Wert | undefined {
   const zeile = kopf.slice(0, 1200).match(/(?:^|\n)[ \t]*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4}|\d{1,2}\.\s?(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)\s\d{4})[ \t]*(?:\n|$)/i);
   if (zeile) { const d = datumeImText(zeile[1])[0]; if (d) return w(d.iso, true, `Datumszeile „${zeile[1]}“`); }
   const kurz = kopf.slice(0, 900);
-  const alle = datumeImText(kurz).filter((d) => !/(?:\bvom|\bv\.|\bbis|\bam|\bden|\bdem|\bab|\bzum|\bseit|\bper|\bgeb\.|geboren|\bum|anreise|abreise|beginn|termin|\bwann)\s*(?:\(?\w{2,10}\.?,?\s+)?$/i.test(kurz.slice(Math.max(0, d.pos - 25), d.pos)));
-  const erstes = alle[0] || datumeImText(kurz)[0];
+  const alle = datumeImText(kurz).filter((d) => !/(?:\bvom|\bv\.|\bbis|\bam|\bden|\bdem|\bab|\bzum|\bseit|\bper|\bgeb\.|geboren|geburtsdatum|eintritt|austritt|eintrittsdatum|austrittsdatum|\bum|anreise|abreise|beginn|termin|\bwann)\s*(?:\(?\w{2,10}\.?,?\s+)?$/i.test(kurz.slice(Math.max(0, d.pos - 25), d.pos)));
+  // 2.28.124 (Klaus' Abrechnung: „Eintritt 19.08.2002“ als Briefdatum): Eintritt/Austritt/Geburt auch im Rückfall nie
+  const hart = (d: { pos: number }) => /(?:eintritt|austritt|geburt|\bgeb\.|geboren)\w*\s*(?:am|datum)?\s*:?\s*$/i.test(kurz.slice(Math.max(0, d.pos - 25), d.pos));
+  const erstes = alle[0] || datumeImText(kurz).filter((d) => !hart(d))[0];
   return erstes ? w(erstes.iso, false, "erstes Datum im Kopf") : undefined;
 }
 
@@ -78,7 +80,8 @@ export function erkenneDatum(kopf: string): Wert | undefined {
 const NUMMER_REGELN: Array<{ art: string; muster: RegExp }> = [
   { art: "Kundennummer", muster: /(?:kunden(?:-?nr\.?|nummer)|kd\.?-?nr\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
   { art: "Rechnungsnummer", muster: /(?:rechnungs(?:-?nr\.?|nummer)|rg\.?-?nr\.?|beleg(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,24})/i },
-  { art: "Vertragsnummer", muster: /(?:vertrags(?:-?nr\.?|nummer)|versicherungs(?:-?nr\.?|nummer|schein-?nr\.?)|police(?:n-?nr\.?|nummer)?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
+  // 2.28.124 (Klaus' Abrechnung: „Vertragsnummer: Pers“ aus „Pers.-Nr.“): eine Nummer braucht mindestens eine Ziffer
+  { art: "Vertragsnummer", muster: /(?:vertrags(?:-?nr\.?|nummer)|versicherungs(?:-?nr\.?|nummer|schein-?nr\.?)|police(?:n-?nr\.?|nummer)?)\s*[:.]?\s*((?=[A-Z0-9\-/ ]{0,20}\d)[A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
   // HS4/Klaus 17.12.: nur mit Feldwort und Wortgrenze – „Kennzeichen: HH-C 1932“ ist kein Aktenzeichen (vorher traf „…zeichen“ mitten im Wort)
   { art: "Aktenzeichen", muster: /(?<![\p{L}])(?:aktenzeichen|az\.?|gz\.?|geschäftszeichen|kassenzeichen|buchungszeichen|(?:ihr|unser|mein)\s+zeichen|^[ \t]*zeichen(?=[ \t]*:))(?![\p{L}])\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ .]{2,24}[A-Z0-9])/imu },
   { art: "Steuernummer", muster: /(?:steuer(?:-?nr\.?|nummer))\s*[:.]?\s*(\d{2,3}\/\d{3}\/\d{4,5})/i },
@@ -463,27 +466,36 @@ const B_RANG: RegExp[] = [
  *  zählt NUR die Auszahlung UNTER den Nettoabzügen („Summe Nettoabzüge … ⏎ Auszahlung/Auszahlungsbetrag/Überweisung …“, meist rechte Spalte). Eine
  *  „Auszahlung“ weiter oben (Brutto-Spalte alter Formulare), Gesamtbrutto, Steuer-/SV-Brutto, Verpflegungsmehraufwand und Zwischensummen nie.
  *  Probe: Auszahlung ≈ Netto − Nettoabzüge (stimmt es nicht, bleibt der Betrag unsicher). Kein Treffer → undefined (dann gilt die allgemeine Regel nicht). */
-const LOHN_ART = /\b(gehalts|lohn|entgelt|verdienst|bezüge|bezuege)\s*-?\s*(abrechnung|mitteilung|nachweis)|bezügemitteilung|brutto\s*-?\s*netto\s*-?\s*abrechnung/i;
-const NETTO_ABZUG = /(summe\s+)?netto\s*-?\s*abz(ü|ue)ge|abz(ü|ue)ge\s+vom\s+netto|sonstige\s+abz(ü|ue)ge/i;
+const LOHN_ART = /\b(gehalts|lohn|entgelt|verdienst|bezüge|bezuege)\s*-?\s*(abrechnung|mitteilung|nachweis)|bezügemitteilung|brutto\s*[-/]?\s*netto\s*-?\s*(abrechnung|bezüge|bezuege)|abrechnung\s+der\s+brutto/i;
+const NETTO_ABZUG = /(summe\s+)?netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge|abz(ü|ue)ge\s+vom\s+netto|sonstige\s+abz(ü|ue)ge/i;
+/** „Summe Netto Be-/Abzüge“ bzw. „Summe Nettoabzüge“ – der eigentliche Anker; nur wenn es keine Summe gibt, die erste Netto-Abzüge-Zeile. */
+const NETTO_SUMME = /summe\s+netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge/i;
 const AUSZAHLUNG = /(?<![\p{L}])(auszahlung(sbetrag)?|auszuzahlen(der\s+betrag)?|überweisung(sbetrag)?|ueberweisung(sbetrag)?|zahlbetrag)(?![\p{L}])/iu;
 export function betragLohn(text: string): Wert | undefined {
   if (!text || !LOHN_ART.test(text.slice(0, 2500))) return undefined;
   const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
   const betraege = (z: string) => [...z.matchAll(new RegExp(B_BETRAG.source, "g"))].map((m) => m[1]);
-  const abzugIdx = zeilen.findIndex((z) => NETTO_ABZUG.test(z));
+  const summeIdx = zeilen.findIndex((z) => NETTO_SUMME.test(z)), abzugIdx = summeIdx >= 0 ? summeIdx : zeilen.findIndex((z) => NETTO_ABZUG.test(z));
   if (abzugIdx < 0) return undefined;
+  // Klaus' Abrechnung 2002: „Auszahlung 3.520,21 DM   Auszahlung 1.799,85 EUR“ – das Feld ganz rechts, bei DM und EUR das EUR-Feld; „Auszahlung **“ (Jahreswerte) nie
+  const felder = (z: string) => [...z.matchAll(new RegExp(String.raw`(?<![\p{L}])(?:auszahlung(?:sbetrag)?|auszuzahlen(?:der\s+betrag)?|überweisung(?:sbetrag)?|ueberweisung(?:sbetrag)?|zahlbetrag)(?![\p{L}])\s*(\*+)?[^\d*]{0,25}?(${B_BETRAG.source})\s*(eur|€|dm)?`, "giu"))]
+    .filter((m) => !m[1]).map((m) => ({ wert: m[2].replace(/\s/g, "."), waehrung: (m[4] || "").toLowerCase() }));
   // die Auszahlung UNTER den Nettoabzügen: dieselbe Zeile hinter dem Abzug-Wort oder eine der nächsten Zeilen; rechte Spalte = letzter Betrag der Zeile
   for (let i = abzugIdx; i < Math.min(zeilen.length, abzugIdx + 8); i++) {
     const z = zeilen[i], m = AUSZAHLUNG.exec(z); if (!m) continue;
     if (i === abzugIdx && (m.index || 0) < (NETTO_ABZUG.exec(z)?.index || 0)) continue;
-    let b = betraege(z.slice(m.index || 0)); if (!b.length && zeilen[i + 1] && !AUSZAHLUNG.test(zeilen[i + 1])) b = betraege(zeilen[i + 1]);
-    if (!b.length) continue;
-    const wert = b[b.length - 1].replace(/\s/g, "."), cent = bCent(wert);
-    // Logik-Probe: Netto (Nettobezug/-verdienst/Nettobetrag) minus Summe Nettoabzüge
-    const nettoZ = zeilen.slice(0, abzugIdx + 1).reverse().find((x) => /\bnetto\s*-?\s*(bezug|bezüge|verdienst|betrag|entgelt|lohn|gehalt)?\b/i.test(x) && !NETTO_ABZUG.test(x) && betraege(x).length);
-    const netto = nettoZ ? bCent(betraege(nettoZ).slice(-1)[0]) : 0, abz = betraege(zeilen[abzugIdx]).length ? bCent(betraege(zeilen[abzugIdx]).slice(-1)[0]) : 0;
-    const passt = !netto || !abz || Math.abs(netto - abz - cent) <= 100;
-    return w(`${wert} €`, passt, passt ? `Auszahlung unter den Nettoabzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto − Abzügen – bitte prüfen`);
+    let fs = felder(i === abzugIdx ? z.slice(m.index || 0) : z);
+    if (!fs.length && /\*\*/.test(z)) continue; // Jahreswerte
+    if (!fs.length) { const b = betraege(z.slice(m.index || 0)).length ? betraege(z.slice(m.index || 0)) : (zeilen[i + 1] && !AUSZAHLUNG.test(zeilen[i + 1]) ? betraege(zeilen[i + 1]) : []); fs = b.map((x) => ({ wert: x.replace(/\s/g, "."), waehrung: "" })); }
+    if (!fs.length) continue;
+    const eur = fs.filter((f) => f.waehrung === "eur" || f.waehrung === "€"), f = (eur.length ? eur : fs)[(eur.length ? eur : fs).length - 1];
+    const wert = f.wert, cent = bCent(wert), dm = f.waehrung === "dm";
+    // Logik-Probe: Netto-Verdienst ± Summe Netto Be-/Abzüge (Netto-Bezüge wie Verpflegungsmehraufwand werden addiert, Abzüge abgezogen)
+    const nettoZ = zeilen.slice(0, abzugIdx + 1).reverse().find((x) => /(?<![\p{L}])netto\s*-?\s*(bezug|bezüge|verdienst|betrag|entgelt|lohn|gehalt)?(?![\p{L}])/iu.test(x) && !NETTO_ABZUG.test(x) && betraege(x).length);
+    const nur = (x?: string) => (x ? bCent(betraege(x).slice(-1)[0]) : 0);
+    const netto = nur(nettoZ), abz = betraege(zeilen[abzugIdx]).length ? nur(zeilen[abzugIdx]) : 0;
+    const passt = !netto || !abz || Math.abs(netto - abz - cent) <= 100 || Math.abs(netto + abz - cent) <= 100;
+    return w(`${wert} ${dm ? "DM" : "€"}`, passt, passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
   }
   return undefined;
 }

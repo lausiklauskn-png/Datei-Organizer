@@ -19,6 +19,7 @@ const STUFEN = [
 const KOPF_ZEICHEN = 1500;
 const gesperrt = (d) => Boolean(d.auffaellig || d.doppeltVon);
 const textOhne = (d) => !d.kopfText && !d.volltext;
+const MONATE_NAME = ["Januar", "Februar", "M\xE4rz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 function setze(d, feld, wert) {
   if (!wert || d.bestaetigt?.[feld]) return;
   d.felder[feld] = wert;
@@ -40,7 +41,14 @@ function siebe(datei, stufe, regeln = []) {
       const art = istLohnsteuerBeleg(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte erkannt", quelle: "regel" } : istMeldebescheinigung(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" } : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abz\xFCge)", quelle: "regel" } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}
 ${voll}`);
       setze(d, "schriftstueck", art?.wert === "Rechnung" && rechnungIstLohn(voll) ? { wert: "Abrechnung", sicher: true, grund: `Gehaltsabrechnung erkannt (${lohnWoerter(voll)} Lohnw\xF6rter wie Lohnsteuer, Steuerklasse, Entgelt \u2013 keine Rechnung)`, quelle: "regel" } : art);
-      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" } : erkenneDatum(kopf);
+      const zr = !d.email && istGehaltsabrechnung(voll) ? gehaltLesen(voll)?.zeitraum : void 0;
+      const monat = zr ? {
+        wert: `${zr}-${String(new Date(Date.UTC(Number(zr.slice(0, 4)), Number(zr.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`,
+        sicher: true,
+        grund: `Abrechnungsmonat ${MONATE_NAME[Number(zr.slice(5, 7)) - 1]} ${zr.slice(0, 4)}`,
+        quelle: "regel"
+      } : void 0;
+      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" } : monat || erkenneDatum(kopf);
       setze(d, "datum", datum || (d.geaendert ? { wert: new Date(d.geaendert).toISOString().slice(0, 10), sicher: false, grund: "kein Datum im Text \u2013 \xC4nderungsdatum der Datei", quelle: "regel" } : void 0));
     }
   }
@@ -67,8 +75,9 @@ ${voll}`));
     if (d.email?.von) setze(d, "absender", { wert: absenderName(d.email.von), sicher: true, grund: "Absender der E-Mail", quelle: "regel" });
     else if (!textOhne(d)) {
       const kopfW = erkenneAbsender(kopf), gruss = absenderAusGruss(voll), regel = kopfW || gruss;
-      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : null;
-      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : "Arbeitgeber/Krankenkasse auf der Meldebescheinigung", quelle: "regel" } : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
+      const betrieb = !regel?.sicher && istGehaltsabrechnung(voll) ? /betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll) : null;
+      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : betrieb;
+      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : istMeldebescheinigung(voll) ? "Arbeitgeber/Krankenkasse auf der Meldebescheinigung" : "Arbeitgeber auf der Gehaltsabrechnung (Betriebsst\xE4tte)", quelle: "regel" } : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
     } else if (d.art === "bild") setze(d, "absender", { wert: d.bild?.modell ? `eigenes Foto (${d.bild.modell})` : "eigenes Foto", sicher: true, grund: "Foto ohne Text", quelle: "regel" });
     else setze(d, "absender", { wert: "unbekannt", sicher: false, grund: "kein lesbarer Text (Scan ohne Textebene?)", quelle: "regel" });
     {

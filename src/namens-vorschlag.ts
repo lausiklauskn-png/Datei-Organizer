@@ -35,10 +35,13 @@ function lohnsteuerTitel(d: Datei): string {
 /** 2.28.124 (HS5/FA, Klaus' Titel „… · 17.12.2026“ = Übergabetag): ohne Datum im Text setzen die Siebe das Änderungsdatum der Datei (unsicher) –
  *  bei getrennten Briefen ist das der Moment des Trennens. Das gehört in keinen Namen: nur ein Datum aus dem Brief zählt. */
 export const briefDatum = (d: Datei): string | undefined => { const w = d.felder.datum; return w && !(w.quelle === "regel" && !w.sicher && /kein Datum im Text|Änderungsdatum/.test(w.grund)) ? w.wert : undefined; };
+/** 2.28.124 (Klaus): bei Gehaltsabrechnungen steht im Namen der Abrechnungsmonat ausgeschrieben („November 2002“), kein erfundener Tag. */
+const datumText = (d: Datei, iso?: string) => { const g = d.felder.datum?.grund || ""; return iso && iso === d.felder.datum?.wert && g.startsWith("Abrechnungsmonat ") ? g.slice(17) : datumKurz(iso); };
+const gehaltTitel = (d: Datei) => (d.gehalt || /^Abrechnungsmonat /.test(d.felder.datum?.grund || "") ? "Gehaltsabrechnung" : "");
 export function namensVorschlag(d: Datei, vorgang?: string): string {
-  const roh = lohnsteuerTitel(d) || vornSauber(ohneZeitraum((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()), d.felder.absender?.wert) || d.felder.schriftstueck?.wert || "";
+  const roh = lohnsteuerTitel(d) || gehaltTitel(d) || vornSauber(ohneZeitraum((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()), d.felder.absender?.wert) || d.felder.schriftstueck?.wert || "";
   const vorn = roh.slice(0, 60);
-  return [vorn, absenderKurz(d.felder.absender?.wert), datumKurz(briefDatum(d))].filter(Boolean).join(" · ");
+  return [vorn, absenderKurz(d.felder.absender?.wert), datumText(d, briefDatum(d))].filter(Boolean).join(" · ");
 }
 
 /** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): in den Listen steht statt „Stapel – Brief 3 von 12.pdf“ der Name „Art · Absender · Datum“, sobald die Siebe
@@ -52,9 +55,9 @@ export function listenName(d: Datei, vorschlag?: { art?: string; absender?: stri
   const frueh = d.stufe < 3;
   if (frueh && !vorschlag && !vonKi(f.schriftstueck) && !vonKi(f.absender)) return d.name;
   const nimm = (w?: { wert: string; sicher: boolean; quelle: string }) => (w && (!frueh || vonKi(w) || w.sicher) ? w.wert : "");
-  const artRoh = vorschlag?.art || lohnsteuerTitel(d) || nimm(f.schriftstueck);
+  const artRoh = lohnsteuerTitel(d) || gehaltTitel(d) || vorschlag?.art || nimm(f.schriftstueck);
   const art = artRoh && artRoh !== "unbekannt" ? artRoh : "";
-  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(vorschlag?.absender || nimm(f.absender)), datumKurz(vorschlag?.datum || (briefDatum(d) ? nimm(f.datum) : ""))].filter(Boolean);
+  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderKurz(vorschlag?.absender || nimm(f.absender)), (vorschlag?.datum ? datumKurz(vorschlag.datum) : datumText(d, briefDatum(d) ? nimm(f.datum) : ""))].filter(Boolean);
   return teile.length >= 2 ? teile.join(" · ") : d.name;
 }
 

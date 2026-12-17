@@ -1,4 +1,4 @@
-// Betrag bei Gehalts-/Lohnabrechnungen (2.28.124, Klaus' feste Regel, 124 Punkt 4a) – nur erfundene Abrechnungen.
+// Gehalts-/Lohnabrechnungen: Betrag, Datum, Nummern, Absender (2.28.124, Klaus' feste Regel, 124 Punkt 4a) – nur erfundene Abrechnungen.
 // Betrag = NUR die Auszahlung UNTER den Nettoabzügen (rechte Spalte); nie Gesamtbrutto, Steuer-/SV-Brutto, Verpflegungsmehraufwand, Zwischensummen,
 // nie eine „Auszahlung“ weiter oben (Brutto-Spalte alter Formulare). Probe: Auszahlung ≈ Netto − Nettoabzüge.
 //   node scripts/run-betrag-lohn-tests.mjs                        → grün
@@ -68,6 +68,40 @@ soll(`Logik-Probe: Auszahlung ≠ Netto − Abzüge → unsicher (${falsch?.wert
 
 const rechnung = mk("rechnung.pdf", `Stadtwerke Beispielstadt GmbH\nRechnung Nr. 4711\nDatum 03.11.2026\nNetto 100,00 €\nMwSt 19 % 19,00 €\nGesamtbetrag 119,00 €\nAuszahlung von Guthaben erfolgt nicht.`);
 soll(`Rechnung bleibt bei der allgemeinen Regel (Gesamtbetrag 119,00; ${betrag(rechnung)})`, betrag(rechnung) === "119,00 €");
+
+// Klaus' Abrechnung (Aufbau echt, Werte erfunden): rechts „Netto-Verdienst“ → Netto-Bezüge (Verpflegung, addiert) → „Summe Netto Be-/Abzüge“ →
+// „Auszahlung … DM   Auszahlung … EUR“; links „Aufgelaufene Jahreswerte … Auszahlung ** …“ (Jahressumme); im Kopf „Eintritt …“ und „Pers.-Nr.“
+const ABR = `Muster Spedition GmbH · Hafenstraße 9 · 12345 Beispielstadt
+Herrn
+Erik Beispiel
+Lindenweg 4
+12345 Beispielstadt
+Abrechnung der Brutto-Netto-Bezüge  November 2002
+Pers.-Nr. 0815   Eintritt 19.08.2002   Steuerklasse 1   Betriebsstätte Muster Spedition GmbH Beispielstadt
+Vertragsnummer: Pers.-Nr. siehe oben
+Lohnart Bezeichnung                Betrag
+1000 Gehalt                         2.556,46 EUR
+Gesamt-Brutto                       2.556,46 EUR
+Steuer-Brutto 2.556,46 EUR   SV-Brutto 2.556,46 EUR
+Lohnsteuer                            412,08 EUR
+Krankenversicherung                   185,34 EUR
+Rentenversicherung                    243,86 EUR
+Arbeitslosenversicherung               83,08 EUR
+Pflegeversicherung                     21,73 EUR
+Aufgelaufene Jahreswerte   Netto-Verdienst                       1.692,54 EUR
+Gesamt-Brutto 8.904,12 EUR   Netto-Bezüge / Netto-Abzüge
+Auszahlung ** 5.703,73 EUR   Mehraufwendung für Verpflegung        107,31 EUR
+Summe Netto Be-/Abzüge                 107,31 EUR
+Auszahlung   3.520,21 DM          Auszahlung   1.799,85 EUR
+Beispielstadt, 26.11.2002`;
+const k = mk("klaus.pdf", ABR);
+soll(`Klaus 2002: Betrag = Auszahlung rechts in EUR 1.799,85 (nicht 107,31, nicht Jahreswert 5.703,73, nicht DM) (${betrag(k)}, sicher ${k.felder.betrag?.sicher})`, betrag(k) === "1.799,85 €" && k.felder.betrag?.sicher === true);
+soll(`Klaus 2002: Datum = Abrechnungsmonat November 2002 (nicht Eintritt 19.08.2002, nicht Druckdatum) (${k.felder.datum?.wert} · ${k.felder.datum?.grund})`, k.felder.datum?.wert === "2002-11-30" && /^Abrechnungsmonat November 2002/.test(k.felder.datum?.grund || ""));
+soll(`Klaus 2002: keine Nummer „Pers“ aus „Pers.-Nr.“ (${JSON.stringify(k.felder.nummern)})`, !(k.felder.nummern || []).some((n) => !/\d/.test(n.wert)));
+const ohneKopf = mk("klaus-ohne-kopf.pdf", ABR.split("\n").slice(1).join("\n"));
+soll(`Klaus 2002 ohne Briefkopf: Absender = Arbeitgeber (Betriebsstätte), nie der Empfänger (${ohneKopf.felder.absender?.wert})`, /Muster Spedition/.test(ohneKopf.felder.absender?.wert || "") && !/Beispiel$|Erik/.test(ohneKopf.felder.absender?.wert || ""));
+const eintritt = mk("eintritt.pdf", "Erfundener Verein e.V.\nMitgliedsausweis\nName: Erika Beispiel\nEintritt 01.03.2019\nGültig bis Ende 2027");
+soll(`Eintrittsdatum ist kein Briefdatum (${eintritt.felder.datum?.wert || "–"})`, eintritt.felder.datum?.wert !== "2019-03-01");
 
 console.log(`\nBetrag Lohn: ${gruen} grün · ${rot} rot`);
 process.exit(rot ? 1 : 0);

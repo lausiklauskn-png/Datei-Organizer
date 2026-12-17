@@ -30,6 +30,7 @@ export const KOPF_ZEICHEN = 1500;
 export const gesperrt = (d: Datei) => Boolean(d.auffaellig || d.doppeltVon);
 const textOhne = (d: Datei) => !d.kopfText && !d.volltext;
 
+const MONATE_NAME = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 function setze(d: Datei, feld: keyof Omit<Datei["felder"], "nummern">, wert: Wert | undefined) {
   if (!wert || d.bestaetigt?.[feld as "kategorie"]) return;
   d.felder[feld] = wert;
@@ -53,7 +54,12 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abzüge)", quelle: "regel" as const } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}\n${voll}`);
       // Eine „Rechnung“ mit Lohnwörtern (Steuerklasse, Lohnsteuer, Entgelt …) ist eine Gehaltsabrechnung mit Lücken der Texterkennung
       setze(d, "schriftstueck", art?.wert === "Rechnung" && rechnungIstLohn(voll) ? { wert: "Abrechnung", sicher: true, grund: `Gehaltsabrechnung erkannt (${lohnWoerter(voll)} Lohnwörter wie Lohnsteuer, Steuerklasse, Entgelt – keine Rechnung)`, quelle: "regel" } : art);
-      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : erkenneDatum(kopf);
+      // 2.28.124 (Klaus): bei Gehaltsabrechnungen ist das Datum der Abrechnungsmonat aus der Überschrift („November 2002“) – vor dem Druckdatum;
+      // Eintritt/Austritt/Geburtsdatum nie. Gespeichert als letzter Tag des Monats, im Titel steht nur der Monat (Grund „Abrechnungsmonat …“).
+      const zr = !d.email && istGehaltsabrechnung(voll) ? gehaltLesen(voll)?.zeitraum : undefined;
+      const monat = zr ? { wert: `${zr}-${String(new Date(Date.UTC(Number(zr.slice(0, 4)), Number(zr.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`, sicher: true,
+        grund: `Abrechnungsmonat ${MONATE_NAME[Number(zr.slice(5, 7)) - 1]} ${zr.slice(0, 4)}`, quelle: "regel" as const } : undefined;
+      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : monat || erkenneDatum(kopf);
       setze(d, "datum", datum || (d.geaendert ? { wert: new Date(d.geaendert).toISOString().slice(0, 10), sicher: false, grund: "kein Datum im Text – Änderungsdatum der Datei", quelle: "regel" } : undefined));
     }
   }
@@ -82,8 +88,11 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       const kopfW = erkenneAbsender(kopf), gruss = absenderAusGruss(voll), regel = kopfW || gruss;
       // 0.4.45 (Klaus 17.12.): auf einer Lohnsteuerbescheinigung/-karte ist der Arbeitgeber der Absender (erste Zeile mit Rechtsform), nicht
       // „Nach § 41b EStG übermittelt“ oder die Überschrift
-      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : null;
-      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : "Arbeitgeber/Krankenkasse auf der Meldebescheinigung", quelle: "regel" }
+      // 2.28.124 (Klaus' Abrechnung 2002: Absender war der Empfänger): bei Gehaltsabrechnungen ohne sicheren Briefkopf der Arbeitgeber – „Betriebsstätte …“ bzw.
+      // die erste Zeile mit Rechtsform –, nie der Name im Empfängerfeld
+      const betrieb = !regel?.sicher && istGehaltsabrechnung(voll) ? (/betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll)) : null;
+      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : betrieb;
+      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : istMeldebescheinigung(voll) ? "Arbeitgeber/Krankenkasse auf der Meldebescheinigung" : "Arbeitgeber auf der Gehaltsabrechnung (Betriebsstätte)", quelle: "regel" }
         : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
     }
     // Nur ein Bild ohne Text ist ein eigenes Foto; ein PDF ohne lesbaren Text (Scan, Texterkennung fehlgeschlagen) bleibt offen (Training 14.11.2026;

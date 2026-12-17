@@ -62,7 +62,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   **Titel:** „&“ bleibt im Absender (`absenderKurz`: „B&R Spedition“), Zeiträume („ab …“, „vom … bis …“, „seit …“, „mit Beginn am …“) fallen aus dem Vorgang im Titel
   (`ohneZeitraum`). **Betrag bei Gehaltsabrechnungen (Klaus' feste Regel, 124 Punkt 4a, Kern – FA zieht nach):** nur die Auszahlung UNTER den Nettoabzügen
   (`betragLohn` in `lib/erkennen.ts`, rechte Spalte, Logik-Probe Netto − Abzüge sonst unsicher; geht in `lib/siebe.ts` vor `gehaltLesen`), KI-Auftrag mit demselben Satz;
-  Probe `scripts/run-betrag-lohn-tests.mjs` (6, im Bau), Gegenprobe gegen 25f730e ROT (4); Prüfstapel 7632 Stücke: 0 Beträge geändert. Probe `ki-direkt` jetzt 26 (Gegenprobe gegen 25f730e ROT 22); `ki-nachtrag` a: Briefe mit Vorschlag gehen nicht noch einmal hinaus. Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
+  Klaus' Abrechnung 2002 (HS5): Anker „Summe Netto Be-/Abzüge“, Feld ganz rechts, EUR vor DM, „Auszahlung **“ (Jahreswerte) nie, Probe Netto ± Summe.
+  **Gehaltsabrechnung sonst (Kern):** Datum = Abrechnungsmonat der Überschrift (letzter Tag, Grund „Abrechnungsmonat November 2002“; Titel/`listenName` „Gehaltsabrechnung ·
+  Firma · November 2002“); Eintritt/Austritt/Geburt nie Briefdatum (auch im Rückfall); Nummer nur mit Ziffer („Vertragsnummer: Pers“ weg); ohne sicheren Briefkopf
+  Absender = Arbeitgeber („Betriebsstätte …“/Zeile mit Rechtsform). Probe `scripts/run-betrag-lohn-tests.mjs` (11, im Bau), Gegenprobe gegen 25f730e ROT (9);
+  Prüfstapel 7632: Betrag 0 geändert, Datum 38 → Abrechnungsmonat + 12 ohne Geburts-/Eintrittsdatum, Absender 3 (Arbeitgeber statt „erstellt am“), Nummern 7 Müll weg. Probe `ki-direkt` jetzt 26 (Gegenprobe gegen 25f730e ROT 22); `ki-nachtrag` a: Briefe mit Vorschlag gehen nicht noch einmal hinaus. Probe `tests/ki-direkt-probe.mjs` (23), Gegenprobe gegen 25f730e ROT (19); `ki-teile` erwartet 7 Teile statt 2, `listenname` liest den Hinweis mit „Datei:“.
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 
