@@ -127,6 +127,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Namenszusammenhang. „(Az. 4 O 77/26)“: Klammer endet das Zeichen. Gesundheit: Betreuungsbeschluss/Betreuungsgericht immer; Tierarzt/Tierklinik/„med. vet.“ nie (außer Bereich
   „Gesundheit & Pflege“ von dir). Probe `scripts/run-maske-immer-tests.mjs` (13, im Bau; gepinnte Maske UND Wegwerf-Pin `tests/fa-maske-df5ce89/`, fällt mit dem endgültigen Pin weg),
   Gegenprobe gegen 1e78bfe ROT (5); `ki-nachtrag` D2 +2.
+- **Gesundheit 123 (HS4 17.12., Entscheidung):** Riegel in eigener Datei `src/gesundheit.ts` (`istGesundheit`, ohne Oberfläche). Ohne Arzt, aber mit Krankheit/Behinderung
+  zurück: Depression, ADHS, Autismus, Legasthenie, Erwerbsminderung, Berufsunfähigkeit, Behinderung/GdB, Pflegegrad, „arbeitsunfähig erkrankt“, Eingliederungsmanagement,
+  Nachteilsausgleich, Schulbegleitung, Insulin/Metformin, Inkontinenz/Sanitätshaus, Unterbringung (nur mit Beschluss/Gericht/Psychiatrie); Klauseln im Arbeitsvertrag zählen nicht.
+  „Befund“ allein nicht (Art Befund, „Diagnose“ nur mit Menschen-Zusammenhang – Kfz-, Bau-, Baumgutachten gehen mit), Röntgen in Tier-/Pferdepraxis nicht.
+  Probe `scripts/run-gesund-tests.mjs` (6 positiv, 4 negativ, im Bau), Gegenprobe gegen d8a3edf ROT (10).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

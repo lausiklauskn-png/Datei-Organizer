@@ -1,0 +1,30 @@
+// Gesundheitsunterlagen gehen ab Werk nicht an die große KI (HS4/Klaus 17.12.2026). Ohne Oberfläche, nur `import type` –
+// so liest die Probe `scripts/run-gesund-tests.mjs` dieselbe Regel ohne Browser.
+import type { Datei } from "../lib/typen.ts";
+
+// HS4 17.12. (G1): Bereich „Gesundheit & Pflege“, Art Arztbrief/Rezept/Verordnung/AU/Attest, ein Arzt im Kopf oder ein ICD-Fund.
+// Runde 4 (Entscheidung 123): die Art „Befund“ allein reicht nicht (Kfz-, Bau-, Baumgutachten) – nur mit Gesundheits-Zusammenhang.
+const GESUND_ART = /^(arztbrief|rezept|verordnung|attest|arbeitsunfähig|krankmeldung|entlassungsbericht|heil|überweisung)/i;
+// HS4 17.12. (D2): weitere Fachrichtungen und Unterlagen; „Arbeitsunfähigkeit“ nur als Bescheinigung/Krankmeldung (eine Klausel im Arbeitsvertrag zählt nicht).
+const GESUND_KOPF = /(\bdr\.\s*med\.|\bdres\.|\bpraxis\s+dr\b|arztbrief|befundbericht|arbeitsunfähigkeitsbescheinigung|krankmeldung|krankschreibung|entlassungsbericht|\bverordnung\s+(physio|heilmittel|krankengymnastik|ergo|logo)|\brezept\b|röntgen|radiolog|zahnarzt|hausarzt|facharzt|praxis für|klinikum|krankenhaus|ärztlich|\battest\b|orthopäd|kardiolog|neurolog|psychotherap|physiotherap|mutterpass|medikation|medikamentenplan|pflegegrad|\bicd\b)/i;
+// „Diagnose“/Art „Befund“ nur mit einem Menschen-Gesundheits-Zusammenhang („Befund“, „Untersuchung“, „Behandlung“ allein sind es nicht: Gutachten, Heizung, Baum)
+const GESUND_ZUSAMMENHANG = /(patient|therap|ärzt|\barzt|arztpraxis|\bpraxis\s+dr|klinik|symptom|beschwerden|medikament|krankheit|erkrank)/i;
+const ICD = /\bicd(?:-?10)?\b[^\n]{0,40}?\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/i; // „Diagnose … E04“ allein reicht nicht (Heizung)
+// Runde 4 (Entscheidung 123): Unterlagen OHNE Arzt, aber mit Krankheit/Behinderung bleiben zurück
+const ZUSTAND = /(depressi|\badhs\b|autismus|autist|legasthen|erwerbsminderung|berufsunfähig|schwerbehindert|\bbehinderung|\bgdb\b|grad der behinderung|seelische[rn]? behinderung|pflegegrad|arbeitsunfähig erkrankt|eingliederungsmanagement|nachteilsausgleich|schulbegleit|\binsulin|metformin|inkontinenz|sanitätshaus)/i;
+// „Unterbringung“ nur als Maßnahme (Gericht/Beschluss/Psychiatrie/geschlossen), nicht im Hotel oder in der Jugendherberge
+const UNTERBRINGUNG = /unterbringung[^\n]{0,80}(beschluss|gericht|psychiatr|geschlossen|§\s*1906|psychkg)|(beschluss|gericht|psychiatr|geschlossen|§\s*1906|psychkg)[^\n]{0,80}unterbringung/i;
+// Tier: Tierarzt/Tierklinik/Pferdepraxis, „med. vet.“ – Röntgen und Befund dort sind keine Gesundheitsunterlage eines Menschen
+const TIER = /tierarzt|tierärzt|tierklinik|tierpraxis|tierheilprakt|veterinär|\bmed\.\s*vet\b|\bdr\.\s*vet\b|kleintierpraxis|pferdeklinik|pferdepraxis|pferdetierarzt/i;
+
+export const istGesundheit = (d: Datei) => { const kopf = (d.kopfText || d.volltext || "").slice(0, 800);
+  const voll = d.volltext || kopf, vertrag = /\barbeitsvertrag|\banstellungsvertrag/i.test(kopf);
+  const zusammenhang = GESUND_ZUSAMMENHANG.test(voll);
+  const diagnose = /\bdiagnose/i.test(voll) && zusammenhang;
+  // HS4 17.12. (Runde 4): Betreuungsbeschluss/Betreuungsgericht immer Gesundheit (auch ohne „Diagnose“)
+  const betreuung = /betreuungsbeschluss|betreuungsgericht/i.test(voll);
+  if (TIER.test(kopf) && !betreuung) return d.felder.kategorie?.wert === "Gesundheit & Pflege" && d.felder.kategorie?.quelle === "du";
+  const au = /\barbeitsunfähig/i.test(kopf) && !vertrag && /(bescheinigung|seit|voraussichtlich|erstbescheinigung|folgebescheinigung)/i.test(kopf);
+  const befundArt = /^befund/i.test(d.felder.schriftstueck?.wert || "") && zusammenhang;
+  const zustand = (ZUSTAND.test(voll) && !vertrag) || UNTERBRINGUNG.test(voll); // Klauseln im Arbeitsvertrag (Zusatzurlaub, BEM) zählen nicht
+  return d.felder.kategorie?.wert === "Gesundheit & Pflege" || GESUND_ART.test(d.felder.schriftstueck?.wert || "") || befundArt || (GESUND_KOPF.test(kopf) && !(vertrag && !/ärztlich|attest/i.test(kopf))) || ICD.test(voll) || diagnose || betreuung || au || zustand; };

@@ -281,6 +281,11 @@ jobs:
           git fetch -q --depth 1 origin 1e78bfebfe35488a3f290fb75655976f19f45d13 || true
           mkdir -p "$RUNNER_TEMP/alt-1e78" && git archive 1e78bfebfe35488a3f290fb75655976f19f45d13 lib src/public/vendor/maske | tar -x -C "$RUNNER_TEMP/alt-1e78"
           if node scripts/run-maske-immer-tests.mjs --wurzel "$RUNNER_TEMP/alt-1e78"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Gesundheitsriegel 123 (ohne Arzt mit Krankheit/Behinderung zurück, „Befund“ allein nicht) – Gegenprobe gegen d8a3edf muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin d8a3edf28058b913657e92d9f165ece70941bdb7 || true
+          mkdir -p "$RUNNER_TEMP/alt-d8a3" && git archive d8a3edf28058b913657e92d9f165ece70941bdb7 src | tar -x -C "$RUNNER_TEMP/alt-d8a3"
+          if node scripts/run-gesund-tests.mjs --wurzel "$RUNNER_TEMP/alt-d8a3"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Kern Funde 11–15 (Kennzeichen, zweistellige Jahre, Lohnsteuer, Gehalt/Person/Absender) – Gegenprobe gegen 27f4e1e muss ROT sein
         run: |
           git fetch -q --depth 1 origin 27f4e1e75b7d4829926e2b49f1861ba25bebc156 || true

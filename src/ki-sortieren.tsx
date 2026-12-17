@@ -20,6 +20,7 @@ import type { AppZustand } from "./app.tsx";
 import { formularSetzen, useFormularId } from "./formular.ts";
 import { rahmen, rahmenLeck, rahmenLeckGenau } from "./rahmen.ts";
 import { offenFuerKi } from "./ziel.tsx";
+import { istGesundheit } from "./gesundheit.ts";
 
 const KIS = [
   { name: "Claude", url: "https://claude.ai/new" },
@@ -87,24 +88,8 @@ export function kiKnopfText(n: number): { lang: string; kurz: string } {
 /** Offen für die KI: noch nicht durch alle Siebe oder ein Feld offen. Fertig Sortiertes geht nicht noch einmal (Klaus 17.12.). */
 /** Kennung einer Datei für Auftrag und Auswahl: Pfad + Größe + Prüfsumme (sonst Änderungszeit) – nach „Leeren“ hat eine neue Datei gleichen Namens eine andere. */
 const identVon = (d: Datei) => `${d.pfad}|${d.groesse}|${d.geaendert}`; // ohne Prüfsumme: die kommt beim Einlesen oft erst später nach
-/** Gesundheitsunterlage (Bereich „Gesundheit & Pflege“ oder Arzt/Praxis/Befund im Kopf) – ab Werk nicht an die KI. */
-// HS4 17.12. (G1): Bereich „Gesundheit & Pflege“, Art Befund/Arztbrief/Rezept/Verordnung/AU/Attest, ein Arzt im Kopf oder ein ICD-Fund
-const GESUND_ART = /^(befund|arztbrief|rezept|verordnung|attest|arbeitsunfähig|krankmeldung|entlassungsbericht|heil|überweisung)/i;
-// HS4 17.12. (D2): weitere Fachrichtungen und Unterlagen; „Diagnose“ nur mit Gesundheits-Zusammenhang (nicht „Diagnose der Heizung“),
-// „Arbeitsunfähigkeit“ nur als Bescheinigung/Krankmeldung (eine Klausel im Arbeitsvertrag zählt nicht), Betreuungsbeschluss nur mit Diagnose.
-const GESUND_KOPF = /(\bdr\.\s*med\.|\bdres\.|\bpraxis\s+dr\b|arztbrief|befundbericht|arbeitsunfähigkeitsbescheinigung|krankmeldung|krankschreibung|entlassungsbericht|\bverordnung\s+(physio|heilmittel|krankengymnastik|ergo|logo)|\brezept\b|röntgen|radiolog|zahnarzt|hausarzt|facharzt|praxis für|klinikum|krankenhaus|ärztlich|\battest\b|orthopäd|kardiolog|neurolog|psychotherap|physiotherap|mutterpass|medikation|medikamentenplan|pflegegrad|\bicd\b)/i;
-const GESUND_ZUSAMMENHANG = /(patient|behandl|befund|therap|ärzt|\barzt|praxis|klinik|symptom|beschwerden|medikament|untersuchung)/i;
-const ICD = /\bicd(?:-?10)?\b[^\n]{0,40}?\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/i; // „Diagnose … E04“ allein reicht nicht (Heizung)
-export const istGesundheit = (d: Datei) => { const kopf = (d.kopfText || d.volltext || "").slice(0, 800);
-  const voll = d.volltext || kopf, vertrag = /\barbeitsvertrag|\banstellungsvertrag/i.test(kopf);
-  const diagnose = /\bdiagnose/i.test(voll) && GESUND_ZUSAMMENHANG.test(voll);
-  // HS4 17.12. (Runde 4): Betreuungsbeschluss/Betreuungsgericht immer Gesundheit (auch ohne „Diagnose“)
-  const betreuung = /betreuungsbeschluss|betreuungsgericht/i.test(voll);
-  // HS4 17.12. (Runde 4): Tierarzt/Tierklinik ist keine Gesundheitsunterlage eines Menschen – nur ein Bereich „von dir“ hält sie zurück
-  const tier = /tierarzt|tierärzt|tierklinik|tierpraxis|tierheilprakt|veterinär|\bmed\.\s*vet\b|\bdr\.\s*vet\b|kleintierpraxis/i.test(kopf);
-  if (tier && !betreuung) return d.felder.kategorie?.wert === "Gesundheit & Pflege" && d.felder.kategorie?.quelle === "du";
-  const au = /\barbeitsunfähig/i.test(kopf) && !vertrag && /(bescheinigung|seit|voraussichtlich|erstbescheinigung|folgebescheinigung)/i.test(kopf);
-  return d.felder.kategorie?.wert === "Gesundheit & Pflege" || GESUND_ART.test(d.felder.schriftstueck?.wert || "") || (GESUND_KOPF.test(kopf) && !(vertrag && !/ärztlich|attest/i.test(kopf))) || ICD.test(voll) || diagnose || betreuung || au; };
+// Gesundheitsriegel: eigene Datei `src/gesundheit.ts` (ohne Oberfläche), damit die Probe ihn ohne Browser prüft (HS4 17.12.)
+export { istGesundheit };
 
 // 0.4.45 (Klaus 17.12., Endlosschleife „wieder D01–D20“): der Stand der Karte (Aufträge, welcher Teil dran ist, gelesene Pläne, Antwort) bleibt
 // erhalten, wenn die Karte neu gezeichnet wird (Seitenwechsel, Rahmen) – nur im Speicher dieser Sitzung, die Zuordnung der Platzhalter geht nie
