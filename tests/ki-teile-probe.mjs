@@ -54,7 +54,7 @@ try {
   soll("Wahl ohne Schlüssel: „Kopieren“ aktiv, „Direkt mit Claude“ gesperrt", (await p.locator("[data-ki-weg]").getAttribute("data-ki-weg").catch(() => "")) === "kopieren" && (await p.locator("[data-ki-weg-direkt]").getAttribute("aria-disabled").catch(() => "")) === "true");
   await p.locator("[data-ki-weg-direkt]").click({ force: true }).catch(() => {});
   soll("Tipp auf das gesperrte „Direkt“ nennt Grund und Weg (Schlüssel der Familienakte)", /Familienakte|Schlüssel/.test(await p.locator("[data-ki-info]").innerText().catch(() => "")));
-  soll(`Bestätigtes geht nicht mit: „${nurText.replace(/\s+/g, " ").slice(0, 120)}“`, /40 schon fertig sortiert – gehen nicht mit/.test(nurText));
+  soll(`Bestätigtes geht nicht mit: „${nurText.replace(/\s+/g, " ").slice(0, 120)}“`, /→ \d+ gehen an die KI \(40 fertig/.test(nurText));
   await p.locator("[data-ki-erstellen]").click().catch(() => {});
   await p.waitForSelector("[data-ki-wege]", { timeout: 120000 }).catch(() => {});
   const info = await p.locator("[data-ki-info]").innerText().catch(() => "");

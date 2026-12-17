@@ -258,6 +258,8 @@ export function firmenBleiben(absender: ReadonlyArray<string | undefined | null>
   for (const a of absender) {
     const t = typeof a === "string" ? rein(a).replace(/\s+/g, " ").trim() : "";
     if (t.length < 3 || t.length > 80 || !ORG.test(t)) continue;
+    // HS4 17.12. (G2): „Praxis Dr. Distelkamp“ ist keine Firma, die lesbar bleibt – darin steht ein Arztname (nur „Praxis“ ist allgemein)
+    if (/\b(?:dr|dres|prof|dipl\.?-?med)\.|\b(?:DR|DRES|PROF)\b/i.test(t) || /\b(?:praxis|kanzlei|büro)\s+[A-ZÄÖÜ][a-zäöüß]+$/i.test(t)) continue;
     aus.add(t);
     const ohne = t.replace(RECHTSFORM, "").trim();
     if (ohne && ohne !== t) aus.add(ohne);

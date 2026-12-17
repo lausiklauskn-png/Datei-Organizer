@@ -1,6 +1,7 @@
 // Funde der unabhängigen Prüfung (17.12.2026), Maske – nur erfundene Beispiele.
 //  Punkt 1: Meldebescheinigung (Feld⏎Wert) und „BLZ 123 456 78 Kto 1234567“ → nichts im Klartext außer evtl. Straße
 //  Punkt 2: Fachwort neben einem Namen („Arbeitnehmer Tore Sandmoor“, „Tore Sandmoor Steuerklasse“) → Name verdeckt, Fachwort lesbar
+//  G2: „Praxis Dr. X“ ist keine lesbare Firma; Arztnamen in GROSS, „Dres. A und B“, „Arzt: X“ verdeckt; „Verordnung Physiotherapie“ lesbar
 //  Punkt 10: Begriffe bleiben lesbar („Fristlose Kündigung“, „Ärztliches Attest“, „Jobcenter Beispielstadt“)
 //   node scripts/run-maske-funde-tests.mjs                        → grün
 //   node scripts/run-maske-funde-tests.mjs --wurzel <alter Stand> → Gegenprobe (lib/ + Maske eines alten Stands): muss ROT werden (exit 1)
@@ -12,6 +13,7 @@ const args = process.argv.slice(2);
 const wurzel = args.includes("--wurzel") ? resolve(args[args.indexOf("--wurzel") + 1]) : resolve(new URL("..", import.meta.url).pathname);
 const G = args.includes("--wurzel");
 const { auftragMaskierenBreit } = await import(pathToFileURL(`${wurzel}/lib/maske-breit.ts`).href);
+const { firmenBleiben } = await import(pathToFileURL(`${wurzel}/lib/ki-sortieren.ts`).href);
 const welt = {};
 new Function("window", "self", "globalThis", readFileSync(`${wurzel}/src/public/vendor/maske/25_pseudonym.js`, "utf8"))(welt, welt, welt);
 const p = welt.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -35,6 +37,25 @@ soll("Punkt 2: Fachwörter daneben bleiben lesbar (Arbeitnehmer, Steuerklasse)",
 const b = mask("Fristlose Kündigung des Mietverhältnisses\nÄrztliches Attest liegt bei\nJobcenter Beispielstadt\nIhr Zeichen 12/34");
 const weg = ["Fristlose Kündigung", "Ärztliches Attest", "Jobcenter Beispielstadt"].filter((w) => !wort(b, w));
 soll("Punkt 10: Begriffe bleiben lesbar (Fristlose Kündigung, Ärztliches Attest, Jobcenter Beispielstadt)", weg.length === 0, `verdeckt: ${weg.join(", ")} | ${b.replace(/\n/g, " ⏎ ")}`);
+
+// Klassen (Prüf-Sitzung 17.12.): Eigenschaftswort vorn + Fachwort, Kopf zusammengesetzter Hauptwörter – eigene erfundene Beispiele
+const PAARE = ["Allgemeine Mietbedingungen", "Private Unfallversicherung", "Maßgebendes Abrechnungsjahr", "Neuer Tarifplan", "Erster Rentenbezug", "Besondere Hinweise zur Kündigung", "Personengruppe Tarifstelle", "Kostenstelle Dienstwagen", "Monatlicher Abschlag", "Verwendungszweck Dauerauftrag"];
+const pm = PAARE.map((t) => mask(`Schreiben vom 02.02.2026\n${t}\nBetrag 9,50 EUR`));
+const weg2 = PAARE.filter((t, i) => !pm[i].includes(t));
+soll(`Klasse Fachwort-Paare: alle ${PAARE.length} lesbar (verdeckt: ${weg2.join(" | ") || "keine"})`, weg2.length === 0);
+const NACHBAR = ["Steuerpflichtiger Jonte Wiekhoff", "Pflegebedürftige Alma Quellmann", "Beitragszahler Jonte Wiekhoff", "Leistungsempfänger Alma Quellmann"];
+const nm = NACHBAR.map((t) => mask(`Mitteilung\n${t}\nZeitraum 2026`));
+const lesbarN = NACHBAR.filter((t, i) => /Wiekhoff|Quellmann|Jonte|Alma/.test(nm[i]));
+soll(`Klasse Name nach Rollenwort: Name verdeckt (lesbar: ${lesbarN.join(" | ") || "keine"})`, lesbarN.length === 0);
+
+// G2
+const fb = firmenBleiben(["Praxis Dr. Distelkamp", "Stadtwerke Beispielstadt GmbH"]);
+soll(`G2: „Praxis Dr. Distelkamp“ bleibt nicht als Firma lesbar (${JSON.stringify(fb)})`, !fb.some((f) => /Distelkamp/.test(f)) && fb.includes("Stadtwerke Beispielstadt GmbH"));
+const maskB = (text, bleibt) => auftragMaskierenBreit(p, [{ kennung: "D01", pfad: "a", art: "text", text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false }], { verdecken: [], bleibt }, {}).stuecke[0].fassung || "";
+const g2 = maskB("Praxis Dr. Distelkamp\nArbeitsunfähigkeitsbescheinigung\nGemeinschaftspraxis Dres. Quellmann und Rabenhorst\nDR. MED. ENNO WIEKSTEDT\nbehandelnder Arzt Holmsted\nArzt: Brakenfeld\nVerordnung Physiotherapie", fb);
+const durchG2 = ["Distelkamp", "Quellmann", "Rabenhorst", "WIEKSTEDT", "ENNO", "Holmsted", "Brakenfeld"].filter((w) => wort(g2, w));
+soll(`G2: Arztnamen verdeckt (durch: ${durchG2.join(", ") || "keine"})`, durchG2.length === 0, g2.replace(/\n/g, " ⏎ "));
+soll("G2: „Verordnung Physiotherapie“ und „Arbeitsunfähigkeitsbescheinigung“ lesbar", wort(g2, "Verordnung Physiotherapie") && wort(g2, "Arbeitsunfähigkeitsbescheinigung"), g2.replace(/\n/g, " ⏎ "));
 
 console.log(`Maske (Funde 1/2/10)${G ? " Gegenprobe" : ""}: ${gruen} grün, ${rot} rot`);
 if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet ≥ 1)`); process.exit(rot >= 1 ? 1 : 0); }

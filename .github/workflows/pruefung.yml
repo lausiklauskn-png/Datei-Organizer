@@ -252,6 +252,13 @@ jobs:
           git fetch -q --depth 1 origin 27f4e1e75b7d4829926e2b49f1861ba25bebc156 || true
           mkdir -p "$RUNNER_TEMP/alt-27f" && git archive 27f4e1e75b7d4829926e2b49f1861ba25bebc156 app testdaten | tar -x -C "$RUNNER_TEMP/alt-27f"
           if node tests/ki-funde-probe.mjs --wurzel "$RUNNER_TEMP/alt-27f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Nachtrag HS4 (Auftrag nie aufbewahren, Gesundheit, Zahlenzeile)
+        run: node tests/ki-nachtrag-probe.mjs
+      - name: Nachtrag – Gegenprobe gegen a5705cd muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin a5705cd19d7ae78230b293d0b3f6746283169118 || true
+          mkdir -p "$RUNNER_TEMP/alt-a57" && git archive a5705cd19d7ae78230b293d0b3f6746283169118 app testdaten | tar -x -C "$RUNNER_TEMP/alt-a57"
+          if node tests/ki-nachtrag-probe.mjs --wurzel "$RUNNER_TEMP/alt-a57"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Knopf nennt Teile, Gesundheit ab Werk nicht an die KI (HS4/Klaus 17.12. 06:40)
         run: node tests/ki-gesund-probe.mjs
       - name: Knopf/Gesundheit – Gegenprobe gegen db834e7 muss ROT sein

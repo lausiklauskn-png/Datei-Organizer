@@ -95,6 +95,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   keine Gehaltsabrechnung; „Herrn Amtsrat⏎Name“ → Name; Überschrift „Lohnsteuerkarte 1996“ nie Absender. Ordner-Zeile ohne „unsicher: …“ nach dem Haken. Probe
   `scripts/run-kern-funde-tests.mjs` (11, im Bau), Gegenprobe gegen 27f4e1e ROT (7). Prüfstapel 5946 gegen 27f4e1e: 1 Wert geändert (Parkschein → Auto & Mobilität, unsicher),
   9 Bereiche „Auto“ nicht mehr sicher (Kennzeichen ohne Feldwort), Art 2 (Vertrag statt Abrechnung).
+- **Nachtrag HS4 (17.12., Prüf-Sitzung Runde 1b):** Grundregel **Auftragstext nie aufbewahren** – `aktuellerAuftrag` baut bei jedem Kopieren/„Als Datei“ den Teil neu aus den
+  jetzt vorhandenen, offenen Dateien und ihrem jetzigen Text (Kennungen und Auftragsnummer bleiben, `einTeil(…, { kennungen, id })`); ist im Teil nichts offen → nächster Teil,
+  nirgends → Stand verworfen. Direkt baut immer frisch (`erstellen`), nichts offen → kein Auftrag (nie „0 Aufträge“), Info nennt die gesendete Zahl. G1 `istGesundheit`: Bereich,
+  Art (Befund/Arztbrief/Rezept/Verordnung/AU/Attest), Arzt im Kopf oder ICD-Fund; Zeile „n Gesundheitsunterlagen gehen nicht mit · freigeben“. G2 „Praxis Dr. X“ keine lesbare
+  Firma (`firmenBleiben`), Arztnamen in GROSS, „Dres. A und B“, „Arzt: X“ verdeckt (`maske-breit`); Gesundheitswörter/Titel/Kopf zusammengesetzter Hauptwörter und
+  Eigenschaftswort + Fachwort sind Begriffe (Skript der Prüf-Sitzung: 110 von 110 Fachwort-Paaren lesbar, 10 von 10 Namen neben Rollenwort verdeckt). Z Zahlenzeile
+  „n gewählt → m gehen an die KI (x fertig, y ohne Text, z doppelt/gesperrt, g Gesundheit, k zurückgehalten)“ (`[data-ki-zahlen]` bzw. `[data-ki-nur]`), Bestätigung
+  „Auftrag k von n kopiert – m Schriftstücke“. Probe `tests/ki-nachtrag-probe.mjs` (8), Gegenprobe gegen a5705cd ROT (5); Masken-Probe `run-maske-funde` jetzt 10.
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

@@ -79,7 +79,7 @@ try {
   vorschlaege += await teilLesen();
   await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(200);
   const bestaetigung = await p.locator("[data-ki-info]").innerText().catch(() => "");
-  soll(`Kopieren sagt, welcher Teil und wohin („${bestaetigung.slice(0, 60)}“)`, new RegExp(`Auftrag 2 von ${teile} kopiert – jetzt in Claude einfügen`).test(bestaetigung) && await p.locator("[data-ki-info]").getAttribute("aria-live") === "polite");
+  soll(`Kopieren sagt, welcher Teil und wohin („${bestaetigung.slice(0, 60)}“)`, new RegExp(`Auftrag 2 von ${teile} kopiert – \\d+ Schriftstücke – jetzt in Claude einfügen`).test(bestaetigung) && await p.locator("[data-ki-info]").getAttribute("aria-live") === "polite");
   vorschlaege += await teilLesen();
   const zeilen12 = await p.locator("[data-ki-zeile]").count();
   await p.locator("[data-ki-bestaetigen]").click().catch(() => {}); await p.waitForTimeout(600);
@@ -89,7 +89,8 @@ try {
   // Rest wiederholbar: alles Offene noch einmal wählen, beauftragen, Teil für Teil
   await p.locator("[data-pruef-alle]").check().catch(() => {}); await p.locator("[data-ki-bearbeiten]").click().catch(() => {});
   await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 120000 }).catch(() => {});
-  const rest = Number((await p.locator("[data-ki-info]").innerText().catch(() => "")).match(/in (\d+) Aufträgen/)?.[1] || 1);
+  // Prüf-Sitzung 17.12. (Punkt 6): ist nichts mehr offen (nur Dateien ohne Text übrig), entsteht kein Auftrag
+  const rest = (await p.locator("[data-ki-wege]").count()) ? Number((await p.locator("[data-ki-info]").innerText().catch(() => "")).match(/in (\d+) Aufträgen/)?.[1] || 1) : 0;
   for (let t = 0; t < rest; t++) vorschlaege += await teilLesen();
   await p.locator("[data-ki-bestaetigen]").click().catch(() => {}); await p.waitForTimeout(800);
   const dauer = ((Date.now() - t0) / 1000).toFixed(1);

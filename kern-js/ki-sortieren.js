@@ -286,6 +286,7 @@ function firmenBleiben(absender) {
   for (const a of absender) {
     const t = typeof a === "string" ? rein(a).replace(/\s+/g, " ").trim() : "";
     if (t.length < 3 || t.length > 80 || !ORG.test(t)) continue;
+    if (/\b(?:dr|dres|prof|dipl\.?-?med)\.|\b(?:DR|DRES|PROF)\b/i.test(t) || /\b(?:praxis|kanzlei|büro)\s+[A-ZÄÖÜ][a-zäöüß]+$/i.test(t)) continue;
     aus.add(t);
     const ohne = t.replace(RECHTSFORM, "").trim();
     if (ohne && ohne !== t) aus.add(ohne);

@@ -23,9 +23,17 @@ const ORTSTEIL = /^(mitte|nord|süd|ost|west|innenstadt|altstadt|neustadt|zentru
 // Stellen-Wörter (Jobcenter, Agentur, Gericht, …stadt) – sie sind keine Namen.
 const NOMEN_ENDE = /(ung|ungen|heit|heiten|keit|keiten|schaft|schaften|tion|tionen|sion|ität|nis|nisse|tum|ment|ismus|enz|anz)$/i;
 const STELLE = /(center|zentrum|agentur|behörde|gericht|kammer|verwaltung|werk|werke|bank|stadt|städte|dorf|hausen|heim|burg|kreis|land|bund)$/i;
+// HS4 17.12. (G2): Gesundheitswörter und Titel sind keine Namen („Verordnung Physiotherapie“, „behandelnder Arzt …“, „Gemeinschaftspraxis Dres. …“)
+const GESUND_WORT = /(arzt|ärztin|ärzte|praxis|therapie|therapeut|therapeutin|logie|medizin|gymnastik|klinik|klinikum|apotheke|ambulanz|chirurgie|diagnostik|pflege|attest)$/i;
+// Kopf zusammengesetzter Hauptwörter (Prüf-Sitzung: „Personengruppe“, „Einzugsstelle“, „Zählerstand“, „Dienstwagen“ …)
+const KOPF_ENDE = /(gruppe|gruppen|stelle|stellen|schlüssel|stufe|träger|bezug|vorteil|plan|stand|anspruch|wagen|arbeit|auskunft|verlauf|zuschuss|zuschüsse|zulage|schule|gymnasium|gemeinde|techniker|datum|konto|ausweis|schein|bericht|bescheid|urkunde|zeugnis|auftrag|auszug|kaution|haftpflicht|hausrat|hubraum|hebesatz|restmüll|saldo|wartezeit|probezeit|zeitkonto|merkzeichen|wertpapiere|kapitalerträge|kasko|teilkasko|vollkasko|vorsorge|abschlag|vertreter|vertreterin|zweck|vollmacht|aufwand|ersatz|diagnose|zahler|zahlerin|empfänger|empfängerin|\bteil)$/i;
+const TITEL = /^(dr|dres|prof|med|dent|dipl)\.?$/i;
 /** Eigenschaftswort vorn („Fristlose Kündigung“, „Ärztliches Attest“): gebeugte Endung nach -lich/-isch/-ig/-los/-bar/-sam/-haft. */
 const EIGENSCHAFT = /(lich|isch|ig|los|bar|sam|haft)(e|es|en|er|em)$/i;
-const istFachWort = (x: string) => /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x);
+const istFachWort = (x: string) => /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x) || GESUND_WORT.test(x) || TITEL.test(x) || KOPF_ENDE.test(x);
+/** Gebeugtes Eigenschaftswort („Allgemeine“, „Private“, „Maßgebendes“, „Erster“, „Neuer“) – nur vor einem Fachwort ausgewertet. */
+const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll)(e|er|es|en|em)$/i.test(x)
+  || (x.length >= 6 && /(t|st|ch|at|ell|end|er|ig|al|iv|ein|isch|lich|ar)(e|er|es|en|em)$/i.test(x));
 /** Ist das ein Fach-/Formularwort-Paar statt eines Namens? (mindestens ein Fachwort) */
 export function fachwortPaar(v: string): boolean {
   return v.split(/[\s-]+/).filter(Boolean).some(istFachWort);
@@ -35,7 +43,10 @@ export function fachwortPaar(v: string): boolean {
  *  Wendung zum Begriff („Fristlose Kündigung“). Ergebnis: die Teile, die verdeckt werden sollen (leer = alles lesbar). */
 export function namensReste(v: string): string[] {
   const w = v.split(/\s+/).filter(Boolean);
-  if (w.length >= 2 && EIGENSCHAFT.test(w[0])) return [];
+  // Eigenschaftswort(e) vorn und danach NUR Fachwörter („Fristlose Kündigung“, „Allgemeine Geschäftsbedingungen“) = Begriff. Steht danach ein
+  // Name („Steuerpflichtiger Tore Sandmoor“), gilt die Regel nicht – der Name wird verdeckt.
+  { const ersterFach = w.findIndex((x) => istFachWort(x) || x.split("-").some(istFachWort));
+    if (w.length >= 2 && ersterFach > 0 && w.slice(0, ersterFach).every(istEigenschaft) && w.slice(ersterFach).every((x) => istFachWort(x) || x.split("-").some(istFachWort))) return []; }
   const reste: string[] = []; let lauf: string[] = [];
   for (const x of w) { if (istFachWort(x) || x.split("-").some(istFachWort)) { if (lauf.length) reste.push(lauf.join(" ")); lauf = []; } else lauf.push(x); }
   if (lauf.length) reste.push(lauf.join(" "));
@@ -98,7 +109,14 @@ export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], ko
   const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; return v.neu ? { ...s, fassung: v.text, funde: s.funde + v.neu } : s; }) };
   r.map = m0;
   // 0.4.45 (HS4/Klaus 17.12.): Arztnamen („Dr. med. Anna Beispiel“, „Dr. Kraus“) sind Personen
-  const aerzte = [...new Set(stuecke.flatMap((s) => [...(s.text || "").matchAll(/\bDr\.\s*(?:(?:med|dent|rer\.\s*nat|phil)\.\s*)*((?:[A-ZÄÖÜ][a-zäöüß]+[-\s]){0,2}[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?)/g)].map((m) => m[1].trim())))].filter((x) => x.length >= 3);
+  // HS4 17.12. (G2): auch in GROSS („DR. MED. ENNO DISTELKAMP“), „Dres. A und B“, „Dipl.-Med. …“, „Arzt: Name“, „behandelnder Arzt Name“
+  const aerzte = [...new Set(stuecke.flatMap((s) => { const t = s.text || "";
+    return [
+      ...[...t.matchAll(/\b(?:Dr|Dipl\.-Med)\.\s*(?:(?:med|dent|rer\.\s*nat|phil)\.\s*)*((?:[A-ZÄÖÜ][a-zäöüß]+[- ]){0,2}[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?)/g)].map((m) => m[1]),
+      ...[...t.matchAll(/\bDR\.\s*(?:MED\.\s*|DENT\.\s*)?((?:[A-ZÄÖÜ]{2,}[- ]){0,2}[A-ZÄÖÜ]{2,})/g)].map((m) => m[1]),
+      ...[...t.matchAll(/\bDres\.\s*(?:med\.\s*)?([A-ZÄÖÜ][a-zäöüß]+(?:\s*(?:,|und|&)\s*[A-ZÄÖÜ][a-zäöüß]+)*)/g)].flatMap((m) => m[1].split(/\s*(?:,|und|&)\s*/)),
+      ...[...t.matchAll(/\b(?:(?:behandelnde[rn]?\s+)?(?:Arzt|Ärztin|Hausarzt|Hausärztin|Zahnarzt|Zahnärztin))\s*:?[ \t]+([A-ZÄÖÜ][a-zäöüß]{2,})(?![\p{L}])/gu)].map((m) => m[1]),
+    ].map((x) => x.trim()); }))].filter((x) => x.length >= 3 && !/^(Dr|Med|Praxis|Der|Die|Das|Für)$/i.test(x));
   const werte = [...moeglicheNamen(p, stuecke.map((s) => s.text || ""), { personen: korr.verdecken, stellen: [], nieVerdecken: korr.bleibt }), ...aerzte.filter((a) => !korr.bleibt.includes(a))];
   if (!werte.length) return r;
   let map = r.map;

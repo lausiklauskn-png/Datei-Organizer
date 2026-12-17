@@ -1,0 +1,131 @@
+// Probe Nachtrag HS4 (17.12.2026) – Auftragstext nie aufbewahren, Gesundheit, Zahlenzeile. Nur erfundene Daten.
+//  a  Datei entfernt (Papierkorb) → ihr Text geht beim nächsten Kopieren nicht mehr hinaus; Direkt sendet sie nicht (auch nicht doppelt)
+//  b  Text berichtigt („Text bearbeiten“) → der neue Text geht hinaus, nicht der alte
+//  c  Direkt-Weg nach erledigtem Lauf + neuen Dateien → die neuen gehen hinaus (nicht „0 Aufträge“)
+//  G1 Arztunterlagen (Bereich/Art/Arzt im Kopf/ICD) gehen ab Werk nicht mit, Zeile „… gehen nicht mit · freigeben“
+//  Z  Zahlenzeile „n Dateien → m gehen an die KI (…)“, Bestätigung „… kopiert – m Schriftstücke“
+//   node tests/ki-nachtrag-probe.mjs                        → grün
+//   node tests/ki-nachtrag-probe.mjs --wurzel <alter Stand> → Gegenprobe: muss ROT werden (exit 1)
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { join, extname, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const WURZEL = process.argv.includes("--wurzel") ? process.argv[process.argv.indexOf("--wurzel") + 1] : fileURLToPath(new URL("..", import.meta.url));
+const G = process.argv.includes("--wurzel");
+const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
+const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(WURZEL, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html");
+  res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end(); } });
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const basis = `http://127.0.0.1:${server.address().port}/app/`;
+let gruen = 0, rot = 0;
+const soll = (name, bed, mehr = "") => { if (bed) { gruen++; console.log(`  ✓ ${name}`); } else { rot++; console.log(`  ✗ ROT: ${name}${mehr ? ` – ${mehr}` : ""}`); } };
+const txt = (name, s) => ({ name, mimeType: "text/plain", buffer: Buffer.from(s) });
+const brief = (i, extra = "") => txt(`notiz_${String(i).padStart(3, "0")}.txt`, `Mitteilung Nummer ${i}${extra}\nDer Vereinsvorstand teilt mit, dass das Treffen am Donnerstag stattfindet. Bitte Bescheid geben.\nGruß der Vorstand`);
+async function laden(k, dateien, rahmen) {
+  const p = await k.newPage(); p.setDefaultTimeout(G ? 5000 : 15000); p.on("dialog", (d) => void d.accept());
+  const fehler = []; p.on("pageerror", (e) => fehler.push(String(e)));
+  await p.goto(basis + "#ordner"); await p.waitForTimeout(500);
+  await p.locator("[data-dateien-eingabe]").setInputFiles(dateien);
+  await p.waitForFunction((n) => !document.querySelector("[data-ladeanzeige]") && new RegExp(`${n} Dateien|${n} im Eingang`).test(document.body.innerText), dateien.length, { timeout: 90000 }).catch(() => {});
+  await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(300);
+  return { p, fehler };
+}
+const auftragAus = async (p) => (await p.evaluate(() => window.__kopiert.at(-1))) || "";
+const planFuer = (text, mitNr = true) => { const nr = /⟦AUFTRAG ([^⟧]+)⟧/.exec(text)?.[1]; const k = [...text.matchAll(/^=== (D\d+) ===$/gm)].map((m) => m[1]);
+  return "```json\n" + JSON.stringify({ ...(mitNr && nr ? { auftrag: nr } : {}), plan: k.map((x) => ({ kennung: x, bereich: "Verträge & Abonnements", fristen: [], sicher: "hoch", begruendung: "Verein." })) }) + "\n```"; };
+const browser = await chromium.launch();
+const mkCtx = async (direkt) => { const k = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await k.addInitScript((dr) => { window.__kopiert = []; window.__gesendet = []; window.open = () => null;
+    try { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__kopiert.push(t); } }, configurable: true }); } catch { /* */ }
+    try { localStorage.setItem("do-ki-weg", dr ? "direkt" : "kopieren"); localStorage.setItem("do-ki-rueckfragen", "aus"); localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, pruefen: true, fertig: true, arbeit: true })); } catch { /* */ }
+    if (dr) window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }), kiDirekt: async () => ({ fragen: async (text) => { window.__gesendet.push(text); const id = /"auftrag":"(S[^"]+)"/.exec(text)?.[1] || /⟦AUFTRAG ([^⟧]+)⟧/.exec(text)?.[1]; const kk = [...text.matchAll(/^=== (D\d+) ===$/gm)].map((m) => m[1]);
+      return "```json\n" + JSON.stringify({ auftrag: id, plan: kk.map((x) => ({ kennung: x, bereich: "Verträge & Abonnements", fristen: [], sicher: "hoch", begruendung: "Verein." })) }) + "\n```"; } }) };
+  }, direkt); return k; };
+const letzte = (p) => p.evaluate(() => window.__kopiert.at(-1) || "");
+try {
+  console.log("a: entfernte Datei geht nicht mehr hinaus (Kopierweg)");
+  { const k = await mkCtx(false); const { p } = await laden(k, [brief(1, " MARKE-EINS"), brief(2, " MARKE-ZWEI"), brief(3, " MARKE-DREI")]);
+    for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const vor = await letzte(p);
+    const zeile = p.locator("[data-pruef]").filter({ hasText: "notiz_002" }).first();
+    await zeile.locator("[data-pruef-papierkorb]").click().catch(() => {}); await p.waitForTimeout(600);
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(500);
+    const nach = await letzte(p);
+    soll(`vorher MARKE-ZWEI im Auftrag (${/MARKE-ZWEI/.test(vor)}), nach dem Papierkorb nicht mehr (${!/MARKE-ZWEI/.test(nach)}), die anderen schon`, /MARKE-ZWEI/.test(vor) && !!nach && !/MARKE-ZWEI/.test(nach) && /MARKE-EINS/.test(nach));
+    await k.close(); }
+
+  console.log("b: berichtigter Text geht hinaus");
+  { const k = await mkCtx(false); const { p } = await laden(k, [brief(1, " ALTWORT"), brief(2), brief(3)]);
+    for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const zeile = p.locator("[data-pruef]").filter({ hasText: "notiz_001" }).first();
+    await zeile.locator("[data-auge]").click().catch(() => {}); await p.waitForTimeout(400);
+    await p.locator("[data-erkannter-text] summary").first().click().catch(() => {});
+    await p.locator("[data-text-bearbeiten]").first().click().catch(() => {});
+    const feld = p.locator("[data-text-feld]").first();
+    if (await feld.count()) { await feld.fill((await feld.inputValue()).replace("ALTWORT", "NEUWORT")); await p.locator("[data-text-speichern]").first().click().catch(() => {}); }
+    await p.waitForTimeout(700);
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(500);
+    const t = await letzte(p);
+    soll(`Kopie trägt den neuen Text (NEUWORT ${/NEUWORT/.test(t)}, ALTWORT ${/ALTWORT/.test(t)})`, /NEUWORT/.test(t) && !/ALTWORT/.test(t));
+    await k.close(); }
+
+  console.log("a/c: Direkt-Weg – nach Entfernen nicht doppelt, nach erledigt + neuen Dateien die neuen");
+  { const k = await mkCtx(true); const { p } = await laden(k, [brief(1, " MARKE-EINS"), brief(2, " MARKE-ZWEI"), brief(3, " MARKE-DREI")]);
+    await p.locator("[data-ki-direkt]").first().click().catch(() => {}); await p.waitForFunction(() => /Vorschläge aus \d+ Aufträgen/.test(document.querySelector("[data-ki-info]")?.textContent || ""), null, { timeout: G ? 15000 : 60000 }).catch(() => {});
+    // a (Direkt, „KI fragt erst nach“ aus): eine Datei entfernen, noch einmal Direkt – die entfernte geht nicht (wieder) hinaus
+    await p.evaluate(() => { window.__gesendet = []; });
+    await p.locator("[data-ki-zeile]").filter({ hasText: "notiz_002" }).locator("[data-papierkorb]").first().click().catch(() => {}); await p.waitForTimeout(600);
+    await p.locator("[data-ki-direkt]").first().click().catch(() => {}); await p.waitForTimeout(2500);
+    const ges0 = await p.evaluate(() => window.__gesendet.join("\n---\n"));
+    soll(`a (Direkt): nach dem Entfernen geht MARKE-ZWEI nicht mehr hinaus (${!/MARKE-ZWEI/.test(ges0)}), die übrigen schon (${/MARKE-EINS/.test(ges0)})`, !/MARKE-ZWEI/.test(ges0) && /MARKE-EINS/.test(ges0));
+    await p.locator("[data-ki-bestaetigen]").click().catch(() => {}); await p.waitForTimeout(900);
+    await p.evaluate(() => { window.__gesendet = []; location.hash = "ordner"; }); await p.waitForTimeout(300);
+    await p.locator("[data-dateien-eingabe]").setInputFiles([brief(11, " NEU-A"), brief(12, " NEU-B")]);
+    await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]") && /4 Dateien|4 im Eingang/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
+    await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500);
+    for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
+    await p.locator("[data-ki-direkt]").first().click().catch(() => {}); await p.waitForTimeout(2500);
+    const ges = await p.evaluate(() => window.__gesendet.join("\n---\n")), info = await p.locator("[data-ki-info]").innerText().catch(() => "");
+    soll(`c: zweiter Lauf sendet die neuen (NEU-A/B ${/NEU-A/.test(ges) && /NEU-B/.test(ges)}), nicht die alten (${!/MARKE-EINS/.test(ges)}), nicht „0 Aufträge“ („${info.slice(0, 60)}“)`, /NEU-A/.test(ges) && /NEU-B/.test(ges) && !/MARKE-EINS/.test(ges) && !/aus 0 Aufträgen/.test(info));
+    await k.close(); }
+
+  console.log("G1: Arztunterlagen gehen ab Werk nicht mit");
+  { const k = await mkCtx(false);
+    const ARZT = [txt("au.txt", "Arbeitsunfähigkeitsbescheinigung\nErstbescheinigung\narbeitsunfähig seit 03.11.2026 voraussichtlich bis 14.11.2026\nPraxisstempel"),
+      txt("vo.txt", "Verordnung Physiotherapie\n6 Einheiten Krankengymnastik\nHeilmittel nach Diagnose\nausgestellt am 03.11.2026"),
+      txt("ab.txt", "Praxis Dr. Distelkamp\nHasenkamp 7, 24999 Beispielhausen\nArztbrief vom 05.11.2026\nDiagnose: arterielle Hypertonie, Therapie Ramipril."),
+      txt("icd.txt", "Mitteilung an die Kasse\nUnterlagen zur Abrechnung\nDiagnose nach ICD-10: M51.2 Bandscheibenverlagerung\nBehandlungszeitraum November 2026"),
+      txt("rz.txt", "Rezept\nIbuprofen 400 mg, 20 Stück\nausgestellt am 03.11.2026\nfür die Hausapotheke")];
+    const { p } = await laden(k, [...ARZT, brief(1, " MARKE-EINS"), brief(2, " MARKE-ZWEI")]);
+    for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
+    const zeile = await p.locator("[data-ki-gesundheit]").innerText().catch(() => "");
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const t = await letzte(p);
+    const drin = ["Arbeitsunfähigkeit", "Physiotherapie", "Arztbrief", "M51.2", "Ibuprofen"].filter((w) => t.includes(w));
+    soll(`Keine der 5 Arztunterlagen im Auftrag (drin: ${drin.join(", ") || "keine"}), die Notizen schon`, drin.length === 0 && /MARKE-EINS/.test(t));
+    soll(`Zeile „5 Gesundheitsunterlagen gehen nicht mit · freigeben“ („${zeile.replace(/\s+/g, " ").slice(0, 80)}“)`, /5 Gesundheitsunterlagen gehen nicht mit/.test(zeile) && /freigeben/.test(zeile));
+    await k.close(); }
+
+  console.log("Z: Zahlenzeile und Zahl in der Bestätigung");
+  { const k = await mkCtx(false);
+    const { p } = await laden(k, [brief(1), brief(2), brief(3), txt("leer.txt", "ok"), txt("doppelt.txt", brief(1).buffer.toString()), txt("arzt.txt", "Arztbrief vom 05.11.2026\nDiagnose: Hypertonie")]);
+    for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(400); }
+    const zl = (await p.locator("[data-ki-zahlen]").innerText().catch(() => "")).replace(/\s+/g, " ");
+    soll(`Zahlenzeile „${zl}“`, /6 Dateien → 3 gehen an die KI \(/.test(zl) && /1 ohne Text/.test(zl) && /1 doppelt/.test(zl) && /1 Gesundheit/.test(zl));
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const info = await p.locator("[data-ki-info]").innerText().catch(() => "");
+    soll(`Bestätigung nennt die Zahl („${info.slice(0, 70)}“)`, /kopiert – 3 Schriftstücke/.test(info));
+    await k.close(); }
+} catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
+finally { await browser.close(); server.close(); }
+if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet ≥ 3)`); process.exit(rot >= 3 ? 1 : 0); }
+console.log(`Nachtrag: ${gruen} grün · ${rot} ROT`);
+process.exit(rot ? 1 : 0);
