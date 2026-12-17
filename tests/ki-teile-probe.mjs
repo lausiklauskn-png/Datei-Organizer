@@ -50,6 +50,10 @@ try {
   await p.locator("[data-ordner-liste] button:has-text('Mit KI bearbeiten')").click().catch(() => {});
   await p.waitForSelector("[data-ki-nur]", { timeout: 8000 }).catch(() => {});
   const nurText = await p.locator("[data-ki-nur]").innerText().catch(() => "");
+  // Ohne Hülle mit Schlüssel: Wahl steht auf „Kopieren“, „Direkt“ ist gesperrt und nennt beim Tipp den Grund
+  soll("Wahl ohne Schlüssel: „Kopieren“ aktiv, „Direkt mit Claude“ gesperrt", (await p.locator("[data-ki-weg]").getAttribute("data-ki-weg").catch(() => "")) === "kopieren" && (await p.locator("[data-ki-weg-direkt]").getAttribute("aria-disabled").catch(() => "")) === "true");
+  await p.locator("[data-ki-weg-direkt]").click({ force: true }).catch(() => {});
+  soll("Tipp auf das gesperrte „Direkt“ nennt Grund und Weg (Schlüssel der Familienakte)", /Familienakte|Schlüssel/.test(await p.locator("[data-ki-info]").innerText().catch(() => "")));
   soll(`Bestätigtes geht nicht mit: „${nurText.replace(/\s+/g, " ").slice(0, 120)}“`, /40 schon fertig sortiert – gehen nicht mit/.test(nurText));
   await p.locator("[data-ki-erstellen]").click().catch(() => {});
   await p.waitForSelector("[data-ki-wege]", { timeout: 120000 }).catch(() => {});
@@ -105,12 +109,24 @@ try {
   await q.locator("[data-dateien-eingabe]").setInputFiles([...OFFEN]);
   await q.waitForFunction(() => !document.querySelector("[data-ladeanzeige]") && /80 Dateien|80 im Eingang/.test(document.body.innerText), null, { timeout: 120000 }).catch(() => {});
   await q.evaluate(() => { location.hash = "sortieren"; }); await q.waitForTimeout(500);
+  soll("Mit Schlüssel der Akte: ab Werk „Direkt mit Claude“, keine Kopier-Knöpfe", (await q.locator("[data-ki-weg]").getAttribute("data-ki-weg").catch(() => "")) === "direkt" && await q.locator("[data-ki-erstellen]").count() === 0);
   await q.locator("[data-ki-direkt]").first().click().catch(() => {});
   await q.waitForFunction(() => /Vorschläge aus \d+ Aufträgen/.test(document.querySelector("[data-ki-info]")?.textContent || ""), null, { timeout: 60000 }).catch(() => {});
   const d = await q.evaluate(() => ({ fragen: window.__fragen, klar: /Notiz 1 zum Verein/.test(window.__gesendet || ""), zeilen: document.querySelectorAll("[data-ki-zeile]").length, info: document.querySelector("[data-ki-info]")?.textContent }));
   soll(`Direkt: ${d.fragen} Fragen an Claude, ${d.zeilen} Vorschläge, ohne Kopieren („${(d.info || "").slice(0, 70)}“)`, d.fragen === 2 && d.zeilen === 80);
   await foto(q, "ki-teile-direkt", "[data-ki-sortieren]");
+  await q.locator("[data-ki-weg-kopieren]").click().catch(() => {}); await q.waitForTimeout(200);
+  soll("Wahl umschalten auf „Kopieren“: Kopier-Knöpfe da, Wahl gemerkt", await q.locator("[data-ki-ziel=Claude]").count() === 1 && await q.evaluate(() => localStorage.getItem("do-ki-weg")) === "kopieren");
   await k2c.close();
+  // Hülle mit kiDirekt, aber ohne Schlüssel: Direkt gesperrt, Grund aus der Akte
+  const k3 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await k3.addInitScript(() => { window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }), kiDirekt: async () => ({ grund: "Kein Claude-Schlüssel eingetragen (✦ › Direkt mit Claude)" }) }; });
+  const r3 = await k3.newPage(); r3.setDefaultTimeout(10000);
+  await r3.goto(basis + "#ordner"); await r3.locator("[data-dateien-eingabe]").setInputFiles(OFFEN.slice(0, 5)); await r3.waitForTimeout(2500);
+  await r3.evaluate(() => { location.hash = "sortieren"; }); await r3.waitForTimeout(700);
+  await r3.locator("[data-ki-weg-direkt]").click({ force: true }).catch(() => {});
+  soll("Akte ohne Schlüssel: „Direkt“ gesperrt, Tipp nennt den Grund der Akte", (await r3.locator("[data-ki-weg]").getAttribute("data-ki-weg").catch(() => "")) === "kopieren" && /Kein Claude-Schlüssel/.test(await r3.locator("[data-ki-info]").innerText().catch(() => "")));
+  await k3.close();
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
 console.log(`KI in Teilen: ${gruen} grün · ${rot} ROT`);

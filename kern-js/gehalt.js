@@ -13,6 +13,13 @@ function istLohnsteuerBeleg(text) {
   const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 5);
   return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohnsteuer\s*-?\s*(bescheinigung|karte)\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
 }
+function arbeitgeberZeile(text) {
+  const z = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  const feld = z.map((x) => /\barbeitgeber\s*:\s*(.{3,80}?)(?=\s{2,}|\s*[,;·|]|\s+arbeitnehmer|$)/i.exec(x)?.[1]).find(Boolean);
+  const mitForm = feld || z.find((x) => (/\b(gmbh|mbh|gbr)\b/i.test(x) || /\b(AG|KG|OHG|UG|SE|e\.\s?K\.|e\.\s?V\.)(?![\p{L}])/u.test(x)) && !/finanzamt|krankenkasse/i.test(x));
+  if (!mitForm) return null;
+  return mitForm.replace(/^.*?\barbeitgeber\s*:\s*/i, "").split(/\s*[,·|;]\s*|\s{2,}|\s+arbeitnehmer\b/i)[0].replace(/\s+/g, " ").trim().slice(0, 80) || null;
+}
 const LOHN_WORT = /\b(lohnsteuer|steuerklasse|sozialversicherung|rentenversicherung|arbeitslosenversicherung|pflegeversicherung|solidarit(ä|ae)tszuschlag|kirchensteuer|arbeitslohn|bruttolohn|nettolohn|bruttoarbeitslohn|monatslohn|stundenlohn|entgelt\w*|gehalt\w*|lohnabrechnung|arbeitgeber\w*|arbeitnehmer\w*|personalnummer|sv-?nummer|kinderfreibetr(a|ä)g\w*)\b/gi;
 function lohnWoerter(text) {
   return new Set((text.match(LOHN_WORT) || []).map((w) => w.toLowerCase().replace(/ae/g, "\xE4"))).size;
@@ -55,6 +62,7 @@ function gehaltLesen(text) {
   return g;
 }
 export {
+  arbeitgeberZeile,
   gehaltLesen,
   hatRechnungsMerkmal,
   istGehaltsabrechnung,

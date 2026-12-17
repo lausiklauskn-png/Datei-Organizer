@@ -46,7 +46,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   mit zwei Lohnwörtern und ohne Rechnungsmerkmal (USt, „Rechnung Nr.“, Rechnungsbetrag) → Abrechnung, Rente, Arbeit & Sozialversicherung (`rechnungIstLohn`);
   gelernter Arbeitgeber (Bereich „Rente, Arbeit …“) auch bei Lesefehlern („KLSUWERK“ ≈ „Kunstwerk“, `absenderAehnlich`) + Lohnwort → Abrechnung statt Rechnung
   (unscharf nur für diese Regel, nie für den Bereich). Kern-Probe 173 (+6, Gegenprobe alter Kern 2 ROT); alle Prüfstapel (5946 Stücke) unverändert.
-- Probe `tests/ki-teile-probe.mjs` (13), Gegenprobe gegen 1902268 ROT (8); ki-viele und ki-sortieren auf Teile bis 50 umgestellt.
+- **Wahl „Direkt mit Claude | Kopieren (Abo/Chat)“** (`[data-ki-weg]`, Auswahlreihe, gemerkt `do-ki-weg`): ab Werk Direkt, wenn `DO_RAHMEN.kiDirekt` einen Weg liefert,
+  sonst Kopieren; Direkt ohne Schlüssel gesperrt (`aria-disabled`), ein Tipp nennt den Grund der Akte bzw. „nur im Rahmen der Familienakte“.
+- **Serien sicher (Klaus 17.12., „Unsichere zeigen (250)“):** Absender, für den du schon Regeln hast → sicher (`absenderAusGelerntem`; Lesefehler + Lohnwort → gelernter Name);
+  Lohnsteuerbescheinigung: Absender = Arbeitgeber (`arbeitgeberZeile`, nicht „Nach § 41b EStG übermittelt“); Person endet an der Zeile („Herr Feldmark“, nicht „…\nAhornweg“);
+  „Seite n schlecht gelesen“ allein zählt nicht als unsicher, wenn alle Felder sicher sind (`bittePruefen`). Titel ohne doppelten Absender und ohne „Pers.-Nr.“, Lohnsteuer
+  „Lohnsteuerbescheinigung 2024 · Arbeitgeber · Datum“ (`namensVorschlag`, `listenName`). „Läuft weiter … (bei PDF k von N)“ = dieselbe Nummer wie die Laufzeile (`weiterBei`).
+- Probe `tests/ki-teile-probe.mjs` (18), Gegenprobe gegen 1902268 ROT; ki-viele und ki-sortieren auf Teile bis 50 umgestellt; Kern 177.
 
 ## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

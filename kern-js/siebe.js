@@ -1,11 +1,11 @@
 // Erzeugt aus Datei-Organizer lib/siebe.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
-import { istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, lohnWoerter, rechnungIstLohn } from "./gehalt.js";
+import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, lohnWoerter, rechnungIstLohn } from "./gehalt.js";
 import { absenderAusGruss, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.js";
 import { FOTOS } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
 import { fristWaehlen } from "./fristwahl.js";
-import { lernregelAnwenden } from "./lernen.js";
+import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.js";
 import { artMitModell, bereichMitModell } from "./wortmodell.js";
 const STUFEN = [
   { nr: 0, name: "Eingang", kurz: "alles in einem Ordner" },
@@ -56,9 +56,11 @@ ${voll}`));
     if (d.email?.von) setze(d, "absender", { wert: absenderName(d.email.von), sicher: true, grund: "Absender der E-Mail", quelle: "regel" });
     else if (!textOhne(d)) {
       const kopfW = erkenneAbsender(kopf), gruss = absenderAusGruss(voll), regel = kopfW || gruss;
-      setze(d, "absender", (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
+      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : null;
+      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: "Arbeitgeber auf der Lohnsteuerbescheinigung", quelle: "regel" } : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
     } else if (d.art === "bild") setze(d, "absender", { wert: d.bild?.modell ? `eigenes Foto (${d.bild.modell})` : "eigenes Foto", sicher: true, grund: "Foto ohne Text", quelle: "regel" });
     else setze(d, "absender", { wert: "unbekannt", sicher: false, grund: "kein lesbarer Text (Scan ohne Textebene?)", quelle: "regel" });
+    absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
   }
   if (stufe >= 5 && d.stufe < 5) {

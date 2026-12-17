@@ -336,7 +336,8 @@ export function erkenneBetrifft(text: string): Wert | undefined {
   const rolle = text.match(/(?:patient(?:in)?|schüler(?:in)?|kind|versicherte[r]?)\s*:\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
   if (rolle) return w(rolle[1], true, `„${rolle[0].trim()}“`);
   const feld = text.match(/^(herrn|frau)\s*\n?\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)+)/im);
-  if (feld) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${feld[2].split(" ").slice(-1)[0]}`, true, "Anschriftfeld");
+  // 0.4.45: der Name endet an der Zeile (vorher „Herr Feldmark\nAhornweg“ – die Straße der nächsten Zeile hing mit dran)
+  if (feld) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${feld[2].split("\n")[0].trim().split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld");
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld „Familie …“");
   const k = kennzeichenImText(text)[0];

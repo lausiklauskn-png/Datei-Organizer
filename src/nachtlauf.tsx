@@ -69,6 +69,13 @@ export const useLaufAktiv = () => useSyncExternalStore(abo, () => laufAktiv());
 export const useStartet = () => useSyncExternalStore(abo, () => startet || !!(stand?.unterbrochen && !stand.laeuft));
 const tick = () => pause(120);
 
+/** 0.4.45 (Klaus 17.12.: „PDF 71 von 93“, nach dem Öffnen „65 von 93 erledigt“): EINE Zählweise – die feste Nummer der Datei, bei der der Lauf
+ *  stand (wie in der Laufzeile); erledigt kann kleiner sein (übersprungene, noch offene davor), darum nicht diese Zahl. */
+export function weiterBei(s: { text?: string; erledigt: string[]; stapel: number }): string {
+  const m = /PDF (\d+) von (\d+)/.exec(s.text || "");
+  return m ? `bei PDF ${m[1]} von ${m[2]}` : `bei PDF ${Math.min(s.stapel, s.erledigt.length + 1)} von ${s.stapel}`;
+}
+
 // ---------- Gründe für „bitte prüfen“ aus dem Motor (StapelTeil.pruefen, z. B. „Seite 2 schlecht gelesen“) ----------
 const GRUENDE = "do-pruefgruende-v1";
 let gruende: Record<string, string[]> = (() => { try { const x = JSON.parse(localStorage.getItem(GRUENDE) || "{}"); return x && typeof x === "object" ? x : {}; } catch { return {}; } })();
@@ -76,7 +83,10 @@ const gruendeSchreiben = () => { try { localStorage.setItem(GRUENDE, JSON.string
 /** Gründe, warum diese Datei geprüft werden soll (leer = keine) – die Liste filtert danach mit. */
 export const pruefGruende = (pfad: string): string[] => gruende[pfad] || [];
 /** „bitte prüfen“: offene Felder der Siebe ODER ein Grund aus dem Motor. */
-export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => offeneFelder(d).length > 0 || pruefGruende(d.pfad).length > 0;
+// 0.4.45 (Klaus 17.12.: „Unsichere zeigen (250)“ bei ~280 Dateien): „Seite n schlecht gelesen“ allein macht eine Datei nicht unsicher, wenn der Kern
+// alle Felder sicher hat (bekannte Serie, gelernter Absender) – der Hinweis bleibt am Brief („Nochmal genau lesen“). Andere Gründe (übersprungen,
+// zweimal ohne Fortschritt, „Seite passt evtl. zu Brief k“) zählen weiter.
+export const bittePruefen = (d: { pfad: string } & Parameters<typeof offeneFelder>[0]) => offeneFelder(d).length > 0 || pruefGruende(d.pfad).some((g) => !/schlecht gelesen/.test(g));
 
 // ---------- Motor (stapel-werkzeug/nachtlauf.ts) ----------
 // 0.4.44 (HS4 16.12.): eine PDF je Schub – die Datei wird erst geholt, wenn sie dran ist. Mit 6 holte der Lauf fünf Dateien im Voraus; hing das Holen,
@@ -381,7 +391,7 @@ export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; n
     })()}>{`„${fehlt}“ neu wählen?`}</button></p>;
   // Sofort nach dem Tipp bzw. nach dem Öffnen: „Startet …“ / „Läuft weiter …“ mit Punkten – kein zweiter Knopf (HS3 16.12.: ein Weg)
   if (los && !s?.laeuft) return <p className="status-zeile nacht-zeile" role="status" aria-live="polite" data-nachtlauf="startet"><Aktiv/>
-    <span>{s && !s.fertig && (s.unterbrochen || s.erledigt.length) ? `Läuft weiter … (${s.erledigt.length} von ${s.stapel} erledigt)` : "Startet …"}</span></p>;
+    <span>{s && !s.fertig && (s.unterbrochen || s.erledigt.length) ? `Läuft weiter … (${weiterBei(s)})` : "Startet …"}</span></p>;
   if (!s) return null;
   const haengt = !!s?.laeuft && !!s.aktuellPfad && (steht || gehangen.has(s.aktuellPfad));
   const haengtName = (s?.aktuellPfad || "").split("/").pop() || "";

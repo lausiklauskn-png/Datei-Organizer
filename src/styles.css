@@ -729,3 +729,7 @@ strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; 
 .absender-gruppe + .absender-gruppe, .absender-gruppe + .pruef-zeile { margin-top: .25rem; }
 .gruppe-kopf { display: flex; align-items: center; min-height: 0; padding: .125rem .25rem; font-size: .8125rem; font-weight: 600; color: var(--navy); }
 .gruppe-kopf .alle-wahl { gap: .375rem; }
+/* 0.4.45: Wahl „Direkt mit Claude | Kopieren“ – Auswahlreihe, die aktive Wahl hervorgehoben (kein Kasten) */
+.weg-wahl { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0 0 .5rem; }
+.chip-knopf.gewaehlt { background: var(--navy-2, #1f4e79); border-color: var(--navy-2, #1f4e79); color: white; font-weight: 600; }
+.chip-knopf[aria-disabled="true"] { opacity: .55; }

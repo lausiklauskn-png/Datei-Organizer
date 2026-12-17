@@ -406,7 +406,22 @@ if (existsSync(fa)) {
   const regel = [{ wenn: { absender: "Kunstwerk Werbetechnik GmbH" }, feld: "kategorie", dann: "Rente, Arbeit & Sozialversicherung", anzahl: 10, stimmen: { "Rente, Arbeit & Sozialversicherung": 10 } }];
   const halb = { pfad: "x.pdf", name: "x.pdf", art: "pdf", groesse: 1, geaendert: 0, stufe: 5, volltext: "KLSUWERK WERBETECHNIK\nMonatslohn November 3.210,00", kopfText: "", felder: { absender: { wert: "KLSUWERK WERBETECHNIK", sicher: false, grund: "", quelle: "regel" }, schriftstueck: { wert: "Rechnung", sicher: false, grund: "", quelle: "regel" }, kategorie: { wert: "Geld & Banken", sicher: false, grund: "", quelle: "regel" } } };
   const [nach] = regelnAufAlle([halb], regel);
-  soll("Gelernter Arbeitgeber trotz Lesefehler (KLSUWERK ≈ Kunstwerk) + Lohnwort: Abrechnung statt Rechnung, Bereich nicht unscharf übernommen", nach.felder.schriftstueck?.wert === "Abrechnung" && nach.felder.kategorie?.wert === "Geld & Banken", JSON.stringify([nach.felder.schriftstueck, nach.felder.kategorie]));
+  soll("Gelernter Arbeitgeber trotz Lesefehler (KLSUWERK ≈ Kunstwerk) + Lohnwort: bekannter Absender, Abrechnung statt Rechnung, Bereich wie gelernt", nach.felder.schriftstueck?.wert === "Abrechnung" && nach.felder.absender?.wert === "Kunstwerk Werbetechnik GmbH" && nach.felder.absender.sicher && nach.felder.kategorie?.wert === "Rente, Arbeit & Sozialversicherung", JSON.stringify([nach.felder.schriftstueck, nach.felder.absender, nach.felder.kategorie]));
+  // Gegenprobe: ähnlicher Name ohne Lohnwort („Stadtwerke Nordhorn“ ≈ gelernt „Stadtwerke Nordheim“) – nur ein Hinweis, der Bereich des anderen greift nicht
+  const sw = [{ wenn: { absender: "Stadtwerke Nordheim GmbH" }, feld: "kategorie", dann: "Energie & Versorgung", anzahl: 5, stimmen: { "Energie & Versorgung": 5 } }];
+  const nh = { ...halb, volltext: "Stadtwerke Nordhorn GmbH\nMitteilung zum Vereinsfest", felder: { ...halb.felder, absender: { wert: "Stadtwerke Nordhorn GmbH", sicher: false, grund: "Briefkopf", quelle: "regel" }, schriftstueck: { wert: "Brief", sicher: false, grund: "", quelle: "regel" } } };
+  const [nh2] = regelnAufAlle([nh], sw);
+  soll("Gegenprobe: ähnlicher Absender ohne Lohnwort bleibt, unsicher, Bereich nicht übernommen", nh2.felder.absender?.wert === "Stadtwerke Nordhorn GmbH" && !nh2.felder.absender.sicher && nh2.felder.kategorie?.wert === "Geld & Banken", JSON.stringify([nh2.felder.absender, nh2.felder.kategorie]));
+  // Bekannter Absender gleich geschrieben → sicher
+  const bek = { ...halb, felder: { ...halb.felder, absender: { wert: "Kunstwerk Werbetechnik GmbH", sicher: false, grund: "gelernte Wahl", quelle: "regel" } } };
+  soll("Bekannter Absender (von dir mehrmals eingeordnet) ist sicher", regelnAufAlle([bek], regel)[0].felder.absender?.sicher === true);
+  // Lohnsteuerbescheinigung: Absender = Arbeitgeber, nicht „Nach § 41b EStG übermittelt“
+  const lag = beleg("lag.pdf", "Ausdruck der elektronischen Lohnsteuerbescheinigung für 2024\nNach § 41b EStG übermittelt\nKUNSTWERK WERBETECHNIK GMBH\nMühlenkamp 12, 21073 Beispielstadt\nHerrn\nJonas Feldmark\nAhornweg 7").felder;
+  const { namensVorschlag } = await import("../src/namens-vorschlag.ts");
+  const tv = namensVorschlag({ felder: { absender: { wert: "Kunstwerk Werbetechnik GmbH" }, datum: { wert: "2025-01-15" }, schriftstueck: { wert: "Bescheinigung" } }, volltext: "Ausdruck der elektronischen Lohnsteuerbescheinigung für 2024\nKunstwerk Werbetechnik GmbH" }, "Arbeitsverhältnis · Kunstwerk Werbetechnik GmbH · Pers.-Nr.");
+  const tv2 = namensVorschlag({ felder: { absender: { wert: "Kunstwerk Werbetechnik GmbH" }, datum: { wert: "2025-01-15" } }, volltext: "Entgelt" }, "Arbeitsverhältnis · Kunstwerk Werbetechnik GmbH · Pers.-Nr.");
+  soll(`Titel ohne doppelten Absender und ohne „Pers.-Nr.“ („${tv}“ / „${tv2}“)`, tv === "Lohnsteuerbescheinigung 2024 · Kunstwerk Werbetechnik · 15.01.2025" && tv2 === "Arbeitsverhältnis · Kunstwerk Werbetechnik · 15.01.2025");
+  soll("Lohnsteuerbescheinigung: Absender = Arbeitgeber (Zeile mit Rechtsform), Person ohne Straße", lag.absender?.wert === "KUNSTWERK WERBETECHNIK GMBH" && lag.absender.sicher && lag.betrifft?.wert === "Herr Feldmark", JSON.stringify([lag.absender, lag.betrifft]));
   const fremd = { ...halb, felder: { ...halb.felder, absender: { ...halb.felder.absender, wert: "Malerbetrieb Pinsel GmbH" } }, volltext: "Malerbetrieb Pinsel GmbH\nRechnung Arbeitslohn 3 Std. 135,00" };
   soll("Gegenprobe: anderer Absender mit „Arbeitslohn“ in der Rechnung bleibt Rechnung", regelnAufAlle([fremd], regel)[0].felder.schriftstueck?.wert === "Rechnung");
 }

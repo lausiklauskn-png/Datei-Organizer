@@ -1,11 +1,11 @@
-import { istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, lohnWoerter, rechnungIstLohn } from "./gehalt.ts";
+import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, lohnWoerter, rechnungIstLohn } from "./gehalt.ts";
 import type { Datei, Wert } from "./typen.ts";
 import { absenderAusGruss, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
-import { lernregelAnwenden } from "./lernen.ts";
+import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import type { Lernregel } from "./typen.ts";
 
@@ -67,13 +67,18 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     else if (!textOhne(d)) {
       // Feste Regeln zuerst; finden sie keinen sicheren Absender, wählt die gelernte Absender-Wahl unter den Zeilen (lib/absenderwahl.ts)
       const kopfW = erkenneAbsender(kopf), gruss = absenderAusGruss(voll), regel = kopfW || gruss;
-      setze(d, "absender", (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
+      // 0.4.45 (Klaus 17.12.): auf einer Lohnsteuerbescheinigung/-karte ist der Arbeitgeber der Absender (erste Zeile mit Rechtsform), nicht
+      // „Nach § 41b EStG übermittelt“ oder die Überschrift
+      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : null;
+      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: "Arbeitgeber auf der Lohnsteuerbescheinigung", quelle: "regel" }
+        : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
     }
     // Nur ein Bild ohne Text ist ein eigenes Foto; ein PDF ohne lesbaren Text (Scan, Texterkennung fehlgeschlagen) bleibt offen (Training 14.11.2026;
     // Fehlerbehebung, nicht eigens gemessen)
     else if (d.art === "bild") setze(d, "absender", { wert: d.bild?.modell ? `eigenes Foto (${d.bild.modell})` : "eigenes Foto", sicher: true, grund: "Foto ohne Text", quelle: "regel" });
     else setze(d, "absender", { wert: "unbekannt", sicher: false, grund: "kein lesbarer Text (Scan ohne Textebene?)", quelle: "regel" });
     // Gelerntes wirkt ab hier: es kennt den Absender
+    absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
   }
   if (stufe >= 5 && d.stufe < 5) {

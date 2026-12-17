@@ -89,6 +89,24 @@ export function lernregelAnwenden(d: Datei, r: Lernregel) {
   d.felder[r.feld] = { wert: r.dann, sicher, grund: `von dir gelernt: ${bei} ${r.anzahl === 1 ? "einmal" : `${r.anzahl}-mal`} so eingeordnet${gegen ? `, ${gegen}-mal anders` : ""}`, quelle: "gelernt", vorher: kernWert };
 }
 
+/** 0.4.45 (Klaus 17.12.: wiederkehrende Serien mit gelerntem Absender müssen ohne KI sicher sein): ein Absender, für den du schon Regeln hast
+ *  (also mehrmals eingeordnet), gilt als bekannt – gleich geschrieben → sicher; von der Texterkennung anders gelesen („KLSUWERK“ ≈ „Kunstwerk“)
+ *  → der gelernte Name als Vorschlag, sicher nur bei einer Lohnunterlage (Lohnwort im Text) und mindestens zwei Stimmen. */
+export function absenderAusGelerntem(d: Datei, regeln: Lernregel[]) {
+  const a = d.felder.absender; if (!a || d.bestaetigt?.absender || a.quelle === "du") return;
+  let best: Lernregel | undefined, gleich = false;
+  for (const r of regeln) {
+    if (schluessel(r.wenn.absender) === schluessel(a.wert)) { if (!gleich || r.anzahl > (best?.anzahl || 0)) { best = r; gleich = true; } }
+    else if (!gleich && absenderAehnlich(a.wert, r.wenn.absender) && r.anzahl > (best?.anzahl || 0)) best = r;
+  }
+  if (!best) return;
+  if (gleich) { if (!a.sicher && best.anzahl >= 2) d.felder.absender = { ...a, sicher: true, grund: `bekannter Absender: von dir ${best.anzahl}-mal eingeordnet` }; return; }
+  const lohn = lohnWoerter(d.volltext || d.kopfText || "") >= 1 && !hatRechnungsMerkmal(d.volltext || d.kopfText || "");
+  // Ohne Lohnwort nur ein Hinweis – der Name bleibt, sonst würden die Regeln des ähnlichen Absenders greifen („Stadtwerke Nordheim“ ≈ „Nordhorn“)
+  if (!lohn || best.anzahl < 2) { d.felder.absender = { ...a, sicher: false, grund: `${a.grund} · ähnlich wie der bekannte Absender „${best.wenn.absender}“` }; return; }
+  d.felder.absender = { wert: best.wenn.absender, sicher: true, grund: `bekannter Absender „${best.wenn.absender}“ (gelesen als „${a.wert}“)`, quelle: "gelernt", vorher: a.wert };
+}
+
 /** Eine Korrektur oder Bestätigung auf eine Datei anwenden. */
 export function korrigieren(d: Datei, feld: FeldName, zu: string): Datei {
   const n: Datei = { ...d, felder: { ...d.felder }, bestaetigt: { ...d.bestaetigt, [feld]: true } };
@@ -102,6 +120,7 @@ export function regelnAufAlle(dateien: Datei[], regeln: Lernregel[]): Datei[] {
   return dateien.map((d) => {
     if (d.stufe < 4) return d;
     const n: Datei = { ...d, felder: { ...d.felder } };
+    absenderAusGelerntem(n, regeln);
     for (const r of regeln) if (r.feld !== "betrifft" || d.stufe >= 5) lernregelAnwenden(n, r);
     return n;
   });

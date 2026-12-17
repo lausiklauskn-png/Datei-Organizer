@@ -66,6 +66,30 @@ function lernregelAnwenden(d, r) {
   const bei = r.wenn.sache ? `bei \u201E${r.wenn.absender}\u201C, wenn \u201E${r.wenn.sache}\u201C vorgeschlagen war,` : `bei \u201E${r.wenn.absender}\u201C`;
   d.felder[r.feld] = { wert: r.dann, sicher, grund: `von dir gelernt: ${bei} ${r.anzahl === 1 ? "einmal" : `${r.anzahl}-mal`} so eingeordnet${gegen ? `, ${gegen}-mal anders` : ""}`, quelle: "gelernt", vorher: kernWert };
 }
+function absenderAusGelerntem(d, regeln) {
+  const a = d.felder.absender;
+  if (!a || d.bestaetigt?.absender || a.quelle === "du") return;
+  let best, gleich = false;
+  for (const r of regeln) {
+    if (schluessel(r.wenn.absender) === schluessel(a.wert)) {
+      if (!gleich || r.anzahl > (best?.anzahl || 0)) {
+        best = r;
+        gleich = true;
+      }
+    } else if (!gleich && absenderAehnlich(a.wert, r.wenn.absender) && r.anzahl > (best?.anzahl || 0)) best = r;
+  }
+  if (!best) return;
+  if (gleich) {
+    if (!a.sicher && best.anzahl >= 2) d.felder.absender = { ...a, sicher: true, grund: `bekannter Absender: von dir ${best.anzahl}-mal eingeordnet` };
+    return;
+  }
+  const lohn = lohnWoerter(d.volltext || d.kopfText || "") >= 1 && !hatRechnungsMerkmal(d.volltext || d.kopfText || "");
+  if (!lohn || best.anzahl < 2) {
+    d.felder.absender = { ...a, sicher: false, grund: `${a.grund} \xB7 \xE4hnlich wie der bekannte Absender \u201E${best.wenn.absender}\u201C` };
+    return;
+  }
+  d.felder.absender = { wert: best.wenn.absender, sicher: true, grund: `bekannter Absender \u201E${best.wenn.absender}\u201C (gelesen als \u201E${a.wert}\u201C)`, quelle: "gelernt", vorher: a.wert };
+}
 function korrigieren(d, feld, zu) {
   const n = { ...d, felder: { ...d.felder }, bestaetigt: { ...d.bestaetigt, [feld]: true } };
   const alt = d.felder[feld];
@@ -76,12 +100,14 @@ function regelnAufAlle(dateien, regeln) {
   return dateien.map((d) => {
     if (d.stufe < 4) return d;
     const n = { ...d, felder: { ...d.felder } };
+    absenderAusGelerntem(n, regeln);
     for (const r of regeln) if (r.feld !== "betrifft" || d.stufe >= 5) lernregelAnwenden(n, r);
     return n;
   });
 }
 export {
   absenderAehnlich,
+  absenderAusGelerntem,
   korrigieren,
   lernen,
   lernregelAnwenden,
