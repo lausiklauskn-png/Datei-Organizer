@@ -41,14 +41,16 @@ try {
   soll(`Kopierweg: „${knopf}“ nennt die Teile statt einer Zahl, die nicht in einem Schritt geht`, /Mit KI bearbeiten · 61 in 2 Teilen/.test(knopf));
   console.log("Gesundheit ab Werk nicht an die KI");
   await p.locator("[data-ordner-ki]").click().catch(() => {}); await p.waitForTimeout(400);
-  soll("Hinweis „1 Gesundheitsunterlage geht nicht mit · freigeben“ (Haken ab Werk aus)", /1 Gesundheitsunterlage geht nicht mit/.test(await p.locator("[data-ki-gesundheit]").innerText().catch(() => "")) && await p.locator("[data-ki-gesundheit-frei]").isChecked().catch(() => true) === false);
+  soll("Hinweis „1 Gesundheitsunterlage geht nicht mit · Diese 1 jetzt mitsenden“", /1 Gesundheitsunterlage geht nicht mit/.test(await p.locator("[data-ki-gesundheit]").innerText().catch(() => "")) && /Diese 1 jetzt mitsenden/.test(await p.locator("[data-ki-gesundheit-frei]").innerText().catch(() => "")));
   await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
   const alle = [];
   for (let i = 0; i < 3; i++) { await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(300); alle.push((await p.evaluate(() => window.__kopiert.at(-1))) || ""); const w = p.locator("[data-ki-teil-weiter], [data-ki-naechster]"); if (await w.count()) await w.first().click().catch(() => {}); else break; }
   const auftraege = await p.evaluate(() => window.__kopiert.join("\n---\n"));
   soll("Der Befund geht in keinen Auftrag (kein „Knie“, keine „Röntgenpraxis“)", /Notiz \d+ zum Verein/.test(auftraege) && !/Knie links|Röntgenpraxis|Beispielfrau/.test(auftraege));
-  await p.locator("[data-ki-gesundheit-frei]").check().catch(() => {}); await p.waitForTimeout(200);
-  soll("Haken „freigeben“ an: kein Hinweis „geht nicht mit“ mehr", !/nicht mit/.test(await p.locator("[data-ki-gesundheit]").innerText().catch(() => "")));
+  // HS4 17.12. (wie FA M5): „mitsenden“ gilt nur für diesen Lauf (Rückfrage), der dauerhafte Schalter (Einstellungen) bleibt aus
+  await p.locator("[data-ki-gesundheit-frei]").click().catch(() => {}); await p.waitForTimeout(300);
+  const dauerhaft = await p.evaluate(() => localStorage.getItem("do-ki-gesundheit"));
+  soll(`„Diese 1 jetzt mitsenden“: Hinweis weg, dauerhafter Schalter unverändert (${dauerhaft})`, !/nicht mit/.test(await p.locator("[data-ki-gesundheit]").innerText().catch(() => "")) && dauerhaft !== "frei");
   soll("keine Fehler in Seite und Konsole", fehler.length === 0, fehler.slice(0, 3).join(" | "));
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }

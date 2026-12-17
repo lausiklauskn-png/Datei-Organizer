@@ -125,8 +125,10 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   // Mehrere gewählt: nur, was noch offen ist (fertig Sortiertes und schon Übernommenes nie noch einmal); eine einzelne Datei geht immer.
   // 0.4.45 (HS4/Klaus 17.12. 06:40): Gesundheit geht ab Werk nicht an die KI – Wahl der Akte (DO_RAHMEN.gesundheitZurKi), sonst eigener Haken (ab Werk aus)
   const gesundHaken = typeof rahmen()?.gesundheitZurKi === "function";
-  const [gesundEigen, setGesundEigen] = useState(() => { try { return localStorage.getItem("do-ki-gesundheit") === "frei"; } catch { return false; } });
-  const gesundFrei = gesundHaken ? (() => { try { return rahmen()!.gesundheitZurKi!() === "frei"; } catch { return false; } })() : gesundEigen;
+  // HS4 17.12. (wie FA M5): der dauerhafte Schalter liegt in der Akte (✦) bzw. eigenständig unter Einstellungen; an der Karte gilt „mitsenden“ nur für diesen Lauf
+  const gesundEigen = (() => { try { return localStorage.getItem("do-ki-gesundheit") === "frei"; } catch { return false; } })();
+  const [gesundEinmal, setGesundEinmal] = useStand("gesundEinmal", false);
+  const gesundFrei = (gesundHaken ? (() => { try { return rahmen()!.gesundheitZurKi!() === "frei"; } catch { return false; } })() : gesundEigen) || gesundEinmal;
   const teilRoh = useMemo(() => { if (nur) return nur.length > 1 ? gewaehltMit.filter(offenFuerKi) : gewaehltMit; return kandidaten.filter(offenFuerKi); }, [kandidaten, nur, gewaehltMit]); // Prüf-Sitzung 17.12. (Punkt 6): ohne Offenes kein Auftrag
   const gesundZurueck = gesundFrei ? 0 : teilRoh.filter(istGesundheit).length;
   const teil = useMemo(() => gesundFrei ? teilRoh : teilRoh.filter((d) => !istGesundheit(d)), [teilRoh, gesundFrei]);
@@ -182,7 +184,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const war = "auswahl" in KI_STAND;
     const neuBeginnen = war && (!!nur || KI_STAND.modus !== modus || !vorher || idents.some((i) => !vorher.has(i)));
     KI_STAND.auswahl = auswahlKey; KI_STAND.idents = new Set(idents); KI_STAND.modus = modus;
-    if (neuBeginnen) { setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }
+    if (neuBeginnen) { setGesundEinmal(false); setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }
   }, [auswahlKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [laeuft, setLaeuft] = useState(false);
   const [fragen, setFragen] = useState("");
@@ -198,7 +200,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     if (!p) { setLaeuft(false); setInfo({ text: "Das Pseudonymisieren ließ sich nicht laden – es geht nichts hinaus.", halt: true }); return null; }
     const alle: Auftrag[] = [], allesZurueck: Array<{ name: string; wert: string; pfad?: string }> = []; let gingen = 0;
     const g = teilGroesse(teil.length), n = Math.max(1, Math.ceil(teil.length / g.anzahl));
-    const uebersicht = uebersichtVon(teil);
+    const uebersicht = uebersichtVon(teil, p);
     for (let t = 0; t < n; t++) {
       setInfo({ text: `Wird pseudonymisiert … Teil ${t + 1} von ${n}` });
       await new Promise((ok) => setTimeout(ok, 0));
@@ -214,10 +216,17 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   }
   /** Ausschlussverfahren (HS4 17.12.): eine Übersicht über ALLE Dateien des Auftrags (Kennung, Datum, Art, Absender nur als Firma) –
    *  gleich in jedem Teil, damit die KI auch über Teilgrenzen hinweg aus Zeiträumen schließen kann. Personen-Absender gehen nicht mit. */
-  function uebersichtVon(dateien: Datei[]): Uebersicht {
+  // HS4 17.12. (Warnung aus FA #415): die Übersicht nur aus personensicheren Angaben – Datum, Art (feste Liste) und ein Absender, der eine Firma
+  // ohne Titel/Personennamen ist UND die Maske allein unverändert übersteht. Was die Maske darin ändert, fällt weg; Unterlagen mit Leck: „(ohne Angaben)“.
+  function absenderSicher(p: Pseudonymisierer, firmen: Set<string>, a?: string): string | undefined {
+    const t = a?.replace(/\s+/g, " ").trim(); if (!t || !firmen.has(t)) return undefined;
+    const m = auftragMaskierenBreit(p, [{ kennung: "U01", pfad: "u", art: "text", text: t, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { verdecken: [], bleibt: [] });
+    const raus = (m.stuecke[0]?.fassung || "").replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "").trim();
+    return raus === t && !/⟦/.test(raus) ? t : undefined;
+  }
+  function uebersichtVon(dateien: Datei[], p: Pseudonymisierer): Uebersicht {
     const firmenAlle = new Set(firmenBleiben(dateien.map((d) => d.felder.absender?.wert)));
-    return dateien.map((d, i) => { const a = d.felder.absender?.wert?.replace(/\s+/g, " ").trim();
-      return { kennung: kennungAus(i), datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: a && firmenAlle.has(a) ? a : undefined }; });
+    return dateien.map((d, i) => ({ kennung: kennungAus(i), datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: absenderSicher(p, firmenAlle, d.felder.absender?.wert) }));
   }
   /** Ein Teil: pseudonymisieren, prüfen, Auftrag bauen. Kennungen laufen über alle Teile (D01 … D100), damit keine doppelt vorkommt. */
   function einTeil(p: Pseudonymisierer, stueckDateien: Datei[], ab: number, extra: string[], je = KI_TEXT, nr = 1, fragenErst = rueckfragen, uebersicht: Uebersicht = [], fest: { kennungen?: string[]; id?: string } = {}): { auftrag: Auftrag; zurueck: Array<{ name: string; wert: string; pfad?: string }> } {
@@ -252,7 +261,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const nachPfad = new Map(teil.map((d) => [d.pfad, d.name]));
     const id = fest.id ?? `S${Date.now().toString(36).toUpperCase()}${nr > 1 ? `-${nr}` : ""}`;
     // Übersicht nur mit Datum, Art und Firmen-Absender; was die Prüfung darin noch findet, verliert den Absender
-    const ueb = uebersicht.map((u) => u.absender && echteLecks(u.absender, m.map, firmen).length ? { ...u, absender: undefined } : u);
+    const leckK = new Set(leck.map((s) => s.kennung));
+    const ueb = uebersicht.map((u) => leckK.has(u.kennung) ? { kennung: u.kennung } : u.absender && echteLecks(u.absender, m.map, firmen).length ? { ...u, absender: undefined } : u);
     const text = sortierAuftrag(gehen.map((s) => ({ kennung: s.kennung, text: s.fassung })), { heute: new Date().toISOString().slice(0, 10), auftragId: id, rueckfragen: fragenErst, uebersicht: ueb.length > 1 ? ueb : undefined });
     const ident = Object.fromEntries(teil.map((d, i) => [kennungBei(i), identVon(d)]));
     return { auftrag: { id, text, map: m.map, pfad, fassung: Object.fromEntries(gehen.map((s) => [s.kennung, s.fassung])), p, auswahl: auswahlKey, ident },
@@ -290,7 +300,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     // Übersicht über alle noch offenen Dateien aller Teile, mit ihren festen Kennungen
     const firmenAlle = new Set(firmenBleiben(liste.flatMap((a) => Object.values(a.pfad)).map((pf) => nach.get(pf)?.felder.absender?.wert)));
     const ueb: Uebersicht = liste.flatMap((a) => offenIn(a).map((k2) => { const d = nach.get(a.pfad[k2])!; const ab2 = d.felder.absender?.wert?.replace(/\s+/g, " ").trim();
-      return { kennung: k2, datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: ab2 && firmenAlle.has(ab2) ? ab2 : undefined }; })).sort((x, y) => x.kennung.localeCompare(y.kennung));
+      return { kennung: k2, datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: absenderSicher(p, firmenAlle, ab2) }; })).sort((x, y) => x.kennung.localeCompare(y.kennung));
     const r = einTeil(p, kn.map((k2) => nach.get(ziel.pfad[k2])!), 0, verdeckenExtra, teilGroesse(teil.length || kn.length).je, 1, rueckfragen, ueb, { kennungen: kn, id: ziel.id });
     const neu: Auftrag = { ...r.auftrag, teile: ziel.teile, auswahl: ziel.auswahl };
     setAuftraege((l) => l.map((a) => (a.id === ziel.id ? neu : a)));
@@ -450,6 +460,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const teilOffen = auftrag ? Object.keys(auftrag.fassung).some((kn) => !erledigt.has(auftrag.pfad[kn]) && (!gelesen.has(kn) || rest.some((x) => x.kennung === kn))) : false;
     const naechster = !teilOffen ? naechsterOffen(k, erledigt) : null;
     if (naechster) { const j = auftraege.indexOf(naechster); setAuftrag(naechster); setAntwort(""); setInfo({ text: `${n} ${n === 1 ? "Datei" : "Dateien"} fertig sortiert. Weiter: Auftrag ${j + 1} von ${auftraege.length} kopieren.` }); return; }
+    if (!teilOffen && !fehlend.length) setGesundEinmal(false); // „mitsenden“ galt nur für diesen Lauf
     setInfo({ text: `${n} ${n === 1 ? "Datei" : "Dateien"} fertig sortiert.${fehlend.length ? ` Noch ohne Plan: ${fehlend.length} – „Fehlende nachfordern“.` : !teilOffen ? " Alle Aufträge erledigt." : ""}` });
   }
 
@@ -474,9 +485,9 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     + (teileZahl > 1 ? ` · ${teileZahl} Aufträge zu je höchstens ${groesse.anzahl}` : "");
 
   return <section className="card" data-ki-sortieren>
-    {(gesundZurueck > 0 || (!gesundHaken && gesundEigen)) && <p className="status-zeile leise" data-ki-gesundheit={gesundZurueck}>
-      {gesundZurueck > 0 && <span>{gesundZurueck} {gesundZurueck === 1 ? "Gesundheitsunterlage geht" : "Gesundheitsunterlagen gehen"} nicht mit{gesundHaken ? " · freigeben in der Akte (✦ › Gesundheit zur KI)" : " · "}</span>}
-      {!gesundHaken && <label className="alle-wahl"><input type="checkbox" checked={gesundEigen} onChange={(e) => { setGesundEigen(e.target.checked); try { localStorage.setItem("do-ki-gesundheit", e.target.checked ? "frei" : "verdeckt"); } catch { /* */ } }} data-ki-gesundheit-frei/>freigeben</label>}</p>}
+    {gesundZurueck > 0 && <p className="status-zeile leise" data-ki-gesundheit={gesundZurueck}>
+      <span>{gesundZurueck} {gesundZurueck === 1 ? "Gesundheitsunterlage geht" : "Gesundheitsunterlagen gehen"} nicht mit · </span>
+      <button type="button" className="text-link" onClick={() => { if (confirm(`${gesundZurueck === 1 ? "Diese Gesundheitsunterlage" : `Diese ${gesundZurueck} Gesundheitsunterlagen`} jetzt mitsenden? Gilt nur für diesen Auftrag (pseudonymisiert). Dauerhaft: ${gesundHaken ? "in der Akte (✦ › Gesundheit zur KI)" : "Einstellungen › Große KI"}.`)) { setGesundEinmal(true); if (auftrag) verwerfen(); } }} data-ki-gesundheit-frei>{`Diese ${gesundZurueck} jetzt mitsenden`}</button></p>}
     {!nur && zahlen.basis > 0 && <p className="status-zeile leise" data-ki-zahlen>{zahlenText}</p>}
     {nur && <p className="status-zeile ki-nur" data-ki-nur={nurDatei?.pfad || nur.length}>{nurDatei ? <>Nur diese Datei: <b>{nurDatei.name}</b></> : <>{zahlenText}</>} <button type="button" className="text-link" onClick={() => kiNurSetzen(null)} data-ki-nur-weg>Alle offenen nehmen</button></p>}
     {gewaehltOhne.length > 0 && <p className="status-zeile" data-ki-ohne-text={gewaehltOhne.length}>Ohne lesbaren Text: {gewaehltOhne.slice(0, 3).map((d) => d.name).join(", ")}{gewaehltOhne.length > 3 ? ` und ${gewaehltOhne.length - 3} weitere` : ""}
@@ -511,7 +522,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         {weg === "kopieren" && KIS.map((k) => <button key={k.name} type="button" className="button klein" onClick={() => void zurKi(k.url)} data-ki-ziel={k.name}><Copy size={15}/>{k.name}</button>)}
         {weg === "kopieren" && <button type="button" className="button klein symbol-handy" aria-label={auftraege.length > 1 ? `Auftrag ${k + 1} von ${auftraege.length} kopieren` : "Nur kopieren"} title={auftraege.length > 1 ? `Auftrag ${k + 1} von ${auftraege.length} kopieren` : "Nur kopieren"} onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/><span className="knopf-wort">{auftraege.length > 1 ? `Auftrag ${k + 1} von ${auftraege.length} kopieren` : "Nur kopieren"}</span></button>}
         {weg === "kopieren" && <button type="button" className="button klein symbol-handy" aria-label="Als Datei" title="Als Datei herunterladen" onClick={alsDatei} data-ki-datei><Download size={15}/><span className="knopf-wort">Als Datei</span></button>}
-        <button type="button" className="button klein" onClick={() => { zaehlen("ki.verworfen"); setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }} aria-label="Verwerfen" title="Auftrag verwerfen" data-ki-verwerfen><X size={15}/></button>
+        <button type="button" className="button klein" onClick={() => { zaehlen("ki.verworfen"); setGesundEinmal(false); setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setInfo(null); }} aria-label="Verwerfen" title="Auftrag verwerfen" data-ki-verwerfen><X size={15}/></button>
       </div>
       {/* Klaus 28.11.: sehen können, was die KI bekommt (Sicherheit), zum Durchscrollen und Kopieren. Genau der Text, der kopiert wird. */}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start", marginTop: 10 }}>

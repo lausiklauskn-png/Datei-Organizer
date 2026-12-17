@@ -102,7 +102,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Firma (`firmenBleiben`), Arztnamen in GROSS, „Dres. A und B“, „Arzt: X“ verdeckt (`maske-breit`); Gesundheitswörter/Titel/Kopf zusammengesetzter Hauptwörter und
   Eigenschaftswort + Fachwort sind Begriffe (Skript der Prüf-Sitzung: 110 von 110 Fachwort-Paaren lesbar, 10 von 10 Namen neben Rollenwort verdeckt). Z Zahlenzeile
   „n gewählt → m gehen an die KI (x fertig, y ohne Text, z doppelt/gesperrt, g Gesundheit, k zurückgehalten)“ (`[data-ki-zahlen]` bzw. `[data-ki-nur]`), Bestätigung
-  „Auftrag k von n kopiert – m Schriftstücke“. Probe `tests/ki-nachtrag-probe.mjs` (8), Gegenprobe gegen a5705cd ROT (5); Masken-Probe `run-maske-funde` jetzt 10.
+  „Auftrag k von n kopiert – m Schriftstücke“. Probe `tests/ki-nachtrag-probe.mjs` (10), Gegenprobe gegen a5705cd ROT; Masken-Probe `run-maske-funde` jetzt 10.
+- **Übersicht personensicher (HS4-Warnung aus FA #415):** Absender in der Übersicht nur, wenn Firma ohne Titel/Personennamen (`firmenBleiben`) UND die Maske ihn allein unverändert
+  lässt (`absenderSicher`); Unterlagen mit Leck „(ohne Angaben)“; der ganze Auftrag samt Übersicht läuft durch `DO_RAHMEN.leckPruefen`. **Gesundheit „mitsenden“ nur für diesen Lauf**
+  (wie FA M5): an der Karte „Diese n jetzt mitsenden“ mit Rückfrage (`gesundEinmal`, endet mit dem Lauf/Verwerfen/neuer Auswahl); dauerhaft nur in der Akte (✦) bzw. eigenständig
+  Einstellungen › „Große KI“ (`GesundKiKarte`, `do-ki-gesundheit`); im Rahmen ändert die Karte den Schalter der Akte nie.
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

@@ -1211,6 +1211,7 @@ export function EinstellungenSeite({ z, gehe }: P) {
     <LernberichtKarte z={z}/>
     {/* R9: im Rahmen mit Texterkennung der Hülle wählt die Hülle Genau/Schnell – die Karte entfällt hier. */}
     {!rahmen()?.ocr && <section className="card" data-einst-texterkennung><TexterkennungKarte/></section>}
+    {!rahmen()?.gesundheitZurKi && <section className="card" data-einst-gesundheit><GesundKiKarte/></section>}
     {srDa && <div data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></div>}
     {tresor && <section className="card" data-einst-tresor>
       <div className="card-heading"><h3>Pro-Tresor</h3><Info titel="Pro-Tresor" punkte={[
@@ -1224,6 +1225,12 @@ export function EinstellungenSeite({ z, gehe }: P) {
   </>;
 }
 
+/** 0.4.45 (HS4 17.12., wie FA M5): dauerhafter Schalter „Gesundheitsunterlagen an die große KI“ – ab Werk aus; an der KI-Karte gilt „mitsenden“ nur für einen Lauf. */
+function GesundKiKarte() {
+  const [frei, setFrei] = useState(() => { try { return localStorage.getItem("do-ki-gesundheit") === "frei"; } catch { return false; } });
+  return <><div className="card-heading"><h2>Große KI</h2><Info titel="Gesundheitsunterlagen" punkte={["Befunde, Arztbriefe, Rezepte, Verordnungen, Krankschreibungen gehen ab Werk nicht an die große KI.", "Ist der Haken an, gehen sie pseudonymisiert mit – wie alle anderen Unterlagen.", "Für einen einzelnen Auftrag geht es auch an der KI-Karte („Diese n jetzt mitsenden“)."]}/></div>
+    <label className="alle-wahl"><input type="checkbox" checked={frei} onChange={(e) => { setFrei(e.target.checked); try { localStorage.setItem("do-ki-gesundheit", e.target.checked ? "frei" : "verdeckt"); } catch { /* nur diese Sitzung */ } }} data-einst-gesundheit-frei/>Gesundheitsunterlagen mitschicken (pseudonymisiert)</label></>;
+}
 /** Kasten „Texterkennung“ (wie native/native-lesekern.js in Workflow PDF Pro): Genau (PaddleOCR) oder Schnell (Tesseract). Erklärung hinter ⓘ. */
 function TexterkennungKarte() {
   const [w, setW] = useState<LeserWahl>(() => leserWahl());

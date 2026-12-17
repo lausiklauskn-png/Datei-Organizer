@@ -110,7 +110,27 @@ try {
     const t = await letzte(p);
     const drin = ["Arbeitsunfähigkeit", "Physiotherapie", "Arztbrief", "M51.2", "Ibuprofen"].filter((w) => t.includes(w));
     soll(`Keine der 5 Arztunterlagen im Auftrag (drin: ${drin.join(", ") || "keine"}), die Notizen schon`, drin.length === 0 && /MARKE-EINS/.test(t));
-    soll(`Zeile „5 Gesundheitsunterlagen gehen nicht mit · freigeben“ („${zeile.replace(/\s+/g, " ").slice(0, 80)}“)`, /5 Gesundheitsunterlagen gehen nicht mit/.test(zeile) && /freigeben/.test(zeile));
+    soll(`Zeile „5 Gesundheitsunterlagen gehen nicht mit · Diese 5 jetzt mitsenden“ („${zeile.replace(/\s+/g, " ").slice(0, 80)}“)`, /5 Gesundheitsunterlagen gehen nicht mit/.test(zeile) && /Diese 5 jetzt mitsenden/.test(zeile));
+    await k.close(); }
+
+  console.log("Ü: Übersicht nur aus personensicheren Angaben (HS4-Warnung aus FA #415)");
+  { const k = await mkCtx(false);
+    await k.addInitScript(() => { window.__kiLeckProbe = "XQ-LECK-7"; });
+    const { p } = await laden(k, [brief(1), brief(2), brief(3), brief(4), brief(5), brief(6, " XQ-LECK-7")]);
+    await p.waitForTimeout(1500);
+    await p.goto(basis + "version.json"); await p.waitForTimeout(600);
+    await p.evaluate(async () => { const ABS = { "notiz_001": "Herrn · Tore Sandmoor", "notiz_002": "Kontoinhaber Tore Sandmoor", "notiz_003": "SANDMOOR TORE", "notiz_004": "Praxis Dr. Distelkamp", "notiz_005": "Stadtwerke Beispielstadt GmbH", "notiz_006": "Stadtwerke Beispielstadt GmbH" };
+      await new Promise((ok, nein) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onerror = nein; r.onsuccess = () => {
+        const db = r.result, t = db.transaction("kv", "readwrite"), st = t.objectStore("kv"), g = st.get("zustand");
+        g.onsuccess = () => { const z = g.result; z.dateien = z.dateien.map((d) => { const key = Object.keys(ABS).find((x) => d.pfad.includes(x)); return key ? { ...d, felder: { ...d.felder, absender: { wert: ABS[key], sicher: true, grund: "Probe", quelle: "regel" } } } : d; }); st.put(z, "zustand"); };
+        t.oncomplete = () => { db.close(); ok(); }; t.onerror = nein; }; }); });
+    await p.goto(basis + "#sortieren"); await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(800);
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 60000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const t = await letzte(p);
+    const ueb = t.split("Übersicht aller Schriftstücke")[1]?.split("\n=== ")[0] || "";
+    soll(`Übersicht ohne Namen („Herrn · Name“, „Kontoinhaber Name“, GROSS, „Praxis Dr. Name“) – ${/Sandmoor|SANDMOOR|Distelkamp/.test(ueb) ? "LECK" : "dicht"}`, !!ueb && !/Sandmoor|SANDMOOR|Distelkamp|Tore\b|TORE/.test(ueb), ueb.slice(0, 300));
+    soll("Übersicht: Firma bleibt lesbar, Unterlage mit Leck „ohne Angaben“", /Stadtwerke Beispielstadt GmbH/.test(ueb) && /ohne Angaben/.test(ueb), ueb.slice(0, 300));
     await k.close(); }
 
   console.log("Z: Zahlenzeile und Zahl in der Bestätigung");
