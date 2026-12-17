@@ -226,7 +226,8 @@ function useOrganizer() {
         if (qd.groesse !== undefined && qd.groesse > leistung.vollBis && qd.kopf && qd.pruefsumme) {
           const kopf = await qd.kopf(600), art = erkenneArt(qd.name, kopf);
           teile = [{ pfad: qd.pfad, name: qd.name, groesse: qd.groesse, geaendert: qd.geaendert, art: art.art, artText: art.artText, auffaellig: art.auffaellig,
-            stufe: 1, felder: {}, sha256: await qd.pruefsumme(), textQuelle: "keiner" }];
+            stufe: 1, felder: {}, sha256: await qd.pruefsumme(), textQuelle: "keiner",
+            ...(art.auffaellig ? {} : { textGrund: `zu groß zum Einlesen (${Math.round(qd.groesse / 1048576)} MB) – „Jetzt lesen“ liest Seite für Seite` }) }];
           stueckweise++;
           if (kopien && !qd.gemerkt) kopien.zuGross.push(qd.pfad); // zu groß zum Kopieren: nach einem Neustart neu wählen
         } else {

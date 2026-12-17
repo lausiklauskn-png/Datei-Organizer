@@ -106,7 +106,13 @@ function useStand<T>(k: string, anfang: T): [T, (v: T | ((a: T) => T)) => void] 
 // Eine einzelne Datei (Stift › „Mit KI einordnen“) ist dasselbe mit einem Eintrag.
 let kiNur: string[] | null = null; const kiNurHoerer = new Set<() => void>();
 export function kiNurSetzen(pfad: string | null) { kiWahlSetzen(pfad ? [pfad] : null); }
-export function kiWahlSetzen(pfade: string[] | null) { kiNur = pfade && pfade.length ? [...pfade] : null; kiNurHoerer.forEach((h) => h()); const pfad = kiNur; if (pfad) requestAnimationFrame(() => document.querySelector("[data-ki-sortieren]")?.scrollIntoView({ behavior: "smooth", block: "start" })); }
+export function kiWahlSetzen(pfade: string[] | null) { kiNur = pfade && pfade.length ? [...pfade] : null; kiNurHoerer.forEach((h) => h()); const pfad = kiNur; if (pfad) karteHolen(); }
+/** HS4/Klaus 17.12.: die Karte kann erst nach dem Seitenwechsel da sein – bis 3 s warten, dann ins Bild holen und kurz hervorheben. */
+function karteHolen(start = Date.now()) {
+  const k = document.querySelector<HTMLElement>("[data-ki-sortieren]");
+  if (!k) { if (Date.now() - start < 3000) setTimeout(() => karteHolen(start), 80); return; }
+  requestAnimationFrame(() => { k.scrollIntoView({ behavior: "smooth", block: "start" }); k.classList.add("ki-hervor"); setTimeout(() => k.classList.remove("ki-hervor"), 1800); });
+}
 const useKiNur = () => useSyncExternalStore((h) => { kiNurHoerer.add(h); return () => { kiNurHoerer.delete(h); }; }, () => kiNur);
 export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const fid = useFormularId(); // 0.4.44: EIN Bearbeiten-Formular seitenweit
@@ -154,7 +160,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
     return { gesamt: pfade.length, fertig: pfade.filter((p) => { const d = nach.get(p); return !d || !offenFuerKi(d); }).length };
   }, [auftraege, z.dateien]);
-  const [erkennen, setErkennen] = useState<{ n: number; gesamt: number } | null>(null);
+  const [erkennen, setErkennen] = useState<{ n: number; gesamt: number; seite?: number; seiten?: number } | null>(null);
+  const nameVon = (pfad: string) => z.dateien.find((d) => d.pfad === pfad)?.name || pfad;
   // Klaus 29.11. (Gerätetest): 9 von 12 Dateien gingen nicht an die KI, weil die Prüfung darin noch echte Angaben fand – zu sehen war
   // nur eine Zahl. Jetzt steht da, welche Dateien und welche Angabe; ein Tipp verdeckt diese Angaben auch und erstellt den Auftrag neu.
   const [zurueck, setZurueck] = useStand<Array<{ name: string; wert: string; pfad?: string }>>("zurueck", []);
@@ -270,10 +277,20 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   /** Klaus 14.12. (Testpunkt 5b): gewählte Dateien ohne lesbaren Text erst lesen (Texterkennung), danach gehen sie von selbst mit. */
   async function textErkennen() {
     const liste = gewaehltOhne.map((d) => d.pfad); if (!liste.length) return;
-    setErkennen({ n: 0, gesamt: liste.length });
-    const r = await z.textNeuErkennen(liste, (n) => setErkennen({ n, gesamt: liste.length })).catch(() => ({ mitText: 0 }));
+    // HS4/Klaus 17.12. (32-MB-Scan, „Erst Text erkennen“ tat nichts): Seite für Seite genau lesen (keine 30-MB-Grenze, alle Seiten), sichtbar
+    // „Datei i von n · Seite x von y“, Text danach gespeichert (textSetzen) – die Datei geht mit; scheitert es, steht der Grund da.
+    let mitText = 0; const fehler: string[] = [];
+    for (const [i, pfad] of liste.entries()) {
+      setErkennen({ n: i, gesamt: liste.length });
+      try {
+        const e = await z.nochmalGenau(pfad, (seite, n) => setErkennen({ n: i, gesamt: liste.length, seite, seiten: n }));
+        if (!e) fehler.push(`${nameVon(pfad)}: Original nicht erreichbar – Ordner neu wählen`);
+        else if (e.text.trim().length > 20) mitText++; else fehler.push(`${nameVon(pfad)}: kein Text auf ${e.seiten} ${e.seiten === 1 ? "Seite" : "Seiten"} (Foto ohne Schrift?)`);
+      } catch (x) { fehler.push(`${nameVon(pfad)}: ${(x as Error)?.message || x}`); }
+    }
     setErkennen(null);
-    setInfo(r.mitText ? { text: `Text erkannt bei ${r.mitText} von ${liste.length} – sie gehen mit dem Auftrag mit.` } : { text: `In ${liste.length === 1 ? "dieser Datei" : "diesen Dateien"} ist kein Text zu erkennen (z. B. ein Foto ohne Schrift). Sie gehen nicht an die KI.`, halt: true });
+    setInfo(mitText ? { text: `Text erkannt bei ${mitText} von ${liste.length} – ${mitText === 1 ? "sie geht" : "sie gehen"} mit dem Auftrag mit.${fehler.length ? ` Nicht gelesen: ${fehler.join("; ")}.` : ""}` }
+      : { text: `Kein Text gelesen: ${fehler.join("; ") || "unbekannter Grund"}. „Erneut versuchen“ liest noch einmal.`, halt: true });
   }
 
   // 0.4.45 (HS4 17.12., „immer dieselbe Kopie“): vor dem Kopieren prüfen, ob der Auftrag zur Auswahl und zum Stand passt – sonst neu bauen
@@ -516,7 +533,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     {!nur && zahlen.basis > 0 && <p className="status-zeile leise" data-ki-zahlen>{zahlenText}</p>}
     {nur && <p className="status-zeile ki-nur" data-ki-nur={nurDatei?.pfad || nur.length}>{nurDatei ? <>Nur diese Datei: <b>{nurDatei.name}</b></> : <>{zahlenText}</>} <button type="button" className="text-link" onClick={() => kiNurSetzen(null)} data-ki-nur-weg>Alle offenen nehmen</button></p>}
     {gewaehltOhne.length > 0 && <p className="status-zeile" data-ki-ohne-text={gewaehltOhne.length}>Ohne lesbaren Text: {gewaehltOhne.slice(0, 3).map((d) => d.name).join(", ")}{gewaehltOhne.length > 3 ? ` und ${gewaehltOhne.length - 3} weitere` : ""}
-      <button type="button" className="text-link" disabled={!!erkennen} onClick={() => void textErkennen()} data-ki-text-erkennen>{erkennen ? `Text wird erkannt … ${erkennen.n} von ${erkennen.gesamt}` : "Erst Text erkennen"}</button></p>}
+      <button type="button" className="text-link" disabled={!!erkennen} onClick={() => void textErkennen()} data-ki-text-erkennen>{erkennen ? `Liest genau … Datei ${erkennen.n + 1} von ${erkennen.gesamt}${erkennen.seiten ? ` · Seite ${erkennen.seite} von ${erkennen.seiten}` : ""}` : (info?.halt && /Kein Text gelesen/.test(info.text) ? "Erneut versuchen" : "Erst Text erkennen")}</button></p>}
     {erkennen && <progress value={erkennen.n} max={erkennen.gesamt} aria-label="Text wird erkannt" data-ki-erkennen-balken/>}
     <div className="card-heading"><h2><Sparkles size={18}/> Mit großer KI sortieren</h2>
       <Info titel="Mit großer KI sortieren" punkte={[
@@ -592,12 +609,14 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
         <div className="datei-haupt" style={{ minWidth: 0, flex: 1 }}>
           <strong className="datei-name" title={x.pfad}>{x.name}</strong>
           <span className="leise" style={{ display: "block", fontSize: 12 }}>
-            {[x.art, x.absenderEcht, x.betrifftEcht ? `für ${x.betrifftEcht}` : "", x.betrag ? `${x.betrag} € ${x.richtung === "rein" ? "rein" : x.richtung === "raus" ? "raus" : ""}`.trim() : ""].filter(Boolean).map((t) => `${t} · `).join("")}{x.kern && x.kern !== x.wahl ? `Kern: ${x.kern} · ` : ""}{x.fristen[0] ? `Frist ${x.fristen[0].datum.split("-").reverse().join(".")}${x.fristen[0].was ? ` (${x.fristen[0].was})` : ""} · ` : ""}{x.sicher}{x.begruendungEcht ? ` · ${x.begruendungEcht}` : ""}
+            {[x.art, x.absenderEcht, x.betrifftEcht ? `für ${x.betrifftEcht}` : "", x.betrag ? `${x.betrag} € ${x.richtung === "rein" ? "rein" : x.richtung === "raus" ? "raus" : ""}`.trim() : ""].filter(Boolean).map((t) => `${t} · `).join("")}{x.kern && x.kern !== x.wahl ? `Kern: ${x.kern} · ` : ""}{x.fristen[0] ? `Frist ${x.fristen[0].datum.split("-").reverse().join(".")}${x.fristen[0].was ? ` (${x.fristen[0].was})` : ""} · ` : ""}{x.sicher}{x.begruendungEcht ? <span className="ki-grund-breit" title={x.begruendungEcht}> · {x.begruendungEcht}</span> : null}
           </span>
         </div>
-        <select value={x.wahl} onChange={(e) => setze(x.kennung, { wahl: e.target.value })} aria-label="Fach" data-ki-fach>{KATEGORIEN.map((k) => <option key={k} value={k}>{k}</option>)}</select>
+        <select value={x.wahl} title={x.wahl} onChange={(e) => setze(x.kennung, { wahl: e.target.value })} aria-label="Fach" data-ki-fach>{KATEGORIEN.map((k) => <option key={k} value={k}>{k}</option>)}</select>
         {/* Auge, Stift, Papierkorb wie an jeder Datei (Klaus 28.11.: „auch wenn es direkt von der KI kommt“). */}
         {datei(x.pfad) && <DateiAktionen z={{ ...z, entfernen: (p) => { z.entfernen(p); setZeilen((l) => l.filter((y) => y.kennung !== x.kennung)); } }} d={datei(x.pfad)!} auge={!!x.auge} setAuge={(b) => setze(x.kennung, { auge: b })} stift={fid === `ki:${x.kennung}`} setStift={(b) => formularSetzen(`ki:${x.kennung}`, b)}/>}
+        {/* HS4 17.12. (Fotos 360 px): schmal steht der Grund als eigene zweite Unterzeile über die ganze Breite (höchstens 2 Zeilen), voller Text im Hinweis */}
+        {x.begruendungEcht && <span className="leise ki-grund-zeile" title={x.begruendungEcht} data-ki-grund>{x.begruendungEcht}</span>}
       </div>
       {fid === `ki:${x.kennung}` && datei(x.pfad) && <div data-ki-stift><FeldAendern z={z} d={datei(x.pfad)!} fertig={() => formularSetzen(`ki:${x.kennung}`, false)}/></div>}
       {x.auge && datei(x.pfad) && <div data-ki-auge><Steckbrief z={z} d={datei(x.pfad)!} bearbeiten={() => { setze(x.kennung, { auge: false }); formularSetzen(`ki:${x.kennung}`, true); }}/></div>}

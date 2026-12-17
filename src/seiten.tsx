@@ -95,9 +95,11 @@ function WertWahl({ feld, wert, setWert, namen }: { feld: FeldName; wert: string
 export const offenBei = (d: Datei) => offenFuerKi(d) && unsicherKern(d); // Bestätigtes (Haken) ist nie „unsicher“ (HS4/Klaus 17.12. 05:54)
 const NEBEN_WORT: Record<string, string> = { absender: "Absender?", betrifft: "Person?" };
 /** Kleine Hinweise „Absender?“/„Person?“ an der Zeile – offen, aber die Datei ist nicht „unsicher“. */
+/** Kein lesbarer Text (HS4/Klaus 17.12.: 32-MB-Scan, still ohne Text) – an Zeile und Steckbrief mit „Jetzt lesen“. */
+export const ohneTextDatei = (d: Datei) => !d.auffaellig && (d.volltext || d.kopfText || "").trim().length <= 20 && /^(pdf|bild)$/.test(d.art || "");
 export function NebenOffen({ d }: { d: Datei }) {
-  const f = hakenGilt(d) ? [] : offeneNebenfelder(d); if (!f.length) return null; // Haken = alle Felder bestätigt
-  return <span className="neben-offen">{f.map((x) => <span key={x} className="chip leise-chip" title={`${x === "betrifft" ? "Person" : "Absender"} noch offen – Stift zum Bestätigen oder Ändern`} data-offen-feld={x}>{NEBEN_WORT[x] || `${x}?`}</span>)}</span>;
+  const f = hakenGilt(d) ? [] : offeneNebenfelder(d); const ohne = ohneTextDatei(d); if (!f.length && !ohne) return null; // Haken = alle Felder bestätigt
+  return <span className="neben-offen">{ohne && <span className="chip leise-chip text-fehlt-chip" title={`Text nicht gelesen${d.textGrund ? ` – ${d.textGrund}` : ""}. Auge › „Jetzt lesen“`} data-text-fehlt-zeile>Text?</span>}{f.map((x) => <span key={x} className="chip leise-chip" title={`${x === "betrifft" ? "Person" : "Absender"} noch offen – Stift zum Bestätigen oder Ändern`} data-offen-feld={x}>{NEBEN_WORT[x] || `${x}?`}</span>)}</span>;
 }
 
 /** Belegung der Kopien im Gerätespeicher (0.4.42): Zahl, Größe, Grenze – eine kleine Zeile, Erklärung hinter ⓘ. */
@@ -376,9 +378,31 @@ function MitteName({ name }: { name: string }) {
 
 /** Erst beim Bearbeiten (Stift) sichtbar – die Liste bleibt kompakt (Klaus 10.12.2026; Strang A3). Seit 2.28.121 steht der Name im selben
  *  Formular wie die Felder (FeldAendern, EIN Übernehmen); hier bleibt nur „Mit KI einordnen“ für diese Datei. */
-function ZeileMehr({ d }: { z?: AppZustand; d: Datei }) {
+// HS4/Klaus 17.12. („Mit KI einordnen“ tut nichts, mit und ohne Haken): der Link wählt GENAU diese Datei, wechselt nach „Sortieren“ und holt die
+// KI-Karte ins Bild (auf „Ordner“/„Finden“ gab es keine Karte → stilles Nichtstun). Ohne lesbaren Text: gesperrt mit Grund, der Tipp liest den Text
+// Seite für Seite („Genau“) und geht danach zur Karte; scheitert das Lesen, steht der Grund da.
+function ZeileMehr({ z, d }: { z?: AppZustand; d: Datei }) {
+  const [liest, setLiest] = useState<{ seite: number; n: number } | null>(null);
+  const [grund, setGrund] = useState("");
+  const ohne = (d.volltext || d.kopfText || "").trim().length <= 20;
+  const zurKarte = () => { kiNurSetzen(d.pfad); if (location.hash.replace("#", "") !== "sortieren") location.hash = "sortieren"; };
+  const tippen = async () => {
+    if (!ohne) { zurKarte(); return; }
+    if (liest || !z) return;
+    setGrund(""); setLiest({ seite: 0, n: 0 });
+    try {
+      const e = await z.nochmalGenau(d.pfad, (seite, n) => setLiest({ seite, n }));
+      if (!e) setGrund("Original nicht erreichbar – Ordner neu wählen.");
+      else if (e.text.trim().length > 20) zurKarte();
+      else setGrund(`Kein Text auf ${e.seiten} ${e.seiten === 1 ? "Seite" : "Seiten"} – Foto ohne Schrift? Selbst einordnen (Felder oben).`);
+    } catch (x) { setGrund(`Lesen ging nicht: ${(x as Error)?.message || x}. Noch einmal tippen.`); }
+    finally { setLiest(null); }
+  };
   return <span className="zeile-mehr">
-    <button type="button" className="text-link" onClick={() => kiNurSetzen(d.pfad)} data-ki-je-zeile><Sparkles size={13} aria-hidden="true"/>Mit KI einordnen</button>
+    <button type="button" className="text-link" aria-disabled={ohne || undefined} title={ohne ? `Erst Text lesen${d.textGrund ? ` (${d.textGrund})` : ""} – ein Tipp liest jetzt` : "Diese Datei mit der großen KI einordnen (pseudonymisiert)"}
+      onClick={() => void tippen()} data-ki-je-zeile data-ohne-text={ohne || undefined}>
+      <Sparkles size={13} aria-hidden="true"/>{liest ? (liest.n ? `Liest genau … Seite ${liest.seite} von ${liest.n}` : "Liest genau …") : ohne ? "Erst Text lesen" : "Mit KI einordnen"}</button>
+    {grund && <span className="grund text-fehlt" role="status" data-ki-je-zeile-grund>{grund}</span>}
   </span>;
 }
 
@@ -527,7 +551,12 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
     if (rest.length) waehle(rest[0]); else fertig();
   };
   const info = [d.felder.absender?.wert && d.felder.absender.wert !== "unbekannt" ? d.felder.absender.wert : "", d.felder.datum?.wert ? deutsch(d.felder.datum.wert) : "", d.felder.betrag?.wert || ""].filter(Boolean).join(" · ");
-  return <div className="feld-aendern" data-feld-aendern={d.pfad}>
+  // HS4/Klaus 17.12. (Tablet, Stapel mit 41 Briefen): das Formular öffnete außerhalb des Bildes – beim Öffnen ganz ins Bild holen, oberer Rand
+  // sichtbar (unter der klebenden Leiste, `scroll-margin-top`), die Liste springt nicht (nur so weit wie nötig).
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = formRef.current; if (!el) return; const r = requestAnimationFrame(() => { const b = el.getBoundingClientRect(); const oben = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    if (b.top < oben || b.bottom > window.innerHeight) el.scrollIntoView({ block: b.height + oben > window.innerHeight ? "start" : "nearest", behavior: "auto" }); }); return () => cancelAnimationFrame(r); }, []);
+  return <div className="feld-aendern" ref={formRef} data-feld-aendern={d.pfad}>
     {info && <span className="leise feld-info" data-feld-info>{info}</span>}
     <label className="feld-name"><span className="leise">Name</span><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Name (Titel bei der Übergabe)" data-name-eingabe/></label>
     <span className="leise" style={{ fontWeight: 600 }}>Was ändern?</span>
@@ -538,7 +567,7 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
       : <WertWahl feld={feld as FeldName} wert={wert} setWert={setWert} namen={feld === "betrifft" ? personen(z) : undefined}/>}
     <button type="button" className="button klein primary" disabled={!wert.trim() && !nameNeu} onClick={los} data-uebernehmen data-name-ok>{knopf}</button>
     <button type="button" className="button klein" onClick={fertig}>Abbrechen</button>
-    <ZeileMehr d={d}/>
+    <ZeileMehr z={z} d={d}/>
   </div>;
 }
 
@@ -799,11 +828,19 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
   }, [d.pfad, d.name, d.art, d.volltext, druckbar, z.original]);
   const f = d.felder;
   const zeile = (name: string, w?: { wert: string; sicher: boolean; grund: string; quelle: string }, anzeige?: string) => w ? <><dt>{name}</dt><dd><span className="feld-wert">{anzeige ?? w.wert}{w.quelle === "du" ? <span className="badge du">von dir</span> : w.quelle === "ki" ? <span className="badge du">von KI</span> : w.quelle === "gelernt" ? <span className="badge du">gelernt</span> : !w.sicher ? <span className="badge pruefen">unsicher</span> : null}</span><span className="grund">{w.grund}</span></dd></> : null;
+  // HS4/Klaus 17.12. (Brief aus einem 107-Seiten-Stapel, Auge: „nichts passiert“): nie still – sofort „Brief wird vorbereitet …“, Zeitgrenze, und
+  // scheitert Holen oder Zeichnen, eine Zeile mit Grund und „Erneut versuchen“ (vorher blieb ein Fehler ungefangen, die Vorschau kam nie).
+  const [vorschauFehler, setVorschauFehler] = useState("");
   const oeffnen = async (anzeigen: boolean) => {
     if (anzeigen && d.art === "pdf" && pdf && pdf !== "laedt") { setPdf(null); return; }
     if (anzeigen && d.art === "bild" && bild) { setBild(null); return; }
     if (anzeigen) setHolt(true);
-    try { await oeffnenJetzt(anzeigen); } finally { setHolt(false); }
+    setVorschauFehler("");
+    const frist = (globalThis as { __vorschauFrist?: number }).__vorschauFrist ?? 20000;
+    let uhr: ReturnType<typeof setTimeout> | undefined;
+    try { await Promise.race([oeffnenJetzt(anzeigen), new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error(`dauert länger als ${Math.round(frist / 1000)} s`)), frist); })]); }
+    catch (x) { setPdf(null); setBild(null); setVorschauFehler(`Vorschau ging nicht: ${(x as Error)?.message || x}.`); }
+    finally { clearTimeout(uhr); setHolt(false); }
   };
   const oeffnenJetzt = async (anzeigen: boolean) => {
     if (anzeigen && d.art === "pdf") setPdf("laedt");
@@ -858,7 +895,14 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
         onClick={() => { if (laeuft) { z.setMeldung({ text: LAUF_GESPERRT, art: "halt" }); return; } if (!genau) void genauLesenJetzt(); }} data-genau-lesen>
         {genau ? (genau.n ? `Liest genau … Seite ${genau.seite} von ${genau.n}` : "Liest genau …") : "Nochmal genau lesen"}</button>
     </div>}
-    {(holt || pdf === "laedt") && <p className="leise status-zeile" role="status" data-vorschau-laedt><Aktiv/><span>{pdf === "laedt" ? "Vorschau wird gezeichnet …" : "Datei wird geholt …"}</span></p>}
+    {ohneTextDatei(d) && <div className="button-row" style={{ marginTop: 8 }} data-text-fehlt>
+      <span className="grund text-fehlt">Text nicht gelesen? {d.textGrund || "Kein lesbarer Text – vielleicht ein Scan ohne Textebene."}</span>
+      <button type="button" className="button klein" aria-disabled={laeuft || !!genau} title={laeuft ? LAUF_GESPERRT : "Liest die Datei Seite für Seite mit der Texterkennung „Genau“ und schlägt die Angaben neu vor"}
+        onClick={() => { if (laeuft) { z.setMeldung({ text: LAUF_GESPERRT, art: "halt" }); return; } if (!genau) void genauLesenJetzt(); }} data-jetzt-lesen>
+        {genau ? (genau.n ? `Liest genau … Seite ${genau.seite} von ${genau.n}` : "Liest genau …") : "Jetzt lesen"}</button>
+    </div>}
+    {(holt || pdf === "laedt") && <p className="leise status-zeile" role="status" data-vorschau-laedt><Aktiv/><span>{pdf === "laedt" ? "Vorschau wird gezeichnet …" : "Brief wird vorbereitet …"}</span></p>}
+    {vorschauFehler && !holt && <p className="status-zeile" role="alert" data-vorschau-fehler><span className="grund text-fehlt">{vorschauFehler}</span> <button type="button" className="text-link" onClick={() => void oeffnen(true)} data-vorschau-nochmal>Erneut versuchen</button></p>}
     {pdf && pdf !== "laedt" && <div data-pdf-vorschau>
       {pdf.bilder.map((u, i) => <img key={u} src={u} alt={`${d.name}, Seite ${i + 1}`} className={`vorschau-bild ${gross ? "gross" : ""}`} onClick={() => setGross(!gross)} title={gross ? "Tippen: kleiner" : "Tippen: größer"}/>)}
       <p className="leise">{pdf.seiten > pdf.bilder.length ? `Seite 1–${pdf.bilder.length} von ${pdf.seiten}. ` : ""}<button type="button" className="text-link" onClick={() => oeffnen(false)} data-pdf-ganz>Ganze PDF öffnen</button></p>

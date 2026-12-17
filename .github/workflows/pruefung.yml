@@ -303,6 +303,13 @@ jobs:
           git fetch -q --depth 1 origin 225138fd625411161ed275b6bc657e57d335fdf4 || true
           mkdir -p "$RUNNER_TEMP/alt-2251" && git archive 225138fd625411161ed275b6bc657e57d335fdf4 lib | tar -x -C "$RUNNER_TEMP/alt-2251"
           if node scripts/run-kern-kennzeichen-tests.mjs --wurzel "$RUNNER_TEMP/alt-2251"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Nach Runde 6 (Mit KI einordnen verdrahtet, Text nicht gelesen/Jetzt lesen, Vorschau nie still, Plan-Zeile 360, Stift-Formular im Bild)
+        run: node tests/nachrunde6-probe.mjs
+      - name: Nach Runde 6 – Gegenprobe gegen 225138f muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 225138fd625411161ed275b6bc657e57d335fdf4 || true
+          mkdir -p "$RUNNER_TEMP/alt-2251a" && git archive 225138fd625411161ed275b6bc657e57d335fdf4 app testdaten | tar -x -C "$RUNNER_TEMP/alt-2251a"
+          if node tests/nachrunde6-probe.mjs --wurzel "$RUNNER_TEMP/alt-2251a"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Kern Funde 11–15 (Kennzeichen, zweistellige Jahre, Lohnsteuer, Gehalt/Person/Absender) – Gegenprobe gegen 27f4e1e muss ROT sein
         run: |
           git fetch -q --depth 1 origin 27f4e1e75b7d4829926e2b49f1861ba25bebc156 || true

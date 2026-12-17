@@ -152,6 +152,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   genannte Person → keine Person „Fahrzeug …“ mehr (`lib/personen.ts`), Kennzeichen steht als `Datei.fahrzeug`. Prüfstapel 6025: Aktenzeichen 868 → 640 (239 weg: Kennzeichen,
   Satzreste wie „B und Wertmarke“; 11 neu: das echte Zeichen hinter einem früheren „…zeichen“-Treffer). Probe `scripts/run-kern-kennzeichen-tests.mjs` (6, im Bau), Gegenprobe
   gegen 225138f ROT (4).
+- **Nach Runde 6, Oberfläche (Klaus' Fotos 0.4.44):** „Text nicht gelesen?“ mit Grund (`Datei.textGrund`: über 30 MB bzw. Scan ohne Textebene) an Zeile (Chip „Text?“)
+  und Steckbrief, Knopf „Jetzt lesen“ (seitenweise, `nochmalGenau`); „Text erkennen“ der KI-Karte liest ebenso seitenweise mit Fortschritt und Grund bei Fehler. „Mit KI einordnen“
+  an der Zeile springt zur KI-Karte (auch von Ordner/Finden, `karteHolen`, Hervorhebung); ohne Text „Erst Text lesen“ (liest, dann Karte, sonst Grund). Vorschau nie still
+  (Frist 20 s, „Vorschau ging nicht: … · Erneut versuchen“). Plan-Grund bei 360 px als eigene Unterzeile. Stift-Formular rollt ins Bild (Klaus' Fall nicht nachgestellt, Schutz).
+  Probe `tests/nachrunde6-probe.mjs` (8), Gegenprobe gegen 225138f ROT (7). Fotos `docs/vorschau/nachrunde6/`.
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
