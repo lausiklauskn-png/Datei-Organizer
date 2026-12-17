@@ -313,7 +313,7 @@ jobs:
       - name: Runde 7 (E1 Beugung wie 7ee5e8b, Riegel vor der Tier-Ausnahme, Rentenauskunft) – Gegenprobe gegen e21415e muss ROT sein
         run: |
           git fetch -q --depth 1 origin e21415ea1a99bd289133c9d97a6225b46570888c || true
-          mkdir -p "$RUNNER_TEMP/alt-e214" && git archive e21415ea1a99bd289133c9d97a6225b46570888c lib src tests/fa-maske-df5ce89 | tar -x -C "$RUNNER_TEMP/alt-e214"
+          mkdir -p "$RUNNER_TEMP/alt-e214" && git archive e21415ea1a99bd289133c9d97a6225b46570888c lib src | tar -x -C "$RUNNER_TEMP/alt-e214"
           if node scripts/run-gesund-tests.mjs --wurzel "$RUNNER_TEMP/alt-e214"; then echo "Gegenprobe Gesundheit NICHT rot"; exit 1; else echo "Gegenprobe Gesundheit rot wie erwartet"; fi
           if node scripts/run-maske-immer-tests.mjs --wurzel "$RUNNER_TEMP/alt-e214"; then echo "Gegenprobe Maske NICHT rot"; exit 1; else echo "Gegenprobe Maske rot wie erwartet"; fi
       - name: Kern Kennzeichen ≠ Aktenzeichen ≠ Person (Klaus' Werkstattrechnung) – Gegenprobe gegen 225138f muss ROT sein

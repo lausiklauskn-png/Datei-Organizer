@@ -1,9 +1,10 @@
 // HS4 17.12.2026 (Runde 4, D5): „immer verdecken“ / „auch verdecken“ setzt der Organizer selbst durch – unabhängig davon, wie die
 // Maske der Familienakte Profil-Personen behandelt (ab df5ce89/7f510bd nur noch im Namenszusammenhang). Dazu Runde-4-MITTEL:
 // Aktenzeichen in Klammern „(Az. 4 O 77/26)“. Nur erfundene Beispiele.
-//   node scripts/run-maske-immer-tests.mjs                          → mit der gepinnten Maske UND mit der Maske df5ce89 (tests/fa-maske-df5ce89): grün
-//   node scripts/run-maske-immer-tests.mjs --wurzel <alter Stand>   → Gegenprobe (lib/ des alten Stands, gepinnte Maske und Maske df5ce89): muss ROT werden (exit 1)
-import { cpSync, mkdtempSync, readFileSync, copyFileSync, rmSync } from "node:fs";
+//   node scripts/run-maske-immer-tests.mjs                          → mit der gepinnten Maske (FA-Endstand 9cafff9): grün
+//   node scripts/run-maske-immer-tests.mjs --wurzel <alter Stand>   → Gegenprobe (lib/ und Maske des alten Stands): muss ROT werden (exit 1)
+// Der Wegwerf-Pin tests/fa-maske-df5ce89 ist mit dem endgültigen Pin entfallen.
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,17 +13,12 @@ const args = process.argv.slice(2);
 const hier = resolve(new URL("..", import.meta.url).pathname);
 const G = args.includes("--wurzel");
 const wurzel = G ? resolve(args[args.indexOf("--wurzel") + 1]) : hier;
-const FA = join(hier, "tests/fa-maske-df5ce89");
 
-/** lib/ eines Stands in einen Wegwerf-Ordner, wahlweise mit der Maske df5ce89 statt der gepinnten. */
-async function laden(mitFa) {
+/** lib/ eines Stands in einen Wegwerf-Ordner. */
+async function laden() {
   const tmp = mkdtempSync(join(tmpdir(), "maske-immer-"));
   cpSync(join(wurzel, "lib"), join(tmp, "lib"), { recursive: true });
   let js = join(wurzel, "src/public/vendor/maske/25_pseudonym.js");
-  if (mitFa) {
-    for (const f of ["maske.ts", "ki-auftrag.ts", "namensmuster.ts"]) copyFileSync(join(FA, f), join(tmp, "lib/maske", f));
-    js = join(FA, "25_pseudonym.js");
-  }
   const { auftragMaskierenBreit } = await import(pathToFileURL(join(tmp, "lib/maske-breit.ts")).href);
   const welt = {};
   new Function("window", "self", "globalThis", readFileSync(js, "utf8"))(welt, welt, welt);
@@ -43,9 +39,8 @@ const TEXT = [
 const KORR = { verdecken: ["Sonnenhof", "Stellplatz", "Winter", "Lange", "Müller"], bleibt: ["Hausverwaltung Brink"] };
 const stueck = (text) => ({ kennung: "D01", pfad: "a", art: "text", text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false });
 
-for (const mitFa of [false, true]) {
-  const { auftragMaskierenBreit, p, tmp } = await laden(mitFa);
-  const wo = mitFa ? "Maske df5ce89" : "gepinnte Maske";
+for (const wo of ["gepinnte Maske"]) {
+  const { auftragMaskierenBreit, p, tmp } = await laden();
   const r = auftragMaskierenBreit(p, [stueck(TEXT)], KORR, {});
   const f = r.stuecke[0].fassung || "";
   const durch = ["Sonnenhof", "SONNENHOF", "Sonnen-Hof", "Stellplatz", "Lange,", "Herr Winter", "Familie Winter", "Frau Müller", "Müllers"].filter((g) => f.includes(g));
@@ -54,7 +49,7 @@ for (const mitFa of [false, true]) {
   soll(`D5 (${wo}): „darf bleiben“ geht vor (Hausverwaltung Brink lesbar)`, f.includes("Hausverwaltung Brink"));
   const wert = Object.entries(r.map).filter(([k, v]) => /^⟦NAME-/.test(k) && /^sonnenhof$/i.test(v));
   // mit der gepinnten Maske vergibt die Maske selbst eigene Platzhalter je Schreibung (alter Weg) – die Regel gilt für die neue Maske
-  if (mitFa) soll(`D5 (${wo}): ein Wert = ein Platzhalter (Sonnenhof einmal in der Tabelle)`, wert.length === 1, JSON.stringify(r.map));
+  soll(`D5 (${wo}): ein Wert = ein Platzhalter (Sonnenhof einmal in der Tabelle)`, wert.length === 1, JSON.stringify(r.map));
   // „auch verdecken“ (Leck-Liste der KI-Karte) geht denselben Weg: korr.verdecken
   const r2 = auftragMaskierenBreit(p, [stueck("Treffpunkt am Ahornkamp, danach zum Ahornkampweg und zurück zum AHORNKAMP.")], { verdecken: ["Ahornkamp"], bleibt: [] }, {});
   const f2 = r2.stuecke[0].fassung || "";
@@ -67,7 +62,7 @@ for (const mitFa of [false, true]) {
   const r5 = auftragMaskierenBreit(p, [stueck("Sehr geehrter Herr Weiß, ich weiß nicht, ob Frau Lange schon lange wartet.\nRose Herbst schreibt: Gruß, Ihre Rose Herbst")], { verdecken: ["Weiß", "Lange", "Rose", "Herbst"], bleibt: [] }, {});
   const f5 = r5.stuecke[0].fassung || "";
   // die gepinnte Maske (alter Weg) ersetzt Profil-Personen selbst ohne Rücksicht auf die Schreibung – die Regel gilt für die neue Maske
-  if (mitFa) soll(`D5 (${wo}): klein bleibt („ich weiß nicht“, „schon lange“), groß verdeckt (Herr Weiß, Frau Lange)`, /ich weiß nicht/.test(f5) && /schon lange wartet/.test(f5) && !/Herr Weiß|Frau Lange/.test(f5), f5);
+  soll(`D5 (${wo}): klein bleibt („ich weiß nicht“, „schon lange“), groß verdeckt (Herr Weiß, Frau Lange)`, /ich weiß nicht/.test(f5) && /schon lange wartet/.test(f5) && !/Herr Weiß|Frau Lange/.test(f5), f5);
   soll(`D5 (${wo}): kein Leck mehr, wenn „immer verdecken“ den Wert verdeckt hat (Rose, Herbst)`, !/Rose|Herbst/.test(f5) && r5.stuecke[0].leck === null, `leck=${r5.stuecke[0].leck} | ${f5}`);
   // Runde 7 (E1): gebeugte Formen werden wieder mit verdeckt (wie 7ee5e8b); „Kocher“ ≠ „Koch“ ist offen für die 124
   const r6 = auftragMaskierenBreit(p, [stueck("Herr Koch kauft einen Kocher. Frau Stein arbeitet bei Steine und Erden. Frau Rose schenkt Rosen. Kochs Hund und Steins Garten.")], { verdecken: ["Koch", "Stein", "Rose"], bleibt: [] }, {});

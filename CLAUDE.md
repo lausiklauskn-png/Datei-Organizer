@@ -171,6 +171,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Runde 7 (HS4 17.12.):** E1 – „immer verdecken“ beugt wieder wie 7ee5e8b (-e, -en, -er, -ern, -n, -ns, -s, -’s; mit nur Genitiv blieben 12 Briefe dauerhaft zurück),
   „Koch“ trifft damit auch „Kocher“ (MITTEL, offen für die 124). Gesundheit: vor der Tier-Ausnahme auch die Riegel (Krankheit/Behinderung, Erwerbsminderung, ICD) wie die FA;
   „Rentenauskunft“ in `ERWERB_NICHT`. Proben `run-gesund-tests` (64), `run-maske-immer-tests` (18), Gegenprobe gegen e21415e ROT (3 bzw. 2).
+- **Endgültiger Pin (HS4 17.12., FA #416 gemergt):** `lib/maske/` und `stapel-werkzeug/` byte-gleich aus der Familienakte @ `9cafff98033536390f601ae01a57148561ab2319`;
+  der Wegwerf-Pin `tests/fa-maske-df5ce89/` ist weg, `run-maske-immer-tests` läuft nur noch gegen die gepinnte Maske (10).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
