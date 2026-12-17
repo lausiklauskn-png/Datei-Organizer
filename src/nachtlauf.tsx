@@ -23,7 +23,7 @@ import { kopienStand, mb } from "./datei-speicher.ts";
 import { arbeitMoeglich, haeppchenBytes, SPEICHER_PAUSE_AB, speicherAnteil } from "./arbeit-ablage.ts";
 import { nachtlauf, type Nachtlauf, type NachtlaufSpeicher, type NachtlaufStand } from "../stapel-werkzeug/nachtlauf.ts";
 import type { StapelQuelle, StapelTeil } from "../stapel-werkzeug/anschluss";
-import { Aktiv, laufText, phaseVon, useBewegung } from "../stapel-werkzeug/aktiv.tsx";
+import { Aktiv, kurzAus, laufText, phaseVon, useBewegung } from "../stapel-werkzeug/aktiv.tsx";
 import { phaseText } from "../stapel-werkzeug/aktiv-text.ts";
 import type { AppZustand } from "./app.tsx";
 import type { Quelle, QuellDatei } from "./quellen.ts";
@@ -385,6 +385,7 @@ export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; n
   // „(seit 2 min)“: dieselbe Zeile steht schon länger als eine Minute – sagt, dass es noch an diesem Schritt rechnet
   // Paket 122: dauert ein Schritt lange, steht dahinter, WAS gerade passiert („liest Seite 43 … (seit 2 min)“) – derselbe Wortlaut wie in der Akte
   const lauf = useBewegung(s?.laeuft ? s.bewegt : undefined);
+  const [details, setDetails] = useState(false); // 123 (FA #407): kurze Laufzeile, Name und Zusatz hinter ▾
   const ma = s?.laeuft ? motorObj?.stand()?.aktuell : undefined;
   const phase = phaseVon({ seite: ma?.seite, seiten: ma?.seiten, speichern: ma?.speichern }) || "öffnet die Datei";
   useEffect(() => { if (steht) hangZaehlen(); }, [steht]);
@@ -403,8 +404,15 @@ export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; n
   const haengt = !!s?.laeuft && !!s.aktuellPfad && (steht || gehangen.has(s.aktuellPfad));
   const haengtName = (s?.aktuellPfad || "").split("/").pop() || "";
   if (s.laeuft) return <p className={`status-zeile nacht-zeile${haengt ? " haengt" : ""}`} role="status" aria-live="polite" data-nachtlauf="laeuft"><Aktiv bewegt={zuletzt || s.bewegt} onNeu={nachtNeu}/>
+    {kurzAus(s.text) ? <>
+      {/* 123 (Klaus 17.12., FA #407): sichtbar nur „PDF 70/93 · liest S. 23/40“; Name, Phase und Zusatz hinter ▾ (ab Werk zu) */}
+      <span className="lauf-kurz-text" title={s.text} data-lauf-kurz>{kurzAus(s.text)}</span>
+      {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}
+      <button type="button" className="icon-button lauf-pfeil" aria-expanded={details} aria-label={details ? "Einzelheiten zuklappen" : "Einzelheiten zeigen"} title={details ? "Einzelheiten zuklappen" : "Einzelheiten zeigen"} onClick={() => setDetails((v) => !v)} data-lauf-pfeil={details ? "auf" : "zu"}>{details ? "▴" : "▾"}</button>
+      <span className="lauf-details" hidden={!details} data-lauf-details>{lauf.dauert && !haengt ? <><span className="stapel-phase" data-stapel-phase>{phaseText(phase, lauf.seit)}</span> · </> : null}{s.text}</span>
+    </> : <>
     <span>{lauf.dauert && !haengt ? <><span className="stapel-phase" data-stapel-phase>{phaseText(phase, lauf.seit)}</span> · {s.text}</> : s.text}</span>
-    {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}
+    {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}</>}
     {/* eigene Zeile darunter, mit dem Namen der Datei, die übersprungen wird (beim Holen der Bytes ist das nicht die Datei aus der Zeile darüber) */}
     {haengt && <button type="button" className="text-link ueberspringen-weg" onClick={nachtUeberspringen} title={s.aktuellPfad} aria-label={`Keine Bewegung – diese Datei überspringen („${haengtName}“)`} data-nacht-ueberspringen data-datei={haengtName}>Keine Bewegung – diese Datei überspringen</button>}</p>;
   const meine = new Set(s.pfade), briefe = z.dateien.filter((d) => meine.has(d.pfad));

@@ -146,7 +146,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   **Große Dateien:** `uebergebenEinzeln` – jeder Teil wird angelegt, eingelesen, freigegeben, dann der nächste (nichts im Schub im Speicher).
   **Kopfzeile:** `StapelTeil.kopfzeile` → `vorgabe.kopfzeile` → `Datei.vorgang` (≤ 120, nur wenn leer; `mitVorgabe` in `src/app.tsx`); „Fertig sortiert“
   gruppiert zuerst nach Vorgang, dann nach Absender (`gruppenNachAbsender`). Probe `tests/gruppe-probe.mjs` (6), Gegenprobe gegen 8722993 ROT.
-  Grenze (Paket): im Einzeln-Weg gibt der Motor keine `kopfzeile` und keinen Hinweis „Seite passt evtl. zu Brief k“ mit – nur ganze Stapel und das Stapel-Fenster.
+  Seit Paket @ FA `951f338` (FA #406, #407 kurze Laufzeile „PDF 70/93 · speichert 2/9“ mit ▾, Stillstand erst nach 5 min echter Ruhe; die eigene Laufzeile des Organizers ebenso: `kurzAus`, `[data-lauf-kurz]`, Einzelheiten `[data-lauf-details]`) gibt auch der Einzeln-Weg `kopfzeile` und „Seite passt evtl. zu Brief k“ mit (`teilAus`, wie ganze Stapel).
 - **9 Listenname (Teil, ohne Paket 122):** `listenName` (`src/namens-vorschlag.ts`): „… – Brief k von n.pdf“ heißt in allen Listen „Art · Absender · Datum“, sobald
   die Siebe es kennen (`stufe ≥ 3`, mindestens zwei Teile); Dateiname im Hinweis der Zeile; selbst umbenannte Dateien bleiben. `MitteName` nimmt „.2026“ nicht mehr als
   Endung (Endung beginnt mit Buchstaben), Listenname hinten mit „…“. Probe `tests/listenname-probe.mjs` (6), Gegenprobe gegen 47f3e37 ROT.
@@ -258,7 +258,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   ohne sie gingen „Grüßen Ole Brink, …“, „An: Mara Testfeld, …“, „zwischen Ole Brink und …“ lesbar hinaus. Alles „Mögliche“ wird danach als
   ganzes Wortpaar ⟦NAME-n⟧ (wie bis 0.4.40), außer es steht irgendwo mit Rechtsform oder soll bleiben. Alle drei Wege: `auftragMaskierenBreit`
   (KI sortieren, Pseudonymisierer), `organizerTor` (Co-Pilot). Lecktest `scripts/run-maske-leck-tests.mjs` (14) im Bau, Gegenprobe
-  `--ohne-breit` (8 ROT) im Bau, `--alt` gegen die Maske aus 0.4.40 (ROT: Rufnummer am Satzende) in der CI. Kern-Bereiche DO = FA byte-gleich.
+  `--ohne-breit` (8 ROT; seit Maske @ fb9fce5 mit FA #413-Härtung noch 2 ROT – die enge Maske fängt mehr selbst) im Bau, `--alt` gegen die Maske aus 0.4.40 (ROT: Rufnummer am Satzende) in der CI. Kern-Bereiche DO = FA byte-gleich.
 
 - **A3/A4 0.4.41 (Klaus 10.12.: Liste kompakt, keine Extrazeilen):** Sortieren-Zeile bleibt eine kurze Zeile (≤ 64 px bei 360 px), Namen „Anfang…Ende“
   (`MitteName`); „Name ändern“ (= Titel bei der Übergabe, `z.umbenennen`) und „Mit KI einordnen“ nur für diese Datei (`kiNurSetzen`) erst im Stift-Bereich.
