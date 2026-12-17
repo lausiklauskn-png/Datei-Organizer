@@ -66,7 +66,7 @@ function ordner() {
       case "gemerkt": return { ordner: [{ id: "g1", name: "Scans", da: true }] };
       case "wieder": return { token: "t", name: "Scans" };
       case "liste": return { eintraege: liste(a.pfad || "") };
-      case "lesen": { const b = datei(a.pfad); if (!b) fehler("DO_NICHT_GEFUNDEN"); return { data: b.subarray(a.offset, a.offset + a.laenge).toString("base64") }; }
+      case "lesen": { if (st.langsam && a.pfad === st.langsam && !st.gewartet) { st.gewartet = true; await new Promise((ok) => setTimeout(ok, 3000)); } const b = datei(a.pfad); if (!b) fehler("DO_NICHT_GEFUNDEN"); return { data: b.subarray(a.offset, a.offset + a.laenge).toString("base64") }; }
       case "beginn": { const n = String(a.pfad).slice(18); if (st.arbeit.has(n)) fehler("TRESOR_DATEI_DA"); const id = `w${++st.id}`; st.offen.set(id, { n, teile: [] }); return { id }; }
       case "anhaengen": { st.offen.get(a.id).teile.push(Buffer.from(a.data, "base64")); return { size: 0 }; }
       case "fertig": { const w = st.offen.get(a.id); const b = Buffer.concat(w.teile); st.arbeit.set(w.n, b); st.offen.delete(a.id); return { size: b.length, sha256: "" }; }
@@ -232,6 +232,16 @@ try {
   const m1 = await ls(p, "do-motor-v1"), sb = await ls(p, "do-stapel-briefe-v1"), stelle = await ls(p, "do-stapel-stelle-v1");
   soll(`D: Motor vergisst erledigte Stapel (vorher ${m0?.erledigt?.length ?? 0}, nachher ${m1?.erledigt?.length ?? 0})`, (m0?.erledigt?.length || 0) > 0 && !(m1?.erledigt?.length));
   soll("D: Stapel → Briefe und Stelle von „Stapel prüfen“ vergessen", !sb && !stelle);
+  console.log("Fortschritt: 3 s Pause beim Lesen einer Datei – Punkte und Dateiname in der Zeile");
+  await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(500);
+  o.st.langsam = "scan_002.pdf"; o.st.gewartet = false;
+  await p.locator("[data-ablage]").click().catch(() => {});
+  await p.locator("[data-gewaehlt-einlesen]").first().click({ timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => /scan_002/.test(document.querySelector("[data-ladeanzeige] [data-lade-name]")?.textContent || ""), null, { timeout: GEGEN ? 6000 : 20000 }).catch(() => {});
+  const lz = await p.evaluate(() => { const l = document.querySelector("[data-ladeanzeige]"); return { punkte: !!l?.querySelector(".stapel-aktiv"), name: l?.querySelector("[data-lade-name], .lade-name")?.textContent || "", text: l?.textContent?.slice(0, 80) || "" }; });
+  soll(`Ladezeile in der Pause: Punkte (${lz.punkte}) und Dateiname („${lz.name}“)`, lz.punkte && /scan_002/.test(lz.name), lz.text);
+  await foto(p, "fortschritt-pause", "[data-ladeanzeige]");
+  await p.waitForFunction(() => !document.querySelector("[data-ladeanzeige]"), null, { timeout: 60000 }).catch(() => {});
   soll("Keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 3).join(" | "));
 } finally { await browser.close(); server.close(); }
 console.log(`\n${gruen} grün, ${rot} rot${GEGEN ? " (Gegenprobe: ROT erwartet)" : ""}`);

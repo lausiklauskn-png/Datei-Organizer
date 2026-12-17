@@ -41,6 +41,7 @@ import { NachtlaufWeiter, briefeVergessen, erledigtVergessen, pruefGruende, prue
 import { STAPEL_SPEICHER } from "./stapel-namen.ts";
 import { genauLesen, gruendeNeu, lernpaareAusBerichtigung, mitNeuemText } from "./text-neu.ts";
 import { stapelDiensteDo, standAlleVergessen } from "./stapel-anschluss.tsx";
+import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import { leserWahl, leserWaehlen } from "./lesekern.ts";
 import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, kopienStand, kopienVergessen, GRENZE_BYTES, mb } from "./datei-speicher.ts";
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
@@ -852,7 +853,7 @@ function useOrganizer() {
       const paket: Array<{ kennung: string; pfad: string; datei: File; text?: string }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: mit.length });
       for (const [i, d] of mit.entries()) {
-        if (i % 5 === 0) { setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); await luft(); }
+        setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); if (i % 5 === 0) await luft(); // 2.28.124: jede Datei mit Namen in der Zeile
         const b = await original(d.pfad).catch(() => null);
         // 0.4.44 (FA 122): der erkannte Text reist je Datei mit (auch ohne Haken „Erkannten Text mitgeben“ im Index) – die Akte muss nicht neu lesen
         const tx = (d.volltext || d.kopfText || "").slice(0, TEXT_JE_DATEI);
@@ -1011,7 +1012,8 @@ export function Ladebalken({ f, oben, anhalten }: { f: Fortschritt | null; oben?
   const text = ladeText(f);
   return <div className={`ladeanzeige ${oben ? "oben" : ""}`} data-ladeanzeige={f.phase}>
     <div className={`fortschritt ${offen ? "offen" : ""}`} role="progressbar" aria-label="Laden" {...(offen ? {} : { "aria-valuemin": 0, "aria-valuemax": f.gesamt, "aria-valuenow": f.fertig })}><span style={offen ? undefined : { width: `${pz}%` }}/></div>
-    <p className="leise" aria-live="polite"><span>{text}</span>{f.phase === "lesen" && f.name && <span className="lade-name">{f.name}</span>}</p>
+    {/* 2.28.124 (Regel FA 2.28.121 C, Klaus' Foto „0 von 36 … 0 %“ ohne Bewegung): in jeder Fortschrittszeile die Punkte und der Name der Datei */}
+    <p className="leise lade-zeile" aria-live="polite">{f.phase !== "stand" && <Aktiv/>}<span>{text}</span>{f.name && f.phase !== "suchen" && <span className="lade-name" data-lade-name>{f.name}</span>}</p>
     {anhalten && f.phase === "lesen" && (f.haelt
       ? <p className="status-zeile" role="status" data-haelt-an>Hält nach dieser Datei an. Der Stand bleibt gemerkt – auch nach einem Neustart oder Update. „Automatisch weitermachen“ liest nur den Rest, ohne den Ordner neu zu wählen.</p>
       : <button type="button" className="button" data-anhalten title="Nach der aktuellen Datei anhalten. Der Stand bleibt gemerkt." onClick={anhalten}>Anhalten</button>)}
