@@ -79,7 +79,8 @@ const NUMMER_REGELN: Array<{ art: string; muster: RegExp }> = [
   { art: "Kundennummer", muster: /(?:kunden(?:-?nr\.?|nummer)|kd\.?-?nr\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
   { art: "Rechnungsnummer", muster: /(?:rechnungs(?:-?nr\.?|nummer)|rg\.?-?nr\.?|beleg(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,24})/i },
   { art: "Vertragsnummer", muster: /(?:vertrags(?:-?nr\.?|nummer)|versicherungs(?:-?nr\.?|nummer|schein-?nr\.?)|police(?:n-?nr\.?|nummer)?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
-  { art: "Aktenzeichen", muster: /(?:aktenzeichen|\baz\.?|geschäftszeichen|zeichen)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ .]{2,24}[A-Z0-9])/i },
+  // HS4/Klaus 17.12.: nur mit Feldwort und Wortgrenze – „Kennzeichen: HH-C 1932“ ist kein Aktenzeichen (vorher traf „…zeichen“ mitten im Wort)
+  { art: "Aktenzeichen", muster: /(?<![\p{L}])(?:aktenzeichen|az\.?|gz\.?|geschäftszeichen|kassenzeichen|buchungszeichen|(?:ihr|unser|mein)\s+zeichen|^[ \t]*zeichen(?=[ \t]*:))(?![\p{L}])\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ .]{2,24}[A-Z0-9])/imu },
   { art: "Steuernummer", muster: /(?:steuer(?:-?nr\.?|nummer))\s*[:.]?\s*(\d{2,3}\/\d{3}\/\d{4,5})/i },
   { art: "Mitgliedsnummer", muster: /(?:mitglieds(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,20})/i },
   { art: "Auftragsnummer", muster: /(?:auftrags(?:-?nr\.?|nummer)|bestell(?:-?nr\.?|nummer)|order(?:-?nr\.?| number))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,24})/i },
@@ -96,7 +97,9 @@ export function erkenneNummern(t: string): Nummer[] {
   const iban = t.match(/\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)\b/);
   if (iban) { const roh = iban[1].replace(/\s/g, ""); neu("IBAN", `${roh.slice(0, 4)} … ${roh.slice(-4)}`); }
   for (const k of kennzeichenImText(t)) neu("Kennzeichen", k);
-  return aus;
+  // ein Wert, der schon Kennzeichen ist, ist kein Aktenzeichen
+  const kz = new Set(aus.filter((n) => n.art === "Kennzeichen").map((n) => n.wert.replace(/[\s-]/g, "").toUpperCase()));
+  return aus.filter((n) => n.art !== "Aktenzeichen" || !kz.has(n.wert.replace(/[\s-]/g, "").toUpperCase()));
 }
 
 /** Deutsche Kennzeichen „HH-AB 1234“, „BSP-FA 12“ (mit Bindestrich oder Leerzeichen, optional E/H).

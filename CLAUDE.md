@@ -147,6 +147,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Ausnahme nicht auf (Kater mit „Diagnose FORL“ geht). Erwerbsminderung/BU immer zurück, nur `ERWERB_NICHT` (Renteninformation, Beitragsrechnung, Versicherungsschein,
   Nachtrag) geht – eine Regel mit der FA. „immer verdecken“ nur mit Genitiv-Endung (-s, -es, -’s): „Kocher“, „Steine“, „Rosen“ bleiben. Proben `run-gesund-tests` (35),
   `run-maske-immer-tests` (18), Gegenprobe gegen 7ee5e8b ROT (6 bzw. 2).
+- **Nach Runde 6 (Klaus' Fotos 0.4.44):** Kern – Aktenzeichen nur mit Feldwort und Wortgrenze (Aktenzeichen, Az., Gz., Geschäfts-/Kassen-/Buchungszeichen, Ihr/Unser/Mein
+  Zeichen, „Zeichen:“ am Zeilenanfang; „Kennzeichen“, „Wasserzeichen“ nie), ein Wert, der schon Kennzeichen ist, ist kein Aktenzeichen (`erkenneNummern`); Haushalts-Fahrzeug ohne
+  genannte Person → keine Person „Fahrzeug …“ mehr (`lib/personen.ts`), Kennzeichen steht als `Datei.fahrzeug`. Prüfstapel 6025: Aktenzeichen 868 → 640 (239 weg: Kennzeichen,
+  Satzreste wie „B und Wertmarke“; 11 neu: das echte Zeichen hinter einem früheren „…zeichen“-Treffer). Probe `scripts/run-kern-kennzeichen-tests.mjs` (6, im Bau), Gegenprobe
+  gegen 225138f ROT (4).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
