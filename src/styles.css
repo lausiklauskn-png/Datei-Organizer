@@ -754,3 +754,9 @@ strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; 
 .schnellwahl { display: inline-flex; align-items: center; gap: .125rem; white-space: nowrap; }
 .schnellwahl .chip-knopf { height: 1.375rem; min-height: 0; padding: 0 .5rem; font-size: .8125rem; }
 .listen-leiste { position: sticky; top: 0; z-index: 3; background: var(--card, #fff); }
+/* 0.4.45: Kennungen und Rückfragen der KI-Karte */
+.kennungen-liste, .rueckfragen-liste { list-style: none; margin: .375rem 0; padding: 0; display: grid; gap: .25rem; }
+.kennungen-liste code, .rueckfragen-liste code { font-size: .8125rem; }
+.text-link.fett { font-weight: 600; }
+.frage-datei { display: block; margin: 2px 0; }
+.rueckfragen-liste .feld-eingabe { width: 100%; box-sizing: border-box; height: 1.75rem; }

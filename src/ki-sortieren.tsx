@@ -400,11 +400,12 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
       {Object.keys(auftrag.map).length > 0 && <details className="leise" style={{ flex: "1 1 260px", minWidth: 0 }} data-ki-wer>
         <summary>Wer ist wer? ({Object.keys(auftrag.map).length})</summary>
         <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{Object.entries(auftrag.map).sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).map(([t, w]) => <li key={t}><code>{t}</code> = {w}</li>)}</ul>
-        <label className="feld">Fragen der KI hier einfügen – sie erscheinen mit den echten Angaben<textarea rows={3} value={fragen} onChange={(e) => setFragen(e.target.value)} data-ki-fragen/></label>
-        {fragen.trim() && <p style={{ whiteSpace: "pre-wrap" }} data-ki-fragen-klar>{antwortenZurueck(auftrag.p, [{ name: "f", text: fragen }], auftrag.map)[0].text.replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "")}</p>}
         <p>Bei der KI antwortest du mit den Platzhaltern, nicht mit den Namen.</p>
       </details>}
       </div>
+      {/* 0.4.45 (HS4/Klaus 17.12.): „D12, D4, D01 …“ – welche Datei ist das? Zuordnung und Rückfragen je Datei, nur auf dem Gerät */}
+      <KennungenListe z={z} auftrag={auftrag}/>
+      <Rueckfragen z={z} auftrag={auftrag} fragen={fragen} setFragen={setFragen} melden={(t, halt) => setInfo({ text: t, halt })}/>
       {weg === "kopieren" && <label className="feld" style={{ marginTop: 10 }}>Antwort der KI<textarea rows={4} value={antwort} onChange={(e) => setAntwort(e.target.value)} placeholder="Antwort hier einfügen …" data-ki-antwort/></label>}
       <div className="button-row">{weg === "kopieren" && <button type="button" className="button primary" disabled={!antwort.trim()} onClick={lesen} data-ki-lesen>Plan lesen</button>}
         {fehlend.length > 0 && <button type="button" className="button" onClick={() => void nachfordern()} title={fehlend.join(", ")} data-ki-nachfordern><Copy size={15}/>Fehlende nachfordern ({fehlend.length})</button>}</div>
@@ -445,4 +446,56 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     </div>}
     {lehrN > 0 && <p className="leise" style={{ fontSize: 12, margin: "10px 0 0" }} data-ki-lehr>{lehrN} Lehrfälle · <button type="button" className="link-knopf" onClick={() => void lehrSpeichern()} data-ki-lehr-speichern>Als Datei speichern</button></p>}
   </section>;
+}
+
+/** Kennungen des laufenden Auftrags: D01 = Dateiname (fetter Textlink öffnet den Steckbrief mit Vorschau). Bleibt, solange der Auftrag offen ist. */
+function KennungenListe({ z, auftrag }: { z: AppZustand; auftrag: Auftrag }) {
+  const [auf, setAuf] = useState<string | null>(null);
+  const nach = useMemo(() => new Map(z.dateien.map((d) => [d.pfad, d])), [z.dateien]);
+  const liste = Object.keys(auftrag.pfad).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+  if (!liste.length) return null;
+  return <details className="leise ki-kennungen" data-ki-kennungen>
+    <summary>Kennungen ({liste.length}) – welche Datei ist D01 …?</summary>
+    <ul className="kennungen-liste">{liste.map((kn) => { const d = nach.get(auftrag.pfad[kn]); return <li key={kn} data-ki-kennung={kn}>
+      <code>{kn}</code> = {d ? <button type="button" className="text-link fett" aria-pressed={auf === kn} title={d.name} onClick={() => setAuf(auf === kn ? null : kn)} data-ki-kennung-datei>{d.name}</button> : <span className="leise">nicht mehr in der Liste</span>}
+      {d && auf === kn && <Steckbrief z={z} d={d}/>}
+    </li>; })}</ul>
+  </details>;
+}
+
+/** Rückfragen der KI hineinkopieren: jede Frage mit ihrer Datei (Auge) und einem Antwortfeld; die Antworten gehen gesammelt und verdeckt hinaus. */
+function Rueckfragen({ z, auftrag, fragen, setFragen, melden }: { z: AppZustand; auftrag: Auftrag; fragen: string; setFragen: (t: string) => void; melden: (t: string, halt?: boolean) => void }) {
+  const [antworten, setAntworten] = useState<Record<string, string>>({});
+  const [auf, setAuf] = useState<string | null>(null);
+  const nach = useMemo(() => new Map(z.dateien.map((d) => [d.pfad, d])), [z.dateien]);
+  const klar = fragen.trim() ? antwortenZurueck(auftrag.p, [{ name: "f", text: fragen }], auftrag.map)[0].text.replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "") : "";
+  // je Zeile mit einer Kennung eine Frage; Zeilen ohne Kennung hängen an der vorigen
+  const eintraege: Array<{ id: string; kennungen: string[]; text: string }> = [];
+  for (const z0 of klar.split("\n").map((x) => x.trim()).filter(Boolean)) {
+    const kn = [...new Set((z0.match(/\bD\d{1,4}\b/g) || []).map((k) => k.replace(/^D(\d)$/, "D0$1")))].filter((k) => auftrag.pfad[k]);
+    if (kn.length || !eintraege.length) eintraege.push({ id: `${eintraege.length}`, kennungen: kn, text: z0 }); else eintraege[eintraege.length - 1].text += ` ${z0}`;
+  }
+  const senden = async () => {
+    const roh = eintraege.filter((e) => (antworten[e.id] || "").trim()).map((e) => `${e.kennungen.join(", ") || "Allgemein"}: ${antworten[e.id].trim()}`).join("\n");
+    if (!roh) return;
+    // Antworten können echte Namen enthalten: dieselbe Maske wie der Auftrag, mit denselben Platzhaltern
+    const m = auftragMaskierenBreit(auftrag.p, [{ kennung: "A01", pfad: "antwort", art: "text", text: roh, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { verdecken: [], bleibt: [] }, auftrag.map);
+    const st = m.stuecke[0];
+    if (!st?.fassung || st.leck) { melden(`Antworten nicht kopiert: darin steht noch eine echte Angabe${st?.leck ? ` („${st.leck}“)` : ""} – bitte umformulieren.`, true); return; }
+    const t = st.fassung.replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "");
+    const ok = await kopieren(t);
+    melden(ok ? `Antworten kopiert (${eintraege.filter((e) => antworten[e.id]?.trim()).length}) – bei der KI einfügen und senden.` : t, !ok);
+  };
+  return <details className="leise ki-rueckfragen" open data-ki-rueckfragen-box>
+    <summary>Rückfragen der KI beantworten</summary>
+    <label className="feld">Fragen der KI hier einfügen – sie erscheinen mit den echten Angaben und ihrer Datei<textarea rows={3} value={fragen} onChange={(e) => setFragen(e.target.value)} data-ki-fragen/></label>
+    {eintraege.length > 0 && <ul className="rueckfragen-liste" data-ki-fragen-klar>{eintraege.map((e) => <li key={e.id} data-ki-frage={e.kennungen.join(",") || "allgemein"}>
+      <p style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{e.text}</p>
+      {e.kennungen.map((kn) => { const d = nach.get(auftrag.pfad[kn]); return d ? <span key={kn} className="frage-datei"><code>{kn}</code> → <button type="button" className="text-link fett" aria-pressed={auf === `${e.id}:${kn}`} title={d.name} onClick={() => setAuf(auf === `${e.id}:${kn}` ? null : `${e.id}:${kn}`)} data-ki-frage-datei={kn}>{d.name}</button>
+        {auf === `${e.id}:${kn}` && <Steckbrief z={z} d={d}/>}</span> : null; })}
+      <input className="feld-eingabe" value={antworten[e.id] || ""} onChange={(x) => setAntworten((a) => ({ ...a, [e.id]: x.target.value }))} placeholder="Deine Antwort …" aria-label={`Antwort zu ${e.kennungen.join(", ") || "der Frage"}`} data-ki-frage-antwort/>
+    </li>)}</ul>}
+    {eintraege.length > 0 && <div className="button-row"><button type="button" className="button klein" disabled={!eintraege.some((e) => antworten[e.id]?.trim())} onClick={() => void senden()} data-ki-antworten-kopieren><Copy size={15}/>Antworten kopieren</button></div>}
+    <p>Die Antworten gehen verdeckt hinaus (wie der Auftrag) – Namen werden zu den Platzhaltern.</p>
+  </details>;
 }
