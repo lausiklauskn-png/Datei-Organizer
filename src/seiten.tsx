@@ -6,7 +6,7 @@ import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
 import type { Datei, FeldName } from "../lib/typen.ts";
-import { STUFEN, offeneFelder, gesperrt, istUnsicher } from "../lib/siebe.ts";
+import { STUFEN, offeneFelder, offeneNebenfelder, gesperrt, istUnsicher, unsicherKern } from "../lib/siebe.ts";
 import { ALLE_BEHALTEN } from "../lib/einlesen.ts";
 import { SICHTEN, baum, dateienUnter, suche, type BaumKnoten } from "../lib/sichten.ts";
 import { KATEGORIEN, FOTOS, UNKLAR } from "../lib/kategorien.ts";
@@ -15,22 +15,23 @@ import { offeneFuerNummer } from "../lib/archivnummer.ts";
 import { stichprobe, anteilText } from "../lib/stichprobe.ts";
 import { deutsch, kurzfassung, INDEX_DATEI } from "../lib/index-format.ts";
 import { verlaufOrdnen, type VerlaufOrdnung } from "./verlauf.ts";
-import { Ablaufbild, AlleHaken, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
+import { Ablaufbild, AlleHaken, Schnellwahl, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
 import { testordnerDa, ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
-import { KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx";
+import { kiKnopfText, KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx";
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
 import { BackupKarte, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { SCHLECHT } from "./text-neu.ts";
+import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import { bittePruefen, LAUF_GESPERRT, useLaufAktiv, useStartet, NachtlaufZeile, nachtMoeglich, nachtStarten, pruefGruende, uebrig, useNacht } from "./nachtlauf.tsx";
 const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen – ohne Rückfragen. Danach prüfst du hier und übergibst mit einem Klick an die Akte.";
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
-import { Abschluss, ZielZeile, gesiebt, istFertig, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
+import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { absenderKurz, listenName, namensVorschlag } from "./namens-vorschlag.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -90,7 +91,16 @@ function WertWahl({ feld, wert, setWert, namen }: { feld: FeldName; wert: string
   // Klaus 16.11.: „Unklar“ in der Liste ist keine neue Kategorie – darum zusätzlich ein eigener, sichtbarer Knopf.
   return feld !== "kategorie" ? wahl : <>{wahl}<button type="button" className="button klein" onClick={() => { setNeu(true); setWert(""); }} title="Eigene Kategorie anlegen" data-neue-kategorie-knopf><Plus size={15}/>Neue Kategorie</button></>;
 }
-export const offenBei = (d: Datei) => offeneFelder(d).length > 0;
+/** 0.4.45 (HS4/Klaus 17.12.): „unsicher“ = Art oder Bereich offen. Offener Absender/Person steht als Hinweis an der Zeile (`NebenOffen`). */
+export const offenBei = (d: Datei) => offenFuerKi(d) && unsicherKern(d); // Bestätigtes (Haken) ist nie „unsicher“ (HS4/Klaus 17.12. 05:54)
+const NEBEN_WORT: Record<string, string> = { absender: "Absender?", betrifft: "Person?" };
+/** Kleine Hinweise „Absender?“/„Person?“ an der Zeile – offen, aber die Datei ist nicht „unsicher“. */
+/** Kein lesbarer Text (HS4/Klaus 17.12.: 32-MB-Scan, still ohne Text) – an Zeile und Steckbrief mit „Jetzt lesen“. */
+export const ohneTextDatei = (d: Datei) => !d.auffaellig && (d.volltext || d.kopfText || "").trim().length <= 20 && /^(pdf|bild)$/.test(d.art || "");
+export function NebenOffen({ d }: { d: Datei }) {
+  const f = hakenGilt(d) ? [] : offeneNebenfelder(d); const ohne = ohneTextDatei(d); if (!f.length && !ohne) return null; // Haken = alle Felder bestätigt
+  return <span className="neben-offen">{ohne && <span className="chip leise-chip text-fehlt-chip" title={`Text nicht gelesen${d.textGrund ? ` – ${d.textGrund}` : ""}. Auge › „Jetzt lesen“`} data-text-fehlt-zeile>Text?</span>}{f.map((x) => <span key={x} className="chip leise-chip" title={`${x === "betrifft" ? "Person" : "Absender"} noch offen – Stift zum Bestätigen oder Ändern`} data-offen-feld={x}>{NEBEN_WORT[x] || `${x}?`}</span>)}</span>;
+}
 
 /** Belegung der Kopien im Gerätespeicher (0.4.42): Zahl, Größe, Grenze – eine kleine Zeile, Erklärung hinter ⓘ. */
 function KopienStand({ z }: { z: AppZustand }) {
@@ -368,9 +378,31 @@ function MitteName({ name }: { name: string }) {
 
 /** Erst beim Bearbeiten (Stift) sichtbar – die Liste bleibt kompakt (Klaus 10.12.2026; Strang A3). Seit 2.28.121 steht der Name im selben
  *  Formular wie die Felder (FeldAendern, EIN Übernehmen); hier bleibt nur „Mit KI einordnen“ für diese Datei. */
-function ZeileMehr({ d }: { z?: AppZustand; d: Datei }) {
+// HS4/Klaus 17.12. („Mit KI einordnen“ tut nichts, mit und ohne Haken): der Link wählt GENAU diese Datei, wechselt nach „Sortieren“ und holt die
+// KI-Karte ins Bild (auf „Ordner“/„Finden“ gab es keine Karte → stilles Nichtstun). Ohne lesbaren Text: gesperrt mit Grund, der Tipp liest den Text
+// Seite für Seite („Genau“) und geht danach zur Karte; scheitert das Lesen, steht der Grund da.
+function ZeileMehr({ z, d }: { z?: AppZustand; d: Datei }) {
+  const [liest, setLiest] = useState<{ seite: number; n: number } | null>(null);
+  const [grund, setGrund] = useState("");
+  const ohne = (d.volltext || d.kopfText || "").trim().length <= 20;
+  const zurKarte = () => { kiNurSetzen(d.pfad); if (location.hash.replace("#", "") !== "sortieren") location.hash = "sortieren"; };
+  const tippen = async () => {
+    if (!ohne) { zurKarte(); return; }
+    if (liest || !z) return;
+    setGrund(""); setLiest({ seite: 0, n: 0 });
+    try {
+      const e = await z.nochmalGenau(d.pfad, (seite, n) => setLiest({ seite, n }));
+      if (!e) setGrund("Original nicht erreichbar – Ordner neu wählen.");
+      else if (e.text.trim().length > 20) zurKarte();
+      else setGrund(`Kein Text auf ${e.seiten} ${e.seiten === 1 ? "Seite" : "Seiten"} – Foto ohne Schrift? Selbst einordnen (Felder oben).`);
+    } catch (x) { setGrund(`Lesen ging nicht: ${(x as Error)?.message || x}. Noch einmal tippen.`); }
+    finally { setLiest(null); }
+  };
   return <span className="zeile-mehr">
-    <button type="button" className="text-link" onClick={() => kiNurSetzen(d.pfad)} data-ki-je-zeile><Sparkles size={13} aria-hidden="true"/>Mit KI einordnen</button>
+    <button type="button" className="text-link" aria-disabled={ohne || undefined} title={ohne ? `Erst Text lesen${d.textGrund ? ` (${d.textGrund})` : ""} – ein Tipp liest jetzt` : "Diese Datei mit der großen KI einordnen (pseudonymisiert)"}
+      onClick={() => void tippen()} data-ki-je-zeile data-ohne-text={ohne || undefined}>
+      <Sparkles size={13} aria-hidden="true"/>{liest ? (liest.n ? `Liest genau … Seite ${liest.seite} von ${liest.n}` : "Liest genau …") : ohne ? "Erst Text lesen" : "Mit KI einordnen"}</button>
+    {grund && <span className="grund text-fehlt" role="status" data-ki-je-zeile-grund>{grund}</span>}
   </span>;
 }
 
@@ -438,7 +470,8 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
     <div className="card-heading"><h2><ListenKopf id="ordner" titel="Dateien" n={liste.length} offen={offen} setOffen={setOffen}/></h2></div>
     <div className="listen-leiste">
       <AlleHaken gesamt={liste.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(liste.map((d) => d.pfad)) : new Set())} data="data-ordner-alle"/>
-      <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
+      <Schnellwahl gesamt={liste.length} gewaehlt={gewaehlt.length} setzenN={(n) => setWahl(new Set(liste.slice(0, n).map((d) => d.pfad)))} data="data-ordner-schnell"/>
+      <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={kiKnopfText(gewaehlt.length).lang} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={kiKnopfText(gewaehlt.length).lang} kurz={kiKnopfText(gewaehlt.length).kurz}/></button>
       {(zuPruefen > 0 || nurPruefen) && <button type="button" className={`chip-knopf${nurPruefen ? " an" : ""}`} aria-pressed={nurPruefen} onClick={() => setNurPruefen(!nurPruefen)} data-nur-pruefen>{/* 0.4.44 (Klaus 16.12.): auf dem Knopf steht, was passiert */}{nurPruefen ? "Alle zeigen" : <KurzWort lang={`Unsichere zeigen (${zuPruefen})`} kurz={`Unsichere (${zuPruefen})`}/>}</button>}
       <button type="button" className="text-link" onClick={() => gehe("sortieren")} data-ordner-sortieren>Weiter: Sortieren ›</button>
     </div>
@@ -454,7 +487,7 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
   const grund = pruefGruende(d.pfad);
   // Derselbe Sortierstand wie auf „Sortieren“ (HS2 B8): bitte prüfen → zu bestätigen (wie die Familienakte es verlangt) → fertig ✓
   const fehlt = zuBestaetigen(d);
-  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : offen.length || grund.length ? `unsicher: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
+  const stand = gesperrt(d) ? "gesperrt" : d.doppeltVon ? "doppelt" : !hakenGilt(d) && (offen.length || grund.length) ? `unsicher: ${[...offen.map((f) => FELD_NAMEN[f as FeldName]), ...grund].join(", ")}`
     : istFertig(d) ? `✓ ${kurzfassung(d)}` : d.stufe <= 1 ? "" : kurzfassung(d); // 0.4.44: Ungesiebtes ohne Unterzeile („Noch nicht gesiebt.“ je Zeile war nur Lärm)
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}${stand ? "" : " ohne-unter"}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
@@ -476,7 +509,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const fehler = z.uebergabeFehler[d.pfad] && !/nicht von dir bestätigt/i.test(z.uebergabeFehler[d.pfad]) ? z.uebergabeFehler[d.pfad] : "";
   return <div className={`pruef-zeile sicher mit-wahl haken-zeile${unsicher ? " unsicher-strich" : ""}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
     <input type="checkbox" className="zeilen-wahl" checked={fertig} onChange={(e) => z.hakenSetzen([d.pfad], e.target.checked)} aria-label={`${d.name} bestätigen`} title={fertig ? "Bestätigt – geht bei der Übergabe in die Akte" : "Bestätigen"} data-sicher-haken/>
-    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button></strong>
+    <div className="zeile-text"><strong title={d.name} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/></strong>
       {fehler ? <span className="grund" data-zeile-fehler title={fehler}>{fehler}</span> : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span> : null}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
@@ -518,7 +551,12 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
     if (rest.length) waehle(rest[0]); else fertig();
   };
   const info = [d.felder.absender?.wert && d.felder.absender.wert !== "unbekannt" ? d.felder.absender.wert : "", d.felder.datum?.wert ? deutsch(d.felder.datum.wert) : "", d.felder.betrag?.wert || ""].filter(Boolean).join(" · ");
-  return <div className="feld-aendern" data-feld-aendern={d.pfad}>
+  // HS4/Klaus 17.12. (Tablet, Stapel mit 41 Briefen): das Formular öffnete außerhalb des Bildes – beim Öffnen ganz ins Bild holen, oberer Rand
+  // sichtbar (unter der klebenden Leiste, `scroll-margin-top`), die Liste springt nicht (nur so weit wie nötig).
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = formRef.current; if (!el) return; const r = requestAnimationFrame(() => { const b = el.getBoundingClientRect(); const oben = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    if (b.top < oben || b.bottom > window.innerHeight) el.scrollIntoView({ block: b.height + oben > window.innerHeight ? "start" : "nearest", behavior: "auto" }); }); return () => cancelAnimationFrame(r); }, []);
+  return <div className="feld-aendern" ref={formRef} data-feld-aendern={d.pfad}>
     {info && <span className="leise feld-info" data-feld-info>{info}</span>}
     <label className="feld-name"><span className="leise">Name</span><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Name (Titel bei der Übergabe)" data-name-eingabe/></label>
     <span className="leise" style={{ fontWeight: 600 }}>Was ändern?</span>
@@ -529,7 +567,7 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
       : <WertWahl feld={feld as FeldName} wert={wert} setWert={setWert} namen={feld === "betrifft" ? personen(z) : undefined}/>}
     <button type="button" className="button klein primary" disabled={!wert.trim() && !nameNeu} onClick={los} data-uebernehmen data-name-ok>{knopf}</button>
     <button type="button" className="button klein" onClick={fertig}>Abbrechen</button>
-    <ZeileMehr d={d}/>
+    <ZeileMehr z={z} d={d}/>
   </div>;
 }
 
@@ -715,8 +753,9 @@ export function SortierenSeite({ z, gehe }: P) {
         <Info titel="Prüfen" punkte={["„Stimmt“ bestätigt den Vorschlag.", "Der Stift setzt einen eigenen Wert.", "Keine Zeit zum Prüfen? „Alle übernehmen“ bestätigt alle Vorschläge auf einmal – mit Haken nur die gewählten.", "Beides merkt sich der Organizer und lernt daraus.", "Rückgängig unter „Verlauf“."]}/></div>
       {<><div className="listen-leiste" data-pruef-leiste>
             <AlleHaken gesamt={offen.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(offen.map((d) => d.pfad)) : new Set())} data="data-pruef-alle"/>
+            <Schnellwahl gesamt={offen.length} gewaehlt={gewaehlt.length} setzenN={(n) => setWahl(new Set(offen.slice(0, n).map((d) => d.pfad)))} data="data-pruef-schnell"/>
             <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
-            <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={`Mit KI bearbeiten (${gewaehlt.length})`} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={`Mit KI bearbeiten (${gewaehlt.length})`} kurz={`KI (${gewaehlt.length})`}/></button>
+            <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={kiKnopfText(gewaehlt.length).lang} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={kiKnopfText(gewaehlt.length).lang} kurz={kiKnopfText(gewaehlt.length).kurz}/></button>
           </div>
           <div className="liste-kasten" data-liste-kasten="pruefen">{sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}</div>
           <MehrZeigen id="pruefen" n={offen.length} offen={pOffen} setOffen={setPOffen}/></>}
@@ -754,12 +793,16 @@ export function SortierenSeite({ z, gehe }: P) {
 export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bearbeiten?: () => void }) {
   const [bild, setBild] = useState<string | null>(null);
   const [pdf, setPdf] = useState<{ bilder: string[]; seiten: number } | "laedt" | null>(null);
+  // 0.4.45 (HS4/Klaus 17.12.): das Auge gibt sofort Rückmeldung – gedrückt und vier Punkte, bis die Vorschau da ist (das Holen des Originals dauert manchmal)
+  const [holt, setHolt] = useState(false);
   const [gross, setGross] = useState(false);
   // 0.4.45 Punkt 7 Teil 2: „Nochmal genau lesen“ (Seite i von n) und „Text bearbeiten“ (Entwurf im Feld)
   const [genau, setGenau] = useState<{ seite: number; n: number } | null>(null);
   const [entwurf, setEntwurf] = useState<string | null>(null);
   const laeuft = useLaufAktiv();
   useEffect(() => { setBild(null); setPdf(null); setGross(false); setEntwurf(null); }, [d.pfad]);
+  // Auge = Vorschau: Foto und PDF werden beim Öffnen gleich gezeigt (vorher erst nach einem zweiten Tipp auf „Ansehen“)
+  useEffect(() => { if (!d.auffaellig && (d.art === "pdf" || d.art === "bild")) void oeffnen(true); }, [d.pfad]); // eslint-disable-line react-hooks/exhaustive-deps
   const schlecht = pruefGruende(d.pfad).filter((g) => SCHLECHT.test(g));
   const genauLesenJetzt = async () => {
     setGenau({ seite: 0, n: 0 });
@@ -785,16 +828,29 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
   }, [d.pfad, d.name, d.art, d.volltext, druckbar, z.original]);
   const f = d.felder;
   const zeile = (name: string, w?: { wert: string; sicher: boolean; grund: string; quelle: string }, anzeige?: string) => w ? <><dt>{name}</dt><dd><span className="feld-wert">{anzeige ?? w.wert}{w.quelle === "du" ? <span className="badge du">von dir</span> : w.quelle === "ki" ? <span className="badge du">von KI</span> : w.quelle === "gelernt" ? <span className="badge du">gelernt</span> : !w.sicher ? <span className="badge pruefen">unsicher</span> : null}</span><span className="grund">{w.grund}</span></dd></> : null;
+  // HS4/Klaus 17.12. (Brief aus einem 107-Seiten-Stapel, Auge: „nichts passiert“): nie still – sofort „Brief wird vorbereitet …“, Zeitgrenze, und
+  // scheitert Holen oder Zeichnen, eine Zeile mit Grund und „Erneut versuchen“ (vorher blieb ein Fehler ungefangen, die Vorschau kam nie).
+  const [vorschauFehler, setVorschauFehler] = useState("");
   const oeffnen = async (anzeigen: boolean) => {
+    if (anzeigen && d.art === "pdf" && pdf && pdf !== "laedt") { setPdf(null); return; }
+    if (anzeigen && d.art === "bild" && bild) { setBild(null); return; }
+    if (anzeigen) setHolt(true);
+    setVorschauFehler("");
+    const frist = (globalThis as { __vorschauFrist?: number }).__vorschauFrist ?? 20000;
+    let uhr: ReturnType<typeof setTimeout> | undefined;
+    try { await Promise.race([oeffnenJetzt(anzeigen), new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error(`dauert länger als ${Math.round(frist / 1000)} s`)), frist); })]); }
+    catch (x) { setPdf(null); setBild(null); setVorschauFehler(`Vorschau ging nicht: ${(x as Error)?.message || x}.`); }
+    finally { clearTimeout(uhr); setHolt(false); }
+  };
+  const oeffnenJetzt = async (anzeigen: boolean) => {
+    if (anzeigen && d.art === "pdf") setPdf("laedt");
     const b = await z.original(d.pfad);
-    if (!b) { z.setMeldung({ text: "Original nur nach dem Einlesen in dieser Sitzung erreichbar. Ordner neu wählen.", art: "halt" }); return; }
+    if (!b) { if (pdf === "laedt" || anzeigen) setPdf(null); z.setMeldung({ text: "Original nur nach dem Einlesen in dieser Sitzung erreichbar. Ordner neu wählen.", art: "halt" }); return; }
     const url = URL.createObjectURL(d.art === "bild" ? new Blob([b], { type: "image/jpeg" }) : d.art === "pdf" ? new Blob([b], { type: "application/pdf" }) : b);
     if (anzeigen && d.art === "bild") { setBild(url); return; }
     if (anzeigen && d.art === "pdf") {
       // Vorschau des Originals in der App (Klaus 16.11.) – ein neues Fenster geht am Handy oft nicht auf.
       URL.revokeObjectURL(url);
-      if (pdf && pdf !== "laedt") { setPdf(null); return; }
-      setPdf("laedt");
       try { const { pdfVorschau } = await import("./pdf.ts"); setPdf(await pdfVorschau(new Uint8Array(await b.arrayBuffer()))); }
       catch { setPdf(null); z.setMeldung({ text: "Die Vorschau dieser PDF ließ sich nicht zeichnen.", art: "halt" }); }
       return;
@@ -820,14 +876,14 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
       {d.inAkte && <><dt>{d.inAkte.art === "gleich" ? "Schon in der Akte" : "Ähnlich wie in der Akte"}</dt><dd className="grund" data-in-akte-grund>{d.inAkte.grund}</dd></>}
       {d.aehnlich && <><dt>Ähnlich</dt><dd className="grund" data-aehnlich-grund>{d.aehnlich.grund}</dd></>}
       {d.innen && innenKurz(d.innen) && <><dt>Aus der Datei</dt><dd data-innen>{innenKurz(d.innen)}</dd></>}
-      {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Person", f.betrifft)}
+      {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Person", f.betrifft)}{d.fahrzeug && <><dt>Fahrzeug</dt><dd data-fahrzeug>{d.fahrzeug}</dd></>}
       {zeile("Datum", f.datum, f.datum && deutsch(f.datum.wert))}{zeile("Frist", f.frist, f.frist && `${deutsch(f.frist.wert)} · ${dringlichkeit(f.frist.wert, heute())}`)}{zeile("Betrag", f.betrag)}
       {f.nummern?.length ? <><dt>Nummern</dt><dd>{f.nummern.map((n) => <span key={n.art + n.wert} className="chip" style={{ marginRight: 4 }}>{n.art}: {n.wert}</span>)}</dd></> : null}
       {d.bild && <><dt>Foto</dt><dd>{[d.bild.aufnahme && deutsch(d.bild.aufnahme), [d.bild.hersteller, d.bild.modell].filter(Boolean).join(" "), d.bild.breite && `${d.bild.breite}×${d.bild.hoehe}`, d.bild.gps && "mit Ort"].filter(Boolean).join(" · ")}</dd></>}
       {d.email && <><dt>Mail</dt><dd>{d.email.betreff}{d.email.anhaenge.length ? ` · ${d.email.anhaenge.length} Anhang/Anhänge` : ""}</dd></>}
     </dl>
     <div className="button-row" style={{ marginTop: 12 }}>
-      {!d.auffaellig && <button type="button" className="button klein" aria-label="Ansehen" title="Ansehen" onClick={() => oeffnen(true)} data-original><Eye size={15}/></button>}
+      {!d.auffaellig && <button type="button" className="button klein" aria-label="Ansehen" title="Ansehen" aria-pressed={holt || !!pdf || !!bild} onClick={() => oeffnen(true)} data-original><Eye size={15}/></button>}
       {!d.auffaellig && <button type="button" className="button klein symbol-handy" aria-label="Teilen" title="Teilen" onClick={teilen} data-teilen><Share2 size={15}/><span className="knopf-wort">Teilen</span></button>}
       {bearbeiten && <button type="button" className="button klein" aria-label="Bearbeiten" title="Bearbeiten – öffnet das Formular an der Zeile" onClick={bearbeiten} data-steckbrief-bearbeiten><Pencil size={15}/></button>}
       <button type="button" className="button klein" onClick={() => { if (confirm(`„${d.name}“ aus dem Organizer nehmen? Das Original bleibt unverändert.`)) z.entfernen([d.pfad]); }} aria-label="Entfernen" title="Aus dem Organizer nehmen (Original bleibt)" data-entfernen><Trash2 size={15}/></button>
@@ -839,7 +895,14 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
         onClick={() => { if (laeuft) { z.setMeldung({ text: LAUF_GESPERRT, art: "halt" }); return; } if (!genau) void genauLesenJetzt(); }} data-genau-lesen>
         {genau ? (genau.n ? `Liest genau … Seite ${genau.seite} von ${genau.n}` : "Liest genau …") : "Nochmal genau lesen"}</button>
     </div>}
-    {pdf === "laedt" && <p className="leise" role="status">Vorschau wird gezeichnet …</p>}
+    {ohneTextDatei(d) && <div className="button-row" style={{ marginTop: 8 }} data-text-fehlt>
+      <span className="grund text-fehlt">Text nicht gelesen? {d.textGrund || "Kein lesbarer Text – vielleicht ein Scan ohne Textebene."}</span>
+      <button type="button" className="button klein" aria-disabled={laeuft || !!genau} title={laeuft ? LAUF_GESPERRT : "Liest die Datei Seite für Seite mit der Texterkennung „Genau“ und schlägt die Angaben neu vor"}
+        onClick={() => { if (laeuft) { z.setMeldung({ text: LAUF_GESPERRT, art: "halt" }); return; } if (!genau) void genauLesenJetzt(); }} data-jetzt-lesen>
+        {genau ? (genau.n ? `Liest genau … Seite ${genau.seite} von ${genau.n}` : "Liest genau …") : "Jetzt lesen"}</button>
+    </div>}
+    {(holt || pdf === "laedt") && <p className="leise status-zeile" role="status" data-vorschau-laedt><Aktiv/><span>{pdf === "laedt" ? "Vorschau wird gezeichnet …" : "Brief wird vorbereitet …"}</span></p>}
+    {vorschauFehler && !holt && <p className="status-zeile" role="alert" data-vorschau-fehler><span className="grund text-fehlt">{vorschauFehler}</span> <button type="button" className="text-link" onClick={() => void oeffnen(true)} data-vorschau-nochmal>Erneut versuchen</button></p>}
     {pdf && pdf !== "laedt" && <div data-pdf-vorschau>
       {pdf.bilder.map((u, i) => <img key={u} src={u} alt={`${d.name}, Seite ${i + 1}`} className={`vorschau-bild ${gross ? "gross" : ""}`} onClick={() => setGross(!gross)} title={gross ? "Tippen: kleiner" : "Tippen: größer"}/>)}
       <p className="leise">{pdf.seiten > pdf.bilder.length ? `Seite 1–${pdf.bilder.length} von ${pdf.seiten}. ` : ""}<button type="button" className="text-link" onClick={() => oeffnen(false)} data-pdf-ganz>Ganze PDF öffnen</button></p>
@@ -1192,6 +1255,7 @@ export function EinstellungenSeite({ z, gehe }: P) {
     <LernberichtKarte z={z}/>
     {/* R9: im Rahmen mit Texterkennung der Hülle wählt die Hülle Genau/Schnell – die Karte entfällt hier. */}
     {!rahmen()?.ocr && <section className="card" data-einst-texterkennung><TexterkennungKarte/></section>}
+    {!rahmen()?.gesundheitZurKi && <section className="card" data-einst-gesundheit><GesundKiKarte/></section>}
     {srDa && <div data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></div>}
     {tresor && <section className="card" data-einst-tresor>
       <div className="card-heading"><h3>Pro-Tresor</h3><Info titel="Pro-Tresor" punkte={[
@@ -1205,6 +1269,12 @@ export function EinstellungenSeite({ z, gehe }: P) {
   </>;
 }
 
+/** 0.4.45 (HS4 17.12., wie FA M5): dauerhafter Schalter „Gesundheitsunterlagen an die große KI“ – ab Werk aus; an der KI-Karte gilt „mitsenden“ nur für einen Lauf. */
+function GesundKiKarte() {
+  const [frei, setFrei] = useState(() => { try { return localStorage.getItem("do-ki-gesundheit") === "frei"; } catch { return false; } });
+  return <><div className="card-heading"><h2>Große KI</h2><Info titel="Gesundheitsunterlagen" punkte={["Befunde, Arztbriefe, Rezepte, Verordnungen, Krankschreibungen gehen ab Werk nicht an die große KI.", "Ist der Haken an, gehen sie pseudonymisiert mit – wie alle anderen Unterlagen.", "Für einen einzelnen Auftrag geht es auch an der KI-Karte („Diese n jetzt mitsenden“)."]}/></div>
+    <label className="alle-wahl"><input type="checkbox" checked={frei} onChange={(e) => { setFrei(e.target.checked); try { localStorage.setItem("do-ki-gesundheit", e.target.checked ? "frei" : "verdeckt"); } catch { /* nur diese Sitzung */ } }} data-einst-gesundheit-frei/>Gesundheitsunterlagen mitschicken (pseudonymisiert)</label></>;
+}
 /** Kasten „Texterkennung“ (wie native/native-lesekern.js in Workflow PDF Pro): Genau (PaddleOCR) oder Schnell (Tesseract). Erklärung hinter ⓘ. */
 function TexterkennungKarte() {
   const [w, setW] = useState<LeserWahl>(() => leserWahl());
@@ -1227,6 +1297,11 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>„Mit großer KI sortieren“: die KI schließt erst aus den übrigen Unterlagen (Zeiträume, Kündigung, Absender) und fragt nur, wenn danach mehrere Möglichkeiten bleiben; so Zugeordnetes steht als „mittel · Ausschluss: …“ mit Grund.</li>
+        <li>„Mit großer KI sortieren“: unter „Kennungen“ siehst du, welche Datei D01, D02 … ist; Rückfragen der KI fügst du ein und beantwortest sie je Datei – die Antworten gehen verdeckt hinaus.</li>
+        <li>„Unsicher“ heißt nur noch: Art oder Bereich offen. Fehlt nur Absender oder Person, steht leise „Absender?“/„Person?“ an der Zeile. Ein Kfz-Kennzeichen ordnet in „Auto &amp; Mobilität“ ein; das Auge zeigt die Vorschau gleich und mit Punkten, bis sie da ist.</li>
+        <li>„Mit KI bearbeiten“ bei vielen Dateien: bis zu 50 je Auftrag, nach „Alles übernehmen“ kommt von selbst der nächste Teil; schon fertig Sortiertes geht nicht noch einmal mit.</li>
+        <li>Fachwörter wie „Lohnsteuer“ oder „Steuerklasse“ bleiben im Auftrag an die KI lesbar; Lohnsteuerbescheinigungen und Gehaltsabrechnungen erkennt der Organizer selbst.</li>
         <li>Oben steht wieder grün „✓ n fertig · m unsicher“ – ein Tipp zeigt alle fertig sortierten Dateien.</li>
         <li>Lange Listen zeigen erst 8 Zeilen; „Alle n zeigen“ klappt die ganze Liste auf, „Weniger zeigen“ wieder zu – das bleibt gemerkt. „Mit großer KI sortieren“ steht vor den Listen.</li>
         <li>Schlecht gelesene Briefe: im Auge „Nochmal genau lesen“ – liest den Brief mit „Genau“ neu und schlägt die Angaben neu vor; was du bestätigt hast, bleibt.</li>

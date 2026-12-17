@@ -42,7 +42,7 @@ export function lernpaareAusBerichtigung(alt: string, neu: string): number {
 /** Neuer Text für eine Datei: Felder neu aus den Sieben (bis zur Stufe der Liste); was du bestätigt hast (`bestaetigt`), bleibt stehen. */
 export function mitNeuemText(d: Datei, text: string, stufe: number, regeln: Lernregel[], lehr: Parameters<typeof lehrAnwenden>[1]): Datei {
   const behalten = Object.fromEntries(Object.entries(d.felder).filter(([k]) => k !== "nummern" && d.bestaetigt?.[k as FeldName])) as Datei["felder"];
-  let n: Datei = { ...d, volltext: text, kopfText: text.slice(0, 1500), textQuelle: "ocr", stufe: 1, felder: behalten };
+  let n: Datei = { ...d, volltext: text, kopfText: text.slice(0, 1500), textQuelle: "ocr", textGrund: undefined, stufe: 1, felder: behalten };
   for (let s = 2; s <= Math.max(stufe, d.stufe); s++) n = lehrAnwenden(siebe(n, s, regeln), lehr);
   return n;
 }

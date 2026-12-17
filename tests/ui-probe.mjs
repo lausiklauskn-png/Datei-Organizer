@@ -241,8 +241,11 @@ try {
   await page.locator("[data-sicht]").selectOption("art");
   await page.locator("[data-ordnerbaum] [data-ast='Bild']").first().click();
   await page.locator("[data-liste] [data-datei]").first().click();
+  // 0.4.45: das Auge zeigt das Foto gleich (kein zweiter Tipp); „Ansehen“ blendet es aus und wieder ein
+  soll("Original eines Fotos wird angezeigt (gleich beim Öffnen)", await page.locator(".vorschau-bild").waitFor({ timeout: 5000 }).then(() => true, () => false));
+  await page.locator("[data-original]").click(); await page.waitForTimeout(150);
   await page.locator("[data-original]").click();
-  soll("Original eines Fotos wird angezeigt", await page.locator(".vorschau-bild").waitFor({ timeout: 5000 }).then(() => true, () => false));
+  soll("„Ansehen“ blendet das Foto aus und wieder ein", await page.locator(".vorschau-bild").waitFor({ timeout: 5000 }).then(() => true, () => false));
   // Drucken, was gerade offen ist (Klaus 17.11.): der Drucker-Knopf im Kopf druckt die Datei des offenen Steckbriefs.
   const druckProbe = async () => {
     await page.evaluate(() => { window.__druck = null; window.print = () => { const b = document.querySelector("#druck-blatt"); window.__druck = { art: b?.getAttribute("data-druck-blatt"), bilder: [...(b?.querySelectorAll("img") || [])].filter((i) => i.naturalWidth > 50).length, klasse: document.body.classList.contains("druckt"), titel: document.title }; window.dispatchEvent(new Event("afterprint")); }; });
@@ -1054,9 +1057,10 @@ try {
     await sp.locator("[data-verlauf-eintrag]").first().locator("[data-verlauf-wahl]").check(); await sp.locator("[data-rueckgaengig]").click(); await sp.waitForTimeout(200);
     soll("Verlauf: Rückgängig des letzten Eintrags (ohne Rückfrage) – was aus den gelöschten Einträgen gelernt wurde, bleibt", fragen.length === 1 && await sp.locator("[data-verlauf] li").count() === 0 && await regelnText(sp) === regelText, `${await regelnAnzahl(sp)} von ${regelZahl} Regeln`);
     await sp.evaluate(() => { location.hash = "sortieren"; }); await sp.waitForTimeout(150);
-    soll("… genau eine Datei steht wieder bei „bitte prüfen“", await sp.locator("[data-pruef]").count() === 1);
+    // 0.4.45 (HS4/Klaus 17.12.): eine offene Person macht die Datei nicht mehr „unsicher“ – sie steht mit „Person?“ an der Zeile
+    soll("… die Person ist wieder offen: Hinweis „Person?“ an der Zeile, nicht bei „bitte prüfen“", await sp.locator('[data-offen-feld="betrifft"]').count() >= 1 && await sp.locator("[data-pruef]").count() === 0);
     // mehrere Schritte zurück: nur nach Rückfrage
-    await sp.locator("[data-pruef-alle]").check(); await sp.locator("[data-alle-uebernehmen]").click(); await sp.waitForTimeout(150);
+    if (await sp.locator("[data-pruef-alle]").count()) { await sp.locator("[data-pruef-alle]").check(); await sp.locator("[data-alle-uebernehmen]").click(); await sp.waitForTimeout(150); }
     for (let i = 0; i < 2 && await sp.locator("[data-pruef] [data-stimmt]").count(); i++) { await sp.locator("[data-pruef] [data-stimmt]").first().click(); await sp.waitForTimeout(100); }
     await sp.evaluate(() => { location.hash = "finden"; }); await sp.waitForSelector("[data-datei]");
     const dz = sp.locator("[data-datei]").first(); await dz.locator("xpath=..").locator("[data-stift]").click();
