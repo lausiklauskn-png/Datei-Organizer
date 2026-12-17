@@ -4,6 +4,8 @@ import { leserWaehlen, leserWahl, type LeserWahl } from "./lesekern.ts";
 import { rahmen } from "./rahmen.ts";
 
 const TEXT_NUTZEN = "do-text-nutzen-v1";
+/** Ereignis der Akte, wenn sich „PDF mit Text“ dort ändert (FA #419). */
+export const RAHMEN_TEXT_NUTZEN = "do-rahmen-text-nutzen";
 const hoerer = new Set<() => void>();
 const melden = () => hoerer.forEach((h) => h());
 
@@ -26,5 +28,7 @@ export function leseWahlAbo(f: () => void): () => void {
   const r = rahmen(); const ab: Array<() => void> = [];
   try { if (r?.lesart?.hoeren) ab.push(r.lesart.hoeren(f)); } catch { /* ohne */ }
   try { if (r?.textNutzen?.hoeren) ab.push(r.textNutzen.hoeren(f)); } catch { /* ohne */ }
+  // FA #419: Änderungen der Akte kommen als Ereignis „do-rahmen-text-nutzen“ (detail true/false) am Fenster des Organizers
+  if (typeof window !== "undefined") { window.addEventListener(RAHMEN_TEXT_NUTZEN, f); ab.push(() => window.removeEventListener(RAHMEN_TEXT_NUTZEN, f)); }
   return () => { hoerer.delete(f); ab.forEach((x) => { try { x(); } catch { /* egal */ } }); };
 }

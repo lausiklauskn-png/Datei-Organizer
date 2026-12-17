@@ -50,7 +50,8 @@ export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<Rah
   /** 10 (2.28.120) Texterkennung Genau/Schnell der Hülle (nachts „Genau“, danach die Wahl von vorher). */
   lesart?: { lesen: () => "genau" | "schnell"; waehlen: (w: "genau" | "schnell") => void; hoeren: (f: () => void) => () => void; hilfe: string };
   /** 13 (2.28.124, Vorschlag an die FA-Bausitzung): „PDF mit Text“ der Hülle – true = „Vorhandenen Text nutzen“ (wenn er taugt), false = „Immer selbst
-   *  lesen“. Dieselbe Wahl wie FA › Einstellungen; der Organizer zeigt sie im Rahmen und ändert sie über `waehlen`. `hoeren` freiwillig. */
+   *  lesen“. Dieselbe Wahl wie FA › Einstellungen (FA #419); der Organizer zeigt sie im Rahmen und ändert sie über `waehlen`. Änderungen der Akte
+   *  kommen als Ereignis „do-rahmen-text-nutzen“ (detail true/false); `hoeren` freiwillig. */
   textNutzen?: { lesen: () => boolean; waehlen: (b: boolean) => void; hoeren?: (f: () => void) => () => void };
   /** 11 (2.28.120) gemerkter Ordner der Hülle (dauerhafte Freigabe): Fortsetzen ohne Neuwahl. */
   /** 9 (2.28.121, FA-Hauptstrang): nach „Freigeben“/Leeren gerufen – die Hülle gibt ihren Speicher mit frei. Ihr Knopf „Organizer leeren“

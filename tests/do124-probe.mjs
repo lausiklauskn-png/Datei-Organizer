@@ -204,6 +204,9 @@ try {
   const rw = await p.evaluate(() => ({ l: window.__lesart, t: window.__textNutzen }));
   soll(`Wahl geht an die Akte (lesart ${rw.l}, textNutzen ${rw.t})`, rw.l === "genau" && rw.t === false);
   soll("Anzeige folgt der Wahl", (await p.locator("[data-lese-text]").getAttribute("data-lese-text").catch(() => "")) === "selbst" && (await p.locator("[data-lese-lesart]").getAttribute("data-lese-lesart").catch(() => "")) === "genau");
+  // Änderung in der Akte → Ereignis „do-rahmen-text-nutzen“ (FA #419): die Anzeige folgt
+  await p.evaluate(() => { window.__textNutzen = true; window.dispatchEvent(new CustomEvent("do-rahmen-text-nutzen", { detail: true })); }); await p.waitForTimeout(200);
+  soll("Änderung in der Akte (Ereignis „do-rahmen-text-nutzen“) – Anzeige folgt", (await p.locator("[data-lese-text]").getAttribute("data-lese-text").catch(() => "")) === "nutzen");
   await p.locator("[data-lese-nutzen]").click().catch(() => {}); await p.locator("[data-lese-schnell]").click().catch(() => {});
 
   console.log("G: KI-Karte – Fortschritt beim Erstellen");
