@@ -102,7 +102,9 @@ try {
   const k2c = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await k2c.addInitScript(() => { window.__fragen = 0;
     window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }), kiDirekt: async () => ({ fragen: async (text) => { window.__fragen++; window.__gesendet = (window.__gesendet || "") + text;
-      const k = [...text.matchAll(/^=== (D\d+) ===$/gm)].map((m) => m[1]); const id = text.match(/"auftrag"\s*:\s*"(S[^"]+)"/)?.[1];
+      // erste Antwort je Teil abgeschnitten (nur 30 Einträge) – der Organizer muss den Rest von selbst nachfordern
+      const nur = text.match(/WICHTIG: Schicke den Plan nur für diese \d+ Kennungen: ([^–]+)–/)?.[1]?.split(/,\s*/).map((x) => x.trim());
+      const k = nur || [...text.matchAll(/^=== (D\d+) ===$/gm)].map((m) => m[1]).slice(0, 30); const id = text.match(/"auftrag"\s*:\s*"(S[^"]+)"/)?.[1];
       return "```json\n" + JSON.stringify({ auftrag: id, plan: k.map((x) => ({ kennung: x, fach: "Reisen & Freizeit", sicher: "hoch", begruendung: "Vereinsnotiz." })) }) + "\n```"; } }) }; });
   const q = await k2c.newPage(); q.setDefaultTimeout(10000); q.on("dialog", (d) => void d.accept());
   await q.goto(basis + "#ordner"); await q.waitForTimeout(500);
@@ -113,7 +115,7 @@ try {
   await q.locator("[data-ki-direkt]").first().click().catch(() => {});
   await q.waitForFunction(() => /Vorschläge aus \d+ Aufträgen/.test(document.querySelector("[data-ki-info]")?.textContent || ""), null, { timeout: 60000 }).catch(() => {});
   const d = await q.evaluate(() => ({ fragen: window.__fragen, klar: /Notiz 1 zum Verein/.test(window.__gesendet || ""), zeilen: document.querySelectorAll("[data-ki-zeile]").length, info: document.querySelector("[data-ki-info]")?.textContent }));
-  soll(`Direkt: ${d.fragen} Fragen an Claude, ${d.zeilen} Vorschläge, ohne Kopieren („${(d.info || "").slice(0, 70)}“)`, d.fragen === 2 && d.zeilen === 80);
+  soll(`Direkt: ${d.fragen} Fragen an Claude (Teil 1 abgeschnitten und einmal selbst nachgefordert, Teil 2 ganz), ${d.zeilen} Vorschläge, ohne Kopieren („${(d.info || "").slice(0, 70)}“)`, d.fragen === 3 && d.zeilen === 80);
   await foto(q, "ki-teile-direkt", "[data-ki-sortieren]");
   await q.locator("[data-ki-weg-kopieren]").click().catch(() => {}); await q.waitForTimeout(200);
   soll("Wahl umschalten auf „Kopieren“: Kopier-Knöpfe da, Wahl gemerkt", await q.locator("[data-ki-ziel=Claude]").count() === 1 && await q.evaluate(() => localStorage.getItem("do-ki-weg")) === "kopieren");

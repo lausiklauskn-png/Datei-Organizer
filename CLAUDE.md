@@ -48,6 +48,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (unscharf nur für diese Regel, nie für den Bereich). Kern-Probe 173 (+6, Gegenprobe alter Kern 2 ROT); alle Prüfstapel (5946 Stücke) unverändert.
 - **Wahl „Direkt mit Claude | Kopieren (Abo/Chat)“** (`[data-ki-weg]`, Auswahlreihe, gemerkt `do-ki-weg`): ab Werk Direkt, wenn `DO_RAHMEN.kiDirekt` einen Weg liefert,
   sonst Kopieren; Direkt ohne Schlüssel gesperrt (`aria-disabled`), ein Tipp nennt den Grund der Akte bzw. „nur im Rahmen der Familienakte“.
+  Abgeschnittene Antwort im Direkt-Weg: einmal von selbst nachgefordert (mit dem Auftrag, nur die fehlenden Kennungen). Brücke: FA #411.
 - **Serien sicher (Klaus 17.12., „Unsichere zeigen (250)“):** Absender, für den du schon Regeln hast → sicher (`absenderAusGelerntem`; Lesefehler + Lohnwort → gelernter Name);
   Lohnsteuerbescheinigung: Absender = Arbeitgeber (`arbeitgeberZeile`, nicht „Nach § 41b EStG übermittelt“); Person endet an der Zeile („Herr Feldmark“, nicht „…\nAhornweg“);
   „Seite n schlecht gelesen“ allein zählt nicht als unsicher, wenn alle Felder sicher sind (`bittePruefen`). Titel ohne doppelten Absender und ohne „Pers.-Nr.“, Lohnsteuer

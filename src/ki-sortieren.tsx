@@ -294,7 +294,14 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
       setDirekt({ j: i + 1, n: offen.length, ctrl }); setAuftrag(a);
       try {
         const t = await weg.fragen(a.text, ctrl.signal);
-        const { neu, meldungen: mld } = planZeilen(a, t);
+        let { neu, meldungen: mld } = planZeilen(a, t);
+        // Direkt-Weg: fehlt ein Teil des Plans (abgeschnittene Antwort), einmal von selbst nachfordern – mit dem Auftrag, weil es kein Gespräch gibt
+        const fehlt = Object.keys(a.fassung).filter((kn) => !neu.some((x) => x.kennung === kn));
+        if (fehlt.length && neu.length && !ctrl.signal.aborted) {
+          const t2 = await weg.fragen(`${a.text}\n\nWICHTIG: Schicke den Plan nur für diese ${fehlt.length} Kennungen: ${fehlt.join(", ")} – nur ein JSON-Block, sonst nichts.`, ctrl.signal);
+          const r2 = planZeilen(a, t2); const da = new Set(neu.map((x) => x.kennung));
+          neu = [...neu, ...r2.neu.filter((x) => !da.has(x.kennung))]; mld = [...mld, ...r2.meldungen];
+        }
         const neuK = new Set(neu.map((x) => x.kennung)); vorschlaege += neu.length;
         setZeilen((alt) => [...alt.filter((x) => !neuK.has(x.kennung)), ...neu]);
         setGelesen((g) => new Set([...g, ...neuK]));
