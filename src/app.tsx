@@ -847,7 +847,7 @@ function useOrganizer() {
     window.addEventListener(RAHMEN_BRIEF, brief);
     return () => window.removeEventListener(RAHMEN_BRIEF, brief);
   }, []);
-  const uebergeben = useCallback(async (mitText: boolean, ziel?: Rahmen, o: { nurFertig?: boolean } = {}) => { zaehlen("uebergabe.direkt");
+  const uebergeben = useCallback(async (mitText: boolean, ziel?: Rahmen, o: { nurFertig?: boolean; signal?: AbortSignal } = {}) => { zaehlen("uebergabe.direkt");
     const r = ziel || rahmen(); if (!r) return;
     try {
       // Ladeanzeige (0.4.18, Klaus 18.11.: „hat lange gedauert, kein Ladebalken zu sehen“): Datei für Datei, dann das Übergeben selbst.
@@ -857,6 +857,8 @@ function useOrganizer() {
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: mit.length });
       for (const [i, d] of mit.entries()) {
         setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); if (i % 5 === 0) await luft(); // 2.28.124: jede Datei mit Namen in der Zeile
+        // „Abbrechen“ am Knopf wirkt sofort, auch während die Dateien noch vorbereitet werden (nicht erst, wenn das Fenster antworten soll)
+        if (o.signal?.aborted) { setMeldung({ text: "Übergabe abgebrochen – die Dateien bleiben im Organizer." }); return; }
         const b = await original(d.pfad).catch(() => null);
         // 0.4.44 (FA 122): der erkannte Text reist je Datei mit (auch ohne Haken „Erkannten Text mitgeben“ im Index) – die Akte muss nicht neu lesen
         const tx = (d.volltext || d.kopfText || "").slice(0, TEXT_JE_DATEI);
