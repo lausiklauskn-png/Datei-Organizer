@@ -48,6 +48,14 @@ const nm = NACHBAR.map((t) => mask(`Mitteilung\n${t}\nZeitraum 2026`));
 const lesbarN = NACHBAR.filter((t, i) => /Wiekhoff|Quellmann|Jonte|Alma/.test(nm[i]));
 soll(`Klasse Name nach Rollenwort: Name verdeckt (lesbar: ${lesbarN.join(" | ") || "keine"})`, lesbarN.length === 0);
 
+// Aktenzeichen (HS4/Klaus 17.12.): nach Feldwort verdeckt, gleicher Wert in zwei Dateien = gleicher Platzhalter
+{ const zwei = auftragMaskierenBreit(p, [
+    { kennung: "D01", pfad: "a", art: "text", text: "Amtsgericht Beispielstadt\nAktenzeichen 12 O 345/26\nGeschäftszeichen IV-2-4711/26", fassung: "", funde: 0, unsicher: [], leck: null, schon: false },
+    { kennung: "D02", pfad: "b", art: "text", text: "Kanzlei Beispiel GmbH\nIhr Zeichen: 12 O 345/26\nAz.: 3 C 1234/25", fassung: "", funde: 0, unsicher: [], leck: null, schon: false }], { verdecken: [], bleibt: [] }, {});
+  const f1 = zwei.stuecke[0].fassung, f2 = zwei.stuecke[1].fassung;
+  const t1 = /Aktenzeichen (⟦[A-Z]+-\d+⟧)/.exec(f1)?.[1], t2 = /Ihr Zeichen: (⟦[A-Z]+-\d+⟧)/.exec(f2)?.[1];
+  soll(`Aktenzeichen/Az./Geschäftszeichen verdeckt, gleicher Wert = gleicher Platzhalter (${t1}/${t2})`, !/345\/26|1234\/25|4711/.test(f1 + f2) && !!t1 && t1 === t2 && zwei.map[t1] === "12 O 345/26", (f1 + " | " + f2).replace(/\n/g, " ⏎ ")); }
+
 // G2
 const fb = firmenBleiben(["Praxis Dr. Distelkamp", "Stadtwerke Beispielstadt GmbH"]);
 soll(`G2: „Praxis Dr. Distelkamp“ bleibt nicht als Firma lesbar (${JSON.stringify(fb)})`, !fb.some((f) => /Distelkamp/.test(f)) && fb.includes("Stadtwerke Beispielstadt GmbH"));

@@ -107,6 +107,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   lässt (`absenderSicher`); Unterlagen mit Leck „(ohne Angaben)“; der ganze Auftrag samt Übersicht läuft durch `DO_RAHMEN.leckPruefen`. **Gesundheit „mitsenden“ nur für diesen Lauf**
   (wie FA M5): an der Karte „Diese n jetzt mitsenden“ mit Rückfrage (`gesundEinmal`, endet mit dem Lauf/Verwerfen/neuer Auswahl); dauerhaft nur in der Akte (✦) bzw. eigenständig
   Einstellungen › „Große KI“ (`GesundKiKarte`, `do-ki-gesundheit`); im Rahmen ändert die Karte den Schalter der Akte nie.
+- **Eine Platzhalter-Tabelle je Auftrag (HS4/Klaus 17.12.):** `erstellen` reicht die Zuordnung von Teil zu Teil weiter (`einTeil(…, { vorher })`), der Neubau vor dem Kopieren nimmt
+  die vereinigte Tabelle aller Teile – dieselbe Nummer, derselbe Name, dasselbe Aktenzeichen = derselbe Platzhalter, auch über Teile zu 50; Rückweg Platzhalter → echter Wert an der Zeile.
+  Aktenzeichen/Az./Geschäftszeichen/Ihr Zeichen nach Feldwort → ⟦AKTENZEICHEN-n⟧ (`aktenzeichenVerdecken`, `maske-breit`; die Maske der FA ließ sie stehen – FA informiert).
+  Probe in `tests/ki-nachtrag-probe.mjs` (12) und `run-maske-funde` (11).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

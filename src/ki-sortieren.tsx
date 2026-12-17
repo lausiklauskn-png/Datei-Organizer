@@ -201,10 +201,12 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const alle: Auftrag[] = [], allesZurueck: Array<{ name: string; wert: string; pfad?: string }> = []; let gingen = 0;
     const g = teilGroesse(teil.length), n = Math.max(1, Math.ceil(teil.length / g.anzahl));
     const uebersicht = uebersichtVon(teil, p);
+    let gemeinsam: Record<string, string> = {}; // dieselbe Nummer/derselbe Name in Teil 1 und Teil 2 = derselbe Platzhalter
     for (let t = 0; t < n; t++) {
       setInfo({ text: `Wird pseudonymisiert … Teil ${t + 1} von ${n}` });
       await new Promise((ok) => setTimeout(ok, 0));
-      const r = einTeil(p, teil.slice(t * g.anzahl, (t + 1) * g.anzahl), t * g.anzahl, extra, g.je, t + 1, o.ohneRueckfragen ? false : rueckfragen, uebersicht);
+      const r = einTeil(p, teil.slice(t * g.anzahl, (t + 1) * g.anzahl), t * g.anzahl, extra, g.je, t + 1, o.ohneRueckfragen ? false : rueckfragen, uebersicht, { vorher: gemeinsam });
+      gemeinsam = r.auftrag.map;
       alle.push(r.auftrag); allesZurueck.push(...r.zurueck); gingen += Object.keys(r.auftrag.fassung).length;
     }
     for (const a of alle) a.teile = alle.length;
@@ -229,7 +231,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     return dateien.map((d, i) => ({ kennung: kennungAus(i), datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: absenderSicher(p, firmenAlle, d.felder.absender?.wert) }));
   }
   /** Ein Teil: pseudonymisieren, prüfen, Auftrag bauen. Kennungen laufen über alle Teile (D01 … D100), damit keine doppelt vorkommt. */
-  function einTeil(p: Pseudonymisierer, stueckDateien: Datei[], ab: number, extra: string[], je = KI_TEXT, nr = 1, fragenErst = rueckfragen, uebersicht: Uebersicht = [], fest: { kennungen?: string[]; id?: string } = {}): { auftrag: Auftrag; zurueck: Array<{ name: string; wert: string; pfad?: string }> } {
+  function einTeil(p: Pseudonymisierer, stueckDateien: Datei[], ab: number, extra: string[], je = KI_TEXT, nr = 1, fragenErst = rueckfragen, uebersicht: Uebersicht = [], fest: { kennungen?: string[]; id?: string; vorher?: Record<string, string> } = {}): { auftrag: Auftrag; zurueck: Array<{ name: string; wert: string; pfad?: string }> } {
     const kennungBei = (i: number) => fest.kennungen?.[i] ?? kennungAus(ab + i);
     const teil = stueckDateien;
     const pfad: Record<string, string> = {};
@@ -238,7 +240,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
       const fs = firmenSchuetzen(firmen);
       const roh: Stueck[] = teil.map((d, i) => { const k = kennungBei(i); pfad[k] = d.pfad; return { kennung: k, pfad: d.pfad, art: "text", text: fs.schuetzen(textVon(d).slice(0, je)), fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck; });
       // Enge Maske der Familienakte + breite Ergänzung des Organizers (lib/maske-breit.ts): mögliche Namen werden mit verdeckt.
-      const m0 = auftragMaskierenBreit(p, roh, { verdecken, bleibt: firmen });
+      const m0 = auftragMaskierenBreit(p, roh, { verdecken, bleibt: firmen }, fest.vorher ?? {}); // HS4/Klaus 17.12.: EINE Platzhalter-Tabelle je Auftrag, über alle Teile
       // Geprüft wird der Text, wie er hinausgeht (Firmen wieder lesbar). Firmen, Stellen und Berufe sind kein Leck (Klaus 29.11.:
       // „Bulex Rechtsanwalt“, „Rechtsanwalt“, „Allgemeine Vers“ hielten 10 von 12 Dateien zurück).
       // Prüfregler für die Proben (wie __stapelHaengtAb): enthält der Text diese Marke, gilt die Datei als „noch echte Angabe darin“
@@ -301,7 +303,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const firmenAlle = new Set(firmenBleiben(liste.flatMap((a) => Object.values(a.pfad)).map((pf) => nach.get(pf)?.felder.absender?.wert)));
     const ueb: Uebersicht = liste.flatMap((a) => offenIn(a).map((k2) => { const d = nach.get(a.pfad[k2])!; const ab2 = d.felder.absender?.wert?.replace(/\s+/g, " ").trim();
       return { kennung: k2, datum: d.felder.datum?.wert || undefined, art: d.felder.schriftstueck?.wert || undefined, absender: absenderSicher(p, firmenAlle, ab2) }; })).sort((x, y) => x.kennung.localeCompare(y.kennung));
-    const r = einTeil(p, kn.map((k2) => nach.get(ziel.pfad[k2])!), 0, verdeckenExtra, teilGroesse(teil.length || kn.length).je, 1, rueckfragen, ueb, { kennungen: kn, id: ziel.id });
+    const r = einTeil(p, kn.map((k2) => nach.get(ziel.pfad[k2])!), 0, verdeckenExtra, teilGroesse(teil.length || kn.length).je, 1, rueckfragen, ueb, { kennungen: kn, id: ziel.id, vorher: Object.assign({}, ...liste.map((a) => a.map)) });
     const neu: Auftrag = { ...r.auftrag, teile: ziel.teile, auswahl: ziel.auswahl };
     setAuftraege((l) => l.map((a) => (a.id === ziel.id ? neu : a)));
     setAuftrag(neu);

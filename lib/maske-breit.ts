@@ -103,10 +103,27 @@ export function steuerIdVerdecken(text: string, map: Record<string, string>): { 
   return { text: aus, map: ganz, neu };
 }
 
+// HS4/Klaus 17.12.: Aktenzeichen und Geschäftszeichen nach Feldwort (die Maske ließ „Aktenzeichen 12 O 345/26“, „Az.: 3 C 1234/25“ stehen, bei
+// „Geschäftszeichen“/„Ihr Zeichen“ nur Teile) – der Rest der Zeile wird ⟦AKTENZEICHEN-n⟧, gleicher Wert = gleicher Platzhalter (eine Tabelle je Auftrag).
+const AKTENZEICHEN = /(\b(?:Aktenzeichen|Az\.|Gesch(?:äfts|\.-)?zeichen|Gesch\.-Z\.|Ihr Zeichen|Unser Zeichen|Ihr Aktenzeichen|Unser Aktenzeichen)\s*:?[ \t]*)([^\n]*\d[^\n]*?)[ \t]*$/gmu;
+export function aktenzeichenVerdecken(text: string, map: Record<string, string>): { text: string; map: Record<string, string>; neu: number } {
+  const ganz = { ...map }; let neu = 0;
+  let nr = Math.max(0, ...Object.keys(ganz).map((k) => Number(/^⟦AKTENZEICHEN-(\d+)⟧$/.exec(k)?.[1] || 0)));
+  const aus = text.replace(AKTENZEICHEN, (_m, feld: string, wert: string) => {
+    if (/^⟦AKTENZEICHEN-\d+⟧$/.test(wert.trim())) return feld + wert;
+    // Teile, die die Maske schon verdeckt hat, zurück in den echten Wert (für Tabelle und Rückweg)
+    const echt = wert.replace(/⟦[A-ZÄÖÜ]+-\d+⟧/g, (t) => ganz[t] ?? t).replace(/\s+/g, " ").trim();
+    let tok = Object.keys(ganz).find((k) => /^⟦AKTENZEICHEN-/.test(k) && ganz[k] === echt);
+    if (!tok) { tok = `⟦AKTENZEICHEN-${++nr}⟧`; ganz[tok] = echt; }
+    neu++; return feld + tok;
+  });
+  return { text: aus, map: ganz, neu };
+}
+
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}): { stuecke: Stueck[]; map: Record<string, string> } {
   const r0 = auftragMaskieren(p, stuecke, korr, vorher);
   let m0 = r0.map;
-  const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; return v.neu ? { ...s, fassung: v.text, funde: s.funde + v.neu } : s; }) };
+  const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; const az = aktenzeichenVerdecken(v.text, m0); m0 = az.map; return v.neu || az.neu ? { ...s, fassung: az.text, funde: s.funde + v.neu + az.neu } : s; }) };
   r.map = m0;
   // 0.4.45 (HS4/Klaus 17.12.): Arztnamen („Dr. med. Anna Beispiel“, „Dr. Kraus“) sind Personen
   // HS4 17.12. (G2): auch in GROSS („DR. MED. ENNO DISTELKAMP“), „Dres. A und B“, „Dipl.-Med. …“, „Arzt: Name“, „behandelnder Arzt Name“

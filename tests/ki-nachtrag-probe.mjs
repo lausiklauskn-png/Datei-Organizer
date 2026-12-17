@@ -133,6 +133,31 @@ try {
     soll("Übersicht: Firma bleibt lesbar, Unterlage mit Leck „ohne Angaben“", /Stadtwerke Beispielstadt GmbH/.test(ueb) && /ohne Angaben/.test(ueb), ueb.slice(0, 300));
     await k.close(); }
 
+  console.log("T: eine Platzhalter-Tabelle je Auftrag (gleiche Nummer in Teil 1 und Teil 2) und Rückweg");
+  { const k = await mkCtx(false);
+    const NUM = "\nVersicherungsschein-Nr. VS-4711-0815-22\nAktenzeichen 12 O 345/26";
+    // in Teil 2 steht vor der gemeinsamen Nummer eine andere (Datei 51) – ohne gemeinsame Tabelle bekäme die gemeinsame dort einen anderen Platzhalter
+    const dateien = Array.from({ length: 60 }, (_, i) => brief(i + 1, i === 0 || i === 54 ? NUM : i === 50 ? "\nVersicherungsschein-Nr. VS-9999-1111-33\nAktenzeichen 7 C 88/25" : ` Akte ${i + 1}`));
+    const { p } = await laden(k, dateien);
+    await p.locator("[data-ki-erstellen]").click().catch(() => {}); await p.waitForSelector("[data-ki-wege]", { timeout: G ? 15000 : 90000 }).catch(() => {});
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const a1 = await letzte(p);
+    await p.locator("[data-ki-antwort]").fill(planFuer(a1)).catch(() => {}); await p.locator("[data-ki-lesen]").click().catch(() => {}); await p.waitForTimeout(500);
+    await p.locator("[data-ki-ziel=Claude]").click().catch(() => {}); await p.waitForTimeout(400);
+    const a2 = await letzte(p);
+    const tok = (t, wort) => new RegExp(`${wort}\\s+(⟦[A-ZÄÖÜ]+-\\d+⟧)`).exec(t)?.[1];
+    const abschnitt = (t, kn) => (t.split(`=== ${kn} ===`)[1] || "").split("\n=== ")[0];
+    const s1 = abschnitt(a1, "D01"), s2 = abschnitt(a2, "D55");
+    const v1 = tok(s1, "Versicherungsschein-Nr\\."), v2 = tok(s2, "Versicherungsschein-Nr\\."), z1 = tok(s1, "Aktenzeichen"), z2 = tok(s2, "Aktenzeichen");
+    soll(`Nummern im Klartext nirgends (${!/VS-4711|345\/26/.test(a1 + a2)}), gleicher Platzhalter in Teil 1 und 2 (Vers.-Nr. ${v1}/${v2}, Az. ${z1}/${z2})`, !/VS-4711|345\/26/.test(a1 + a2) && !!v1 && v1 === v2 && !!z1 && z1 === z2);
+    // Rückweg: die Begründung der KI nennt den Platzhalter → an der Zeile steht die echte Nummer
+    const nr2 = /⟦AUFTRAG ([^⟧]+)⟧/.exec(a2)?.[1]; const k55 = "D55";
+    const plan2 = { auftrag: nr2, plan: [...a2.matchAll(/^=== (D\d+) ===$/gm)].map((m) => ({ kennung: m[1], bereich: "Versicherungen", fristen: [], sicher: "mittel", begruendung: m[1] === k55 ? `Ausschluss: gleiches Aktenzeichen ${z2} wie im ersten Teil.` : "Verein." })) };
+    await p.locator("[data-ki-antwort]").fill("```json\n" + JSON.stringify(plan2) + "\n```").catch(() => {}); await p.locator("[data-ki-lesen]").click().catch(() => {}); await p.waitForTimeout(500);
+    const zeile = await p.locator(`[data-ki-zeile="${k55}"]`).innerText().catch(() => "");
+    soll(`Rückweg: an der Zeile steht die echte Nummer („${zeile.replace(/\s+/g, " ").slice(0, 120)}“)`, /12 O 345\/26/.test(zeile));
+    await k.close(); }
+
   console.log("Z: Zahlenzeile und Zahl in der Bestätigung");
   { const k = await mkCtx(false);
     const { p } = await laden(k, [brief(1), brief(2), brief(3), txt("leer.txt", "ok"), txt("doppelt.txt", brief(1).buffer.toString()), txt("arzt.txt", "Arztbrief vom 05.11.2026\nDiagnose: Hypertonie")]);
