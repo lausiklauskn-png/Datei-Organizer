@@ -47,6 +47,6 @@ try {
   await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(300);
 } catch (e) { rot++; console.log(`  ✗ ROT: Abbruch – ${e.stack || e}`); }
 finally { await browser.close(); server.close(); }
-if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet ≥ 1)`); process.exit(rot >= 1 ? 0 : 1); }
+if (G) { console.log(`Gegenprobe: ${rot} ROT (erwartet ≥ 1)`); process.exit(rot >= 1 ? 1 : 0); } // rot genug = Fehlercode (die CI erwartet bei der Gegenprobe einen Fehlercode)
 console.log(`Frischer Auftrag: ${gruen} grün · ${rot} ROT`);
 process.exit(rot ? 1 : 0);
