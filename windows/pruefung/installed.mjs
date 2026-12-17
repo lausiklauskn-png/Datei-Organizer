@@ -80,7 +80,12 @@ try{
     ok('Index aus dem ersten Start liegt noch im Ordner',(await readFile(resolve(ORDNER,'organizer-index.json'),'utf8')).includes('Windows'));
   }
   ok('keine Skriptfehler in der Seite',report.fehler.length===0);
-}catch(error){report.fehler.push(String(error.stack||error.message));process.exitCode=1;console.error(error);}
+}catch(error){report.fehler.push(String(error.stack||error.message));process.exitCode=1;console.error(error);
+  // Zustand der Seite ins Log (das Artefakt ist nicht überall lesbar): Zahlen, Meldung, Ladeanzeige, Skriptfehler
+  try{console.error('SEITE '+JSON.stringify(await page.evaluate(()=>({hash:location.hash,zahlen:[...document.querySelectorAll('[data-zahl]')].map(e=>e.textContent),
+    meldung:[...document.querySelectorAll('[data-meldung]')].map(e=>e.textContent),lade:document.querySelector('[data-ladeanzeige]')?.textContent||'',
+    ueberschrift:document.querySelector('h1,h2')?.textContent||'',fehlt:document.querySelector('[data-arbeit-fehlt-leiste]')?.textContent||''}))));}catch(e){console.error('SEITE nicht lesbar '+e);}
+  console.error('FEHLER '+JSON.stringify(report.fehler).slice(0,3000));}
 finally{
   await mkdir(dirname(out),{recursive:true});await writeFile(out,JSON.stringify(report,null,2)+'\n');
   if(browser)await browser.close().catch(()=>{});
