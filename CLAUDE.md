@@ -162,6 +162,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Lohn-/Gehaltsabrechnung, Meldebescheinigung zur Sozialversicherung (`KASSE_NICHT`). D3 Fachrichtung im Kopf (`FACH_KOPF`: Dr. med ohne vet, MVZ, Heilkunde, Medizin ohne Tier/
   Veterinär, patholog/radiolog/orthopäd, …iatrie, …ologie außer Techno-/Bio-/Öko-/Geo-/Theo-/Astro-/Sozio-…, Organ + Zentrum). D1: BEM, Wiedereingliederung, Schwerbehinderung,
   Krebs(erkrankung), Arbeitsunfähigkeit heben die Tier-Ausnahme auf; Tier-Rechnung „Diagnose Kreuzbandriss“ geht. Probe `run-gesund-tests` (61), Gegenprobe gegen 9b98531 ROT (17).
+- **Liste nie still ersetzt (HS4/Klaus 17.12., 0.4.44 im Rahmen: eine PDF über „Einzelne Dateien“ ersetzte 415 sortierte Dateien samt Verlauf und Gelerntem):**
+  steht schon etwas in der Liste, kommt Neues immer dazu (`einlesenAus`: Auswahl, Ablage, Ordner hochladen, Stapel-Fenster, derselbe Ordner wieder); ein anderer Ordner
+  ersetzt nur nach Rückfrage (Abbrechen = dazu). Vor jedem Ersetzen und „Neu beginnen“ sichert `standSichern` den Stand als Index (Gerätespeicher `sicherung-vor-ersetzen:<Ordner>`,
+  dazu `organizer-index.json` im Ordner, wenn schreibbar); öffnest du den Ordner wieder, erkennt das Einlesen Bestätigtes daran. Dieselbe Datei noch einmal (Pfad + Inhalt)
+  ersetzt eine von dir bearbeitete nicht. Nach Ersetzen/Neu beginnen gilt kein Stapel mehr als erledigt (`erledigtVergessen`, sonst kämen sie beim nächsten automatischen Lauf
+  ungetrennt). Probe `tests/ersetzen-probe.mjs` (7), Gegenprobe gegen d3fc9c7 ROT (6).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

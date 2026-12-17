@@ -303,6 +303,13 @@ jobs:
           git fetch -q --depth 1 origin 9b98531b10bffac35e6aec10dac75ec75f939861 || true
           mkdir -p "$RUNNER_TEMP/alt-9b98" && git archive 9b98531b10bffac35e6aec10dac75ec75f939861 lib src | tar -x -C "$RUNNER_TEMP/alt-9b98"
           if node scripts/run-gesund-tests.mjs --wurzel "$RUNNER_TEMP/alt-9b98"; then echo "Gegenprobe Gesundheit NICHT rot"; exit 1; else echo "Gegenprobe Gesundheit rot wie erwartet"; fi
+      - name: Liste nie still ersetzt (Einzelne Dateien ergänzt, anderer Ordner nur nach Rückfrage, Sicherung vor Ersetzen/Neu beginnen)
+        run: node tests/ersetzen-probe.mjs
+      - name: Liste nie still ersetzt – Gegenprobe gegen d3fc9c7 muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin d3fc9c77648aba46d1d3c8cc83d9e3f1bb41df16 || true
+          mkdir -p "$RUNNER_TEMP/alt-d3fc" && git archive d3fc9c77648aba46d1d3c8cc83d9e3f1bb41df16 app testdaten | tar -x -C "$RUNNER_TEMP/alt-d3fc"
+          if node tests/ersetzen-probe.mjs --wurzel "$RUNNER_TEMP/alt-d3fc"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Kern Kennzeichen ≠ Aktenzeichen ≠ Person (Klaus' Werkstattrechnung) – Gegenprobe gegen 225138f muss ROT sein
         run: |
           git fetch -q --depth 1 origin 225138fd625411161ed275b6bc657e57d335fdf4 || true

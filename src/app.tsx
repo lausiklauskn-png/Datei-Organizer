@@ -20,7 +20,9 @@ import { archivnummernVergeben } from "../lib/archivnummer.ts";
 import { indexLesen, organizerIndex, INDEX_DATEI, TEXT_MAX as TEXT_JE_DATEI } from "../lib/index-format.ts";
 import { pdfLeser } from "./pdf.ts";
 import { ausHandle, eingangAbholen, erlaubnisPruefen, herunterladen, nativerEingang, ordnerWahlMoeglich, SCAN_ORDNER, nativGemerkt, nativSpeichern, nativWieder, testOrdner, type Quelle, type QuellDatei } from "./quellen.ts";
-import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loeschen, ordnerHolen, ordnerMerken, speichern } from "./zustand.ts";
+import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loeschen, ordnerHolen, ordnerMerken, speichern, wertHolen, wertMerken } from "./zustand.ts";
+/** Sicherung des Stands vor einem Ersetzen/„Neu beginnen“, je Ordnername (HS4/Klaus 17.12.) */
+const SICHERUNG_KEY = "sicherung-vor-ersetzen:";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt, sha256Hex } from "../lib/dateiart.ts";
 import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
@@ -35,7 +37,7 @@ import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPrue
 import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sicherungDa, speicherEinspielen, useAutoBackup } from "./sicherung.tsx";
 import { standZusammen, type OrganizerStand } from "../lib/organizer-sicherung.ts";
 import { StapelFenster, StapelMeldung, fuerStapel, stapelBeimHolen, stapelOffenNachholen, stapelWartetLeeren, stapelWartetPfade } from "./stapel-fenster.tsx";
-import { NachtlaufWeiter, pruefGruende, pruefGruendeSetzen } from "./nachtlauf.tsx";
+import { NachtlaufWeiter, erledigtVergessen, pruefGruende, pruefGruendeSetzen } from "./nachtlauf.tsx";
 import { genauLesen, gruendeNeu, lernpaareAusBerichtigung, mitNeuemText } from "./text-neu.ts";
 import { stapelDiensteDo } from "./stapel-anschluss.tsx";
 import { leserWahl, leserWaehlen } from "./lesekern.ts";
@@ -94,6 +96,7 @@ function useOrganizer() {
   const [verlauf, setVerlauf] = useState<Korrektur[]>([]);
   const [regeln, setRegeln] = useState<Lernregel[]>([]);
   const [ordnerName, setOrdnerName] = useState("");
+  const ordnerRef = useRef(""); ordnerRef.current = ordnerName;
   const [quelleArt, setQuelleArt] = useState("");
   const [quelle, setQuelle] = useState<Quelle | null>(null);
   const [meldung, setMeldung] = useState<Meldung>(null);
@@ -177,6 +180,17 @@ function useOrganizer() {
   }, [geladen, arbeitFehlt, arbeit, dateien, stufe, verlauf, regeln, ordnerName, quelleArt]);
 
   const einlesenAus = useCallback(async (q: Quelle, dazu = false, o: { direkt?: boolean; stapel?: boolean } = {}) => {
+    // HS4/Klaus 17.12. (0.4.44 im Rahmen: eine PDF über „Einzelne Dateien“ ersetzte 415 sortierte Dateien): steht schon etwas in der Liste,
+    // kommt Neues immer DAZU. Derselbe Ordner noch einmal (z. B. „Zuletzt“) ergänzt ebenso; ein ANDERER Ordner ersetzt nur nach Rückfrage
+    // (Abbrechen = dazu), und vorher wird der Stand gesichert (organizer-index.json im Ordner bzw. im Gerätespeicher).
+    if (!dazu && dateienRef.current.length) {
+      const anderer = q.art !== "auswahl" && q.name !== ordnerRef.current;
+      const n = dateienRef.current.length;
+      if (anderer && window.confirm(`„${q.name}“ statt der ${n} Dateien in der Liste öffnen?\n\nOK = ersetzen (der jetzige Stand mit Bestätigtem und Korrekturen wird vorher gesichert und kommt zurück, wenn du „${ordnerRef.current || "den Ordner"}“ wieder öffnest).\nAbbrechen = zu den ${n} Dateien hinzufügen.`)) {
+        setMeldung({ text: `Sichere den Stand von „${ordnerRef.current}“ …` }); setFortschritt({ phase: "suchen", fertig: 0, gesamt: 0, name: q.name }); // sofort sichtbar, nie still
+        await standSichernRef.current("vor dem Ersetzen");
+      } else dazu = true;
+    }
     setGewaehlt(null);
     setMeldung({ text: `Lese „${q.name}“ …` });
     setFortschritt({ phase: "suchen", fertig: 0, gesamt: 0, name: q.name }); await luft();
@@ -295,6 +309,9 @@ function useOrganizer() {
       // 2.28.121: immer vom neuesten Stand ausgehen (dateienRef) – kommen mehrere Lieferungen kurz hintereinander (automatischer Lauf),
       // überschrieb sonst eine spätere die frühere, und Briefe fielen aus der Liste (16 von 271 in der Speicher-Probe).
       const jetzt0 = dateienRef.current;
+      // HS4/Klaus 17.12.: dieselbe Datei (gleicher Pfad, gleicher Inhalt) noch einmal geliefert und schon von dir bearbeitet → die bearbeitete bleibt
+      const bearbeitet = new Map(jetzt0.filter((d) => d.haken || Object.values(d.bestaetigt || {}).some(Boolean)).map((d) => [d.pfad, d]));
+      frisch = frisch.map((d) => { const a = bearbeitet.get(d.pfad); return a && (a.sha256 ? a.sha256 === d.sha256 : a.groesse === d.groesse) ? a : d; });
       let alle = markieren([...jetzt0.filter((d) => !pfade.has(d.pfad)).map((d) => ({ ...d, doppeltVon: undefined })), ...frisch]);
       if (stufe >= 4) alle = absenderVereinheitlichen(alle);
       stapel.current = [];
@@ -307,7 +324,8 @@ function useOrganizer() {
     let fertig = markieren(neu);
     // Vorhandenen Index übernehmen: Archivnummern, Bestätigtes, Regeln, Verlauf (Nummern ändern sich nie)
     let ausIndex = 0;
-    const roh = await q.indexLesen?.().catch(() => null);
+    let roh = await q.indexLesen?.().catch(() => null);
+    if (!roh) { const g = await wertHolen<{ ordner: string; text: string }>(SICHERUNG_KEY + q.name); if (g && g.ordner === q.name) roh = g.text; } // Rückweg nach einem Ersetzen
     let alteRegeln: Lernregel[] = [], alterVerlauf: Korrektur[] = [];
     if (roh) {
       const r = indexLesen(roh);
@@ -328,6 +346,7 @@ function useOrganizer() {
       }
     }
     stapel.current = [];
+    if (dateienRef.current.length) erledigtVergessen();
     eingelesenZaehlen(fertig);
     setQuelle(q); setOrdnerName(q.name); setQuelleArt(q.art); setDateien(fertig); setStufe(1); setRegeln(alteRegeln); setVerlauf(alterVerlauf); setFortschritt(null);
     const auff = fertig.filter((d) => d.auffaellig).length, dopp = fertig.filter((d) => d.doppeltVon).length;
@@ -697,6 +716,15 @@ function useOrganizer() {
   }, [dateien]);
 
   const indexText = useCallback((mitText: boolean) => JSON.stringify(organizerIndex(dateien.map(mitHaken), regeln, verlauf, heute(), `Datei-Organizer ${FASSUNG}`, mitText), null, 1), [dateien, regeln, verlauf]);
+  // HS4/Klaus 17.12.: vor jedem Ersetzen bzw. „Neu beginnen“ den Stand sichern – im Gerätespeicher (immer) und als organizer-index.json im Ordner
+  // (wenn er schreibbar ist). Öffnest du den Ordner wieder, erkennt das Einlesen Bestätigtes daran (Index im Ordner, sonst diese Sicherung).
+  const standSichern = useCallback(async (grund: string) => {
+    const liste = dateienRef.current; if (!liste.length) return;
+    const text = JSON.stringify(organizerIndex(liste.map(mitHaken), regeln, verlauf, heute(), `Datei-Organizer ${FASSUNG}`, false), null, 1);
+    await wertMerken(SICHERUNG_KEY + ordnerRef.current, { ordner: ordnerRef.current, text, grund, zeit: new Date().toISOString() });
+    try { if (quelle?.schreiben && quelle.name === ordnerRef.current) await quelle.schreiben(INDEX_DATEI, text); } catch { /* Ordner nicht schreibbar: die Sicherung im Gerätespeicher reicht */ }
+  }, [regeln, verlauf, quelle]);
+  const standSichernRef = useRef(standSichern); standSichernRef.current = standSichern;
   // `dazu`: ein Satz, der nach dem Speichern angehängt wird (Knopf „An die Familienakte übergeben“, 0.4.19).
   const indexSichern = useCallback(async (mitText: boolean, dazu = "") => { zaehlen("uebergabe.index");
     const text = indexText(mitText), d = dazu ? " " + dazu : "";
@@ -837,10 +865,11 @@ function useOrganizer() {
       + (r?.entfernt ? ` Arbeitsordner geräumt: ${r.entfernt} ${r.entfernt === 1 ? "Brief" : "Briefe"} entfernt.` : "");
   }, [arbeitOeffnen]);
   const neuBeginnen = useCallback(async () => {
+    await standSichern("vor „Neu beginnen“"); erledigtVergessen();
     const frei = await allesFreigeben();
     await loeschen(); stapel.current = []; originale.current.clear(); setAngefangen(null);
     setDateien([]); setStufe(0); setVerlauf([]); setRegeln([]); setOrdnerName(""); setQuelleArt(""); setQuelle(null); setMeldung({ text: `Alles zurückgesetzt. Die Originale im Ordner sind unverändert.${frei}` });
-  }, [allesFreigeben]);
+  }, [allesFreigeben, standSichern]);
 
   // Leeren nach dem Weitergeben: Dateiliste, Verlauf und gemerkter Ordner weg; Gelerntes (Regeln) bleibt. Der Organizer liest nur –
   // an den Originalen und am Ordner selbst wird nichts geändert oder gelöscht (auch die Index-Datei im Ordner bleibt).

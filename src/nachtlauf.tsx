@@ -299,6 +299,9 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
   }
   if (neuStarten) { neuStarten = false; void nachtStarten(z); }
 }
+/** HS4/Klaus 17.12. (Liste ersetzt): nach einem Ersetzen bzw. „Neu beginnen“ gilt kein Stapel mehr als erledigt – sonst legte ein neuer
+ *  automatischer Lauf über denselben Ordner die schon einmal getrennten Stapel ungetrennt in die Liste. */
+export function erledigtVergessen() { if (laufAktiv()) return; motor().verwerfen(); }
 /** „Anhalten“: nach der aktuellen Datei (Motor), der Stand bleibt. */
 export const nachtAnhalten = () => { if (!stand?.laeuft) return; stand = { ...stand, haltWunsch: true, text: "Hält nach der aktuellen Datei an …" }; melden(); motorObj?.anhalten(); };
 /** „hängt? · Neu starten“: die aktuelle Datei bricht ab (gelesene Seiten bleiben gemerkt), danach geht es von dort weiter. */
