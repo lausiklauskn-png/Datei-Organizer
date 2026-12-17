@@ -142,6 +142,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Beschäftigungsverbot, Demenz, Schizophrenie, Zöliakie, Diabetes, schwerhörig, Blindengeld/Sehbehinderung, Entwöhnung, Krankengeld, …behinderung auch im Wort außer
   Verkehrs-/Bau-/Bahnbehinderung); Erwerbsminderung/Berufsunfähigkeit nur mit Personenbezug (`ERWERB_PERSON`), Renteninformation und BU-Beitragsrechnung gehen
   (`ERWERB_NICHT`); Menschen-Riegel auch Krankengeld, Betriebsarzt, Arbeitsmedizin, „ärztlich“ (nicht „tierärztlich“).
+- **Runde 6 (HS4 17.12.):** D1 – erst die Menschen-Riegel, dann die Tier-Ausnahme: `MENSCH` auch Mitarbeiter/in, Arbeitnehmer, Beschäftigte, Schwangerschaft,
+  Beschäftigungsverbot, Mutterschutz, arbeitsunfähig, Arbeitsunfall, Unfallanzeige, Pflegegrad, schwerbehindert, Erwerbsminderung, Berufsunfähigkeit; „Diagnose“ allein hebt die
+  Ausnahme nicht auf (Kater mit „Diagnose FORL“ geht). Erwerbsminderung/BU immer zurück, nur `ERWERB_NICHT` (Renteninformation, Beitragsrechnung, Versicherungsschein,
+  Nachtrag) geht – eine Regel mit der FA. „immer verdecken“ nur mit Genitiv-Endung (-s, -es, -’s): „Kocher“, „Steine“, „Rosen“ bleiben. Proben `run-gesund-tests` (35),
+  `run-maske-immer-tests` (18), Gegenprobe gegen 7ee5e8b ROT (6 bzw. 2).
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 

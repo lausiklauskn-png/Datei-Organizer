@@ -89,7 +89,8 @@ export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: Mas
 /** HS4 17.12. (Runde 4, D5): „immer verdecken“/„auch verdecken“ setzt der Organizer selbst durch – die Maske der Familienakte (ab 7f510bd)
  *  nimmt die Profil-Personen nur noch im Namenszusammenhang. Ganzes Wort, jede Schreibung (groß/klein, Bindestrich/Leerzeichen zwischen
  *  Wortteilen), mit Beugung (-e, -en, -er, -es, -n, -s, -ns, -’s); nie in einem Platzhalter; „darf bleiben“ geht vor. */
-const BEUGUNG = "(?:[eE](?:[nN]|[rR][nN]?|[sS])?|[nN][sS]?|[sS]|['’][sS])?";
+// HS4 17.12. (Runde 6): nur die Genitiv-Endungen (-s, -es, -’s) – „Koch“ ≠ „Kocher“, „Stein“ ≠ „Steine“, „Rose“ ≠ „Rosen“ (andere Wörter mit gleichem Anfang)
+const BEUGUNG = "(?:[eE][sS]|[sS]|['’][sS])?";
 // HS4 17.12. (Runde 5): „Ich weiß nicht“, „schon lange“ – das gleichlautende kleine Wort bleibt. Klein nur, wenn der Eintrag selbst klein ist
 // oder ab 6 Buchstaben kein gewöhnliches Wort (Stoppliste der Maske + diese kleinen Wörter).
 const KLEIN_WORT = new Set(["morgen", "abends", "später", "sicher", "gerade", "wieder", "einmal", "anders", "zurück", "draußen", "drinnen", "ziemlich", "wirklich", "schließlich", "herbst", "winter", "sommer", "frühling"].map((w) => w.toLowerCase()));

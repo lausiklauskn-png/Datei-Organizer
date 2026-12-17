@@ -11,18 +11,17 @@ const GESUND_KOPF = /(\bdr\.\s*med\.|\bdres\.|\bpraxis\s+dr\b|arztbrief|befundbe
 const GESUND_ZUSAMMENHANG = /(patient|therap|ärzt|\barzt|arztpraxis|\bpraxis\s+dr|klinik|symptom|beschwerden|medikament|krankheit|erkrank)/i;
 const ICD = /\bicd(?:-?10)?\b[^\n]{0,40}?\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/i; // „Diagnose … E04“ allein reicht nicht (Heizung)
 // Runde 4 (Entscheidung 123): Unterlagen OHNE Arzt, aber mit Krankheit/Behinderung bleiben zurück
-const ZUSTAND = /(depressi|\badhs\b|autismus|autist|legasthen|schwerbehindert|(?<!verkehrs)(?<!bau)(?<!bahn)behinderung|\bgdb\b|grad der behinderung|seelische[rn]? behinderung|pflegegrad|arbeitsunfähig erkrankt|eingliederungsmanagement|nachteilsausgleich|schulbegleit|\binsulin|metformin|inkontinenz|sanitätshaus|allergi|salmonell|infektionsschutz|krankheit|erkrankung|epilepsi|\bkrebs|leukämie|tumor|infarkt|schlaganfall|schwangerschaft|beschäftigungsverbot|mutterschutz|demenz|alzheimer|parkinson|schizophren|psychose|zöliakie|diabet|schwerhörig|gehörlos|blindengeld|\bblind|sehbehind|\p{L}*therapie|(?:alkohol|drogen|spiel|kauf|mager|ess|nikotin|tabletten|medikamenten|internet)sucht|\bsucht(?:hilfe|beratung|klinik|kranke?|erkrank|mittel)|(?:alkohol|drogen|medikamenten|tabletten|nikotin|opioid|spiel)abhängig|entwöhnung|entzugsbehandlung|entgiftung|krankengeld)/iu;
-// HS4 17.12. (Runde 5b): Erwerbsminderung/Berufsunfähigkeit nur mit Personenbezug (Bescheid, Bewilligung, Ablehnung, Antrag, Leistungsfall) – eine
-// Renteninformation („… bekämen Sie“) und die Beitragsrechnung einer BU-Versicherung gehen mit
+const ZUSTAND = /(depressi|\badhs\b|autismus|autist|legasthen|schwerbehindert|(?<!verkehrs)(?<!bau)(?<!bahn)behinderung|\bgdb\b|grad der behinderung|seelische[rn]? behinderung|pflegegrad|arbeitsunfähig erkrankt|eingliederungsmanagement|nachteilsausgleich|schulbegleit|\binsulin|metformin|inkontinenz|sanitätshaus|allergi|salmonell|infektionsschutz|krankheit|erkrankung|epilepsi|\bkrebs|leukämie|tumor|infarkt|schlaganfall|schwangerschaft|beschäftigungsverbot|mutterschutz|demenz|alzheimer|parkinson|schizophren|psychose|zöliakie|diabet|schwerhörig|gehörlos|blindengeld|\bblind|sehbehind|\p{L}*therapie|(?:alkohol|drogen|spiel|kauf|mager|ess|nikotin|tabletten|medikamenten|internet)sucht|\bsucht(?:hilfe|beratung|klinik|kranke?|erkrank|mittel)|(?:alkohol|drogen|medikamenten|tabletten|nikotin|opioid|spiel)abhängig|entwöhnung|entzugsbehandlung|entgiftung|krankengeld|arbeitsunfall|unfallanzeige)/iu;
+// HS4 17.12. (Runde 6, eine Regel mit der FA): Erwerbsminderung/Berufsunfähigkeit immer halten – nur die enge Ausnahmeliste geht mit
+// (Renteninformation, Beitragsrechnung, Versicherungsschein, Nachtrag zum Vertrag); „Wir erkennen die Berufsunfähigkeit an“ bleibt zurück.
 const ERWERB = /(erwerbsminderung|erwerbsgemindert|berufsunfähig)/i;
-const ERWERB_PERSON = /(bescheid|bewillig|ablehnung|abgelehnt|\bantrag|leistungsfall|anerkann|gutachten)/i;
-const ERWERB_NICHT = /(renteninformation|rentenauskunft|bekämen sie|beitragsrechnung|beitrag(?:s|e)? (?:für|zur)|versicherungsschein)/i;
+const ERWERB_NICHT = /(renteninformation|beitragsrechnung|versicherungsschein|\bnachtrag\b)/i;
 // „Unterbringung“ nur als Maßnahme (Gericht/Beschluss/Psychiatrie/geschlossen), nicht im Hotel oder in der Jugendherberge
 const UNTERBRINGUNG = /unterbringung[^\n]{0,80}(beschluss|gericht|psychiatr|geschlossen|§\s*1906|psychkg)|(beschluss|gericht|psychiatr|geschlossen|§\s*1906|psychkg)[^\n]{0,80}unterbringung/i;
 // Tier: Tierarzt/Tierklinik/Pferdepraxis, „med. vet.“ – Röntgen und Befund dort sind keine Gesundheitsunterlage eines Menschen.
 // HS4 17.12. (H4): nur, wenn der ABSENDER (erste Zeilen/Absenderfeld) die Tierpraxis ist UND kein Menschen-Riegel greift – „Beruf: Tierarzt“,
 // „Arbeitsunfall in der Tierklinik“, „Tierhaarallergie“, „Meldung des Veterinäramts“ an das Gesundheitsamt bleiben Gesundheit.
-const MENSCH = /(\bpatient(?:in)?\b|arztbrief|\battest|durchgangsarzt|\bd-arzt|gesundheitsamt|\bicd\b|unfallversicherung|berufsgenossenschaft|krankenkasse|hautarzt|zahnarzt|hausarzt|facharzt|krankenhaus|(?<!tier)klinikum|(?<!tier)arztpraxis|krankengeld|betriebsarzt|betriebsärzt|arbeitsmedizin|(?<!tier)ärztlich)/i;
+const MENSCH = /(\bpatient(?:in)?\b|arztbrief|\battest|durchgangsarzt|\bd-arzt|gesundheitsamt|\bicd\b|unfallversicherung|berufsgenossenschaft|krankenkasse|hautarzt|zahnarzt|hausarzt|facharzt|krankenhaus|(?<!tier)klinikum|(?<!tier)arztpraxis|krankengeld|betriebsarzt|betriebsärzt|arbeitsmedizin|(?<!tier)ärztlich|mitarbeiter(?:in)?\b|arbeitnehmer|beschäftigte|schwangerschaft|beschäftigungsverbot|mutterschutz|arbeitsunfähig|arbeitsunfall|unfallanzeige|pflegegrad|schwerbehindert|erwerbsminderung|erwerbsgemindert|berufsunfähig)/i;
 const TIER = /tierarzt|tierärzt|tierklinik|tierpraxis|tierheilprakt|veterinär|\bmed\.\s*vet\b|\bdr\.\s*vet\b|kleintierpraxis|pferdeklinik|pferdepraxis|pferdetierarzt/i;
 
 export const istGesundheit = (d: Datei) => { const kopf = (d.kopfText || d.volltext || "").slice(0, 800);
@@ -32,9 +31,11 @@ export const istGesundheit = (d: Datei) => { const kopf = (d.kopfText || d.vollt
   // HS4 17.12. (Runde 4): Betreuungsbeschluss/Betreuungsgericht immer Gesundheit (auch ohne „Diagnose“)
   const betreuung = /betreuungsbeschluss|betreuungsgericht/i.test(voll);
   const absenderKopf = [d.felder.absender?.wert || "", ...kopf.split(/\n/).map((z) => z.trim()).filter(Boolean).slice(0, 1)].join("\n");
-  if (TIER.test(absenderKopf) && !betreuung && !MENSCH.test(voll) && !diagnose) return d.felder.kategorie?.wert === "Gesundheit & Pflege" && d.felder.kategorie?.quelle === "du";
+  // HS4 17.12. (Runde 6, D1): erst die Menschen-Riegel, dann die Tier-Ausnahme – schreibt die Tierpraxis als Arbeitgeber über ihre Mitarbeiterin
+  // (Schwangerschaft, arbeitsunfähig, Unfallanzeige), bleibt es Gesundheit; „Diagnose“ allein (Kater, FORL) hebt die Ausnahme nicht auf.
+  if (TIER.test(absenderKopf) && !betreuung && !MENSCH.test(voll) && !UNTERBRINGUNG.test(voll)) return d.felder.kategorie?.wert === "Gesundheit & Pflege" && d.felder.kategorie?.quelle === "du";
   const au = /\barbeitsunfähig/i.test(kopf) && !vertrag && /(bescheinigung|seit|voraussichtlich|erstbescheinigung|folgebescheinigung)/i.test(kopf);
   const befundArt = /^befund/i.test(d.felder.schriftstueck?.wert || "") && zusammenhang;
-  const erwerb = ERWERB.test(voll) && ERWERB_PERSON.test(voll) && !ERWERB_NICHT.test(voll);
+  const erwerb = ERWERB.test(voll) && !ERWERB_NICHT.test(voll);
   const zustand = (ZUSTAND.test(voll) && !vertrag) || erwerb || UNTERBRINGUNG.test(voll); // Klauseln im Arbeitsvertrag (Zusatzurlaub, BEM) zählen nicht
   return d.felder.kategorie?.wert === "Gesundheit & Pflege" || GESUND_ART.test(d.felder.schriftstueck?.wert || "") || befundArt || (GESUND_KOPF.test(kopf) && !(vertrag && !/ärztlich|attest/i.test(kopf))) || ICD.test(voll) || diagnose || betreuung || au || zustand; };

@@ -58,6 +58,14 @@ soll("Hautarzt: Kleintierpraxis als Arbeitsplatz, Kontaktekzem", istGesundheit(d
 soll("Gesundheitsamt: Meldung des Veterinäramts, Salmonellose", istGesundheit(d("Meldung des Veterinäramts\nan das Gesundheitsamt Beispielkreis\nVerdacht auf Salmonellose nach Kontakt mit Reptilien.", "Brief")));
 soll("Attest: Tierhaarallergie", istGesundheit(d("Tierhaarallergie – Bescheinigung\nÄrztliches Attest\nFrau Mara Testfeld kann wegen einer Tierhaarallergie nicht im Tierheim arbeiten.", "Bescheinigung")));
 
+console.log("Runde 6 (6): Tierpraxis als Arbeitgeber, Erwerbsminderung/BU immer, FORL geht");
+soll("Tierarztpraxis an Mitarbeiterin: Schwangerschaft/Beschäftigungsverbot", istGesundheit(d("Tierarztpraxis am Deich\nMitteilung an unsere Mitarbeiterin\nWegen Ihrer Schwangerschaft gilt ab sofort ein Beschäftigungsverbot für Röntgenarbeiten.")));
+soll("Tierklinik: länger als sechs Wochen arbeitsunfähig erkrankt", istGesundheit(d("Tierklinik Beispielstadt GmbH\nPersonalabteilung\nSie sind seit mehr als sechs Wochen arbeitsunfähig erkrankt; wir laden Sie zum Gespräch ein.")));
+soll("Tierklinik: Unfallanzeige, Mitarbeiterin gebissen", istGesundheit(d("Tierklinik Beispielstadt GmbH\nUnfallanzeige\nUnsere Mitarbeiterin wurde von einem Hund gebissen, die Wunde wurde genäht.")));
+soll("BU anerkannt (ohne Bescheid-Wort)", istGesundheit(d("Beispiel Lebensversicherung AG\nIhre Leistungsmitteilung\nWir erkennen die Berufsunfähigkeit ab 01.03.2026 an.")));
+soll("Rente wegen teilweiser Erwerbsminderung wird weitergezahlt", istGesundheit(d("Deutsche Rentenversicherung Beispiel\nDie Rente wegen teilweiser Erwerbsminderung wird weitergezahlt.")));
+soll("Tierklinik-Rechnung „Diagnose FORL“ (Kater) geht", !istGesundheit(d("Tierklinik Beispielstadt GmbH\nRechnung Nr. 991\nKater Felix – Diagnose FORL, Zahnextraktion unter Narkose\n286,00 EUR", "Rechnung")));
+
 console.log("Negativ (4): „Befund“ allein, Gutachten, Röntgen beim Pferd → geht mit");
 soll("Kfz-Gutachten mit „Befund“ (Art Befund)", !istGesundheit(d("Kfz-Sachverständigenbüro Beispiel\nGutachten zum Unfallschaden\nBefund: Stoßfänger vorn eingedrückt, Scheinwerfer gebrochen.\nUntersuchung des Fahrzeugs am 04.11.2026", "Befund")));
 soll("Baugutachten: Befund Feuchtigkeit", !istGesundheit(d("Ingenieurbüro Beispiel\nBaugutachten Kellerwand\nBefund: Feuchtigkeit bis 80 cm, Behandlung mit Horizontalsperre empfohlen.", "Befund")));
