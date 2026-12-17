@@ -54,6 +54,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   „Seite n schlecht gelesen“ allein zählt nicht als unsicher, wenn alle Felder sicher sind (`bittePruefen`). Titel ohne doppelten Absender und ohne „Pers.-Nr.“, Lohnsteuer
   „Lohnsteuerbescheinigung 2024 · Arbeitgeber · Datum“ (`namensVorschlag`, `listenName`). „Läuft weiter … (bei PDF k von N)“ = dieselbe Nummer wie die Laufzeile (`weiterBei`).
 - Probe `tests/ki-teile-probe.mjs` (18), Gegenprobe gegen 1902268 ROT; ki-viele und ki-sortieren auf Teile bis 50 umgestellt; Kern 177.
+- **Nie eine alte Kopie (HS4/Klaus 17.12., „immer dieselbe Kopie“):** die Auswahl-Kennung ist ein Fingerabdruck der ganzen Auswahl (`kurzHash`, vorher nur Zahl/erste/letzte);
+  vor jedem Kopieren/„Als Datei“ prüft `aktuellerAuftrag`, ob der Auftrag zur Auswahl und zum Stand passt (alle Dateien noch da und offen), sonst wird neu gebaut.
+  Probe `tests/ki-frisch-probe.mjs` (2), Gegenprobe gegen db834e7 ROT.
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
