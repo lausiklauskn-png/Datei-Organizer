@@ -69,10 +69,14 @@ try{
     await page.evaluate(()=>{location.hash='ordner';});
     const wieder=page.locator('[data-ordner-wieder]').first();await wieder.waitFor({state:'visible',timeout:30000});
     ok('Knopf „Zuletzt“ zeigt den gemerkten Ordner',(await wieder.textContent()).includes('DO Organizer Probe'));
+    // Erst den gemerkten Stand abwarten (4 = 3 aus dem Ordner + 1 aus „Öffnen mit“), sonst hinge das Ergebnis vom Zeitpunkt des Tipps ab.
+    await page.waitForFunction(()=>/^[3-9] /.test(document.querySelector('[data-zahl="gesamt"]')?.textContent||''),null,{timeout:60000});
+    const vorher=parseInt(await page.locator('[data-zahl="gesamt"]').textContent(),10);
     await wieder.click();
-    // Vorher stehen 4 (3 aus dem Ordner + 1 aus „Öffnen mit“); neu eingelesen ersetzt den Bestand durch den Ordner: 3.
-    await page.waitForFunction(()=>/^3 /.test(document.querySelector('[data-zahl="gesamt"]')?.textContent||''),null,{timeout:120000});
-    ok('gemerkter Ordner ohne Dialog wieder eingelesen',true);
+    // HS4/Klaus 17.12. („Liste nie still ersetzt“): derselbe Ordner noch einmal ERGÄNZT – gleiche Dateien ersetzen sich selbst, nichts geht verloren.
+    await page.waitForFunction(()=>[...document.querySelectorAll('[data-meldung]')].some(e=>/hinzugefügt – jetzt \d+ im Eingang/.test(e.textContent||'')),null,{timeout:120000});
+    const nachher=parseInt(await page.locator('[data-zahl="gesamt"]').textContent(),10);
+    ok(`gemerkter Ordner ohne Dialog wieder eingelesen, nichts ersetzt (${vorher} → ${nachher})`,nachher===vorher);
     ok('Index aus dem ersten Start liegt noch im Ordner',(await readFile(resolve(ORDNER,'organizer-index.json'),'utf8')).includes('Windows'));
   }
   ok('keine Skriptfehler in der Seite',report.fehler.length===0);
