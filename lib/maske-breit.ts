@@ -85,6 +85,34 @@ export function moeglicheNamen(p: Pseudonymisierer, texte: string[], profil: Mas
   return [...aus];
 }
 
+/** HS4 17.12. (Runde 4, D5): „immer verdecken“/„auch verdecken“ setzt der Organizer selbst durch – die Maske der Familienakte (ab 7f510bd)
+ *  nimmt die Profil-Personen nur noch im Namenszusammenhang. Ganzes Wort, jede Schreibung (groß/klein, Bindestrich/Leerzeichen zwischen
+ *  Wortteilen), mit Beugung (-e, -en, -er, -es, -n, -s, -ns, -’s); nie in einem Platzhalter; „darf bleiben“ geht vor. */
+const BEUGUNG = "(?:e|en|er|ern|es|n|s|ns|['’]s)?";
+export function immerVerdecken(text: string, woerter: string[], bleibt: string[], map: Record<string, string>): { text: string; map: Record<string, string>; neu: number } {
+  const ganz = { ...map };
+  const bl = new Set(bleibt.map((w) => w.trim().toLowerCase()));
+  let nr = Math.max(0, ...Object.keys(ganz).map((k) => Number(/^⟦NAME-(\d+)⟧$/.exec(k)?.[1] || 0)), ...[...text.matchAll(/⟦NAME-(\d+)⟧/g)].map((m) => Number(m[1])));
+  let neu = 0;
+  const liste = [...new Set(woerter.map((w) => w.trim()).filter((w) => w.length >= 2 && !bl.has(w.toLowerCase())))].sort((a, b) => b.length - a.length);
+  for (const w of liste) {
+    // ein Einzelwort ab 6 Buchstaben auch mit Bindestrich darin („Sonnen-Hof“); Mehrwort-Einträge mit Leerzeichen oder Bindestrich
+    const teile = w.split(/[\s-]+/).filter(Boolean).map((t) => !/[\s-]/.test(w) && t.length >= 6 ? [...t].map(esc).join("-?") : esc(t));
+    if (!teile.length) continue;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${teile.join("[\\s-]*")}${BEUGUNG}(?![\\p{L}\\p{N}])`, "giu");
+    const stuecke = text.split(/(⟦[^⟧]*⟧)/);
+    let tok: string | undefined;
+    for (let i = 0; i < stuecke.length; i += 2) {
+      if (!re.test(stuecke[i])) continue;
+      re.lastIndex = 0;
+      tok ??= Object.keys(ganz).find((k) => ganz[k].toLowerCase() === w.toLowerCase()) ?? (() => { const t = `⟦NAME-${++nr}⟧`; ganz[t] = w; return t; })();
+      stuecke[i] = stuecke[i].replace(re, () => { neu++; return tok!; });
+    }
+    text = stuecke.join("");
+  }
+  return { text, map: ganz, neu };
+}
+
 /** Jeden Wert als ganzes Wort durch einen Platzhalter ersetzen (gleicher Wert = gleicher Platzhalter, neue zählen weiter). */
 export function breitVerdecken(text: string, werte: string[], map: Record<string, string>): { text: string; map: Record<string, string>; neu: number } {
   const ganz = { ...map };
@@ -134,11 +162,11 @@ export function aktenzeichenVerdecken(text: string, map: Record<string, string>)
     let i = feldEnde + vor.length;
     const teile: Array<{ a: number; e: number; t: string }> = [];
     while (i < text.length) {
-      const w = /^[^\s,;:]+/.exec(text.slice(i)); if (!w) break;
+      const w = /^[^\s,;:)\]]+/.exec(text.slice(i)); if (!w) break; // HS4 17.12. (Runde 4): „(Az. 4 O 77/26)“ – die Klammer endet das Zeichen
       const t = w[0]; if (t === "–" || t === "-" || !AZ_TEIL.test(t) || /^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$/.test(t)) break; // ein Datum gehört nicht zum Zeichen
       teile.push({ a: i, e: i + t.length, t }); i += t.length;
       const nach = /^([ \t]?)(\S?)/.exec(text.slice(i))!; // genau ein Leerzeichen und weiter auf der Zeile, sonst Ende
-      if (nach[1] !== " " || !nach[2] || /[,;:]/.test(text[i] || "")) break;
+      if (nach[1] !== " " || !nach[2] || /[,;:)\]]/.test(text[i] || "")) break;
       i += 1;
     }
     // hinten keine reine Buchstabengruppe ohne Ziffer stehen lassen; mindestens ein Teil mit Ziffer
@@ -156,7 +184,7 @@ export function aktenzeichenVerdecken(text: string, map: Record<string, string>)
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}): { stuecke: Stueck[]; map: Record<string, string> } {
   const r0 = auftragMaskieren(p, stuecke, korr, vorher);
   let m0 = r0.map;
-  const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; const az = aktenzeichenVerdecken(v.text, m0); m0 = az.map; return v.neu || az.neu ? { ...s, fassung: az.text, funde: s.funde + v.neu + az.neu } : s; }) };
+  const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; const az = aktenzeichenVerdecken(v.text, m0); m0 = az.map; const iv = immerVerdecken(az.text, korr.verdecken, korr.bleibt, m0); m0 = iv.map; return v.neu || az.neu || iv.neu ? { ...s, fassung: iv.text, funde: s.funde + v.neu + az.neu + iv.neu } : s; }) };
   r.map = m0;
   // 0.4.45 (HS4/Klaus 17.12.): Arztnamen („Dr. med. Anna Beispiel“, „Dr. Kraus“) sind Personen
   // HS4 17.12. (G2): auch in GROSS („DR. MED. ENNO DISTELKAMP“), „Dres. A und B“, „Dipl.-Med. …“, „Arzt: Name“, „behandelnder Arzt Name“

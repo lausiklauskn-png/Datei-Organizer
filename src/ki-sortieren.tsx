@@ -98,7 +98,11 @@ const ICD = /\bicd(?:-?10)?\b[^\n]{0,40}?\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/i; // �
 export const istGesundheit = (d: Datei) => { const kopf = (d.kopfText || d.volltext || "").slice(0, 800);
   const voll = d.volltext || kopf, vertrag = /\barbeitsvertrag|\banstellungsvertrag/i.test(kopf);
   const diagnose = /\bdiagnose/i.test(voll) && GESUND_ZUSAMMENHANG.test(voll);
-  const betreuung = /betreuungsbeschluss/i.test(voll) && /\bdiagnose/i.test(voll);
+  // HS4 17.12. (Runde 4): Betreuungsbeschluss/Betreuungsgericht immer Gesundheit (auch ohne „Diagnose“)
+  const betreuung = /betreuungsbeschluss|betreuungsgericht/i.test(voll);
+  // HS4 17.12. (Runde 4): Tierarzt/Tierklinik ist keine Gesundheitsunterlage eines Menschen – nur ein Bereich „von dir“ hält sie zurück
+  const tier = /tierarzt|tierärzt|tierklinik|tierpraxis|tierheilprakt|veterinär|\bmed\.\s*vet\b|\bdr\.\s*vet\b|kleintierpraxis/i.test(kopf);
+  if (tier && !betreuung) return d.felder.kategorie?.wert === "Gesundheit & Pflege" && d.felder.kategorie?.quelle === "du";
   const au = /\barbeitsunfähig/i.test(kopf) && !vertrag && /(bescheinigung|seit|voraussichtlich|erstbescheinigung|folgebescheinigung)/i.test(kopf);
   return d.felder.kategorie?.wert === "Gesundheit & Pflege" || GESUND_ART.test(d.felder.schriftstueck?.wert || "") || (GESUND_KOPF.test(kopf) && !(vertrag && !/ärztlich|attest/i.test(kopf))) || ICD.test(voll) || diagnose || betreuung || au; };
 

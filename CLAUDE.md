@@ -122,6 +122,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   wortweise ersetzt („Herr Kurz … Kurz gesagt“ in derselben Datei), behebt FA M6 (Pin). D4 Name über die Drei-Wort-Grenze der Maske ganz verdeckt („Hauke Deichgraf“),
   Berufe/Rollen (`BERUF_ENDE`, `ROLLE`) und Namen nach einer Einrichtung (`EINRICHTUNG`, „Krankenkasse Schirmchen BKK“) lesbar. Meldung nach dem Übernehmen nennt
   zurückgehaltene Gesundheitsunterlagen („1 Gesundheitsunterlage nicht gesendet“). Proben `run-maske-funde` (13), `ki-nachtrag` (14).
+- **Runde 4 (HS4 17.12.):** D5 „immer verdecken“/„auch verdecken“ setzt der Organizer selbst durch (`immerVerdecken` in `lib/maske-breit.ts`: ganzes Wort, jede Schreibung,
+  Beugung, Einzelwort ab 6 Buchstaben auch mit Bindestrich, nie im Platzhalter, „darf bleiben“ geht vor) – die Maske der FA ab df5ce89/7f510bd nimmt Profil-Personen nur im
+  Namenszusammenhang. „(Az. 4 O 77/26)“: Klammer endet das Zeichen. Gesundheit: Betreuungsbeschluss/Betreuungsgericht immer; Tierarzt/Tierklinik/„med. vet.“ nie (außer Bereich
+  „Gesundheit & Pflege“ von dir). Probe `scripts/run-maske-immer-tests.mjs` (13, im Bau; gepinnte Maske UND Wegwerf-Pin `tests/fa-maske-df5ce89/`, fällt mit dem endgültigen Pin weg),
+  Gegenprobe gegen 1e78bfe ROT (5); `ki-nachtrag` D2 +2.
 
 ## 0.4.45 Erste Bildschirmseite (HS4/Klaus 17.12.2026, Tablet-Test 0.4.44; Fassung noch nicht erhöht) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
