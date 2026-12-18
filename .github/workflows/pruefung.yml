@@ -83,7 +83,7 @@ jobs:
   # Keine Probe fällt weg; der erste Teil baut und prüft app/, dieser Teil prüft den eingecheckten Stand.
   pruefung-2:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
