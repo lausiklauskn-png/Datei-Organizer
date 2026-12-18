@@ -1,4 +1,4 @@
-// 2.28.127 (HS5 18.12., Vorschau H): Paket @ FA ac9a3bd – „Trennstellen von Claude prüfen“ (stapel-werkzeug/kern/trennstellen.ts).
+// 2.28.127 (HS5 18.12., Vorschau H): Paket @ FA 181dc20 – „Trennstellen von Claude prüfen“ (stapel-werkzeug/kern/trennstellen.ts).
 // Der Organizer schließt (noch) keine KI an das Stapel-Fenster an → dort kein Knopf; der Kern kommt byte-gleich mit. Erfundene Seiten,
 // erfundene Maske („Erika Muster“ → ⟦NAME-n⟧, „GEHEIMSACHE“ bleibt lesbar = Leck).
 //   node scripts/run-trennstellen-tests.mjs                        → grün
@@ -36,5 +36,5 @@ if (existsSync(datei)) {
   soll("nur Übernommenes ändert die Linien, alte bleiben unberührt", [...m.keys()].sort().join() === "2,3,4" && [...schnitte.keys()].join() === "1,2,4");
   soll("Zusammenfassung", k.trennZusammenfassung(v) === "Claude: 1 stimmt · 1 fehlt · 1 zu viel");
 }
-console.log(`\n${gruen} grün, ${rot} rot (Trennstellen, Paket @ FA ac9a3bd)`);
+console.log(`\n${gruen} grün, ${rot} rot (Trennstellen, Paket @ FA 181dc20)`);
 process.exit(rot ? 1 : 0);
