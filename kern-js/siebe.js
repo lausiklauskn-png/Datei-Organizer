@@ -6,6 +6,7 @@ import { FOTOS, UNKLAR } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
 import { fristWaehlen } from "./fristwahl.js";
+import { ichJetzt, istEigenerName } from "./ich.js";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.js";
 import { artMitModell, bereichMitModell } from "./wortmodell.js";
 const STUFEN = [
@@ -87,6 +88,13 @@ ${voll}`));
         if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `\u201E${a.wert}\u201C ist eine \xDCberschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber });
       }
     }
+    {
+      const a = d.felder.absender;
+      if (a && !d.email?.von && istEigenerName(a.wert, voll)) {
+        const ag = istGehaltsabrechnung(voll) || istLohnsteuerBeleg(voll) ? /betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll) : null;
+        setze(d, "absender", ag && !istEigenerName(ag, voll) ? { wert: ag, sicher: true, grund: `Arbeitgeber auf der Gehaltsabrechnung (\u201E${a.wert}\u201C ist der Empf\xE4nger)`, quelle: "regel" } : { wert: "unbekannt", sicher: false, grund: `\u201E${a.wert}\u201C ist der Empf\xE4nger, nicht der Absender`, quelle: "regel" });
+      }
+    }
     absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -96,11 +104,14 @@ ${voll}`));
       d.felder.nummern = [...d.felder.nummern || [], ...weitere];
       const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
       let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" };
-      if (!bz.sicher && ICH) {
-        try {
-          const t = ICH.imText(voll);
-          if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" };
-        } catch {
+      {
+        const ICH = ichJetzt();
+        if (!bz.sicher && ICH) {
+          try {
+            const t = ICH.imText(voll);
+            if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" };
+          } catch {
+          }
         }
       }
       setze(d, "betrifft", bz);
@@ -126,10 +137,7 @@ let HAUSHALT = null;
 function haushaltSetzen(h) {
   HAUSHALT = h && Array.isArray(h.personen) ? h : null;
 }
-let ICH = null;
-function ichSetzen(i) {
-  ICH = i && i.name && typeof i.imText === "function" ? i : null;
-}
+import { ichSetzen } from "./ich.js";
 function unsichereFelder(d, stufe) {
   if (gesperrt(d)) return [];
   const je = { 2: ["schriftstueck"], 3: ["kategorie"], 4: ["absender"], 5: ["betrifft"] };
@@ -143,14 +151,32 @@ const offeneFelder = (d) => [2, 3, 4, 5].filter((s) => s <= d.stufe).flatMap((s)
 const KERN_FELDER = ["schriftstueck", "kategorie"];
 const unsicherKern = (d) => offeneFelder(d).some((f) => f === "schriftstueck" || f === "kategorie");
 const offeneNebenfelder = (d) => offeneFelder(d).filter((f) => f !== "schriftstueck" && f !== "kategorie");
+const KERN_STAND = "2.28.125";
+function neuEinordnen(d, regeln = []) {
+  if (gesperrt(d) || d.stufe < 2) return d;
+  const frisch = siebe({ ...d, felder: {}, bestaetigt: {}, gehalt: void 0, fahrzeug: void 0, stufe: 1 }, d.stufe, regeln);
+  const bleibt = (k) => {
+    const w = d.felder[k];
+    return !!(d.bestaetigt?.[k] || w && (w.quelle === "du" || w.quelle === "ki"));
+  };
+  const felder = { nummern: frisch.felder.nummern };
+  for (const k of /* @__PURE__ */ new Set([...Object.keys(d.felder), ...Object.keys(frisch.felder)])) {
+    if (k === "nummern") continue;
+    const w = bleibt(k) ? d.felder[k] : frisch.felder[k];
+    if (w) felder[k] = w;
+  }
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug };
+}
 export {
   KERN_FELDER,
+  KERN_STAND,
   KOPF_ZEICHEN,
   STUFEN,
   gesperrt,
   haushaltSetzen,
   ichSetzen,
   istUnsicher,
+  neuEinordnen,
   offeneFelder,
   offeneNebenfelder,
   siebe,

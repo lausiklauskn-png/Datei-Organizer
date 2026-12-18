@@ -6,6 +6,7 @@ import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
+import { ichJetzt, istEigenerName } from "./ich.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import type { Lernregel } from "./typen.ts";
@@ -103,6 +104,14 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     // waren 44 von 93 so sicher gewordenen Absendern falsch – ein offener Absender macht die Datei ohnehin nicht mehr „unsicher“.)
     { const a = d.felder.absender;
       if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist eine Überschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber }); } }
+    // 2.28.125 (HS5/Klaus 18.12.): der eigene Name bzw. der Empfänger („Herrn …“) ist nie der Absender – bei Gehaltsabrechnungen der Arbeitgeber,
+    // sonst bleibt der Absender offen
+    { const a = d.felder.absender;
+      if (a && !d.email?.von && istEigenerName(a.wert, voll)) {
+        const ag = istGehaltsabrechnung(voll) || istLohnsteuerBeleg(voll) ? (/betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll)) : null;
+        setze(d, "absender", ag && !istEigenerName(ag, voll) ? { wert: ag, sicher: true, grund: `Arbeitgeber auf der Gehaltsabrechnung („${a.wert}“ ist der Empfänger)`, quelle: "regel" }
+          : { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist der Empfänger, nicht der Absender`, quelle: "regel" });
+      } }
     // Gelerntes wirkt ab hier: es kennt den Absender
     absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
@@ -115,7 +124,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 0.4.45 (HS4/Klaus 17.12.): Person aus dem Haushalt der Hülle (Profil der Akte), wenn sie dort sicher erkannt wird; ein Kennzeichen ist das Fahrzeug, nicht die Person
       const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
       let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" as const };
-      if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } }
+      { const ICH = ichJetzt(); if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } } }
       setze(d, "betrifft", bz);
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
@@ -136,10 +145,8 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
 /** 0.4.45: Haushalt der Hülle (Personen, Fahrzeuge, Nummern aus dem Profil der Akte) – nur auf dem Gerät, ohne Hülle leer. */
 let HAUSHALT: Haushalt | null = null;
 export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; }
-/** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte. `imText` prüft IN der Akte, ob dein Name (alle Teile) oder deine Anschrift im Text steht – die Anschrift kommt nie hierher. */
-export type Ich = { name: string; imText: (text: string) => { name: boolean; anschrift: boolean } };
-let ICH: Ich | null = null;
-export function ichSetzen(i: Ich | null | undefined) { ICH = i && i.name && typeof i.imText === "function" ? i : null; }
+/** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte – seit 2.28.125 in `lib/ich.ts` (auch das Lernen braucht ihn). */
+export { ichSetzen, type Ich } from "./ich.ts";
 
 /** Felder, die nach dem gegebenen Sieb noch unsicher sind (nur die dieses Siebs). */
 export function unsichereFelder(d: Datei, stufe: number): string[] {
@@ -158,3 +165,21 @@ export const KERN_FELDER = ["schriftstueck", "kategorie"] as const;
 export const unsicherKern = (d: Datei): boolean => offeneFelder(d).some((f) => f === "schriftstueck" || f === "kategorie");
 /** Offene Nebenfelder („Absender?“, „Person?“) für den Hinweis an der Zeile. */
 export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter((f) => f !== "schriftstueck" && f !== "kategorie");
+
+/** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
+ *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
+export const KERN_STAND = "2.28.125";
+/** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben; Felder, die du bestätigt oder geändert hast
+ *  (bzw. die KI gesetzt hat), bleiben – alles andere (auch Nummern) kommt neu. */
+export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
+  if (gesperrt(d) || d.stufe < 2) return d;
+  const frisch = siebe({ ...d, felder: {}, bestaetigt: {}, gehalt: undefined, fahrzeug: undefined, stufe: 1 }, d.stufe, regeln);
+  const bleibt = (k: string) => { const w = (d.felder as Record<string, Wert | undefined>)[k]; return !!(d.bestaetigt?.[k as "kategorie"] || (w && (w.quelle === "du" || w.quelle === "ki"))); };
+  const felder: Datei["felder"] = { nummern: frisch.felder.nummern };
+  for (const k of new Set([...Object.keys(d.felder), ...Object.keys(frisch.felder)])) {
+    if (k === "nummern") continue;
+    const w = bleibt(k) ? (d.felder as Record<string, Wert | undefined>)[k] : (frisch.felder as Record<string, Wert | undefined>)[k];
+    if (w) (felder as Record<string, Wert>)[k] = w;
+  }
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug };
+}

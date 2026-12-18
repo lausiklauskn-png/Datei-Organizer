@@ -9,11 +9,11 @@ import { akteListeHolen, tresorPlugin } from "./pro-tresor.ts";
 import { srHier } from "./sr-zustand.ts";
 import { bildLeser, kernLeser, ocrGleichzeitig } from "./vendor.ts";
 import { leseEml } from "../lib/eml.ts";
-import { gesperrt, haushaltSetzen, ichSetzen, siebe, istUnsicher, offeneFelder, unsicherKern } from "../lib/siebe.ts";
+import { gesperrt, haushaltSetzen, ichSetzen, siebe, istUnsicher, offeneFelder, unsicherKern, neuEinordnen, KERN_STAND } from "../lib/siebe.ts";
 import { absenderVereinheitlichen } from "../lib/abgleich.ts";
 const DOPPELT_SCHLUESSEL = "datei-organizer-doppelt-wahl";
 const AKTE_BEHALTEN_SCHLUESSEL = "datei-organizer-akte-behalten";
-import { korrigieren as korrigiereDatei, lernen, regelnAufAlle } from "../lib/lernen.ts";
+import { korrigieren as korrigiereDatei, lernen, regelnAufAlle, regelnOhneEigene } from "../lib/lernen.ts";
 import { lehrAnwenden } from "../lib/lehrmodell.ts";
 import { istGesundheit, lehrModellGeraet } from "./ki-sortieren.tsx";
 import { archivnummernVergeben } from "../lib/archivnummer.ts";
@@ -23,6 +23,8 @@ import { ausHandle, eingangAbholen, erlaubnisPruefen, herunterladen, nativerEing
 import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loeschen, ordnerHolen, ordnerMerken, speichern, wertHolen, wertMerken } from "./zustand.ts";
 /** Sicherung des Stands vor einem Ersetzen/„Neu beginnen“, je Ordnername (HS4/Klaus 17.12.) */
 const SICHERUNG_KEY = "sicherung-vor-ersetzen:";
+/** 2.28.125: Stand der Sieb-Regeln, mit dem die Liste zuletzt eingeordnet wurde (`KERN_STAND` in lib/siebe.ts). */
+const KERN_STAND_KEY = "do-kern-stand-v1";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt, sha256Hex } from "../lib/dateiart.ts";
 import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
@@ -51,7 +53,7 @@ import { briefDatum, namensVorschlag } from "./namens-vorschlag.ts";
 
 export const FASSUNG = "0.4.44";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
-export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben"; fertig: number; gesamt: number; name?: string; haelt?: boolean };
+export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben" | "neu"; fertig: number; gesamt: number; name?: string; haelt?: boolean };
 // Mail-Anhänge für die Familienakte: „Mail.eml › Anhang.pdf“ ↔ „Mail.eml/Anhang.pdf“ (die Akte liest den Namen nach dem letzten „/“).
 const akteRueck = new Map<string, string>();
 const zuAkte = (p: string) => { if (!p.includes(" › ")) return p; const n = p.split(" › ").join("/"); akteRueck.set(n, p); return n; };
@@ -167,6 +169,34 @@ function useOrganizer() {
     setGeladen(true); setFortschritt((f) => (f?.phase === "stand" ? null : f));
     geladenRef.current = true; for (const f of geladenWarte.current.splice(0)) f();
   })(); }, []);
+  // 2.28.125 (HS5/Klaus 18.12.: Briefe aus dem Nachtlauf behielten nach dem Update die alten Werte): nach einem Wechsel der Sieb-Regeln (KERN_STAND)
+  // einmal alles neu einordnen, was nicht von dir bzw. der KI stammt – im Hintergrund, EINE Laufzeile; Bestätigtes und gültige Haken bleiben.
+  // Lernregeln auf den eigenen Namen (fälschlich als Absender bestätigt) werden beim Start verworfen.
+  useEffect(() => { if (!geladen) return;
+    const r = regelnOhneEigene(regeln, dateienRef.current.map((d) => (d.kopfText || d.volltext || "").slice(0, 2500))); if (r.length !== regeln.length) setRegeln(r);
+    let alt = ""; try { alt = localStorage.getItem(KERN_STAND_KEY) || ""; } catch { /* ohne Speicher: einmal je Start */ }
+    if (alt === KERN_STAND) return;
+    const merken = () => { try { localStorage.setItem(KERN_STAND_KEY, KERN_STAND); } catch { /* */ } };
+    const vorher = dateienRef.current, liste = vorher.filter((d) => d.stufe >= 2 && !gesperrt(d) && !(d.haken && hakenGilt(d)));
+    if (!liste.length) { merken(); return; }
+    let aus = false;
+    void (async () => {
+      const neu = new Map<string, Datei>();
+      for (let i = 0; i < liste.length && !aus; i++) {
+        if (i % 10 === 0) { setFortschritt({ phase: "neu", fertig: i, gesamt: liste.length, name: liste[i].name }); await luft(); }
+        try { neu.set(liste[i].pfad, lehrAnwenden(neuEinordnen(liste[i], r), lehrModellGeraet())); } catch { /* diese Datei bleibt wie sie war */ }
+      }
+      if (aus) return;
+      // was sich währenddessen geändert hat (Stift, Haken, Lauf), bleibt – nur unveränderte Einträge bekommen die neuen Werte
+      const alt0 = new Map(vorher.map((d) => [d.pfad, d]));
+      let alle = dateienRef.current.map((d) => (neu.has(d.pfad) && alt0.get(d.pfad) === d ? neu.get(d.pfad)! : d));
+      if (alle.some((d) => d.stufe >= 4)) alle = absenderVereinheitlichen(alle);
+      dateienRef.current = alle; setDateien(alle); merken();
+      setFortschritt((f) => (f?.phase === "neu" ? null : f));
+    })();
+    return () => { aus = true; setFortschritt((f) => (f?.phase === "neu" ? null : f)); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geladen]);
   // Backup (0.4.36): „seit dem Backup geändert“ – jede Änderung nach dem Laden zählt, das Laden selbst nicht.
   const ersterStand = useRef(true);
   useEffect(() => { if (!geladen) return; if (ersterStand.current) { ersterStand.current = false; return; } geaendertMerken(); }, [geladen, dateien, stufe, verlauf, regeln, ordnerName]);
@@ -1016,7 +1046,7 @@ async function einlesenTeile(bytes: Uint8Array, pfad: string) {
 /** Ein Satz je Vorgang – auch für die Hülle (DO_RAHMEN.fortschritt, R6). */
 export function ladeText(f: Fortschritt): string {
   const pz = f.gesamt ? Math.round((100 * f.fertig) / f.gesamt) : 0;
-  return f.phase === "stand" ? "Gemerkte Sortierung wird geladen …" : f.phase === "suchen" ? `Ordner${f.name ? ` „${f.name}“` : ""} wird durchgesehen …` : f.phase === "uebergeben" ? (f.gesamt ? `${f.fertig} von ${f.gesamt} Dateien für die Übergabe vorbereitet · ${pz} %` : `Wird an die ${f.name || "App"} übergeben …`) : `${f.fertig} von ${f.gesamt} Dateien gelesen · ${pz} %`;
+  return f.phase === "neu" ? `Mit neuen Regeln neu einordnen · ${f.fertig} von ${f.gesamt}` : f.phase === "stand" ? "Gemerkte Sortierung wird geladen …" : f.phase === "suchen" ? `Ordner${f.name ? ` „${f.name}“` : ""} wird durchgesehen …` : f.phase === "uebergeben" ? (f.gesamt ? `${f.fertig} von ${f.gesamt} Dateien für die Übergabe vorbereitet · ${pz} %` : `Wird an die ${f.name || "App"} übergeben …`) : `${f.fertig} von ${f.gesamt} Dateien gelesen · ${pz} %`;
 }
 
 export function Ladebalken({ f, oben, anhalten }: { f: Fortschritt | null; oben?: boolean; anhalten?: () => void }) {

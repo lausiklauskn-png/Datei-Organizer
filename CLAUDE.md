@@ -75,6 +75,19 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 
+## 2.28.125 Neu einordnen nach Kern-Wechsel (HS5/Klaus 18.12.2026, Zweig `claude/do-125-neu-einordnen`) – nicht veröffentlicht, Fassung nicht erhöht, Merge erst nach HS5-„ok“
+
+- **Anlass (Klaus' Tablet, FA 2.28.124):** Gehaltsabrechnungen aus dem Nachtlauf behielten die alten Werte (eigener Name als „bekannter Absender: von dir 3-mal
+  eingeordnet“, Eintritt als Datum, Verpflegung als Betrag, „Vertragsnummer: Pers“) – gesiebte Felder wurden nach dem Update nie neu berechnet.
+- **Neu einordnen:** `KERN_STAND` (`lib/siebe.ts`, bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen) gegen `do-kern-stand-v1`; weicht er ab, ordnet die App nach dem Laden
+  einmal alles neu ein (`neuEinordnen`: frisch bis zur bisherigen Stufe, Felder „von dir“/KI/bestätigt und gültige Haken bleiben), im Hintergrund mit EINER Laufzeile
+  „Mit neuen Regeln neu einordnen · k von n“ (Phase `neu` im `Ladebalken`); was sich währenddessen ändert, bleibt.
+- **Eigener Name nie Absender (`lib/ich.ts`, Kern – FA zieht nach):** `istEigenerName(wert, text)` = Name aus `DO_RAHMEN.ich()` oder Empfänger „Herrn⏎Name“/„Frau Name“;
+  nie gelernt (`lernen`), nie „bekannter Absender“ (`absenderAusGelerntem`), keine Lernregel darauf (`lernregelAnwenden`), Lernregeln darauf beim Start weg (`regelnOhneEigene`,
+  auch über den Empfänger in den Briefen der Liste); im 4. Sieb bei Gehaltsabrechnungen der Arbeitgeber, sonst offen. `ichSetzen` liegt jetzt in `lib/ich.ts` (Siebe re-exportieren).
+- Proben `scripts/run-neu-einordnen-tests.mjs` (15, im Bau), `tests/neu-einordnen-probe.mjs` (10, 25 Briefe in Klaus' Aufbau), Gegenprobe gegen d8fada2 ROT (11 bzw. 8).
+  Prüfstapel 7632: 0 Werte geändert.
+
 ## 0.4.45 „Mit KI bearbeiten“ bei vielen Dateien (HS4/Klaus 17.12.2026 nachts, Tablet-Test 0.4.44, „so nicht benutzbar“) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **Endlosschleife behoben:** der Stand der KI-Karte (Aufträge, laufender Teil, gelesene Pläne, Antwort) übersteht das Neuzeichnen (`useStand`/`KI_STAND` in
