@@ -33,6 +33,7 @@ import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
 import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { absenderKurz, listenName, nameHinweis, namensVorschlag } from "./namens-vorschlag.ts";
+import { istEigenerName } from "../lib/ich.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { leseWahlAbo, lesartJetzt, lesartSetzen, textNutzenJetzt, textNutzenSetzen } from "./lese-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -354,6 +355,11 @@ export function OrdnerSeite({ z, gehe }: P) {
 /** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): „Fertig sortiert“ je Absender – Briefe desselben Absenders stehen zusammen unter einer schmalen Kopfzeile mit
  *  eigenem Haken (alles von der Pensionskasse auf einmal bestätigen). Absender mit nur einem Brief stehen danach ohne Kopfzeile; gibt es keine Gruppe
  *  mit mindestens zwei Briefen, bleibt die Liste flach. Reihenfolge der Gruppen nach dem Alphabet, darin wie bisher. */
+/** 2.28.125 (HS5 08:04): Hinweis an der Zeile, wenn beim Neu-Einordnen bestätigte Werte ersetzt wurden – alt → neu im Hinweis. */
+const FELD_KURZ: Record<string, string> = { absender: "Absender", datum: "Datum", betrag: "Betrag", schriftstueck: "Art", kategorie: "Bereich", betrifft: "Person", frist: "Frist" };
+export const NeuEingeordnet = ({ d }: { d: Datei }) => (d.neuEingeordnet?.length
+  ? <span className="badge gut" data-neu-eingeordnet title={d.neuEingeordnet.map((x) => `${FELD_KURZ[x.feld] || x.feld}: ${x.von} → ${x.zu}`).join("\n")}>neu eingeordnet</span> : null);
+
 export function gruppenNachAbsender(liste: Datei[]): Array<{ name: string; dateien: Datei[] }> {
   // Paket 122: zuerst nach Vorgang (wiederkehrende Kopfzeile, „Jährliche Mitteilung 2024“; oder vom KI-Plan), dann nach Absender – je ab zwei Briefen
   const bilden = (rest: Datei[], schluessel: (d: Datei) => string) => {
@@ -363,7 +369,8 @@ export function gruppenNachAbsender(liste: Datei[]): Array<{ name: string; datei
   };
   const nachVorgang = bilden(liste, (d) => (d.vorgang || "").replace(/\s+/g, " ").trim());
   const inVorgang = new Set(nachVorgang.flatMap(([, l]) => l.map((d) => d.pfad)));
-  const nachAbsender = bilden(liste.filter((d) => !inVorgang.has(d.pfad)), (d) => absenderKurz(d.felder.absender?.wert));
+  // 2.28.125 (Klaus' Foto: Gruppe „<eigener Name> (35)“): nie eine Gruppe unter dem eigenen Namen bzw. dem Empfänger
+  const nachAbsender = bilden(liste.filter((d) => !inVorgang.has(d.pfad)), (d) => istEigenerName(d.felder.absender?.wert, d.kopfText || d.volltext || "") ? "" : absenderKurz(d.felder.absender?.wert));
   const gruppen = [...nachVorgang, ...nachAbsender];
   if (!gruppen.length) return [{ name: "", dateien: liste }];
   const inGruppe = new Set(gruppen.flatMap(([, l]) => l.map((d) => d.pfad)));
@@ -525,7 +532,7 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
     : istFertig(d) ? `✓ ${kurzfassung(d)}` : d.stufe <= 1 ? "" : kurzfassung(d); // 0.4.44: Ungesiebtes ohne Unterzeile („Noch nicht gesiebt.“ je Zeile war nur Lärm)
   return <div className={`pruef-zeile mit-wahl ordner-zeile${neu ? " neu-stapel" : ""}${stand ? "" : " ohne-unter"}`} data-ordner-zeile={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`}/>
-    <div className="zeile-text"><strong title={nameHinweis(d)}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={listenName(d)}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
+    <div className="zeile-text"><strong title={nameHinweis(d)}><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-ordner-name><MitteName name={listenName(d)}/></button>{neu && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}<NeuEingeordnet d={d}/></strong>
       {stand && (d.doppeltVon && !d.auffaellig
         ? <button type="button" className="text-link grund" title={`${stand} – zur Karte „Doppelte: welche behalten?“`} onClick={zuDoppelten} data-ordner-stand data-ordner-doppelt>{stand}</button>
         : <span className={`grund${offen.length || gesperrt(d) ? " unsicher" : ""}`} title={stand} data-ordner-stand>{stand}</span>)}</div>
@@ -545,7 +552,7 @@ function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
   const fehler = z.uebergabeFehler[d.pfad] && !/nicht von dir bestätigt/i.test(z.uebergabeFehler[d.pfad]) ? z.uebergabeFehler[d.pfad] : "";
   return <div className={`pruef-zeile sicher mit-wahl haken-zeile${unsicher ? " unsicher-strich" : ""}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
     <input type="checkbox" className="zeilen-wahl" checked={fertig} onChange={(e) => z.hakenSetzen([d.pfad], e.target.checked)} aria-label={`${d.name} bestätigen`} title={fertig ? "Bestätigt – geht bei der Übergabe in die Akte" : "Bestätigen"} data-sicher-haken/>
-    <div className="zeile-text"><strong title={nameHinweis(d)} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/></strong>
+    <div className="zeile-text"><strong title={nameHinweis(d)} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/><NeuEingeordnet d={d}/></strong>
       {fehler ? <span className="grund" data-zeile-fehler title={fehler}>{fehler}</span> : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span> : null}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}

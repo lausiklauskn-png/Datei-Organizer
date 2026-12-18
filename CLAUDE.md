@@ -75,6 +75,30 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - Probe `tests/do124-probe.mjs` (21, Ordner der App in Node nachgestellt), Gegenprobe gegen 25f730e ROT (18). `nachrunde6` liest die Zeitgrenzen-Zeile jetzt während des Wartens.
   Fotos `docs/vorschau/124/`.
 
+## 2.28.125 Neu einordnen nach Kern-Wechsel (HS5/Klaus 18.12.2026, Zweig `claude/do-125-neu-einordnen`) – nicht veröffentlicht, Fassung nicht erhöht, Merge erst nach HS5-„ok“
+
+- **Anlass (Klaus' Tablet, FA 2.28.124):** Gehaltsabrechnungen aus dem Nachtlauf behielten die alten Werte (eigener Name als „bekannter Absender: von dir 3-mal
+  eingeordnet“, Eintritt als Datum, Verpflegung als Betrag, „Vertragsnummer: Pers“) – gesiebte Felder wurden nach dem Update nie neu berechnet.
+- **Neu einordnen:** `KERN_STAND` (`lib/siebe.ts`, bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen) gegen `do-kern-stand-v1`; weicht er ab, ordnet die App nach dem Laden
+  einmal alles neu ein (`neuEinordnen`: frisch bis zur bisherigen Stufe, Felder „von dir“/KI/bestätigt und gültige Haken bleiben), im Hintergrund mit EINER Laufzeile
+  „Mit neuen Regeln neu einordnen · k von n“ (Phase `neu` im `Ladebalken`); was sich währenddessen ändert, bleibt.
+- **Eigener Name nie Absender (`lib/ich.ts`, Kern – FA zieht nach):** `istEigenerName(wert, text)` = Name aus `DO_RAHMEN.ich()` oder Empfänger „Herrn⏎Name“/„Frau Name“;
+  nie gelernt (`lernen`), nie „bekannter Absender“ (`absenderAusGelerntem`), keine Lernregel darauf (`lernregelAnwenden`), Lernregeln darauf beim Start weg (`regelnOhneEigene`,
+  auch über den Empfänger in den Briefen der Liste); im 4. Sieb bei Gehaltsabrechnungen der Arbeitgeber, sonst offen. `ichSetzen` liegt jetzt in `lib/ich.ts` (Siebe re-exportieren).
+- Proben `scripts/run-neu-einordnen-tests.mjs` (15, im Bau), `tests/neu-einordnen-probe.mjs` (10, 25 Briefe in Klaus' Aufbau), Gegenprobe gegen d8fada2 ROT (11 bzw. 8).
+  Prüfstapel 7632: 0 Werte geändert.
+- **Nur bestätigt ≠ von Hand geändert (HS5 08:04, Klaus' Abrechnungen waren ✓):** von Hand Geändertes (Stift „von dir korrigiert“, Trennlinie) bleibt immer; nur Bestätigtes
+  (Haken, „Alles übernehmen“, „Stimmt“, KI) wird ersetzt, wenn der alte Wert nach den neuen Regeln falsch ist (eigener Name als Absender; Eintritt/Geburt/Übergabetag als Datum,
+  bei Gehalt nicht der Abrechnungsmonat; Betrag bei Gehalt nicht die Auszahlung) → `Datei.neuEingeordnet` (alt → neu), Zeile „neu eingeordnet“ (Hinweis alt → neu), Haken bleibt
+  gültig (`hakenFp` neu), Titel aus Teilen entsteht neu. Proben `run-neu-einordnen` 18, `neu-einordnen-probe` 14 (25 Briefe ✓, Gegenprobe: Stift-Absender bleibt).
+- **Ausgehend (HS5/Klaus 08:30: „ich schreibe auch selbst Briefe und Rechnungen“):** dein Name im Empfängerfeld („Herrn/Frau …“) bzw. an dich gerichtet = nie Absender;
+  dein Name (aus der Akte) im Briefkopf/in der Unterschrift und Empfänger jemand anderes → du bist der Absender, `Datei.richtung = "aus"` (Index `richtung`), Titel
+  „Rechnung · <dein Name> an <Empfänger> · Datum“ (`ausgehend`, `ausstellerIch` in `lib/ich.ts`); Lernregeln auf deinen Namen bleiben nur, wenn es ausgehende Briefe gibt.
+  Proben `run-neu-einordnen` 22, `run-titel-tests` 7.
+- **Nachtrag (Klaus' Foto 18.12.):** Gruppe nach Absender nie unter dem eigenen Namen/Empfänger (`gruppenNachAbsender`); Ziffergruppen mit Leerzeichen/Schrägstrich
+  („47 172 00107“, „47/172/00107“) sind eine Kennung, nie Titelteil (`ISTKENNUNG`). Proben `neu-einordnen-probe` 11, `run-titel-tests` 6 (8). Offen: das Datum
+  „17.12.2026“ im Titel – Herkunft nicht geklärt (Teil-Titel/-Datum des Pakets gelten im Organizer als „von dir“).
+
 ## 0.4.45 „Mit KI bearbeiten“ bei vielen Dateien (HS4/Klaus 17.12.2026 nachts, Tablet-Test 0.4.44, „so nicht benutzbar“) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **Endlosschleife behoben:** der Stand der KI-Karte (Aufträge, laufender Teil, gelesene Pläne, Antwort) übersteht das Neuzeichnen (`useStand`/`KI_STAND` in
