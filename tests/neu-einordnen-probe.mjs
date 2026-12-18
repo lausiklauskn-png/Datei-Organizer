@@ -32,6 +32,9 @@ const dateien = Array.from({ length: N }, (_, i) => ({ pfad: `Scans/_Organizer-A
   felder: { schriftstueck: W("Abrechnung", true, "Gehaltsabrechnung erkannt"), kategorie: W("Rente, Arbeit & Sozialversicherung", true, "von dir bestätigt", "du"),
     absender: W("Erik Beispiel", true, "bekannter Absender: von dir 3-mal eingeordnet"), datum: W("2002-08-19", false, "erstes Datum im Kopf"),
     betrag: W("107,31 €", false, "„Mehraufwendung für Verpflegung 107,31“"), betrifft: W("Herr Erik Beispiel", true, "Anrede"), nummern: [{ art: "Vertragsnummer", wert: "Pers" }] } }));
+// drei Briefe, bei denen der eigene Name als Absender von Hand bestätigt ist (bleibt) – dürfen keine Gruppe „Erik Beispiel“ bilden
+for (let i = 0; i < 3; i++) dateien.push({ ...dateien[0], pfad: `Bestaetigt/eigen_${i}.pdf`, name: `eigen_${i}.pdf`, groesse: 5000 + i, bestaetigt: { kategorie: true, absender: true },
+  felder: { ...dateien[0].felder, absender: W("Erik Beispiel", true, "von dir bestätigt", "du") } });
 const regeln = [{ wenn: { absender: "Erik Beispiel" }, feld: "kategorie", dann: "Rente, Arbeit & Sozialversicherung", anzahl: 3, stimmen: { "Rente, Arbeit & Sozialversicherung": 3 } },
   { wenn: { absender: "Muster Spedition GmbH Beispielstadt" }, feld: "kategorie", dann: "Rente, Arbeit & Sozialversicherung", anzahl: 2, stimmen: { "Rente, Arbeit & Sozialversicherung": 2 } }];
 const idb = (p, f, arg) => p.evaluate(({ f, arg }) => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv");
@@ -50,7 +53,7 @@ try {
   await p.evaluate(() => { try { localStorage.removeItem("do-kern-stand-v1"); } catch { /* */ } });
   await p.reload(); await p.waitForTimeout(3000);
   const z = await p.evaluate(() => window.__laufzeilen);
-  soll(`EINE Laufzeile „Mit neuen Regeln neu einordnen · k von ${N}“ (${z.join(" | ") || "keine"})`, z.length >= 1 && z.every((x) => x.endsWith(`von ${N}`)));
+  soll(`EINE Laufzeile „Mit neuen Regeln neu einordnen · k von ${N + 3}“ (${z.join(" | ") || "keine"})`, z.length >= 1 && z.every((x) => x.endsWith(`von ${N + 3}`)));
   await p.waitForTimeout(800);
   const st = await idb(p, "get");
   const d = st?.dateien?.[0] || {}, f = d.felder || {};
@@ -59,10 +62,14 @@ try {
   soll(`Betrag = Auszahlung (${f.betrag?.wert})`, f.betrag?.wert === "1.799,85 €");
   soll(`keine Nummer „Pers“ (${JSON.stringify(f.nummern)})`, !(f.nummern || []).some((x) => !/\d/.test(x.wert)));
   soll(`Bestätigtes bleibt (Bereich ${f.kategorie?.quelle}, bestätigt ${d.bestaetigt?.kategorie})`, f.kategorie?.quelle === "du" && d.bestaetigt?.kategorie === true);
-  soll(`alle ${N} neu eingeordnet (${(st?.dateien || []).filter((x) => x.felder?.datum?.wert === "2002-11-30").length})`, (st?.dateien || []).filter((x) => x.felder?.datum?.wert === "2002-11-30").length === N);
+  soll(`alle ${N} neu eingeordnet (${(st?.dateien || []).filter((x) => x.felder?.datum?.wert === "2002-11-30").length})`, (st?.dateien || []).filter((x) => x.felder?.datum?.wert === "2002-11-30").length >= N);
   soll(`Lernregel auf den eigenen Namen weg, die andere bleibt (${(st?.regeln || []).map((r) => r.wenn.absender).join(", ")})`, !(st?.regeln || []).some((r) => /Erik/.test(r.wenn.absender)) && (st?.regeln || []).some((r) => /Muster/.test(r.wenn.absender)));
   const namen = (await p.locator("[data-ordner-name]").allInnerTexts()).slice(0, 3).join(" | ");
   soll(`Listenname „Gehaltsabrechnung · Arbeitgeber · November 2002“, ohne eigenen Namen (${namen})`, /November 2002/.test(namen) && !/Erik|19\.08\.2002/.test(namen));
+  await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(800);
+  const koepfe = (await p.locator(".gruppe-kopf").allInnerTexts()).join(" | ");
+  soll(`keine Gruppe unter dem eigenen Namen (${koepfe || "keine Gruppen"})`, !/Erik/.test(koepfe));
+  await p.evaluate(() => { location.hash = "ordner"; });
   // zweiter Start: nichts mehr neu einzuordnen
   await p.evaluate(() => { window.__laufzeilen.length = 0; }); await p.reload(); await p.waitForTimeout(2500);
   soll(`beim nächsten Start keine Laufzeile mehr (${(await p.evaluate(() => window.__laufzeilen)).length})`, (await p.evaluate(() => window.__laufzeilen)).length === 0);

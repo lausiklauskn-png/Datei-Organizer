@@ -27,7 +27,8 @@ const datumKurz = (iso?: string) => iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${i
 // 2.28.124 (HS5, Klaus' Bibliothek): auch Feldbeschriftungen wie „Name Vorname“, „Anschrift“, „Geburtsdatum“ sind nie ein Titelteil
 const NUR_FELDNAME = /^(pers\.?\s*-?\s*nr\.?|personal-?nr\.?|personalnummer|kd\.?\s*-?\s*nr\.?|kunden-?nr\.?|kundennummer|nr\.?|az\.?|aktenzeichen|vertrags-?nr\.?|steuer-?nr\.?|id-?nr\.?|(?:name|nachname|vorname|familienname)(?:[\s,/]+(?:name|nachname|vorname|familienname))*|anschrift|adresse|straße|strasse|wohnort|plz\s*(?:\/\s*)?ort|geburtsdatum|geb\.?\s*datum|versicherungs-?nr\.?|versicherungsnummer|sv-?nummer|rv-?nummer)\s*:?$/i;
 /** Kennung/Nummer statt Wort („09081168N031“): mindestens 4 Ziffern, kein Leerzeichen */
-const ISTKENNUNG = (t: string) => !/\s/.test(t.trim()) && (t.match(/\d/g) || []).length >= 4;
+// 2.28.125 (Klaus' Foto: „Steuerrückstände · 47 172 00107 · Finanzamt …“): auch Ziffergruppen mit Leerzeichen/Schrägstrich („47 172 00107“, „47/172/00107“) sind eine Kennung
+const ISTKENNUNG = (t: string) => (!/\s/.test(t.trim()) && (t.match(/\d/g) || []).length >= 4) || /^[\d\s/.\-]+$/.test(t.trim()) && (t.match(/\d/g) || []).length >= 6;
 /** Ein Ereignis mit Datum („Anmeldung 29.01.1996“) gehört nicht nach vorn – das Datum steht hinten. */
 const MIT_DATUM = /\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/;
 /** Empfänger/Person (eigener Name) aus dem Text: „Herrn/Frau ⏎ Vorname Nachname“ bzw. die Person der Datei – nie Titelteil. */

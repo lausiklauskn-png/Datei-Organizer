@@ -33,6 +33,7 @@ import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
 import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { absenderKurz, listenName, nameHinweis, namensVorschlag } from "./namens-vorschlag.ts";
+import { istEigenerName } from "../lib/ich.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { leseWahlAbo, lesartJetzt, lesartSetzen, textNutzenJetzt, textNutzenSetzen } from "./lese-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -363,7 +364,8 @@ export function gruppenNachAbsender(liste: Datei[]): Array<{ name: string; datei
   };
   const nachVorgang = bilden(liste, (d) => (d.vorgang || "").replace(/\s+/g, " ").trim());
   const inVorgang = new Set(nachVorgang.flatMap(([, l]) => l.map((d) => d.pfad)));
-  const nachAbsender = bilden(liste.filter((d) => !inVorgang.has(d.pfad)), (d) => absenderKurz(d.felder.absender?.wert));
+  // 2.28.125 (Klaus' Foto: Gruppe „<eigener Name> (35)“): nie eine Gruppe unter dem eigenen Namen bzw. dem Empfänger
+  const nachAbsender = bilden(liste.filter((d) => !inVorgang.has(d.pfad)), (d) => istEigenerName(d.felder.absender?.wert, d.kopfText || d.volltext || "") ? "" : absenderKurz(d.felder.absender?.wert));
   const gruppen = [...nachVorgang, ...nachAbsender];
   if (!gruppen.length) return [{ name: "", dateien: liste }];
   const inGruppe = new Set(gruppen.flatMap(([, l]) => l.map((d) => d.pfad)));
