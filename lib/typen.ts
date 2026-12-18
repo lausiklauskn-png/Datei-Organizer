@@ -88,6 +88,8 @@ export type Datei = {
   archivnummer?: string;
   /** Gelesene Gehaltsabrechnung (Zeitraum, Brutto, Netto, Abzüge, Steuer-ID …), nur bei Gehaltsabrechnungen. */
   gehalt?: import("./gehalt.ts").Gehalt;
+  /** 2.28.125: alle Beträge mit Rolle (Hauptbetrag je Art + Nebenbeträge) – `felder.betrag` bleibt der Hauptbetrag. */
+  betraege?: import("./betraege.ts").Betrag[];
   /** 2.28.125: „aus“ = von dir geschrieben (ausgehend); fehlt = eingehend. */
   richtung?: "aus";
   /** 2.28.125: beim Neu-Einordnen ersetzte, vorher nur bestätigte Werte (alt → neu) – Hinweis „neu eingeordnet“ an der Zeile. */

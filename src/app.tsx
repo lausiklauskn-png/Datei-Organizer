@@ -15,6 +15,7 @@ const DOPPELT_SCHLUESSEL = "datei-organizer-doppelt-wahl";
 const AKTE_BEHALTEN_SCHLUESSEL = "datei-organizer-akte-behalten";
 import { korrigieren as korrigiereDatei, lernen, regelnAufAlle, regelnOhneEigene } from "../lib/lernen.ts";
 import { lehrAnwenden } from "../lib/lehrmodell.ts";
+import { centAus, centText, hauptRolle, rolleAus, rolleAnzeige, type Betrag, type BetragRolle } from "../lib/betraege.ts";
 import { istGesundheit, lehrModellGeraet } from "./ki-sortieren.tsx";
 import { archivnummernVergeben } from "../lib/archivnummer.ts";
 import { indexLesen, organizerIndex, INDEX_DATEI, TEXT_MAX as TEXT_JE_DATEI } from "../lib/index-format.ts";
@@ -674,7 +675,7 @@ function useOrganizer() {
     return stueck;
   }, [dateien, regeln]);
 
-  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string; vorgang?: string }>) => { zaehlen("ki.plan-uebernommen"); zaehlen("ki.uebernommen", liste.length);
+  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string; vorgang?: string; betraege?: Array<{ rolle: string; betrag: string }> }>) => { zaehlen("ki.plan-uebernommen"); zaehlen("ki.uebernommen", liste.length);
     const nach = new Map(liste.map((x) => [x.pfad, x])), zeit = new Date().toISOString();
     const neuV: Korrektur[] = [];
     // 0.4.45 (Klaus' Frage 17.12.): vom neuesten Stand ausgehen – liefert der automatische Lauf gerade einen Brief, ginge sonst eine der beiden Änderungen verloren
@@ -719,6 +720,10 @@ function useOrganizer() {
         const k: Korrektur = { zeit, pfad: d.pfad, feld: feld as FeldName, von: wert, zu: wert, bestaetigt: true };
         n = vonKi(korrigiereDatei(n, feld as FeldName, wert), feld as FeldName, "mit dem Plan der KI von dir übernommen"); r = lernen(r, n, k); neuV.push(k);
       }
+      // 2.28.125: Beträge mit Rolle aus dem Plan (Quelle „ki“) ersetzen die gelesenen derselben Rolle; von dir geänderte bleiben
+      if (x.betraege?.length) { const ki: Betrag[] = x.betraege.flatMap((b) => { const c = centAus(b.betrag), r = rolleAus(b.rolle); return c && r ? [{ rolle: r, cent: c, quelle: "ki" as const, sicher: true, grund: "aus dem Plan der KI" }] : []; });
+        const du = (n.betraege || []).filter((b) => b.quelle === "du");
+        n = { ...n, betraege: [...du, ...ki.filter((b) => !du.some((d0) => d0.rolle === b.rolle)), ...(n.betraege || []).filter((b: Betrag) => b.quelle === "regel" && !ki.some((k) => k.rolle === b.rolle) && !du.some((d0: Betrag) => d0.rolle === b.rolle))] }; }
       const nv = namensVorschlag(n, x.vorgang);
       if (nv) { const endung = /\.[a-z0-9]{2,5}$/i.exec(n.name)?.[0] || ""; n = { ...n, name: nv + endung }; }
       // 0.4.44 (FA 122): Vorgang aus dem KI-Plan geht als Index-Feld `vorgang` an die Akte (≤ 120 Zeichen)
@@ -978,6 +983,17 @@ function useOrganizer() {
 
   // Einzelne Dateien oder einen ganzen Ordner aus dem Organizer nehmen. Nur die Liste ändert sich – die Originale bleiben, wo sie sind.
   /** Name ändern (Strang A3): der neue Name ist der Titel bei der Übergabe (Dateiname und `name` im Index). Endung bleibt. */
+  /** 2.28.125: einen Betrag mit Rolle von Hand setzen (Quelle „du“); der Hauptbetrag ist zugleich `betrag`. `cent` null = Betrag entfernen. */
+  const betragSetzen = useCallback((pfad: string, rolle: BetragRolle, cent: number | null) => {
+    setDateien((alt) => { const n = alt.map((d) => {
+      if (d.pfad !== pfad) return d;
+      const rest = (d.betraege || []).filter((b) => b.rolle !== rolle);
+      const betraege: Betrag[] = cent == null ? rest : [...rest, { rolle, cent, quelle: "du", sicher: true, grund: "von dir" }];
+      const haupt = hauptRolle(d.felder.schriftstueck?.wert, betraege, !!d.gehalt);
+      const hb = betraege.find((b) => b.rolle === haupt);
+      return { ...d, betraege, felder: hb && (haupt === rolle) ? { ...d.felder, betrag: { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(rolle)}: von dir`, quelle: "du" as const } } : d.felder };
+    }); dateienRef.current = n; return n; });
+  }, []);
   const umbenennen = useCallback((pfad: string, neu: string) => {
     const roh = neu.replace(/[/\\:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim(); if (!roh) return;
     setDateien((alt) => alt.map((d) => { if (d.pfad !== pfad) return d; const endung = /\.[a-z0-9]{2,5}$/i.exec(d.name)?.[0] || ""; const name = endung && !roh.toLowerCase().endsWith(endung.toLowerCase()) ? roh + endung : roh; return { ...d, name }; }));
@@ -1040,7 +1056,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {

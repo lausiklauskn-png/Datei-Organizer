@@ -7,6 +7,7 @@ import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
 import { fristWaehlen } from "./fristwahl.js";
 import { ausstellerIch, ichJetzt, istEigenerName } from "./ich.js";
+import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige } from "./betraege.js";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.js";
 import { artMitModell, bereichMitModell } from "./wortmodell.js";
 const STUFEN = [
@@ -134,6 +135,18 @@ ${voll}`));
         if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, "");
         else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} \u20AC`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" });
       }
+      {
+        const liste = betraegeLesen(voll), gehalt = !!g || istGehaltsabrechnung(voll);
+        const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
+        if (ausz) {
+          const ohne = liste.filter((b2) => b2.rolle !== "auszahlung");
+          ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" });
+          liste.splice(0, liste.length, ...ohne);
+        }
+        const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b2) => b2.rolle === haupt);
+        d.betraege = liste;
+        if (hb && hb.sicher && !d.felder.betrag?.sicher && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
+      }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -194,7 +207,9 @@ function neuEinordnen(d, regeln = []) {
     }
     if (w) felder[k] = w;
   }
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...geaendert.length ? { neuEingeordnet: geaendert } : {} };
+  const eigen = (d.betraege || []).filter((b) => b.quelle !== "regel");
+  const betraege = [...eigen, ...(frisch.betraege || []).filter((b) => !eigen.some((e) => e.rolle === b.rolle))];
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...betraege.length ? { betraege } : {}, ...geaendert.length ? { neuEingeordnet: geaendert } : {} };
 }
 export {
   KERN_FELDER,

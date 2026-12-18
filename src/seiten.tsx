@@ -34,6 +34,7 @@ import { useFormular, useFormularId, formularSetzen } from "./formular.ts";
 import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { absenderKurz, listenName, nameHinweis, namensVorschlag } from "./namens-vorschlag.ts";
 import { istEigenerName } from "../lib/ich.ts";
+import { centAus, centText, hauptRolle, rolleAnzeige } from "../lib/betraege.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { leseWahlAbo, lesartJetzt, lesartSetzen, textNutzenJetzt, textNutzenSetzen } from "./lese-wahl.ts";
 import { LESEKERN_LIZENZ, leserWaehlen, leserWahl, vorgabe as leserVorgabe, type LeserWahl } from "./lesekern.ts";
@@ -593,7 +594,7 @@ export function FeldAendern({ z, d, fertig, start, nachher }: { z: AppZustand; d
     const rest = offen.filter((f) => f !== feld && wertVon(d, f));
     if (rest.length) waehle(rest[0]); else fertig();
   };
-  const info = [d.felder.absender?.wert && d.felder.absender.wert !== "unbekannt" ? d.felder.absender.wert : "", d.felder.datum?.wert ? deutsch(d.felder.datum.wert) : "", d.felder.betrag?.wert || ""].filter(Boolean).join(" · ");
+  const info = [d.felder.absender?.wert && d.felder.absender.wert !== "unbekannt" ? d.felder.absender.wert : "", d.felder.datum?.wert ? deutsch(d.felder.datum.wert) : "", betragMitRolle(d)].filter(Boolean).join(" · ");
   // HS4/Klaus 17.12. (Tablet, Stapel mit 41 Briefen): das Formular öffnete außerhalb des Bildes – beim Öffnen ganz ins Bild holen, oberer Rand
   // sichtbar (unter der klebenden Leiste, `scroll-margin-top`), die Liste springt nicht (nur so weit wie nötig).
   const formRef = useRef<HTMLDivElement>(null);
@@ -836,6 +837,28 @@ export function SortierenSeite({ z, gehe }: P) {
 
 // ---------------- Finden ----------------
 /** Steckbrief (Auge): nur Vorschau und Angaben – 0.4.44 (Klaus 16.12.) ohne eigenes Formular; „Bearbeiten“ öffnet das EINE Formular der Zeile. */
+/** 2.28.125: Hauptbetrag mit Rolle („1.799,85 € · Auszahlung“), sonst das alte Feld `betrag`. */
+const betragMitRolle = (d: Datei) => { const l = d.betraege || [], r = hauptRolle(d.felder.schriftstueck?.wert, l, !!d.gehalt), b = l.find((x) => x.rolle === r); return b ? `${centText(b.cent)} · ${rolleAnzeige(b.rolle)}` : d.felder.betrag?.wert || ""; };
+/** 2.28.125 (für BookLedger): Hauptbetrag mit Rolle; aufgeklappt alle Beträge, je mit Stift (Änderung = „von dir“). */
+function BetraegeZeile({ z, d }: { z: AppZustand; d: Datei }) {
+  const liste = d.betraege || [];
+  const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, !!d.gehalt), hb = liste.find((b) => b.rolle === haupt);
+  const [bearb, setBearb] = useState<string | null>(null), [wert, setWert] = useState("");
+  const quelle = (q: string) => (q === "du" ? "von dir" : q === "ki" ? "von KI" : "");
+  return <><dt>Beträge</dt><dd data-betraege>
+    <details>
+      <summary data-betrag-haupt>{hb ? `${centText(hb.cent)} · ${rolleAnzeige(hb.rolle)}` : d.felder.betrag?.wert || `${liste.length} Beträge`}<span className="leise"> ({liste.length})</span></summary>
+      {[...liste].sort((a, b) => (a.rolle === haupt ? -1 : b.rolle === haupt ? 1 : 0)).map((b) => <div key={b.rolle} className="betrag-zeile" data-betrag-rolle={b.rolle}>
+        {bearb === b.rolle
+          ? <form onSubmit={(e) => { e.preventDefault(); const c = centAus(wert.includes(",") ? wert : `${wert},00`); if (c) { z.betragSetzen(d.pfad, b.rolle, c); setBearb(null); } }} style={{ display: "inline-flex", gap: 6 }}>
+              <span>{rolleAnzeige(b.rolle)}</span><input className="feld-inline" value={wert} onChange={(e) => setWert(e.target.value)} aria-label={`${rolleAnzeige(b.rolle)} in Euro`} data-betrag-feld autoFocus/>
+              <button type="submit" className="button klein" data-betrag-speichern>Übernehmen</button></form>
+          : <><span>{rolleAnzeige(b.rolle)}: <b>{centText(b.cent)}</b>{quelle(b.quelle) && <span className="leise"> · {quelle(b.quelle)}</span>}</span>
+              <button type="button" className="button klein nur-symbol" aria-label={`${rolleAnzeige(b.rolle)} ändern`} title={`${rolleAnzeige(b.rolle)} ändern`} onClick={() => { setWert(centText(b.cent).replace(/\s*€$/, "")); setBearb(b.rolle); }} data-betrag-stift><Pencil size={14}/></button></>}
+      </div>)}
+    </details></dd></>;
+}
+
 export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bearbeiten?: () => void }) {
   const [bild, setBild] = useState<string | null>(null);
   const [pdf, setPdf] = useState<{ bilder: string[]; seiten: number } | "laedt" | null>(null);
@@ -931,7 +954,7 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
       {d.aehnlich && <><dt>Ähnlich</dt><dd className="grund" data-aehnlich-grund>{d.aehnlich.grund}</dd></>}
       {d.innen && innenKurz(d.innen) && <><dt>Aus der Datei</dt><dd data-innen>{innenKurz(d.innen)}</dd></>}
       {zeile("Art", f.schriftstueck)}{zeile("Bereich", f.kategorie)}{zeile("Absender", f.absender)}{zeile("Person", f.betrifft)}{d.fahrzeug && <><dt>Fahrzeug</dt><dd data-fahrzeug>{d.fahrzeug}</dd></>}
-      {zeile("Datum", f.datum, f.datum && deutsch(f.datum.wert))}{zeile("Frist", f.frist, f.frist && `${deutsch(f.frist.wert)} · ${dringlichkeit(f.frist.wert, heute())}`)}{zeile("Betrag", f.betrag)}
+      {zeile("Datum", f.datum, f.datum && deutsch(f.datum.wert))}{zeile("Frist", f.frist, f.frist && `${deutsch(f.frist.wert)} · ${dringlichkeit(f.frist.wert, heute())}`)}{d.betraege?.length ? <BetraegeZeile z={z} d={d}/> : zeile("Betrag", f.betrag)}
       {f.nummern?.length ? <><dt>Nummern</dt><dd>{f.nummern.map((n) => <span key={n.art + n.wert} className="chip" style={{ marginRight: 4 }}>{n.art}: {n.wert}</span>)}</dd></> : null}
       {d.bild && <><dt>Foto</dt><dd>{[d.bild.aufnahme && deutsch(d.bild.aufnahme), [d.bild.hersteller, d.bild.modell].filter(Boolean).join(" "), d.bild.breite && `${d.bild.breite}×${d.bild.hoehe}`, d.bild.gps && "mit Ort"].filter(Boolean).join(" · ")}</dd></>}
       {d.email && <><dt>Mail</dt><dd>{d.email.betreff}{d.email.anhaenge.length ? ` · ${d.email.anhaenge.length} Anhang/Anhänge` : ""}</dd></>}
