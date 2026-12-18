@@ -7,6 +7,7 @@ import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
 import { ausstellerIch, ichJetzt, istEigenerName } from "./ich.ts";
+import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import type { Lernregel } from "./typen.ts";
@@ -138,6 +139,13 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
       const lohn = betragLohn(voll);
       if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
+      // 2.28.125 (für BookLedger): alle Beträge mit Rolle; bei Gehalt die Auszahlung aus der festen Regel; `betrag` = Hauptbetrag (solange nicht von dir)
+      { const liste = betraegeLesen(voll), gehalt = !!g || istGehaltsabrechnung(voll);
+        const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
+        if (ausz) { const ohne = liste.filter((b) => b.rolle !== "auszahlung"); ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" }); liste.splice(0, liste.length, ...ohne); }
+        const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b) => b.rolle === haupt);
+        d.betraege = liste;
+        if (hb && hb.sicher && !d.felder.betrag?.sicher && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -209,5 +217,7 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
     }
     if (w) (felder as Record<string, Wert>)[k] = w;
   }
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
+  const eigen: Betrag[] = (d.betraege || []).filter((b) => b.quelle !== "regel");
+  const betraege = [...eigen, ...(frisch.betraege || []).filter((b) => !eigen.some((e) => e.rolle === b.rolle))];
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(betraege.length ? { betraege } : {}), ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
 }

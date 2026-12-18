@@ -325,6 +325,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/alt-d8fa" && git archive d8fada2804c461ba2354b15f65a93123c441c3f6 app testdaten lib src | tar -x -C "$RUNNER_TEMP/alt-d8fa"
           if node tests/neu-einordnen-probe.mjs --wurzel "$RUNNER_TEMP/alt-d8fa"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
           if node scripts/run-neu-einordnen-tests.mjs --wurzel "$RUNNER_TEMP/alt-d8fa"; then echo "Gegenprobe Kern NICHT rot"; exit 1; else echo "Gegenprobe Kern rot wie erwartet"; fi
+      - name: 2.28.125 Beträge mit Rolle (Steckbrief, Stift)
+        run: node tests/betraege-probe.mjs
+      - name: 2.28.125 Beträge mit Rolle – Gegenprobe gegen 7711a3e muss ROT sein (Oberfläche und Kern)
+        run: |
+          git fetch -q --depth 1 origin 7711a3e5932fe734896972a0a905ca2daf4d88ce || true
+          mkdir -p "$RUNNER_TEMP/alt-7711" && git archive 7711a3e5932fe734896972a0a905ca2daf4d88ce app testdaten lib src | tar -x -C "$RUNNER_TEMP/alt-7711"
+          if node tests/betraege-probe.mjs --wurzel "$RUNNER_TEMP/alt-7711"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+          if node scripts/run-betraege-tests.mjs --wurzel "$RUNNER_TEMP/alt-7711"; then echo "Gegenprobe Kern NICHT rot"; exit 1; else echo "Gegenprobe Kern rot wie erwartet"; fi
       - name: Runde 7 (E1 Beugung wie 7ee5e8b, Riegel vor der Tier-Ausnahme, Rentenauskunft) – Gegenprobe gegen e21415e muss ROT sein
         run: |
           git fetch -q --depth 1 origin e21415ea1a99bd289133c9d97a6225b46570888c || true

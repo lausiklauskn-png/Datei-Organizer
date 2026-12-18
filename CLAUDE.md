@@ -99,6 +99,20 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   („47 172 00107“, „47/172/00107“) sind eine Kennung, nie Titelteil (`ISTKENNUNG`). Proben `neu-einordnen-probe` 11, `run-titel-tests` 6 (8). Offen: das Datum
   „17.12.2026“ im Titel – Herkunft nicht geklärt (Teil-Titel/-Datum des Pakets gelten im Organizer als „von dir“).
 
+## 2.28.125 Beträge mit Rolle (HS5/Klaus 18.12.2026, Zweig `claude/do-125-betraege`, baut auf #184) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Kern `lib/betraege.ts` (FA zieht nach, neue Datei):** `betraegeLesen(text)` → `Datei.betraege = [{ rolle, cent, quelle, sicher, grund }]`; Rollen Auszahlung, Zu zahlen,
+  Erstattung, Nachzahlung, Offener Betrag, Brutto, Netto, Verpflegung, MwSt, Retoure (Wort direkt vor dem Betrag; Jahreswerte „**“, DM und Buchungszeilen „12.03. …“ nie).
+  `hauptRolle(art, …)`: Gehaltsabrechnung = Auszahlung (aus `betragLohn`), Rechnung = Zu zahlen, Bescheid = Erstattung | Nachzahlung, Mahnung = Offener Betrag, sonst keiner.
+  `felder.betrag` = Hauptbetrag, wenn bisher leer/unsicher (Rückwärtsverträglichkeit). Index `betraege: [{ rolle, cent, quelle, sicher }]`; `neuEinordnen` behält Beträge „von dir“/KI.
+- **Schnittstelle (HS5 08:15, mit dem FA-Strang):** Rollen sind feste Kennwörter klein (`BETRAG_ROLLEN`: auszahlung, zu-zahlen, erstattung, nachzahlung, offen, brutto, netto,
+  verpflegung, retoure, mwst, gebuehr, beitrag, sonstiges); Anzeige-Wörter nur in der Oberfläche (`ROLLE_ANZEIGE`/`rolleAnzeige`); Index-Eintrag mit `haupt: true` (genau einer = `betrag`).
+- **KI:** Auftrag verlangt `betraege` mit festen Rollen (`BETRAG_ROLLEN`), `planPruefen` nimmt nur bekannte Rollen, „Alles übernehmen“ setzt sie als Quelle „ki“ (von dir Geändertes bleibt).
+- **Oberfläche:** Steckbrief „Beträge“ = Hauptbetrag mit Rolle, aufgeklappt alle (Hauptbetrag zuerst), je mit Stift (`z.betragSetzen`, Quelle „du“, Hauptbetrag auch `betrag`);
+  Infozeile des Formulars „1.799,85 € · Auszahlung“. Fotos `docs/vorschau/125/`.
+- Proben `scripts/run-betraege-tests.mjs` (8, im Bau), `tests/betraege-probe.mjs` (4), Gegenprobe gegen 7711a3e ROT (6 bzw. 4). Prüfstapel 7632: 28 Beträge von unsicher auf
+  den Hauptbetrag (Erstattung/Nachzahlung in Bescheiden, Stichprobe richtig), sonst unverändert.
+
 ## 0.4.45 „Mit KI bearbeiten“ bei vielen Dateien (HS4/Klaus 17.12.2026 nachts, Tablet-Test 0.4.44, „so nicht benutzbar“) – nicht veröffentlicht, Merge erst nach HS4-„ok“
 
 - **Endlosschleife behoben:** der Stand der KI-Karte (Aufträge, laufender Teil, gelesene Pläne, Antwort) übersteht das Neuzeichnen (`useStand`/`KI_STAND` in
