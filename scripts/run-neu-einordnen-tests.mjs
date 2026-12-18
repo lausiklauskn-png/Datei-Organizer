@@ -54,7 +54,7 @@ for (const mitIch of [false, true]) {
   soll(`1 ${was}: Bestätigtes bleibt (Bereich „von dir“, ${n.felder.kategorie?.quelle})`, n.felder.kategorie?.quelle === "du" && n.bestaetigt?.kategorie === true);
 }
 { S.ichSetzen(null);
-  const n = S.neuEinordnen(alt, [regel]);
+  const n = typeof S.neuEinordnen === "function" ? S.neuEinordnen(alt, [regel]) : alt;
   soll(`1: ersetzte bestätigte Werte stehen in neuEingeordnet (${(n.neuEingeordnet || []).map((x) => x.feld).join(", ")})`, ["absender", "datum", "betrag"].every((f) => (n.neuEingeordnet || []).some((x) => x.feld === f)));
   soll(`1: richtig Bestätigtes bleibt (Art „${n.felder.schriftstueck?.wert}“ von dir)`, n.felder.schriftstueck?.quelle === "du");
   const hand = { ...alt, felder: { ...alt.felder, absender: W("Muster Sonderweg AG", true, "von dir korrigiert (vorher „Erik Beispiel“)", "du") } };
@@ -77,5 +77,16 @@ soll(`2 ohne Akte: Lernregel auf den Empfänger eines Briefs der Liste wird verw
 S.ichSetzen({ name: "Erik Beispiel", imText });
 soll(`2: ein echter Absender wird weiter gelernt`, L.lernen([], fremd, k).length >= 1);
 
+// 3 (HS5 08:30, Klaus schreibt auch selbst Rechnungen): ausgehend – dein Name im Briefkopf, Empfänger fremd → du bist der Absender, Richtung „aus“
+{ S.ichSetzen({ name: "Erik Beispiel", imText });
+  const RE = "Erik Beispiel · Lindenweg 4 · 12345 Beispielstadt\nHerrn\nMax Kunde\nAm Markt 2\n12345 Beispielstadt\nRechnung Nr. 7\nDatum: 03.11.2026\nFür Gartenarbeiten berechne ich\nZu zahlen 150,00 €\nMit freundlichen Grüßen\nErik Beispiel";
+  const r = S.siebe({ pfad: "aus.pdf", name: "aus.pdf", art: "pdf", groesse: RE.length, geaendert: 0, kopfText: RE, volltext: RE, felder: {}, stufe: 1 }, 5, []);
+  soll(`3 ausgehende Rechnung: Absender = du, Richtung „aus“ (${r.felder.absender?.wert}, ${r.richtung})`, r.felder.absender?.wert === "Erik Beispiel" && r.richtung === "aus");
+  const g = S.siebe({ pfad: "ein.pdf", name: "ein.pdf", art: "pdf", groesse: ABR.length, geaendert: 0, kopfText: ABR, volltext: ABR, felder: {}, stufe: 1 }, 5, []);
+  soll(`3 eingehende Gehaltsabrechnung: Absender = Arbeitgeber, keine Richtung „aus“ (${g.felder.absender?.wert}, ${g.richtung || "ein"})`, /Muster Spedition/.test(g.felder.absender?.wert || "") && !g.richtung);
+  const kr = { zeit: "x", pfad: "aus.pdf", feld: "kategorie", von: "Rechnung", zu: "Arbeit & Beruf", bestaetigt: true };
+  soll(`3 ausgehend: nach deinem Namen wird gelernt (${L.lernen([], r, kr).length} Regel)`, L.lernen([], r, kr).length >= 1);
+  const bleibt = typeof L.regelnOhneEigene === "function" ? L.regelnOhneEigene([regel], [RE, ABR]) : [];
+  soll(`3 Lernregel auf deinen Namen bleibt, wenn es ausgehende Briefe gibt (${bleibt.length})`, bleibt.length === 1); }
 console.log(`\nNeu einordnen: ${gruen} grün · ${rot} rot`);
 process.exit(rot ? 1 : 0);

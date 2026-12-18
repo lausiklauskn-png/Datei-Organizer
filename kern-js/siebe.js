@@ -6,7 +6,7 @@ import { FOTOS, UNKLAR } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
 import { fristWaehlen } from "./fristwahl.js";
-import { ichJetzt, istEigenerName } from "./ich.js";
+import { ausstellerIch, ichJetzt, istEigenerName } from "./ich.js";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.js";
 import { artMitModell, bereichMitModell } from "./wortmodell.js";
 const STUFEN = [
@@ -93,6 +93,13 @@ ${voll}`));
       if (a && !d.email?.von && istEigenerName(a.wert, voll)) {
         const ag = istGehaltsabrechnung(voll) || istLohnsteuerBeleg(voll) ? /betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll) : null;
         setze(d, "absender", ag && !istEigenerName(ag, voll) ? { wert: ag, sicher: true, grund: `Arbeitgeber auf der Gehaltsabrechnung (\u201E${a.wert}\u201C ist der Empf\xE4nger)`, quelle: "regel" } : { wert: "unbekannt", sicher: false, grund: `\u201E${a.wert}\u201C ist der Empf\xE4nger, nicht der Absender`, quelle: "regel" });
+      }
+    }
+    {
+      const ich = !d.email?.von ? ausstellerIch(voll) : void 0;
+      if (ich) {
+        setze(d, "absender", { wert: ich, sicher: true, grund: "du bist der Aussteller (dein Name im Briefkopf, Empf\xE4nger jemand anderes)", quelle: "regel" });
+        d.richtung = "aus";
       }
     }
     absenderAusGelerntem(d, regeln);
@@ -187,7 +194,7 @@ function neuEinordnen(d, regeln = []) {
     }
     if (w) felder[k] = w;
   }
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, ...geaendert.length ? { neuEingeordnet: geaendert } : {} };
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...geaendert.length ? { neuEingeordnet: geaendert } : {} };
 }
 export {
   KERN_FELDER,

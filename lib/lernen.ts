@@ -1,6 +1,6 @@
 import type { Datei, FeldName, Korrektur, Lernregel } from "./typen.ts";
 import { hatRechnungsMerkmal, lohnWoerter } from "./gehalt.ts";
-import { istEigenerName } from "./ich.ts";
+import { ausgehend, istEigenerName } from "./ich.ts";
 
 /**
  * Lernen aus Bestätigtem (nie aus eigenen Vorschlägen): korrigiert oder bestätigt der Nutzer bei einer Datei
@@ -133,5 +133,11 @@ export function regelnAufAlle(dateien: Datei[], regeln: Lernregel[]): Datei[] {
 
 /** 2.28.125 (HS5/Klaus 18.12.): Lernregeln, deren Absender der eigene Name ist (aus der Akte), werden verworfen – sie entstanden, als der eigene
  *  Name fälschlich als Absender vorgeschlagen und bestätigt wurde; ohne Akte zählt der Empfänger („Herrn …“) in den Briefen der Liste (`texte`). */
-export const regelnOhneEigene = (regeln: Lernregel[], texte: string[] = []): Lernregel[] =>
-  regeln.filter((r) => !istEigenerName(r.wenn.absender) && !texte.some((t) => istEigenerName(r.wenn.absender, t)));
+export const regelnOhneEigene = (regeln: Lernregel[], texte: string[] = []): Lernregel[] => {
+  // 2.28.125 (HS5 08:30): eine Regel auf deinen Namen bleibt, wenn es in der Liste ausgehende Briefe von dir gibt
+  const aus = texte.some((t) => ausgehend(t));
+  return regeln.filter((r) => {
+    if (istEigenerName(r.wenn.absender)) return aus; // dein Name (aus der Akte): bleibt nur mit ausgehenden Briefen
+    return !texte.some((t) => istEigenerName(r.wenn.absender, t) && !ausgehend(t)); // ohne Akte: der Empfänger eines Briefs der Liste
+  });
+};

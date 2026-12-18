@@ -91,6 +91,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (Haken, „Alles übernehmen“, „Stimmt“, KI) wird ersetzt, wenn der alte Wert nach den neuen Regeln falsch ist (eigener Name als Absender; Eintritt/Geburt/Übergabetag als Datum,
   bei Gehalt nicht der Abrechnungsmonat; Betrag bei Gehalt nicht die Auszahlung) → `Datei.neuEingeordnet` (alt → neu), Zeile „neu eingeordnet“ (Hinweis alt → neu), Haken bleibt
   gültig (`hakenFp` neu), Titel aus Teilen entsteht neu. Proben `run-neu-einordnen` 18, `neu-einordnen-probe` 14 (25 Briefe ✓, Gegenprobe: Stift-Absender bleibt).
+- **Ausgehend (HS5/Klaus 08:30: „ich schreibe auch selbst Briefe und Rechnungen“):** dein Name im Empfängerfeld („Herrn/Frau …“) bzw. an dich gerichtet = nie Absender;
+  dein Name (aus der Akte) im Briefkopf/in der Unterschrift und Empfänger jemand anderes → du bist der Absender, `Datei.richtung = "aus"` (Index `richtung`), Titel
+  „Rechnung · <dein Name> an <Empfänger> · Datum“ (`ausgehend`, `ausstellerIch` in `lib/ich.ts`); Lernregeln auf deinen Namen bleiben nur, wenn es ausgehende Briefe gibt.
+  Proben `run-neu-einordnen` 22, `run-titel-tests` 7.
 - **Nachtrag (Klaus' Foto 18.12.):** Gruppe nach Absender nie unter dem eigenen Namen/Empfänger (`gruppenNachAbsender`); Ziffergruppen mit Leerzeichen/Schrägstrich
   („47 172 00107“, „47/172/00107“) sind eine Kennung, nie Titelteil (`ISTKENNUNG`). Proben `neu-einordnen-probe` 11, `run-titel-tests` 6 (8). Offen: das Datum
   „17.12.2026“ im Titel – Herkunft nicht geklärt (Teil-Titel/-Datum des Pakets gelten im Organizer als „von dir“).

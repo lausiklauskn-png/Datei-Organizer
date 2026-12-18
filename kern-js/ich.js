@@ -17,18 +17,34 @@ function empfaengerImText(text) {
   });
   return aus;
 }
-function istEigenerName(wert, text = "") {
-  if (!wert || /\b(gmbh|ag|kg|ohg|e\.?\s?v|eg|se|mbh|ug|gbr|bank|kasse|amt|stadt|gemeinde|versicherung)\b/i.test(wert)) return false;
+const FIRMA = /\b(gmbh|ag|kg|ohg|e\.?\s?v|eg|se|mbh|ug|gbr|bank|kasse|amt|stadt|gemeinde|versicherung)\b/i;
+function passtZu(wert, name) {
   const w = teile(wert);
   if (!w.length) return false;
-  const passt = (name) => {
-    const n = new Set(teile(name));
-    return n.size > 0 && w.every((x) => n.has(x)) && (w.length >= 2 || n.size <= 2);
-  };
-  if (ICH && passt(ICH.name)) return true;
-  return empfaengerImText(text).some(passt);
+  const n = new Set(teile(name));
+  return n.size > 0 && w.every((x) => n.has(x)) && (w.length >= 2 || n.size <= 2);
 }
+function ausgehend(text) {
+  if (!ICH) return false;
+  const z = (text || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const empf = empfaengerImText(text);
+  if (!empf.length || empf.some((e) => passtZu(e, ICH.name) || passtZu(ICH.name, e))) return false;
+  const namens = new Set(teile(ICH.name));
+  const zeileHat = (l) => {
+    const t = new Set(teile(l));
+    return [...namens].every((x) => t.has(x));
+  };
+  return z.slice(0, 6).some(zeileHat) || z.slice(-8).some(zeileHat);
+}
+function istEigenerName(wert, text = "") {
+  if (!wert || FIRMA.test(wert) || !teile(wert).length) return false;
+  if (empfaengerImText(text).some((e) => passtZu(wert, e))) return true;
+  return !!ICH && passtZu(wert, ICH.name) && !ausgehend(text);
+}
+const ausstellerIch = (text) => ausgehend(text) ? ICH.name : void 0;
 export {
+  ausgehend,
+  ausstellerIch,
   empfaengerImText,
   ichJetzt,
   ichSetzen,

@@ -6,7 +6,7 @@ import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
-import { ichJetzt, istEigenerName } from "./ich.ts";
+import { ausstellerIch, ichJetzt, istEigenerName } from "./ich.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import type { Lernregel } from "./typen.ts";
@@ -112,6 +112,9 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         setze(d, "absender", ag && !istEigenerName(ag, voll) ? { wert: ag, sicher: true, grund: `Arbeitgeber auf der Gehaltsabrechnung („${a.wert}“ ist der Empfänger)`, quelle: "regel" }
           : { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist der Empfänger, nicht der Absender`, quelle: "regel" });
       } }
+    // 2.28.125 (HS5 08:30): ausgehender Brief (dein Name im Briefkopf/in der Unterschrift, Empfänger jemand anderes) – du bist der Absender, Richtung „aus“
+    { const ich = !d.email?.von ? ausstellerIch(voll) : undefined;
+      if (ich) { setze(d, "absender", { wert: ich, sicher: true, grund: "du bist der Aussteller (dein Name im Briefkopf, Empfänger jemand anderes)", quelle: "regel" }); d.richtung = "aus"; } }
     // Gelerntes wirkt ab hier: es kennt den Absender
     absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
@@ -206,5 +209,5 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
     }
     if (w) (felder as Record<string, Wert>)[k] = w;
   }
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
 }

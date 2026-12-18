@@ -21,12 +21,29 @@ export function empfaengerImText(text: string): string[] {
   return aus;
 }
 
-/** true, wenn `wert` der eigene Name (aus der Akte) oder der Empfänger dieses Briefs ist: alle Namenswörter von `wert` (mind. zwei bzw. der Nachname)
- *  stecken im eigenen Namen bzw. im Empfänger. Firmen mit Rechtsform sind nie „eigen“. */
-export function istEigenerName(wert: string | undefined, text = ""): boolean {
-  if (!wert || /\b(gmbh|ag|kg|ohg|e\.?\s?v|eg|se|mbh|ug|gbr|bank|kasse|amt|stadt|gemeinde|versicherung)\b/i.test(wert)) return false;
+const FIRMA = /\b(gmbh|ag|kg|ohg|e\.?\s?v|eg|se|mbh|ug|gbr|bank|kasse|amt|stadt|gemeinde|versicherung)\b/i;
+/** Passt `wert` (alle Namenswörter) zu `name`? */
+function passtZu(wert: string, name: string): boolean {
   const w = teile(wert); if (!w.length) return false;
-  const passt = (name: string) => { const n = new Set(teile(name)); return n.size > 0 && w.every((x) => n.has(x)) && (w.length >= 2 || n.size <= 2); };
-  if (ICH && passt(ICH.name)) return true;
-  return empfaengerImText(text).some(passt);
+  const n = new Set(teile(name)); return n.size > 0 && w.every((x) => n.has(x)) && (w.length >= 2 || n.size <= 2);
 }
+/** 2.28.125 (HS5/Klaus 08:30: „ich schreibe auch selbst Briefe und Rechnungen“): ausgehend = dein Name (aus der Akte) steht im Briefkopf oder in der
+ *  Unterschrift/Fußzeile, und im Empfängerfeld steht jemand anderes. Ohne Akte (kein „ich“) nie ausgehend. */
+export function ausgehend(text: string): boolean {
+  if (!ICH) return false;
+  const z = (text || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const empf = empfaengerImText(text);
+  if (!empf.length || empf.some((e) => passtZu(e, ICH!.name) || passtZu(ICH!.name, e))) return false;
+  const namens = new Set(teile(ICH.name));
+  const zeileHat = (l: string) => { const t = new Set(teile(l)); return [...namens].every((x) => t.has(x)); };
+  return z.slice(0, 6).some(zeileHat) || z.slice(-8).some(zeileHat);
+}
+/** true, wenn `wert` hier NICHT Absender sein darf: der Empfänger dieses Briefs („Herrn/Frau …“) oder dein Name, wenn der Brief an dich geht
+ *  (nicht ausgehend). Firmen mit Rechtsform sind nie „eigen“. */
+export function istEigenerName(wert: string | undefined, text = ""): boolean {
+  if (!wert || FIRMA.test(wert) || !teile(wert).length) return false;
+  if (empfaengerImText(text).some((e) => passtZu(wert, e))) return true;
+  return !!ICH && passtZu(wert, ICH.name) && !ausgehend(text);
+}
+/** Dein Name (aus der Akte), wenn der Brief ausgehend ist – sonst undefined. */
+export const ausstellerIch = (text: string): string | undefined => (ausgehend(text) ? ICH!.name : undefined);

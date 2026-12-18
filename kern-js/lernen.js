@@ -1,6 +1,6 @@
 // Erzeugt aus Datei-Organizer lib/lernen.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
 import { hatRechnungsMerkmal, lohnWoerter } from "./gehalt.js";
-import { istEigenerName } from "./ich.js";
+import { ausgehend, istEigenerName } from "./ich.js";
 const LERNBAR = ["kategorie"];
 const lernbar = (f) => LERNBAR.includes(f);
 const schluessel = (absender) => absender.toLowerCase().replace(/\s+/g, " ").trim();
@@ -109,7 +109,13 @@ function regelnAufAlle(dateien, regeln) {
     return n;
   });
 }
-const regelnOhneEigene = (regeln, texte = []) => regeln.filter((r) => !istEigenerName(r.wenn.absender) && !texte.some((t) => istEigenerName(r.wenn.absender, t)));
+const regelnOhneEigene = (regeln, texte = []) => {
+  const aus = texte.some((t) => ausgehend(t));
+  return regeln.filter((r) => {
+    if (istEigenerName(r.wenn.absender)) return aus;
+    return !texte.some((t) => istEigenerName(r.wenn.absender, t) && !ausgehend(t));
+  });
+};
 export {
   absenderAehnlich,
   absenderAusGelerntem,

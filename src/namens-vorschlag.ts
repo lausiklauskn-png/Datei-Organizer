@@ -1,3 +1,4 @@
+import { empfaengerImText } from "../lib/ich.ts";
 // Namensvorschlag für einen Brief (2.28.121, HS2 B7/B8): „<Vorgang> · <Absender kurz> · <Datum>“, z. B. „HU 2024 · DEKRA · 02.04.2024“.
 // Ohne Vorgang steht die Art vorn. Wird zum Titel bei der Übergabe (wie „Name ändern“).
 import type { Datei } from "../lib/typen.ts";
@@ -65,7 +66,12 @@ const gehaltTitel = (d: Datei) => (d.gehalt || /^Abrechnungsmonat /.test(d.felde
 export function namensVorschlag(d: Datei, vorgang?: string): string {
   const roh = lohnsteuerTitel(d) || gehaltTitel(d) || vornSauber(ohneZeitraum((vorgang || "").replace(/[/\\:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()), d.felder.absender?.wert, d) || d.felder.schriftstueck?.wert || "";
   const vorn = roh.slice(0, 60);
-  return [vorn, istIch(d.felder.absender?.wert) ? "" : absenderKurz(d.felder.absender?.wert), datumText(d, briefDatum(d))].filter(Boolean).join(" · ");
+  return [vorn, absenderTeil(d, d.felder.absender?.wert), datumText(d, briefDatum(d))].filter(Boolean).join(" · ");
+}
+/** 2.28.125 (HS5 08:30): dein Name steht im Titel nur bei ausgehenden Briefen (`richtung: "aus"`) – dann „<dein Name> an <Empfänger>“. */
+function absenderTeil(d: Datei, absender?: string): string {
+  if (d.richtung === "aus") { const an = empfaengerImText(d.volltext || d.kopfText || "")[0]; return [absenderKurz(absender), an ? `an ${an.replace(/\s+/g, " ").trim().slice(0, 40)}` : ""].filter(Boolean).join(" "); }
+  return istIch(absender) ? "" : absenderKurz(absender);
 }
 
 /** 0.4.44 Punkt 9 (HS4/Klaus 16.12.): in den Listen steht statt „Stapel – Brief 3 von 12.pdf“ der Name „Art · Absender · Datum“, sobald die Siebe
@@ -81,7 +87,7 @@ export function listenName(d: Datei, vorschlag?: { art?: string; absender?: stri
   const nimm = (w?: { wert: string; sicher: boolean; quelle: string }) => (w && (!frueh || vonKi(w) || w.sicher) ? w.wert : "");
   const artRoh = lohnsteuerTitel(d) || gehaltTitel(d) || vorschlag?.art || nimm(f.schriftstueck);
   const art = artRoh && artRoh !== "unbekannt" ? artRoh : "";
-  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), (istIch(vorschlag?.absender || nimm(f.absender)) ? "" : absenderKurz(vorschlag?.absender || nimm(f.absender))), (vorschlag?.datum ? datumKurz(vorschlag.datum) : datumText(d, briefDatum(d) ? nimm(f.datum) : ""))].filter(Boolean);
+  const teile = [art.replace(/\s+/g, " ").trim().slice(0, 40), absenderTeil(d, vorschlag?.absender || nimm(f.absender)), (vorschlag?.datum ? datumKurz(vorschlag.datum) : datumText(d, briefDatum(d) ? nimm(f.datum) : ""))].filter(Boolean);
   return teile.length >= 2 ? teile.join(" · ") : d.name;
 }
 
