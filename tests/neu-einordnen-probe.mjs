@@ -28,13 +28,21 @@ Auszahlung   3.520,21 DM          Auszahlung   1.799,85 EUR\nBeispielstadt, 26.1
 const W = (wert, sicher, grund, quelle = "regel") => ({ wert, sicher, grund, quelle });
 const N = 25;
 const dateien = Array.from({ length: N }, (_, i) => ({ pfad: `Scans/_Organizer-Arbeit/scan_${String(i).padStart(4, "0")} – Brief 2 von 5.pdf`, name: `scan_${String(i).padStart(4, "0")} – Brief 2 von 5.pdf`,
-  art: "pdf", groesse: 1000 + i, geaendert: 0, stufe: 5, kopfText: ABR.slice(0, 1500), volltext: ABR, bestaetigt: { kategorie: true },
-  felder: { schriftstueck: W("Abrechnung", true, "Gehaltsabrechnung erkannt"), kategorie: W("Rente, Arbeit & Sozialversicherung", true, "von dir bestätigt", "du"),
-    absender: W("Erik Beispiel", true, "bekannter Absender: von dir 3-mal eingeordnet"), datum: W("2002-08-19", false, "erstes Datum im Kopf"),
-    betrag: W("107,31 €", false, "„Mehraufwendung für Verpflegung 107,31“"), betrifft: W("Herr Erik Beispiel", true, "Anrede"), nummern: [{ art: "Vertragsnummer", wert: "Pers" }] } }));
+  art: "pdf", groesse: 1000 + i, geaendert: 0, stufe: 5, kopfText: ABR.slice(0, 1500), volltext: ABR,
+  // HS5 08:04: Klaus' Briefe sind ✓ bestätigt (Haken, „Alles übernehmen“) – mit den falschen Altwerten
+  bestaetigt: { kategorie: true, schriftstueck: true, absender: true, datum: true, betrag: true, betrifft: true },
+  felder: { schriftstueck: W("Abrechnung", true, "von dir bestätigt", "du"), kategorie: W("Rente, Arbeit & Sozialversicherung", true, "von dir bestätigt", "du"),
+    absender: W("Erik Beispiel", true, "von dir bestätigt", "du"), datum: W("2002-08-19", true, "von dir bestätigt", "du"),
+    betrag: W("107,31 €", true, "von dir bestätigt", "du"), betrifft: W("Herr Erik Beispiel", true, "von dir bestätigt", "du"), nummern: [{ art: "Vertragsnummer", wert: "Pers" }] } }));
+const FP = ["kategorie", "schriftstueck", "absender", "datum", "frist", "betrag", "betrifft"];
+const fp = (d) => FP.map((k) => d.felder[k]?.wert ?? "").join("\u241f");
+for (const d of dateien) { d.haken = true; d.hakenFp = fp(d); }
+// ein Brief, dessen Absender per Stift geändert wurde – bleibt
+dateien.push({ ...dateien[0], pfad: "Hand/stift.pdf", name: "stift.pdf", groesse: 9000, felder: { ...dateien[0].felder, absender: W("Muster Sonderweg AG", true, "von dir korrigiert (vorher „Erik Beispiel“)", "du") } });
+dateien[dateien.length - 1].hakenFp = fp(dateien[dateien.length - 1]);
 // drei Briefe, bei denen der eigene Name als Absender von Hand bestätigt ist (bleibt) – dürfen keine Gruppe „Erik Beispiel“ bilden
 for (let i = 0; i < 3; i++) dateien.push({ ...dateien[0], pfad: `Bestaetigt/eigen_${i}.pdf`, name: `eigen_${i}.pdf`, groesse: 5000 + i, bestaetigt: { kategorie: true, absender: true },
-  felder: { ...dateien[0].felder, absender: W("Erik Beispiel", true, "von dir bestätigt", "du") } });
+  felder: { ...dateien[0].felder, absender: W("Erik Beispiel", true, "von dir korrigiert (vorher „unbekannt“)", "du") } });
 const regeln = [{ wenn: { absender: "Erik Beispiel" }, feld: "kategorie", dann: "Rente, Arbeit & Sozialversicherung", anzahl: 3, stimmen: { "Rente, Arbeit & Sozialversicherung": 3 } },
   { wenn: { absender: "Muster Spedition GmbH Beispielstadt" }, feld: "kategorie", dann: "Rente, Arbeit & Sozialversicherung", anzahl: 2, stimmen: { "Rente, Arbeit & Sozialversicherung": 2 } }];
 const idb = (p, f, arg) => p.evaluate(({ f, arg }) => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv");
@@ -53,7 +61,7 @@ try {
   await p.evaluate(() => { try { localStorage.removeItem("do-kern-stand-v1"); } catch { /* */ } });
   await p.reload(); await p.waitForTimeout(3000);
   const z = await p.evaluate(() => window.__laufzeilen);
-  soll(`EINE Laufzeile „Mit neuen Regeln neu einordnen · k von ${N + 3}“ (${z.join(" | ") || "keine"})`, z.length >= 1 && z.every((x) => x.endsWith(`von ${N + 3}`)));
+  soll(`EINE Laufzeile „Mit neuen Regeln neu einordnen · k von ${N + 4}“ (${z.join(" | ") || "keine"})`, z.length >= 1 && z.every((x) => x.endsWith(`von ${N + 4}`)));
   await p.waitForTimeout(800);
   const st = await idb(p, "get");
   const d = st?.dateien?.[0] || {}, f = d.felder || {};
@@ -70,6 +78,13 @@ try {
   const koepfe = (await p.locator(".gruppe-kopf").allInnerTexts()).join(" | ");
   soll(`keine Gruppe unter dem eigenen Namen (${koepfe || "keine Gruppen"})`, !/Erik/.test(koepfe));
   await p.evaluate(() => { location.hash = "ordner"; });
+  const hand = (st?.dateien || []).find((x) => x.pfad === "Hand/stift.pdf");
+  soll(`Gegenprobe: per Stift geänderter Absender bleibt (${hand?.felder?.absender?.wert})`, hand?.felder?.absender?.wert === "Muster Sonderweg AG");
+  const fp2 = (x) => ["kategorie", "schriftstueck", "absender", "datum", "frist", "betrag", "betrifft"].map((k) => x.felder?.[k]?.wert ?? "").join("\u241f");
+  soll(`Haken bleibt gültig (✓ für die neuen Werte) bei ${(st?.dateien || []).filter((x) => x.haken && x.hakenFp === fp2(x)).length} Briefen`, (st?.dateien || []).filter((x) => x.pfad.startsWith("Scans/") && x.haken && x.hakenFp === fp2(x)).length === N);
+  await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(500);
+  const hinweis = await p.locator("[data-neu-eingeordnet]").first().getAttribute("title").catch(() => "");
+  soll(`Zeile zeigt „neu eingeordnet“, Hinweis alt → neu (${(hinweis || "").replace(/\n/g, " | ")})`, /Absender: Erik Beispiel → Muster Spedition/.test(hinweis || "") && /Datum: 2002-08-19 → 2002-11-30/.test(hinweis || ""));
   // zweiter Start: nichts mehr neu einzuordnen
   await p.evaluate(() => { window.__laufzeilen.length = 0; }); await p.reload(); await p.waitForTimeout(2500);
   soll(`beim nächsten Start keine Laufzeile mehr (${(await p.evaluate(() => window.__laufzeilen)).length})`, (await p.evaluate(() => window.__laufzeilen)).length === 0);

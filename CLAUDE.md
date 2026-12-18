@@ -87,6 +87,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   auch über den Empfänger in den Briefen der Liste); im 4. Sieb bei Gehaltsabrechnungen der Arbeitgeber, sonst offen. `ichSetzen` liegt jetzt in `lib/ich.ts` (Siebe re-exportieren).
 - Proben `scripts/run-neu-einordnen-tests.mjs` (15, im Bau), `tests/neu-einordnen-probe.mjs` (10, 25 Briefe in Klaus' Aufbau), Gegenprobe gegen d8fada2 ROT (11 bzw. 8).
   Prüfstapel 7632: 0 Werte geändert.
+- **Nur bestätigt ≠ von Hand geändert (HS5 08:04, Klaus' Abrechnungen waren ✓):** von Hand Geändertes (Stift „von dir korrigiert“, Trennlinie) bleibt immer; nur Bestätigtes
+  (Haken, „Alles übernehmen“, „Stimmt“, KI) wird ersetzt, wenn der alte Wert nach den neuen Regeln falsch ist (eigener Name als Absender; Eintritt/Geburt/Übergabetag als Datum,
+  bei Gehalt nicht der Abrechnungsmonat; Betrag bei Gehalt nicht die Auszahlung) → `Datei.neuEingeordnet` (alt → neu), Zeile „neu eingeordnet“ (Hinweis alt → neu), Haken bleibt
+  gültig (`hakenFp` neu), Titel aus Teilen entsteht neu. Proben `run-neu-einordnen` 18, `neu-einordnen-probe` 14 (25 Briefe ✓, Gegenprobe: Stift-Absender bleibt).
 - **Nachtrag (Klaus' Foto 18.12.):** Gruppe nach Absender nie unter dem eigenen Namen/Empfänger (`gruppenNachAbsender`); Ziffergruppen mit Leerzeichen/Schrägstrich
   („47 172 00107“, „47/172/00107“) sind eine Kennung, nie Titelteil (`ISTKENNUNG`). Proben `neu-einordnen-probe` 11, `run-titel-tests` 6 (8). Offen: das Datum
   „17.12.2026“ im Titel – Herkunft nicht geklärt (Teil-Titel/-Datum des Pakets gelten im Organizer als „von dir“).

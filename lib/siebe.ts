@@ -169,17 +169,42 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
 export const KERN_STAND = "2.28.125";
-/** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben; Felder, die du bestätigt oder geändert hast
- *  (bzw. die KI gesetzt hat), bleiben – alles andere (auch Nummern) kommt neu. */
+/** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
+ *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
+ *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der
+ *  Abrechnungsmonat bzw. nicht die Auszahlung) – dann der neue Wert, gemerkt in `neuEingeordnet` (alt → neu). Alles andere (auch Nummern) kommt neu. */
 export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
   if (gesperrt(d) || d.stufe < 2) return d;
   const frisch = siebe({ ...d, felder: {}, bestaetigt: {}, gehalt: undefined, fahrzeug: undefined, stufe: 1 }, d.stufe, regeln);
-  const bleibt = (k: string) => { const w = (d.felder as Record<string, Wert | undefined>)[k]; return !!(d.bestaetigt?.[k as "kategorie"] || (w && (w.quelle === "du" || w.quelle === "ki"))); };
+  const text = d.volltext || d.kopfText || "";
+  const alt = d.felder as Record<string, Wert | undefined>, neu = frisch.felder as Record<string, Wert | undefined>;
+  const vonHand = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
+  const bestaetigt = (k: string, w?: Wert) => !!(d.bestaetigt?.[k as "kategorie"] || (w && (w.quelle === "du" || w.quelle === "ki")));
+  const gehalt = istGehaltsabrechnung(text);
+  const falsch = (k: string, a: Wert, n?: Wert): boolean => {
+    if (!n || n.wert === a.wert) return false;
+    if (k === "absender") return istEigenerName(a.wert, text);
+    if (k === "datum") {
+      const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
+      if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;
+      if (d.geaendert && a.wert === new Date(d.geaendert).toISOString().slice(0, 10) && !new RegExp(roh).test(text)) return true; // Übergabe-/Lesetag
+      return gehalt && /^Abrechnungsmonat/.test(n.grund || "");
+    }
+    if (k === "betrag") return gehalt && n.sicher && !!frisch.gehalt?.auszahlung && n.wert.replace(/\s*€$/, "") === frisch.gehalt.auszahlung;
+    return false;
+  };
   const felder: Datei["felder"] = { nummern: frisch.felder.nummern };
-  for (const k of new Set([...Object.keys(d.felder), ...Object.keys(frisch.felder)])) {
+  const geaendert: Array<{ feld: string; von: string; zu: string }> = [];
+  for (const k of new Set([...Object.keys(alt), ...Object.keys(neu)])) {
     if (k === "nummern") continue;
-    const w = bleibt(k) ? (d.felder as Record<string, Wert | undefined>)[k] : (frisch.felder as Record<string, Wert | undefined>)[k];
+    const a = alt[k], n = neu[k];
+    let w = n;
+    if (a && vonHand(a)) w = a;
+    else if (a && bestaetigt(k, a)) {
+      if (falsch(k, a, n)) { w = { ...n!, sicher: true, grund: `${n!.grund} (neu eingeordnet, vorher „${a.wert}“)` }; geaendert.push({ feld: k, von: a.wert, zu: n!.wert }); }
+      else w = a;
+    }
     if (w) (felder as Record<string, Wert>)[k] = w;
   }
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug };
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
 }

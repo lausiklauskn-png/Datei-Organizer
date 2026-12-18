@@ -155,17 +155,39 @@ const KERN_STAND = "2.28.125";
 function neuEinordnen(d, regeln = []) {
   if (gesperrt(d) || d.stufe < 2) return d;
   const frisch = siebe({ ...d, felder: {}, bestaetigt: {}, gehalt: void 0, fahrzeug: void 0, stufe: 1 }, d.stufe, regeln);
-  const bleibt = (k) => {
-    const w = d.felder[k];
-    return !!(d.bestaetigt?.[k] || w && (w.quelle === "du" || w.quelle === "ki"));
+  const text = d.volltext || d.kopfText || "";
+  const alt = d.felder, neu = frisch.felder;
+  const vonHand = (w) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
+  const bestaetigt = (k, w) => !!(d.bestaetigt?.[k] || w && (w.quelle === "du" || w.quelle === "ki"));
+  const gehalt = istGehaltsabrechnung(text);
+  const falsch = (k, a, n) => {
+    if (!n || n.wert === a.wert) return false;
+    if (k === "absender") return istEigenerName(a.wert, text);
+    if (k === "datum") {
+      const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
+      if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;
+      if (d.geaendert && a.wert === new Date(d.geaendert).toISOString().slice(0, 10) && !new RegExp(roh).test(text)) return true;
+      return gehalt && /^Abrechnungsmonat/.test(n.grund || "");
+    }
+    if (k === "betrag") return gehalt && n.sicher && !!frisch.gehalt?.auszahlung && n.wert.replace(/\s*€$/, "") === frisch.gehalt.auszahlung;
+    return false;
   };
   const felder = { nummern: frisch.felder.nummern };
-  for (const k of /* @__PURE__ */ new Set([...Object.keys(d.felder), ...Object.keys(frisch.felder)])) {
+  const geaendert = [];
+  for (const k of /* @__PURE__ */ new Set([...Object.keys(alt), ...Object.keys(neu)])) {
     if (k === "nummern") continue;
-    const w = bleibt(k) ? d.felder[k] : frisch.felder[k];
+    const a = alt[k], n = neu[k];
+    let w = n;
+    if (a && vonHand(a)) w = a;
+    else if (a && bestaetigt(k, a)) {
+      if (falsch(k, a, n)) {
+        w = { ...n, sicher: true, grund: `${n.grund} (neu eingeordnet, vorher \u201E${a.wert}\u201C)` };
+        geaendert.push({ feld: k, von: a.wert, zu: n.wert });
+      } else w = a;
+    }
     if (w) felder[k] = w;
   }
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug };
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, ...geaendert.length ? { neuEingeordnet: geaendert } : {} };
 }
 export {
   KERN_FELDER,

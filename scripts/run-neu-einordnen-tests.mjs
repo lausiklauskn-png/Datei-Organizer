@@ -34,10 +34,11 @@ Beispielstadt, 26.11.2002`;
 const W = (wert, sicher, grund, quelle = "regel") => ({ wert, sicher, grund, quelle });
 // so stand die Datei nach dem Nachtlauf mit dem alten Kern im Speicher (Klaus' Fall, Werte erfunden)
 const alt = { pfad: "Scans/_Organizer-Arbeit/scan_0007 – Brief 2 von 5.pdf", name: "scan_0007 – Brief 2 von 5.pdf", art: "pdf", groesse: 1, geaendert: 0, stufe: 5,
-  kopfText: ABR.slice(0, 1500), volltext: ABR, bestaetigt: { kategorie: true },
-  felder: { schriftstueck: W("Abrechnung", true, "Gehaltsabrechnung erkannt"), kategorie: W("Rente, Arbeit & Sozialversicherung", true, "von dir bestätigt", "du"),
-    absender: W("Erik Beispiel", true, "bekannter Absender: von dir 3-mal eingeordnet"), datum: W("2002-08-19", false, "erstes Datum im Kopf"),
-    betrag: W("107,31 €", false, "„Mehraufwendung für Verpflegung 107,31“"), betrifft: W("Herr Erik Beispiel", true, "Anrede"),
+  // HS5 08:04: Klaus hatte sie über „Alles übernehmen“/Haken bestätigt – alle Felder „von dir bestätigt“
+  kopfText: ABR.slice(0, 1500), volltext: ABR, bestaetigt: { kategorie: true, schriftstueck: true, absender: true, datum: true, betrag: true, betrifft: true },
+  felder: { schriftstueck: W("Abrechnung", true, "von dir bestätigt", "du"), kategorie: W("Rente, Arbeit & Sozialversicherung", true, "von dir bestätigt", "du"),
+    absender: W("Erik Beispiel", true, "von dir bestätigt", "du"), datum: W("2002-08-19", true, "von dir bestätigt", "du"),
+    betrag: W("107,31 €", true, "von dir bestätigt", "du"), betrifft: W("Herr Erik Beispiel", true, "von dir bestätigt", "du"),
     nummern: [{ art: "Vertragsnummer", wert: "Pers" }] } };
 const regel = { wenn: { absender: "Erik Beispiel" }, feld: "kategorie", dann: "Rente, Arbeit & Sozialversicherung", anzahl: 3, stimmen: { "Rente, Arbeit & Sozialversicherung": 3 } };
 const imText = (t) => ({ name: /Erik\s+Beispiel/.test(t), anschrift: false });
@@ -52,6 +53,13 @@ for (const mitIch of [false, true]) {
   soll(`1 ${was}: keine Nummer ohne Ziffer (${JSON.stringify(n.felder.nummern)})`, !(n.felder.nummern || []).some((x) => !/\d/.test(x.wert)));
   soll(`1 ${was}: Bestätigtes bleibt (Bereich „von dir“, ${n.felder.kategorie?.quelle})`, n.felder.kategorie?.quelle === "du" && n.bestaetigt?.kategorie === true);
 }
+{ S.ichSetzen(null);
+  const n = S.neuEinordnen(alt, [regel]);
+  soll(`1: ersetzte bestätigte Werte stehen in neuEingeordnet (${(n.neuEingeordnet || []).map((x) => x.feld).join(", ")})`, ["absender", "datum", "betrag"].every((f) => (n.neuEingeordnet || []).some((x) => x.feld === f)));
+  soll(`1: richtig Bestätigtes bleibt (Art „${n.felder.schriftstueck?.wert}“ von dir)`, n.felder.schriftstueck?.quelle === "du");
+  const hand = { ...alt, felder: { ...alt.felder, absender: W("Muster Sonderweg AG", true, "von dir korrigiert (vorher „Erik Beispiel“)", "du") } };
+  const h = typeof S.neuEinordnen === "function" ? S.neuEinordnen(hand, [regel]) : hand;
+  soll(`1: per Stift geänderter Absender bleibt (${h.felder.absender?.wert})`, h.felder.absender?.wert === "Muster Sonderweg AG" && h.felder.datum?.wert === "2002-11-30"); }
 // 2 Lernen und Lernregeln
 S.ichSetzen({ name: "Erik Beispiel", imText });
 const k = { zeit: "2026-12-18T08:00:00Z", pfad: alt.pfad, feld: "kategorie", von: "Abrechnung", zu: "Rente, Arbeit & Sozialversicherung", bestaetigt: true };

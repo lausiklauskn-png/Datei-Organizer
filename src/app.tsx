@@ -177,14 +177,20 @@ function useOrganizer() {
     let alt = ""; try { alt = localStorage.getItem(KERN_STAND_KEY) || ""; } catch { /* ohne Speicher: einmal je Start */ }
     if (alt === KERN_STAND) return;
     const merken = () => { try { localStorage.setItem(KERN_STAND_KEY, KERN_STAND); } catch { /* */ } };
-    const vorher = dateienRef.current, liste = vorher.filter((d) => d.stufe >= 2 && !gesperrt(d) && !(d.haken && hakenGilt(d)));
+    const vorher = dateienRef.current, liste = vorher.filter((d) => d.stufe >= 2 && !gesperrt(d));
     if (!liste.length) { merken(); return; }
     let aus = false;
     void (async () => {
       const neu = new Map<string, Datei>();
       for (let i = 0; i < liste.length && !aus; i++) {
         if (i % 10 === 0) { setFortschritt({ phase: "neu", fertig: i, gesamt: liste.length, name: liste[i].name }); await luft(); }
-        try { neu.set(liste[i].pfad, lehrAnwenden(neuEinordnen(liste[i], r), lehrModellGeraet())); } catch { /* diese Datei bleibt wie sie war */ }
+        try {
+          const d0 = liste[i]; let n = lehrAnwenden(neuEinordnen(d0, r), lehrModellGeraet());
+          // 2.28.125 (HS5 08:04): ein bestätigter Brief bleibt bestätigt – der Haken gilt für die neuen Werte; der Titel aus Teilen („… · …“) entsteht neu
+          if (n.neuEingeordnet?.length && / · /.test(d0.name)) { const nv = namensVorschlag(n, n.vorgang); if (nv) n = { ...n, name: nv + (/\.[a-z0-9]{2,5}$/i.exec(d0.name)?.[0] || "") }; }
+          if (d0.haken && hakenGilt(d0)) n = { ...n, haken: true, hakenFp: hakenFp(n) };
+          neu.set(d0.pfad, n);
+        } catch { /* diese Datei bleibt wie sie war */ }
       }
       if (aus) return;
       // was sich währenddessen geändert hat (Stift, Haken, Lauf), bleibt – nur unveränderte Einträge bekommen die neuen Werte
