@@ -21,7 +21,7 @@ import { ausAuswahl, nativerOrdner, nativWaehlen } from "./quellen.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { kopienStand, mb } from "./datei-speicher.ts";
 import { arbeitMoeglich, haeppchenBytes, SPEICHER_PAUSE_AB, speicherAnteil } from "./arbeit-ablage.ts";
-import { nachtlauf, type Nachtlauf, type NachtlaufSpeicher, type NachtlaufStand } from "../stapel-werkzeug/nachtlauf.ts";
+import { nachtlauf, restText, type Nachtlauf, type NachtlaufSpeicher, type NachtlaufStand } from "../stapel-werkzeug/nachtlauf.ts";
 import type { StapelQuelle, StapelTeil } from "../stapel-werkzeug/anschluss";
 import { Aktiv, kurzAus, laufText, phaseVon, useBewegung } from "../stapel-werkzeug/aktiv.tsx";
 import { phaseText } from "../stapel-werkzeug/aktiv-text.ts";
@@ -129,7 +129,7 @@ function motor(): Nachtlauf {
     // Neuansetzen derselben Datei: die gemerkten Seiten kommen sofort – sagen, dass es dort weitergeht
     if (m.aktuell.seiten && !ersteSeite.has(m.aktuell.name)) ersteSeite.set(m.aktuell.name, m.aktuell.seite);
     const fort = (ersteSeite.get(m.aktuell.name) || 0) > 1 ? ` · setzt bei Seite ${ersteSeite.get(m.aktuell.name)} fort` : "";
-    stand = { ...stand, bewegt: m.bewegt, aktuellPfad: pfadJetzt || stand.aktuellPfad, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : laufText({ pdf: nr, pdfs: stand.stapel, seite: m.aktuell.seite, seiten: m.aktuell.seiten, speichern: m.aktuell.speichern, name: m.aktuell.name, zusatz: fort.replace(/^ · /, "") || undefined }) };
+    stand = { ...stand, bewegt: m.bewegt, aktuellPfad: pfadJetzt || stand.aktuellPfad, text: stand.haltWunsch ? "Hält nach der aktuellen Datei an …" : laufText({ pdf: nr, pdfs: stand.stapel, seite: m.aktuell.seite, seiten: m.aktuell.seiten, speichern: m.aktuell.speichern, name: m.aktuell.name, zusatz: [fort.replace(/^ · /, ""), m.restMs ? `Rest ≈ ${restText(m.restMs)}` : ""].filter(Boolean).join(" · ") || undefined }) }; // 2.28.130: geschätzte Restzeit
     melden(); rahmenVorgang("do-nachtlauf", { text: `Automatisch · ${stand.text}`, wert: nr, max: stand.stapel });
   });
   return motorObj;
