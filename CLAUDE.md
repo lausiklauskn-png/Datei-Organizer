@@ -16,6 +16,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.46 (Code 86, Vorrat v67; HS5/Klaus 19.12.2026, Sammel mit FA 2.28.130) – nicht veröffentlicht, Ausgabe durch HS5
+
+- Fassung 0.4.46 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 86, `windows/` package/Cargo (nur `datei-organizer-pro`, nicht `chrono`)/tauri.conf,
+  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v67`. Inhalt gegenüber 0.4.45 (f2fa959, nur Android ausgegeben): #196 Lesetempo (Hybrid, „Rest ≈“,
+  Lesezeit im Lernbericht) und Vorbild-Abgleich, #197 Bank aus der Bankleitzahl. `KERN_STAND` unverändert (2.28.129: der Abgleich läuft eigens, die Siebe sind gleich).
+  „Was ist neu“ (Hilfe) um drei Zeilen ergänzt. Windows wird mit 0.4.46 wieder ausgegeben (0.4.45 nur Android).
+
 ## 0.4.45 (Code 85, Vorrat v66; HS5/Klaus 19.12.2026: alle Pro-Varianten aktuell, #195) – **veröffentlicht 19.12. nur Android** (Lauf 50508235227, Nachweis `docs/VEROEFFENTLICHUNG-0.4.45.json`), nicht erneut ausgeben; nächste 0.4.46 (Code 86)
 
 - Fassung 0.4.45 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 85, `windows/` package/Cargo/tauri.conf, `src/public/version.json`,
