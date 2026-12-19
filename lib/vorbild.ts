@@ -160,6 +160,8 @@ const mittelSchluessel = (d: Datei) => {
   return a?.wert && a.sicher && s?.wert && s.sicher && MITTEL_ARTEN.test(s.wert) ? `${a.wert.toLocaleLowerCase("de").replace(/\s+/g, " ").trim()}|${s.wert}` : null;
 };
 
+const MITTEL_GRUND = /· gleicher Absender und gleiche Art$/;
+
 export type AbgleichErgebnis = { dateien: Datei[]; geaendert: number; speicher: VorbildSpeicher };
 
 /** Abgleich der ganzen Liste: übernimmt aus Vorbildern, was noch leer, unsicher oder schon aus einem Vorbild ist. Ändert nur, was sich ändert. */
@@ -218,7 +220,8 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
     if (e && e.von !== d.name) {
       for (const f of ["betrifft", "kategorie"] as const) {
         const werte = e[f]; if (werte.size !== 1 || !darf(f)) continue;
-        const w = (neu || d).felder[f]; if (w?.wert && w.sicher && !istVorbildWert(w)) continue;
+        // eine starke Kennung (in diesem oder einem früheren Abgleich) geht vor; ersetzt wird nur Offenes oder ein früherer mittlerer Wert
+        const w = (neu || d).felder[f]; if (w?.wert && w.sicher && !(istVorbildWert(w) && MITTEL_GRUND.test(w.grund || ""))) continue;
         setze(f, { wert: [...werte][0], sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} „${e.von}“ · gleicher Absender und gleiche Art` });
       }
     }

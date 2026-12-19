@@ -459,7 +459,9 @@ export function NachtlaufZeile({ z, nurPruefen, zumPruefen }: { z: AppZustand; n
   if (s.laeuft) return <p className={`status-zeile nacht-zeile${haengt ? " haengt" : ""}`} role="status" aria-live="polite" data-nachtlauf="laeuft"><Aktiv bewegt={zuletzt || s.bewegt} onNeu={nachtNeu}/>
     {kurzAus(s.text) ? <>
       {/* 123 (Klaus 17.12., FA #407): sichtbar nur „PDF 70/93 · liest S. 23/40“; Name, Phase und Zusatz hinter ▾ (ab Werk zu) */}
-      <span className="lauf-kurz-text" title={s.text} data-lauf-kurz>{kurzAus(s.text)}</span>
+      {/* 2.28.130: „· Rest ≈ …“ bleibt am Handy sichtbar – gekürzt wird nur der Teil davor */}
+      <span className="lauf-kurz-text" title={s.text} data-lauf-kurz>{(() => { const k = kurzAus(s.text) || "", i = k.indexOf(" · Rest ≈ ");
+        return i < 0 ? <span className="lauf-kurz-vorn">{k}</span> : <><span className="lauf-kurz-vorn">{k.slice(0, i)}</span><span className="lauf-rest" data-lauf-rest>{k.slice(i)}</span></>; })()}</span>
       {!s.haltWunsch && <button type="button" className="text-link" onClick={nachtAnhalten} data-nacht-anhalten>Anhalten</button>}
       <button type="button" className="icon-button lauf-pfeil" aria-expanded={details} aria-label={details ? "Einzelheiten zuklappen" : "Einzelheiten zeigen"} title={details ? "Einzelheiten zuklappen" : "Einzelheiten zeigen"} onClick={() => setDetails((v) => !v)} data-lauf-pfeil={details ? "auf" : "zu"}>{details ? "▴" : "▾"}</button>
       <span className="lauf-details" hidden={!details} data-lauf-details>{lauf.dauert && !haengt ? <><span className="stapel-phase" data-stapel-phase>{phaseText(phase, lauf.seit)}</span> · </> : null}{s.text}</span>
