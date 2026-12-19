@@ -33,6 +33,23 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   eigenen Lesekern; Abschnitt `lesezeit` mit `ms_je_seite`, nicht unter den Klickwegen). Probe `tests/lesetempo-probe.mjs` (5), Gegenprobe gegen 0.4.45 f2fa959 ROT (3).
 - **Messung (FA `tests/ui/_lesetempo-messung.mjs`, 10 Seiten, Prüfrechner):** gut gescannt 3,7× schneller, gemischt 1,8×, ganz schlecht 0,85× (Treffer überall wie „Genau“).
 
+## 2.28.130 / 0.4.46 Abgleich mit schon Ausgefülltem (HS5/Klaus 19.12.2026, Auftrag 2, Zweig `claude/do-lesetempo`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Kern `lib/vorbild.ts` (neu, FA/PA ziehen nach):** bestätigte bzw. von Hand geänderte Dokumente sind Vorbilder; andere mit derselben starken Kennung übernehmen Absender, Person,
+  Bereich, Art (nie Datum/Betrag) sicher mit Grund „wie bestätigtes Dokument „<Name>“ · gleiche <Kennung> …<Ende>“ (Tabelle `WEITER`: Konto, Personal-, Kunden-, Vertrags-,
+  Zähler-, Mitgliedsnummer, Steuernummer, Aktenzeichen, Kennzeichen nur als einziges). Konto nur aus dem Kopf (vor der ersten Buchungszeile; IBAN mit einem Lesefehler über die
+  Prüfziffer berichtigt, `ibanBerichtigen`; Konto + BLZ; Kontonr mit Feldwort), „Kontoinhaber:“ als Vorschlag. Mittel (gleicher Absender + gleiche Art) nur bei Lohnunterlagen.
+  Nie überschrieben: Bestätigtes, Stift, „bitte prüfen“; anderer sicherer Name → bleibt mit „Vorbild … sagt … – nicht übernommen“ (genau einmal); widersprechen sich die Vorbilder,
+  gilt keiner, früher Übernommenes wird unsicher („… sagen Verschiedenes“); „unbekannt“ u. ä. ist kein Vorbild-Wert. Korrektur am Vorbild zieht nach. Gemerkt je Kennung nur ein Hash
+  (`do-vorbilder-v1`). Jede Kennung gilt nur für die Dokumente, die sie tragen (kein Raten nach Zeitraum). Schalter `__vorbildAlt`.
+- **App:** Abgleich nach jeder Änderung der Liste (`src/app.tsx`, Schutz gegen Endlosschleife: höchstens zweimal in Folge auf die eigene Liste). **KI:** je offenem Dokument eine Zeile
+  „[Vorbild …]“ vor dem Text (maskiert wie der Text, `vorbildZeile`), Regel `VORBILD_REGEL` im Auftrag; sagt die KI etwas anderes als das Vorbild, bleibt der Vorbild-Wert,
+  Feld „bitte prüfen“ mit beiden Werten (`planUebernehmen`).
+- **Messung** (Prüfstapel, je Kennung das erste Dokument mit dem Soll bestätigt, 543): Absender sicher richtig 1318 → 1323, falsch 81 → 82; Person 891 → 902, falsch 49 → 49;
+  Bereich 1244 → 1270, falsch 103 → 104; ohne Bestätigung 0 Änderungen. **Offen:** Bank aus der BLZ-Tabelle der Bundesbank (Datenquelle noch nicht gewählt).
+- Proben `scripts/run-vorbild-tests.mjs` (23, im Bau), Gegenprobe gegen f2fa959 ROT (13); `tests/vorbild-probe.mjs` (9, App: 12 Abrechnungen mit Personalnummer, Stift,
+  Widerspruch, Ruhe nach Neustart, zwei verschiedene Vorbilder), Gegenprobe gegen f2fa959 ROT (5).
+
 ## Feste Höhen und Maße (verbindlich, Klaus/HS2 14.12.2026)
 
 - **Werte bei 100 % Schrift:** Knopf 28 px, Hauptknopf 32 px (genau einer je Ansicht, `.haupt`), Symbolknopf 28 × 28, Inline-Feld 28,
