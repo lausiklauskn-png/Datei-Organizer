@@ -105,6 +105,27 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Vorschlagsdatum ist keine Vorgabe von Hand mehr (vorher „von dir“, Neu einordnen ließ z. B. „17.12.2026“ im Titel stehen). Klärt das „Offen“ aus dem Nachtrag zu 2.28.125.
 - Probe `scripts/run-kopf-vorgabe-tests.mjs` (6, im Bau), Gegenprobe gegen main ROT.
 
+## 2.28.128 Person und Absender ohne Rückfrage (HS5/Klaus 19.12.2026, Gerätefund 0.4.44 in FA 2.28.127, Zweig `claude/do-128-person-absender`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Anlass:** bei Gehaltsabrechnungen und Rechnungen fragte der Organizer „Person?“ und „Absender?“, obwohl beides auf der Seite steht. Kern (FA zieht nach), `KERN_STAND` „2.28.128“
+  (die App ordnet nach dem Update einmal neu ein, von Hand Geändertes bleibt).
+- **Person (`lib/personen.ts`, `lib/ich.ts`):** einziger voller Name aus dem Haushalt im Anschriftfeld („Herrn/Frau …“ oder Namenszeile mit Straße/PLZ darunter oder einzeilig) → sicher,
+  auch bei mehreren Erwachsenen; Anrede „Herr X“ + diese Person im Anschriftfeld ebenso; Umlaute der Texterkennung zusammengezogen (`umlauteZusammen`). „du“ aus der Akte
+  (`DO_RAHMEN.ich()`) im Anschriftfeld mit Lesefehlern (Großschrift, Umlaut ohne Punkte, ein Zeichen anders, Name zerlegt „PROBE MANN“; `ichImAnschriftfeld`, `nameNah`) → sicher,
+  ersetzt auch eine bloße Anrede „Herr X“; nicht bei zwei Empfängern im Anschriftfeld (gemeinsame Sache) und nicht, wenn es ausdrücklich um jemand anderen geht („Patient: …“,
+  „Ihr Sohn …“, `andererGemeint`). Kein persönlicher Empfänger (Filialanschrift) → bleibt offen.
+- **Absender (`lib/erkennen.ts`):** ein unsicherer Absender wird sicher, wenn er an einer zweiten Stelle steht (`absenderBestaetigt`: Briefkopf + Rücksendezeile über dem Anschriftfeld,
+  Briefkopf/Rücksendezeile + Fußzeile mit Rechtsform/Impressum, Briefkopf + Grußformel; ein Ortsname zählt nie); sonst nimmt die Rücksendezeile (`ruecksendeZeile`: „Firma · Straße · PLZ Ort“
+  mit Anschriftfeld darunter, nie die Empfängerzeile) seinen Platz, wenn sie bestätigt ist oder eine Firma nennt (`absenderAusRuecksende`). Eigener Name nie Absender (bleibt).
+- **Messung** (Prüfstapel mit Soll und Haushalt): Absender sicher richtig 1753 → 1757, sicher falsch 103 → 103, offen 332 → 328; Person (Haushalt) sicher richtig 1162 → 1201, falsch 74 → 67,
+  offen 421 → 389; mit Haushalt + „du“ voller Name richtig 782 → 1221, falsch 598 → 166. Ohne Haushalt (nur „du“): Briefe an Eltern über ein Kind ohne Rollenwort gehen an „du“ (vorher „Herr X“).
+- **Person aus der Akte (HS5 Nachtrag 19.12.):** `DO_RAHMEN.personImText(text)` → `{ id, name, treffer: [art…], sicher } | null` (FA #432: alle Personen, Abgleich mit Name, Anschrift,
+  Geburtsdatum, Nummern bleibt in der Akte; Arten name, nummer, geburtsdatum, vorname+ort, nachname+strasse, strasse+plz, strasse, plz+ort; null = nichts oder Gleichstand).
+  Im 5. Sieb (`personAbgleich` in `lib/ich.ts`, angeschlossen in `src/app.tsx`): ist „betrifft“ unsicher oder nur eine Anrede, setzt ein sicherer Treffer die Person sicher
+  (Grund „aus der Akte: …“), ein schwacher als Vorschlag; sicher Erkanntes bleibt. Schalter `__personAktenAlt`.
+- `DO_RAHMEN.haushalt` liefert die FA jetzt auch (#432: alle Personen, `{ name, personen: [{ id, vorname, name, anrede }] }`, Anrede aus der Rolle bzw. Kind unter 18, keine Anschrift).
+- Probe `scripts/run-person-absender-tests.mjs` (15, im Bau; HS5s Fälle 1–3, Lesefehler, Kind, Akte sicher/schwach/null, Eltern über Kind mit/ohne Haushalt), Gegenprobe gegen da998f5 ROT (6).
+
 ## 2.28.127 Paket @ FA 181dc20 (HS5 18.12.2026, Vorschau H, Zweig `claude/do-127-paket-trennstellen`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - `stapel-werkzeug/` byte-gleich aus der Familienakte @ `181dc20` (FA #428, Squash von ac9a3bd): „Trennstellen von Claude prüfen“ im Schritt Trennen (`kern/trennstellen.ts`, Knopf/Ergebnis in
