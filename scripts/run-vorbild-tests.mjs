@@ -124,5 +124,20 @@ if (V) {
   const nachStrittig = abgleich(strittig).find((d) => d.name === "Lohn A 3.pdf");
   soll("Widerspruch zur KI bleibt stehen („bitte prüfen“), der Abgleich setzt ihn nicht still zurück", nachStrittig.felder.absender.sicher === false && /bitte prüfen/.test(nachStrittig.felder.absender.grund));
 } else soll("KI-Weg mit Vorbildern", false, "alter Stand");
+// ---------- 8) Bank aus der Bankleitzahl (Verzeichnis der Bundesbank, HS5 19.12.): nur Kontoauszug, Konto aus dem Kopf, eindeutige BLZ ----------
+{ const ibanAus = (blz, kto) => { const bban = blz + String(kto).padStart(10, "0"); const n = BigInt(bban + "131400"); const p = String(98n - (n % 97n)).padStart(2, "0"); return `DE${p}${bban}`.replace(/(.{4})/g, "$1 ").trim(); };
+  const ka = (name, iban, absender, mehr = "") => datei(name, `Musterweg 1 · 01234 Probstadt\nKontoauszug Nr. 4/2024\nKontoinhaber: Lina Probemann\nIBAN: ${iban}\n${mehr}Datum Wert Vorgang Betrag\n04.03. 04.03. Miete -650,00`, { art: "Kontoauszug", absender });
+  const l = abgleich([ka("BLZ eindeutig.pdf", ibanAus("37050198", 7012345), W("Musterweg 1", false)), ka("BLZ mehrdeutig.pdf", ibanAus("60050101", 7012345), undefined),
+    ka("BLZ mit sicherem Kopf.pdf", ibanAus("37050198", 7099999), W("Probstädter Sparkasse")), ka("BLZ unbekannt.pdf", ibanAus("99999999", 7012345), undefined),
+    datei("BLZ nur in Buchung.pdf", `Musterweg 1\nKontoauszug Nr. 5/2024\nDatum Wert Vorgang Betrag\n05.03. 05.03. Gutschrift IBAN ${ibanAus("37050198", 7055555)} 10,00`, { art: "Kontoauszug", absender: undefined }),
+    datei("Rechnung mit IBAN.pdf", `Probshop GmbH\nRechnung 7\nIBAN: ${ibanAus("37050198", 7012345)}`, { art: "Rechnung", absender: W("Probshop", false) })]);
+  const f = (n) => l.find((d) => d.name === n).felder.absender;
+  soll("BLZ eindeutig → Bank sicher, Grund nennt die Bankleitzahl", f("BLZ eindeutig.pdf")?.wert === "Sparkasse KölnBonn" && f("BLZ eindeutig.pdf").sicher === true && /Bankleitzahl 370 501 98/.test(f("BLZ eindeutig.pdf").grund), JSON.stringify(f("BLZ eindeutig.pdf")));
+  soll("BLZ zu mehreren Banken → keine Bank", !f("BLZ mehrdeutig.pdf")?.wert, JSON.stringify(f("BLZ mehrdeutig.pdf")));
+  soll("sicherer Absender aus dem Kopf bleibt", f("BLZ mit sicherem Kopf.pdf")?.wert === "Probstädter Sparkasse", f("BLZ mit sicherem Kopf.pdf")?.wert);
+  soll("unbekannte BLZ und BLZ nur in einer Buchungszeile → nichts", !f("BLZ unbekannt.pdf")?.wert && !f("BLZ nur in Buchung.pdf")?.wert, JSON.stringify([f("BLZ unbekannt.pdf"), f("BLZ nur in Buchung.pdf")]));
+  soll("nur beim Kontoauszug (IBAN auf einer Rechnung macht die Bank nicht zum Absender)", f("Rechnung mit IBAN.pdf")?.wert === "Probshop", f("Rechnung mit IBAN.pdf")?.wert);
+  const k = konto.find((d) => d.felder.absender?.wert === "Probstädter Volksbank eG" && /wie bestätigtes Dokument/.test(d.felder.absender.grund || ""));
+  soll("Vorbild geht vor der Bankleitzahl", !!k, "kein Auszug mit Vorbild-Bank"); }
 console.log(`\n${gruen} grün, ${rot} rot (Vorbild-Abgleich 2.28.130)`);
 process.exit(rot ? 1 : 0);

@@ -1,4 +1,5 @@
 // Erzeugt aus Datei-Organizer lib/vorbild.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
+import { bankAusBlz, blzSchreibweise } from "./blz.js";
 const VORBILD_FELDER = ["absender", "betrifft", "kategorie", "schriftstueck"];
 const VORBILD_GRUND = "wie best\xE4tigtes Dokument";
 const WEITER = {
@@ -105,6 +106,7 @@ const kurzWert = (k) => {
 };
 const vonHand = (w) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 const bestaetigtVorgabe = (d, f) => !!d.felder[f]?.wert && (!!d.bestaetigt?.[f] || d.felder[f].quelle === "du" || d.felder[f].quelle === "ki");
+const blzAlt = () => !!globalThis.__blzAlt;
 const istVorbildWert = (w) => !!w && (w.grund || "").startsWith(VORBILD_GRUND);
 const leerWert = (v) => !v || /^(?:unbekannt|unklar|keine?|ohne|n\/a|-+|—|\?+)$/i.test(v.trim());
 function vorbilderSammeln(dateien, o = {}) {
@@ -186,6 +188,11 @@ function vorbildAbgleich(dateien, o = {}) {
         }
         setze(f, { wert: v, sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} \u201E${e2.von}\u201C \xB7 gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` });
       }
+    }
+    if (/kontoauszug/i.test((neu || d).felder.schriftstueck?.wert || "") && darf("absender") && !istVorbildWert((neu || d).felder.absender) && !blzAlt()) {
+      const k = kontoKennung(d.volltext || d.kopfText || ""), blz = k?.wert.startsWith("DE|") ? k.wert.split("|")[1] : "";
+      const bank = blz ? bankAusBlz(blz) : null, w = (neu || d).felder.absender;
+      if (bank?.eindeutig && (!w?.wert || !w.sicher)) setze("absender", { wert: bank.name, sicher: true, quelle: "regel", grund: `Bank aus der Bankleitzahl ${blzSchreibweise(blz)} (Verzeichnis der Bundesbank)` });
     }
     const m = mittelSchluessel(neu || d), e = m ? mittel[m] : void 0;
     if (e && e.von !== d.name) {

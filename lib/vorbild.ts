@@ -15,6 +15,7 @@
  *    nichts wird nach Zeitraum geraten. Ändert sich ein Vorbild, folgen die übernommenen Felder beim nächsten Abgleich (nicht die angefassten).
  *  · Gemerkt wird je Kennung nur ein Hash (nie die Nummer selbst) mit den Feldwerten – für Dokumente, die später kommen.
  */
+import { bankAusBlz, blzSchreibweise } from "./blz.ts";
 import type { Datei, Wert } from "./typen.ts";
 
 export const VORBILD_FELDER = ["absender", "betrifft", "kategorie", "schriftstueck"] as const;
@@ -119,6 +120,7 @@ export type VorbildOptionen = {
 };
 const vonHand = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 const bestaetigtVorgabe = (d: Datei, f: VorbildFeld) => !!d.felder[f]?.wert && (!!d.bestaetigt?.[f] || d.felder[f]!.quelle === "du" || d.felder[f]!.quelle === "ki");
+const blzAlt = () => !!(globalThis as { __blzAlt?: boolean }).__blzAlt; // nur Gegenproben
 const istVorbildWert = (w?: Wert) => !!w && (w.grund || "").startsWith(VORBILD_GRUND);
 /** „unbekannt“, „—“, „?“ u. ä. sind keine Werte, die ein Vorbild weitergibt. */
 const leerWert = (v?: string) => !v || /^(?:unbekannt|unklar|keine?|ohne|n\/a|-+|—|\?+)$/i.test(v.trim());
@@ -203,6 +205,13 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
         }
         setze(f, { wert: v, sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} „${e.von}“ · gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` });
       }
+    }
+    // Bank aus der Bankleitzahl (Verzeichnis der Bundesbank): nur beim Kontoauszug, Konto aus dem Kopf, Absender noch offen/unsicher und kein Vorbild;
+    // sicher nur, wenn die BLZ eindeutig zu einer Bank gehört (HS5 19.12.)
+    if (/kontoauszug/i.test((neu || d).felder.schriftstueck?.wert || "") && darf("absender") && !istVorbildWert((neu || d).felder.absender) && !blzAlt()) {
+      const k = kontoKennung(d.volltext || d.kopfText || ""), blz = k?.wert.startsWith("DE|") ? k.wert.split("|")[1] : "";
+      const bank = blz ? bankAusBlz(blz) : null, w = (neu || d).felder.absender;
+      if (bank?.eindeutig && (!w?.wert || !w.sicher)) setze("absender", { wert: bank.name, sicher: true, quelle: "regel", grund: `Bank aus der Bankleitzahl ${blzSchreibweise(blz)} (Verzeichnis der Bundesbank)` });
     }
     // mittel: gleicher Absender und gleiche Art → Person und Bereich (wenn noch offen)
     const m = mittelSchluessel(neu || d), e = m ? mittel[m] : undefined;
