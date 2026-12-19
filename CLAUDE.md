@@ -123,7 +123,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Geburtsdatum, Nummern bleibt in der Akte; Arten name, nummer, geburtsdatum, vorname+ort, nachname+strasse, strasse+plz, strasse, plz+ort; null = nichts oder Gleichstand).
   Im 5. Sieb (`personAbgleich` in `lib/ich.ts`, angeschlossen in `src/app.tsx`): ist „betrifft“ unsicher oder nur eine Anrede, setzt ein sicherer Treffer die Person sicher
   (Grund „aus der Akte: …“), ein schwacher als Vorschlag; sicher Erkanntes bleibt. Schalter `__personAktenAlt`.
-- Probe `scripts/run-person-absender-tests.mjs` (13, im Bau; HS5s Fälle 1–3, Lesefehler, Kind, Akte sicher/schwach/null), Gegenprobe gegen da998f5 ROT (6).
+- `DO_RAHMEN.haushalt` liefert die FA jetzt auch (#432: alle Personen, `{ name, personen: [{ id, vorname, name, anrede }] }`, Anrede aus der Rolle bzw. Kind unter 18, keine Anschrift).
+- Probe `scripts/run-person-absender-tests.mjs` (15, im Bau; HS5s Fälle 1–3, Lesefehler, Kind, Akte sicher/schwach/null, Eltern über Kind mit/ohne Haushalt), Gegenprobe gegen da998f5 ROT (6).
 
 ## 2.28.127 Paket @ FA 181dc20 (HS5 18.12.2026, Vorschau H, Zweig `claude/do-127-paket-trennstellen`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 

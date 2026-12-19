@@ -105,6 +105,27 @@ akte({ id: "PER-2", name: "Lina Probemann", treffer: ["strasse"], sicher: false 
 akte(null);
 { const f = sieben(familie, "familie.pdf");
   soll("(9) Akte findet nichts/Gleichstand (null) → bleibt offen", !f.betrifft?.sicher, zeig(f.betrifft)); }
+// (10) Brief an die Eltern über das Kind: Haushalt aus der Akte (FA-Format mit Kennung, Anrede aus der Rolle) entscheidet vor „du“ und vor personImText
+const eltern = `Grundschule am Lindenweg · Schulstraße 2 · 12345 Beispielstadt
+Frau
+Lina Probemann
+Lindenweg 4
+12345 Beispielstadt
+
+Halbjahreszeugnis für Ben Probemann
+Klasse 4b, Schuljahr 2026/27
+Mit freundlichen Grüßen
+Grundschule am Lindenweg`;
+const HAUS_FA = { name: "Probemann", personen: [{ id: "P-1", vorname: "Erik", name: "Probemann", anrede: "Herr" }, { id: "P-2", vorname: "Lina", name: "Probemann", anrede: "Frau" }, { id: "P-3", vorname: "Ben", name: "Probemann", anrede: "Kind" }] };
+S.ichSetzen?.({ name: "Lina Probemann", imText: (t) => ({ name: t.includes("Lina Probemann"), anschrift: false }) });
+akte({ id: "P-2", name: "Lina Probemann", treffer: ["name", "strasse+plz"], sicher: true });
+S.haushaltSetzen(HAUS_FA);
+{ const f = sieben(eltern, "zeugnis.pdf");
+  soll("(10) mit Haushalt der Akte: Zeugnis an Lina über Ben → Person = Ben Probemann, sicher", f.betrifft?.sicher && f.betrifft.wert === "Ben Probemann", zeig(f.betrifft)); }
+S.haushaltSetzen(null);
+{ const f = sieben(eltern, "zeugnis.pdf");
+  soll("(11) Gegenprobe ohne Haushalt (heutiger Weg): nicht Ben – die Empfängerin gewinnt", f.betrifft?.wert !== "Ben Probemann", zeig(f.betrifft)); }
+S.ichSetzen?.(null);
 I.personAbgleichSetzen?.(null); S.haushaltSetzen(null);
 console.log(`\n${gruen} grün, ${rot} rot (Person/Absender 2.28.128)`);
 process.exit(rot ? 1 : 0);
