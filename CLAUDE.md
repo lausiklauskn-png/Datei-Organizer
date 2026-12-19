@@ -136,7 +136,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   wenn darunter „Herrn/Frau/Firma“ folgt (Rücksendezeile, `anschriftfeldZeilen` in `lib/ich.ts`).
 - **Absender:** ist der gefundene Absender nur die Marke (ein bis zwei Wörter, vorn im Namen der Rücksendezeile: „MUSTER“ → „Muster Car Service Probstadt“), nimmt der Betrieb aus der
   Rücksendezeile seinen Platz (sicher, Grund „Briefkopf und Rücksendezeile, nicht nur die Marke …“). Nie Rechtsträger, Bank, Serviceberater, Geschäftsführer, Meister, Hersteller.
-- **Trennen (Paket @ FA ac5fd99, FA #435):** gleiche Rechnungsnummer wie die Vorseite = Folgeseite (auch ohne „Seite k von n“ und mit der Nummer als wiederkehrender Überschrift), neue
+- **Trennen (Paket @ FA f2a40f0, FA #435):** gleiche Rechnungsnummer wie die Vorseite = Folgeseite (auch ohne „Seite k von n“ und mit der Nummer als wiederkehrender Überschrift), neue
   Nummer = neuer Brief; Mahnung (Anrede oder neues Anschriftfeld mit anderem Datum) bleibt eigener Brief.
 - Datum = Rechnungsdatum, Betrag = Endbetrag brutto, Kennzeichen → `Datei.fahrzeug` waren schon richtig (Probe hält es fest).
 - Proben `scripts/run-werkstatt-tests.mjs` (16, im Bau; Zeilen- und Spalten-Lesart, mit/ohne Haushalt, „du“), Gegenprobe gegen a3c56f3 ROT (8); `scripts/run-stapel-rechnung-tests.mjs`
