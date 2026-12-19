@@ -146,6 +146,7 @@ const mittelSchluessel = (d) => {
   const a = d.felder.absender, s = d.felder.schriftstueck;
   return a?.wert && a.sicher && s?.wert && s.sicher && MITTEL_ARTEN.test(s.wert) ? `${a.wert.toLocaleLowerCase("de").replace(/\s+/g, " ").trim()}|${s.wert}` : null;
 };
+const MITTEL_GRUND = /· gleicher Absender und gleiche Art$/;
 function vorbildAbgleich(dateien, o = {}) {
   if (globalThis.__vorbildAlt) return { dateien, geaendert: 0, speicher: o.speicher || {} };
   const best = o.bestaetigt || bestaetigtVorgabe;
@@ -200,7 +201,7 @@ function vorbildAbgleich(dateien, o = {}) {
         const werte = e[f];
         if (werte.size !== 1 || !darf(f)) continue;
         const w = (neu || d).felder[f];
-        if (w?.wert && w.sicher && !istVorbildWert(w)) continue;
+        if (w?.wert && w.sicher && !(istVorbildWert(w) && MITTEL_GRUND.test(w.grund || ""))) continue;
         setze(f, { wert: [...werte][0], sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} \u201E${e.von}\u201C \xB7 gleicher Absender und gleiche Art` });
       }
     }

@@ -62,6 +62,9 @@ const uebernommen = gehalt.slice(1, 12);
 soll("Gehaltsabrechnungen: 11 mit derselben Personalnummer übernehmen Firma, Person, Art und Bereich vom bestätigten Vorbild",
   uebernommen.every((d) => d.felder.absender?.wert === "Probmetall GmbH" && d.felder.betrifft?.wert === "Erik Probemann" && d.felder.schriftstueck?.wert === "Gehaltsabrechnung" && /gleiche Personalnummer/.test(d.felder.absender.grund)),
   uebernommen.slice(0, 2).map((d) => JSON.stringify([d.felder.absender, d.felder.schriftstueck])).join(" | "));
+soll("Die starke Kennung bleibt der Grund (Person, Bereich), der mittlere Schritt (gleicher Absender + Art) überschreibt ihn nicht",
+  uebernommen.every((d) => /gleiche Personalnummer/.test(d.felder.betrifft?.grund || "") && /gleiche Personalnummer/.test(d.felder.kategorie?.grund || "")),
+  JSON.stringify([uebernommen[0].felder.betrifft?.grund, uebernommen[0].felder.kategorie?.grund]));
 const b = gehalt.filter((d) => d.name.startsWith("Lohn B"));
 soll("Neuer Arbeitgeber (andere Personalnummer): nie die alte Firma übertragen", b.every((d) => d.felder.absender?.wert === "Beispielbau AG"), b.map((d) => d.felder.absender?.wert).join(","));
 soll("Datum und Betrag werden nie übernommen", uebernommen.every((d) => d.felder.datum?.wert === "2024-01-31" && !d.felder.betrag));
