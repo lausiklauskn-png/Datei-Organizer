@@ -9,7 +9,7 @@ oder Altbestand kommen in **einen** Ordner; der Organizer sortiert sie Klick fü
 Nummern → Absender → Inhalt) und zeigt sie als Baum nach vielen Gesichtspunkten. Zuerst für die Familienakte gemacht: der Ordner
 wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). Plan und alle Entscheidungen: `docs/PLAN.md`.
 
-**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); **0.4.41 ist veröffentlicht** (10.12., Code 81, Vorrat v62, Nachweis `docs/VEROEFFENTLICHUNG-0.4.41.json`, enthält 0.4.40, das nie einzeln ausgegeben wurde); 0.4.42 kam nur mit der FA (2.28.119/2.28.120); nächste Fassung 0.4.43 (Code 83).
+**Nächste Sitzung (Klaus 30.11.): [Sammlung](docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md).** 0.4.38 ist veröffentlicht (07.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.38.json`); 0.4.39 ist veröffentlicht (09.12., Nachweis `docs/VEROEFFENTLICHUNG-0.4.39.json`); **0.4.41 ist veröffentlicht** (10.12., Code 81, Vorrat v62, Nachweis `docs/VEROEFFENTLICHUNG-0.4.41.json`, enthält 0.4.40, das nie einzeln ausgegeben wurde); 0.4.42 kam nur mit der FA (2.28.119/2.28.120); **0.4.44 ist veröffentlicht** (19.12., Code 84, von main da998f5, Android, Windows (Release `v0.4.44`) und Basic, Nachweis `docs/VEROEFFENTLICHUNG-0.4.44.json`, enthält 0.4.43 und alle Stände bis 2.28.127 – nicht erneut ausgeben); nächste Fassung 0.4.45 (Code 85).
 
 **„Mit großer KI sortieren“ (Bauplan S0a–S4, [Brief](docs/BRIEF_SITZUNG_2026-11-29_SORTIEREN-MIT-GROSSER-KI.md)): gebaut, auf `main`.** Nächste Sitzung: siehe unten.
 
@@ -312,7 +312,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Laufs (`imHintergrund` war nie gefüllt). Ein ganzer Stapel, der schon in der Liste steht, bekommt den Text des Laufs (`motorUebergeben` → `z.textSetzen`).
 - Probe `tests/genau-lesen-probe.mjs` (11), Gegenprobe gegen 1902268 ROT (9). Offen aus Punkt 7: Trennen eingebettet (mit FA).
 
-## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – nicht veröffentlicht, Merge erst nach HS4-„ok“
+## 0.4.44 (Code 84, Vorrat v65; HS4/Klaus 16.12.2026, gesammelt mit FA 2.28.122) – **veröffentlicht 19.12.** (von main da998f5 mit allen Ständen darüber), Nachweis `docs/VEROEFFENTLICHUNG-0.4.44.json`, nicht erneut ausgeben; nächste 0.4.45 (Code 85)
 
 - **1 Haken-Fix (Vorrang):** bestätigen lässt sich nur, was ALLE Siebe durch hat (`gesiebt` = `stufe ≥ 5`, `src/ziel.tsx`): Liste „Fertig sortiert“ mit dem
   Alle-Haken; Ungesiebtes steht unter „In Arbeit (n)“ ohne Haken (`[data-in-arbeit]`). Der Haken merkt den Stand der sieben Felder (`hakenFp`); ändert sich
