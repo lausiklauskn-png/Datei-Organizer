@@ -22,7 +22,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v67`. Inhalt gegenüber 0.4.45 (f2fa959, nur Android ausgegeben): #196 Lesetempo (Hybrid, „Rest ≈“,
   Lesezeit im Lernbericht) und Vorbild-Abgleich, #197 Bank aus der Bankleitzahl. `KERN_STAND` unverändert (2.28.129: der Abgleich läuft eigens, die Siebe sind gleich).
   „Was ist neu“ (Hilfe) um drei Zeilen ergänzt. Windows wird mit 0.4.46 wieder ausgegeben (0.4.45 nur Android).
-- **Funde beim Foto (in diesem PR):** (1) Paket @ FA `cad7a95` (FA #439, vorläufig): Restzeit auch bei einseitigen Scans – die Zeit je Seite wird über den Wechsel zur
+- **Funde beim Foto (in diesem PR):** (1) Paket @ FA `dc0a43b` (FA #439 gemergt): Restzeit auch bei einseitigen Scans – die Zeit je Seite wird über den Wechsel zur
   nächsten Datei gemessen (vorher nie „Rest ≈“ bei lauter einseitigen PDFs). (2) Laufzeile am Handy: „· Rest ≈ …“ bleibt stehen, gekürzt wird nur der Teil davor (`.lauf-rest`).
   (3) Vorbild-Abgleich: der mittlere Schritt (gleicher Absender + Art) überschreibt keine starke Kennung mehr (`MITTEL_GRUND` in `lib/vorbild.ts`); Probe `run-vorbild-tests` 30
   (Gegenprobe gegen f2fa959 ROT 16), Prüfstapel unverändert.
