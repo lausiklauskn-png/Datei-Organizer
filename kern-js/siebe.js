@@ -6,7 +6,7 @@ import { FOTOS, UNKLAR } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
 import { fristWaehlen } from "./fristwahl.js";
-import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich } from "./ich.js";
+import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.js";
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige } from "./betraege.js";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.js";
 import { artMitModell, bereichMitModell } from "./wortmodell.js";
@@ -134,6 +134,10 @@ ${voll}`));
           } catch {
           }
         }
+      }
+      if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && !globalThis.__personAktenAlt) {
+        const pt = personAbgleich(voll);
+        if (pt && (pt.sicher || !bz.sicher)) bz = { wert: pt.name, sicher: pt.sicher, grund: `aus der Akte: ${pt.treffer.join(", ") || "Treffer"}`, quelle: "regel" };
       }
       setze(d, "betrifft", bz);
       const kz = kennzeichenImText(voll, { streng: true })[0];

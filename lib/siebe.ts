@@ -6,7 +6,7 @@ import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
-import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich } from "./ich.ts";
+import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.ts";
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
@@ -140,6 +140,11 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 2.28.128 (HS5/Klaus 19.12.): dein Name im Anschriftfeld (auch mit Lesefehlern) – du bist gemeint, ohne Rückfrage
       { const ICH = ichJetzt(); if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && ICH && !(globalThis as { __personAlt?: boolean }).__personAlt && ichImAnschriftfeld(voll) && !(hz && hz.wert !== "unbekannt" && !hz.sicher && !nameGleich(hz.wert, ICH.name))) bz = { wert: ICH.name, sicher: true, grund: "dein Name im Anschriftfeld", quelle: "regel" }; }
       { const ICH = ichJetzt(); if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } } }
+      // 2.28.128 (HS5/Klaus 19.12.): die Akte gleicht alle Personen ab (Name, Anschrift, Geburtsdatum, Nummern) – sicher → ohne Rückfrage, sonst Vorschlag
+      if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && !(globalThis as { __personAktenAlt?: boolean }).__personAktenAlt) {
+        const pt = personAbgleich(voll);
+        if (pt && (pt.sicher || !bz.sicher)) bz = { wert: pt.name, sicher: pt.sicher, grund: `aus der Akte: ${pt.treffer.join(", ") || "Treffer"}`, quelle: "regel" };
+      }
       setze(d, "betrifft", bz);
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)

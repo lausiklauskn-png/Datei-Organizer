@@ -93,3 +93,16 @@ export function ichImAnschriftfeld(text: string): boolean {
   if (zeilen.length > 1) return false;
   const ich = ICH; return zeilen.some((z) => nameNah(ich.name, z)) && !andererGemeint(text, ich.name);
 }
+
+/** 2.28.128 (HS5/Klaus 19.12.): Antwort der Akte „um welche Person geht es?“ – nur Kennung, Name, Trefferarten, sicher (Anschrift/Nummern bleiben in der Akte) */
+export type PersonTreffer = { id: string; name: string; treffer: string[]; sicher: boolean };
+let PERSON_ABGLEICH: ((text: string) => PersonTreffer | null) | null = null;
+export function personAbgleichSetzen(fn: ((text: string) => PersonTreffer | null) | null | undefined) { PERSON_ABGLEICH = typeof fn === "function" ? fn : null; }
+/** Fragt die Akte; antwortet sie nicht oder unklar (Gleichstand), kommt null zurück */
+export function personAbgleich(text: string): PersonTreffer | null {
+  if (!PERSON_ABGLEICH) return null;
+  try {
+    const r = PERSON_ABGLEICH(text);
+    return r && typeof r.name === "string" && r.name.trim() ? { id: String(r.id || ""), name: r.name.trim(), treffer: Array.isArray(r.treffer) ? r.treffer.map(String) : [], sicher: !!r.sicher } : null;
+  } catch { return null; }
+}

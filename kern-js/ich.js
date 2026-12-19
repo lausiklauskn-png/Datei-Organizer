@@ -105,6 +105,19 @@ function ichImAnschriftfeld(text) {
   const ich = ICH;
   return zeilen.some((z) => nameNah(ich.name, z)) && !andererGemeint(text, ich.name);
 }
+let PERSON_ABGLEICH = null;
+function personAbgleichSetzen(fn) {
+  PERSON_ABGLEICH = typeof fn === "function" ? fn : null;
+}
+function personAbgleich(text) {
+  if (!PERSON_ABGLEICH) return null;
+  try {
+    const r = PERSON_ABGLEICH(text);
+    return r && typeof r.name === "string" && r.name.trim() ? { id: String(r.id || ""), name: r.name.trim(), treffer: Array.isArray(r.treffer) ? r.treffer.map(String) : [], sicher: !!r.sicher } : null;
+  } catch {
+    return null;
+  }
+}
 export {
   andererGemeint,
   anschriftfeldZeilen,
@@ -115,5 +128,7 @@ export {
   ichJetzt,
   ichSetzen,
   istEigenerName,
-  nameNah
+  nameNah,
+  personAbgleich,
+  personAbgleichSetzen
 };

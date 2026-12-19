@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 const args = process.argv.slice(2);
 const wurzel = args.includes("--wurzel") ? resolve(args[args.indexOf("--wurzel") + 1]) : resolve(new URL("..", import.meta.url).pathname);
 const S = await import(pathToFileURL(`${wurzel}/lib/siebe.ts`).href);
+const I = await import(pathToFileURL(`${wurzel}/lib/ich.ts`).href).catch(() => ({}));
 let gruen = 0, rot = 0;
 const soll = (name, bed, mehr = "") => { if (bed) { gruen++; console.log(`🟢 ${name}`); } else { rot++; console.log(`🔴 ${name}${mehr ? ` – ${mehr}` : ""}`); } };
 const sieben = (text, name) => S.siebe({ pfad: name, name, art: "pdf", groesse: text.length, geaendert: 0, kopfText: text.slice(0, 1500), volltext: text, felder: {}, stufe: 1 }, 5).felder;
@@ -82,5 +83,28 @@ S.ichSetzen?.({ name: "Erik Probemann", imText: (t) => ({ name: t.includes("Erik
   const f = sieben(kind, "kind.pdf");
   soll("(5) um jemand anderen geht es („Patient: Ben …“) → nicht „du“", !(f.betrifft?.sicher && /erik/i.test(f.betrifft.wert)), zeig(f.betrifft)); }
 S.ichSetzen?.(null);
+// (6) personImText der Akte (alle Personen, Name/Anschrift/Geburtsdatum/Nummern bleiben dort): Formular ohne Anschriftfeld und ohne vollen Namen
+const familie = `Stadtwerke Beispielstadt GmbH · Ringstraße 1 · 12345 Beispielstadt
+
+Inhaber: B. Probemann, Lindenweg 4
+Schülerausweis für das Schuljahr 2026/27
+geboren am 03.05.2015
+Mit freundlichen Grüßen
+Stadtwerke Beispielstadt GmbH`;
+const akte = (antwort) => { I.personAbgleichSetzen?.(() => antwort); };
+S.haushaltSetzen(HAUS);
+akte({ id: "PER-3", name: "Ben Probemann", treffer: ["geburtsdatum", "strasse+plz"], sicher: true });
+{ const f = sieben(familie, "familie.pdf");
+  soll("(6) Akte sicher (Geburtsdatum + Anschrift) → Person = Ben Probemann, sicher, Grund „aus der Akte“", f.betrifft?.sicher && f.betrifft.wert === "Ben Probemann" && /aus der Akte/.test(f.betrifft.grund), zeig(f.betrifft)); }
+akte({ id: "PER-2", name: "Lina Probemann", treffer: ["strasse"], sicher: false });
+{ const f = sieben(familie, "familie.pdf");
+  soll("(7) ein schwacher Treffer → Vorschlag Lina Probemann, unsicher", !f.betrifft?.sicher && f.betrifft?.wert === "Lina Probemann", zeig(f.betrifft)); }
+akte({ id: "PER-2", name: "Lina Probemann", treffer: ["strasse"], sicher: false });
+{ const f = sieben(gehalt, "gehalt.pdf");
+  soll("(8) sicher Erkanntes (Erik im Anschriftfeld) bleibt – schwacher Akte-Treffer ändert nichts", f.betrifft?.sicher && /erik probemann/i.test(f.betrifft.wert), zeig(f.betrifft)); }
+akte(null);
+{ const f = sieben(familie, "familie.pdf");
+  soll("(9) Akte findet nichts/Gleichstand (null) → bleibt offen", !f.betrifft?.sicher, zeig(f.betrifft)); }
+I.personAbgleichSetzen?.(null); S.haushaltSetzen(null);
 console.log(`\n${gruen} grün, ${rot} rot (Person/Absender 2.28.128)`);
 process.exit(rot ? 1 : 0);

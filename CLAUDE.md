@@ -119,7 +119,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   mit Anschriftfeld darunter, nie die Empfängerzeile) seinen Platz, wenn sie bestätigt ist oder eine Firma nennt (`absenderAusRuecksende`). Eigener Name nie Absender (bleibt).
 - **Messung** (Prüfstapel mit Soll und Haushalt): Absender sicher richtig 1753 → 1757, sicher falsch 103 → 103, offen 332 → 328; Person (Haushalt) sicher richtig 1162 → 1201, falsch 74 → 67,
   offen 421 → 389; mit Haushalt + „du“ voller Name richtig 782 → 1221, falsch 598 → 166. Ohne Haushalt (nur „du“): Briefe an Eltern über ein Kind ohne Rollenwort gehen an „du“ (vorher „Herr X“).
-- Probe `scripts/run-person-absender-tests.mjs` (9, im Bau; HS5s Fälle 1–3, Lesefehler, Kind), Gegenprobe gegen da998f5 ROT (3).
+- **Person aus der Akte (HS5 Nachtrag 19.12.):** `DO_RAHMEN.personImText(text)` → `{ id, name, treffer: [art…], sicher } | null` (FA #432: alle Personen, Abgleich mit Name, Anschrift,
+  Geburtsdatum, Nummern bleibt in der Akte; Arten name, nummer, geburtsdatum, vorname+ort, nachname+strasse, strasse+plz, strasse, plz+ort; null = nichts oder Gleichstand).
+  Im 5. Sieb (`personAbgleich` in `lib/ich.ts`, angeschlossen in `src/app.tsx`): ist „betrifft“ unsicher oder nur eine Anrede, setzt ein sicherer Treffer die Person sicher
+  (Grund „aus der Akte: …“), ein schwacher als Vorschlag; sicher Erkanntes bleibt. Schalter `__personAktenAlt`.
+- Probe `scripts/run-person-absender-tests.mjs` (13, im Bau; HS5s Fälle 1–3, Lesefehler, Kind, Akte sicher/schwach/null), Gegenprobe gegen da998f5 ROT (6).
 
 ## 2.28.127 Paket @ FA 181dc20 (HS5 18.12.2026, Vorschau H, Zweig `claude/do-127-paket-trennstellen`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
