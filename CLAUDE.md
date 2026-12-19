@@ -23,6 +23,16 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   #193 Werkstattrechnungen (Betrieb statt Marke, „Nachname, Vorname“, Trennen nach Rechnungsnummer), #194 Bereich Auto & Mobilität/Motorrad; `KERN_STAND` 2.28.129 → einmal neu einordnen.
   „Was ist neu“ (Hilfe) um drei Zeilen ergänzt. Nach der Ausgabe: Nachweis `docs/VEROEFFENTLICHUNG-0.4.45.json`, nächste 0.4.46 (Code 86).
 
+## 2.28.130 / 0.4.46 Lesetempo (HS5/Klaus 19.12.2026, Gerätefund in FA: nach über 24 h erst 51 von 122 Scans, Zweig `claude/do-lesetempo`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Paket @ FA (FA #438, vorläufig e10e474):** der automatische Lauf liest „Schnell“, schlecht gelesene Seiten einmal „Genau“ (Hybrid, `nachlesen`), nach 2 schlechten Seiten in Folge
+  gleich „Genau“ (jede 4. Seite wieder „Schnell“, `direktGenau`); „Rest ≈ x h“ aus dem gleitenden Mittel je Seite (`restSchaetzen`/`restText`, Stand `msSeite`/`restMs`, übersteht Update).
+  Probe `scripts/run-stapel-tempo-tests.mjs` (11, byte-gleich mit FA, im Bau), Gegenprobe `--gegenprobe` ROT (4).
+- **Organizer:** im Rahmen liest er schlecht gelesene Seiten mit „Genau“ der Hülle (`DO_RAHMEN.ocrGenau`; vorher gab er im Rahmen gar nicht nach – der Lauf erzwang „Genau“ für jede Seite);
+  Laufzeile „… · Rest ≈ x h“ (`src/nachtlauf.tsx`); Lesezeit je Seite im Lernbericht (`lesezeitMerken` in `src/lernbericht.ts`: schnell/genau samt Putzen, Putzen allein aus dem
+  eigenen Lesekern; Abschnitt `lesezeit` mit `ms_je_seite`, nicht unter den Klickwegen). Probe `tests/lesetempo-probe.mjs` (5), Gegenprobe gegen 0.4.45 f2fa959 ROT (3).
+- **Messung (FA `tests/ui/_lesetempo-messung.mjs`, 10 Seiten, Prüfrechner):** gut gescannt 3,7× schneller, gemischt 1,8×, ganz schlecht 0,85× (Treffer überall wie „Genau“).
+
 ## Feste Höhen und Maße (verbindlich, Klaus/HS2 14.12.2026)
 
 - **Werte bei 100 % Schrift:** Knopf 28 px, Hauptknopf 32 px (genau einer je Ansicht, `.haupt`), Symbolknopf 28 × 28, Inline-Feld 28,
