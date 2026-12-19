@@ -46,7 +46,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   „[Vorbild …]“ vor dem Text (maskiert wie der Text, `vorbildZeile`), Regel `VORBILD_REGEL` im Auftrag; sagt die KI etwas anderes als das Vorbild, bleibt der Vorbild-Wert,
   Feld „bitte prüfen“ mit beiden Werten (`planUebernehmen`).
 - **Messung** (Prüfstapel, je Kennung das erste Dokument mit dem Soll bestätigt, 543): Absender sicher richtig 1318 → 1323, falsch 81 → 82; Person 891 → 902, falsch 49 → 49;
-  Bereich 1244 → 1270, falsch 103 → 104; ohne Bestätigung 0 Änderungen. **Offen:** Bank aus der BLZ-Tabelle der Bundesbank (Datenquelle noch nicht gewählt).
+  Bereich 1244 → 1270, falsch 103 → 104; ohne Bestätigung 0 Änderungen.
+- **Bank aus der Bankleitzahl (HS5 19.12., Zweig `claude/do-blz`):** `lib/blz-daten.ts` (nur BLZ, Bezeichnung, BIC; keine Adressen; 3622 BLZ, 3 mehrdeutig, alte BLZ bleiben für alte Auszüge)
+  erzeugt nur von `tools/blz-nachziehen.mjs` (`--bundesbank <Datei> --stand <Datum>` amtlich, `--schwifty <whl>` dieselben Daten über PyPI, `--pruefen` im Bau), Herkunft `lib/blz-herkunft.json`
+  (jetzt schwifty 2026.11.4 – die Bundesbank ist aus dem Netz der Sitzung gesperrt; mit der amtlichen Datei neu ziehen, sobald sie da ist). `bankAusBlz` in `lib/blz.ts`.
+  Im Abgleich: Kontoauszug, Konto aus dem Kopf, Absender offen/unsicher, kein Vorbild → Bank sicher nur bei eindeutiger BLZ (Grund „Bank aus der Bankleitzahl 370 501 98 (Verzeichnis der
+  Bundesbank)“); Vorbild geht vor. Schalter `__blzAlt`. Prüfstapel: alle Auszüge tragen die Platzhalter-IBAN → keine Änderung; Wirkung nur in der Probe (`run-vorbild-tests` 29, Gegenprobe gegen 41af684 ROT).
 - Proben `scripts/run-vorbild-tests.mjs` (23, im Bau), Gegenprobe gegen f2fa959 ROT (13); `tests/vorbild-probe.mjs` (9, App: 12 Abrechnungen mit Personalnummer, Stift,
   Widerspruch, Ruhe nach Neustart, zwei verschiedene Vorbilder), Gegenprobe gegen f2fa959 ROT (5).
 
