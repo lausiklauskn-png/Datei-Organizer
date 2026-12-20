@@ -16,6 +16,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.47 Griff der Seitenleiste greifbar (HS5/Klaus 20.12.2026, wie FA #444 `useNahGross`, Zweig `claude/do-131-griff`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- `src/griff.ts` (Muster FA #444 @ 09a8856 `app/fliegend.tsx`, `useNahGross`/`useFangzone` wörtlich): Maus/Stift ≈ 40 px → `data-nah`, Finger → `data-fasst`
+  (sichtbar 27 × 114 statt 18 × 76 über Breite/Höhe, nie `scale`, nach dem Loslassen klein); **Fangzone** ≥ 44 px (wächst mit der Schrift) nur, wo darunter nichts
+  Bedienbares liegt – keine unsichtbare Fläche, ein Knopf daneben bleibt tippbar; `useSenkrecht`: Griff senkrecht lösbar (ab 6 px, ein Tipp öffnet wie bisher),
+  dockt < 24 px am Platz ab Werk an, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`; `touch-action: none`. Schalter `__griffNahAlt`, `__fangzoneAlt`.
+  Probe `tests/griff-probe.mjs` (14, CDP-Finger + Maus), Gegenprobe gegen 3a7c86b ROT (6); gegen den ersten Stand von #203 (51ff557, unsichtbare Fläche) ebenfalls ROT.
+
 ## 2.28.131 / 0.4.47 Titel wandert mit, Sammel-Bearbeiten (HS5/Klaus 20.12.2026, Zweig `claude/do-131-titel`, baut auf #201) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Kern `lib/titelmuster.ts` (Meister hier, die FA zieht byte-gleich nach – Akte-Bibliothek, FA-125):** `titelMusterLernen(titel, daten)` zerlegt einen umbenannten Titel in feste und
