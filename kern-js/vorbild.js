@@ -115,6 +115,13 @@ function vorbildAbgleich(dateien, o = {}) {
     if (best(d, "betrifft") && !istVorbildWert(d.felder.betrifft) && !leerWert(d.felder.betrifft?.wert)) e.betrifft.add(d.felder.betrifft.wert);
     if (best(d, "kategorie") && !istVorbildWert(d.felder.kategorie) && !leerWert(d.felder.kategorie?.wert)) e.kategorie.add(d.felder.kategorie.wert);
   }
+  const roh = [];
+  if (!globalThis.__zahlendreherAlt)
+    for (const d of dateien) {
+      const p = d.felder.betrifft;
+      if (!p?.wert || leerWert(p.wert) || !best(d, "betrifft") || istVorbildWert(p)) continue;
+      for (const k of kennungenVon(d)) roh.push({ art: k.art, wert: k.wert, person: p.wert, von: d.name });
+    }
   let geaendert = 0;
   const aus = dateien.map((d) => {
     let neu = null;
@@ -147,6 +154,16 @@ function vorbildAbgleich(dateien, o = {}) {
         setze(f, { wert: v, sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} \u201E${e2.von}\u201C \xB7 gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` });
       }
     }
+    if (roh.length) for (const k of kennungenVon(d)) {
+      if (speicher[kennungHash(k)]) continue;
+      const c = roh.find((r) => r.art === k.art && r.von !== d.name && zahlendreher(k.wert, r.wert));
+      if (!c) continue;
+      const w = (neu || d).felder.betrifft;
+      if (w?.wert && w.wert === c.person) continue;
+      if (/^bitte prüfen/.test(w?.grund || "")) continue;
+      setze("betrifft", { wert: w?.wert || "unbekannt", sicher: false, quelle: w?.quelle || "regel", grund: `bitte pr\xFCfen: ${WORT[k.art] || k.art} \u2026${k.wert.slice(-4)} fast wie \u2026${c.wert.slice(-4)} bei \u201E${c.von}\u201C (${c.person}) \u2013 Zahlendreher?` });
+      break;
+    }
     if (/kontoauszug/i.test((neu || d).felder.schriftstueck?.wert || "") && darf("absender") && !istVorbildWert((neu || d).felder.absender) && !blzAlt()) {
       const k = kontoKennung(d.volltext || d.kopfText || ""), blz = k?.wert.startsWith("DE|") ? k.wert.split("|")[1] : "";
       const bank = blz ? bankAusBlz(blz) : null, w = (neu || d).felder.absender;
@@ -170,6 +187,14 @@ function vorbildAbgleich(dateien, o = {}) {
     return neu || d;
   });
   return { dateien: aus, geaendert, speicher };
+}
+function zahlendreher(a, b) {
+  a = norm(a);
+  b = norm(b);
+  if (a === b || a.length !== b.length || a.length < 6 || (a.match(/\d/g) || []).length < 5) return false;
+  const anders = [...a].map((ch, i) => ch !== b[i] ? i : -1).filter((i) => i >= 0);
+  if (anders.length === 1) return /\d/.test(a[anders[0]]) && /\d/.test(b[anders[0]]);
+  return anders.length === 2 && anders[1] === anders[0] + 1 && a[anders[0]] === b[anders[1]] && a[anders[1]] === b[anders[0]];
 }
 function vorbildZeile(d, speicher) {
   const v = vorbilderFuer(d, speicher)[0];
@@ -202,5 +227,6 @@ export {
   vorbildAbgleich,
   vorbildZeile,
   vorbilderFuer,
-  vorbilderSammeln
+  vorbilderSammeln,
+  zahlendreher
 };

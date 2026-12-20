@@ -1,7 +1,7 @@
 import { innenKurz } from "../lib/innen.ts";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Archive, Camera, Play, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Play, RefreshCw, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srHier, srWeiter } from "./sr-zustand.ts";
@@ -788,6 +788,8 @@ export function SortierenSeite({ z, gehe }: P) {
         <button type="button" className="button primary" disabled={z.stufe >= 5} aria-busy={siebt || undefined} onClick={() => sieben(() => z.naechstes())} data-naechstes><TippPunkte an={siebt && siebWas === 1}/>Nächstes Sieb</button>
         <button type="button" className="button" disabled={z.stufe >= 5} aria-busy={siebt || undefined} onClick={() => sieben(() => z.naechstes(5), 5)} aria-label="Ganz durchsieben" title="Ganz durchsieben: alle Siebe nacheinander, hält an, wenn etwas zu prüfen ist" data-durchsieben><TippPunkte an={siebt && siebWas === 5}/><span className="nur-breit">Ganz durchsieben</span><span className="nur-schmal">Durchsieben</span></button>
         <button type="button" className="button symbol-handy" aria-label="Sieb zurück" title="Sieb zurück" disabled={!z.kannZurueck()} onClick={() => z.zurueck()} data-zurueck><Undo2 size={17}/><span className="knopf-wort">Sieb zurück</span></button>
+        {/* 2.28.131 (HS5/Klaus 20.12.): von Hand neu einordnen – mit Haken in „Bitte prüfen“ nur die gewählten, sonst die ganze Liste; Bestätigtes und Stift bleiben */}
+        <button type="button" className="button symbol-handy" aria-label={gewaehlt.length ? `Neu einordnen (${gewaehlt.length})` : "Neu einordnen"} title={gewaehlt.length ? `Die ${gewaehlt.length} gewählten Dateien mit den heutigen Regeln und Personen der Akte neu einordnen – Bestätigtes und von dir Geändertes bleiben, Widersprüche stehen auf „bitte prüfen“` : "Alle Dateien mit den heutigen Regeln und Personen der Akte neu einordnen – Bestätigtes und von dir Geändertes bleiben, Widersprüche stehen auf „bitte prüfen“"} disabled={!z.dateien.some((d) => d.stufe >= 2)} onClick={() => z.neuEinordnenHand(gewaehlt.length ? gewaehlt : undefined)} data-neu-einordnen><RefreshCw size={17}/><span className="knopf-wort">Neu einordnen{gewaehlt.length ? ` (${gewaehlt.length})` : ""}</span></button>
       </div>
       <Meldung z={z} gehe={gehe}/>
     </section>

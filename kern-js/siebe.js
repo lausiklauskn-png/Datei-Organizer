@@ -161,7 +161,7 @@ ${voll}`));
           }
         }
       }
-      if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && !globalThis.__personAktenAlt) {
+      if ((!bz.sicher || /^(?:herrn?|frau|familie)\s/i.test(bz.wert) && !hz?.sicher) && !globalThis.__personAktenAlt) {
         const pt = personAbgleich(voll);
         if (pt && (pt.sicher || !bz.sicher)) bz = { wert: pt.name, sicher: pt.sicher, grund: `aus der Akte: ${pt.treffer.join(", ") || "Treffer"}`, quelle: "regel" };
       }
@@ -280,9 +280,26 @@ function neuEinordnen(d, regeln = []) {
     }
     if (w) felder[k] = w;
   }
+  let bestaetigtNeu = d.bestaetigt;
+  {
+    const p = felder.betrifft;
+    if (p?.wert && p.wert !== "unbekannt" && (vonHand(p) || bestaetigt("betrifft", p)) && !globalThis.__personKonfliktAlt) {
+      const pt = personAbgleich(text), gl = (a, b) => {
+        const x = a.toLowerCase().replace(/[^a-zäöüß]/g, ""), y = b.toLowerCase().replace(/[^a-zäöüß]/g, "");
+        return !!x && !!y && (x.includes(y) || y.includes(x));
+      };
+      if (pt?.sicher && pt.treffer.some((t) => /nummer/i.test(t)) && !gl(pt.name, p.wert) && !/^bitte prüfen/.test(p.grund || "")) {
+        felder.betrifft = { ...p, sicher: false, grund: `bitte pr\xFCfen: die Akte ordnet \u201E${pt.name}\u201C zu (${pt.treffer.join(", ")}) \u2013 gespeichert \u201E${p.wert}\u201C` };
+        if (bestaetigtNeu?.betrifft) {
+          bestaetigtNeu = { ...bestaetigtNeu };
+          delete bestaetigtNeu.betrifft;
+        }
+      }
+    }
+  }
   const eigen = (d.betraege || []).filter((b) => b.quelle !== "regel");
   const betraege = [...eigen, ...(frisch.betraege || []).filter((b) => !eigen.some((e) => e.rolle === b.rolle))];
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...betraege.length ? { betraege } : {}, ...geaendert.length ? { neuEingeordnet: geaendert } : {} };
+  return { ...d, felder, ...bestaetigtNeu !== d.bestaetigt ? { bestaetigt: bestaetigtNeu } : {}, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...betraege.length ? { betraege } : {}, ...geaendert.length ? { neuEingeordnet: geaendert } : {} };
 }
 export {
   KERN_FELDER,

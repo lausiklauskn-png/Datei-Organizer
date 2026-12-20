@@ -27,6 +27,8 @@ import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loesche
 const SICHERUNG_KEY = "sicherung-vor-ersetzen:";
 /** 2.28.125: Stand der Sieb-Regeln, mit dem die Liste zuletzt eingeordnet wurde (`KERN_STAND` in lib/siebe.ts). */
 const KERN_STAND_KEY = "do-kern-stand-v1";
+/** 2.28.131: zuletzt gesehener Stand der Personen der Akte (`DO_RAHMEN.personenStand`). */
+const PERSONEN_KEY = "do-personen-stand-v1";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt, sha256Hex } from "../lib/dateiart.ts";
 import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
@@ -104,6 +106,7 @@ function useOrganizer() {
   stufeRef.current = stufe;
   const [verlauf, setVerlauf] = useState<Korrektur[]>([]);
   const [regeln, setRegeln] = useState<Lernregel[]>([]);
+  const regelnRef = useRef<Lernregel[]>([]); regelnRef.current = regeln;
   const [ordnerName, setOrdnerName] = useState("");
   const ordnerRef = useRef(""); ordnerRef.current = ordnerName;
   const quelleArtRef = useRef(""); // gesetzt nach quelleArt (unten)
@@ -191,37 +194,76 @@ function useOrganizer() {
   // 2.28.125 (HS5/Klaus 18.12.: Briefe aus dem Nachtlauf behielten nach dem Update die alten Werte): nach einem Wechsel der Sieb-Regeln (KERN_STAND)
   // einmal alles neu einordnen, was nicht von dir bzw. der KI stammt – im Hintergrund, EINE Laufzeile; Bestätigtes und gültige Haken bleiben.
   // Lernregeln auf den eigenen Namen (fälschlich als Absender bestätigt) werden beim Start verworfen.
-  useEffect(() => { if (!geladen) return;
-    const r = regelnOhneEigene(regeln, dateienRef.current.map((d) => (d.kopfText || d.volltext || "").slice(0, 2500))); if (r.length !== regeln.length) setRegeln(r);
-    let alt = ""; try { alt = localStorage.getItem(KERN_STAND_KEY) || ""; } catch { /* ohne Speicher: einmal je Start */ }
-    if (alt === KERN_STAND) return;
-    const merken = () => { try { localStorage.setItem(KERN_STAND_KEY, KERN_STAND); } catch { /* */ } };
-    const vorher = dateienRef.current, liste = vorher.filter((d) => d.stufe >= 2 && !gesperrt(d));
-    if (!liste.length) { merken(); return; }
-    let aus = false;
+  // 2.28.131 (HS5/Klaus 20.12.): derselbe Lauf auch, wenn sich die Personen der Akte ändern (`DO_RAHMEN.personenStand`), und von Hand („Neu einordnen“,
+  // ganze Liste oder Auswahl). Liefert die Zahl der Dateien, die neu eingeordnet werden.
+  const neuLaufRef = useRef<{ aus: boolean; fertig: Array<() => void> } | null>(null);
+  const neuEinordnenLauf = useCallback((o: { pfade?: Set<string>; regeln?: Lernregel[]; fertig?: () => void } = {}): number => {
+    // ein laufender Lauf wird abgelöst; deckt der neue die ganze Liste, erledigt er auch dessen Abschluss (z. B. KERN_STAND merken)
+    const vorig = neuLaufRef.current; if (vorig) vorig.aus = true;
+    const lauf = { aus: false, fertig: [...(vorig && !o.pfade ? vorig.fertig : []), ...(o.fertig ? [o.fertig] : [])] }; neuLaufRef.current = lauf;
+    const r = o.regeln || regelnRef.current;
+    const vorher = dateienRef.current, liste = vorher.filter((d) => d.stufe >= 2 && !gesperrt(d) && (!o.pfade || o.pfade.has(d.pfad)));
+    if (!liste.length) { lauf.fertig.forEach((f) => f()); neuLaufRef.current = null; return 0; }
     void (async () => {
       const neu = new Map<string, Datei>();
-      for (let i = 0; i < liste.length && !aus; i++) {
+      for (let i = 0; i < liste.length && !lauf.aus; i++) {
         if (i % 10 === 0) { setFortschritt({ phase: "neu", fertig: i, gesamt: liste.length, name: liste[i].name }); await luft(); }
         try {
           const d0 = liste[i]; let n = lehrAnwenden(neuEinordnen(d0, r), lehrModellGeraet());
           // 2.28.125 (HS5 08:04): ein bestätigter Brief bleibt bestätigt – der Haken gilt für die neuen Werte; der Titel aus Teilen („… · …“) entsteht neu
           if (n.neuEingeordnet?.length && / · /.test(d0.name)) { const nv = namensVorschlag(n, n.vorgang); if (nv) n = { ...n, name: nv + (/\.[a-z0-9]{2,5}$/i.exec(d0.name)?.[0] || "") }; }
-          if (d0.haken && hakenGilt(d0)) n = { ...n, haken: true, hakenFp: hakenFp(n) };
+          // 2.28.131: ein Widerspruch („bitte prüfen: …“) lässt den Haken verfallen
+          const widerspruch = Object.values(n.felder).some((w) => !!w && !Array.isArray(w) && /^bitte prüfen/.test((w as { grund?: string }).grund || ""));
+          if (d0.haken && hakenGilt(d0) && !widerspruch) n = { ...n, haken: true, hakenFp: hakenFp(n) };
           neu.set(d0.pfad, n);
         } catch { /* diese Datei bleibt wie sie war */ }
       }
-      if (aus) return;
+      if (lauf.aus) return;
       // was sich währenddessen geändert hat (Stift, Haken, Lauf), bleibt – nur unveränderte Einträge bekommen die neuen Werte
       const alt0 = new Map(vorher.map((d) => [d.pfad, d]));
       let alle = dateienRef.current.map((d) => (neu.has(d.pfad) && alt0.get(d.pfad) === d ? neu.get(d.pfad)! : d));
       if (alle.some((d) => d.stufe >= 4)) alle = absenderVereinheitlichen(alle);
-      dateienRef.current = alle; setDateien(alle); merken();
+      dateienRef.current = alle; setDateien(alle); lauf.fertig.forEach((f) => f());
+      if (neuLaufRef.current === lauf) neuLaufRef.current = null;
       setFortschritt((f) => (f?.phase === "neu" ? null : f));
     })();
-    return () => { aus = true; setFortschritt((f) => (f?.phase === "neu" ? null : f)); };
+    return liste.length;
+  }, []);
+  useEffect(() => () => { if (neuLaufRef.current) neuLaufRef.current.aus = true; }, []);
+  useEffect(() => { if (!geladen) return;
+    const r = regelnOhneEigene(regeln, dateienRef.current.map((d) => (d.kopfText || d.volltext || "").slice(0, 2500))); if (r.length !== regeln.length) setRegeln(r);
+    let alt = ""; try { alt = localStorage.getItem(KERN_STAND_KEY) || ""; } catch { /* ohne Speicher: einmal je Start */ }
+    if (alt === KERN_STAND) return;
+    neuEinordnenLauf({ regeln: r, fertig: () => { try { localStorage.setItem(KERN_STAND_KEY, KERN_STAND); } catch { /* */ } } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geladen]);
+  // 2.28.131: Personen der Akte geändert (Name, Anschrift, Konto, SV-/Personalnummer …) → Haushalt neu lesen und die Liste neu einordnen; offene und
+  // automatisch gesetzte Felder werden neu berechnet, Bestätigtes/Stift bleibt (Widerspruch über eine Nummer → „bitte prüfen“ mit beiden Werten).
+  useEffect(() => { if (!geladen) return;
+    const rh = rahmen(); if (typeof rh?.personenStand !== "function") return;
+    let weg = false;
+    const pruefen = async () => {
+      let st = ""; try { st = String((await rh.personenStand!()) ?? ""); } catch { return; }
+      if (!st || weg) return;
+      let alt: string | null = null; try { alt = localStorage.getItem(PERSONEN_KEY); } catch { /* */ }
+      if (alt === st) return;
+      try { localStorage.setItem(PERSONEN_KEY, st); } catch { /* */ }
+      try { if (rh.haushalt) haushaltSetzen(await rh.haushalt()); } catch { /* Haushalt bleibt wie er war */ }
+      const n = neuEinordnenLauf();
+      if (n && alt !== null) setMeldung({ text: `Personen in der Akte geändert – ${n} ${n === 1 ? "Datei wird" : "Dateien werden"} neu eingeordnet. Bestätigtes bleibt; Widersprüche stehen auf „bitte prüfen“.` });
+    };
+    void pruefen();
+    const h = () => { void pruefen(); };
+    window.addEventListener("do-rahmen-personen", h); window.addEventListener("focus", h);
+    return () => { weg = true; window.removeEventListener("do-rahmen-personen", h); window.removeEventListener("focus", h); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geladen]);
+  /** Von Hand: ganze Liste (ohne Auswahl) oder die gewählten Dateien neu einordnen. */
+  const neuEinordnenHand = useCallback((pfade?: string[]) => {
+    const n = neuEinordnenLauf(pfade?.length ? { pfade: new Set(pfade) } : {});
+    setMeldung({ text: n ? `${n} ${n === 1 ? "Datei wird" : "Dateien werden"} neu eingeordnet – Bestätigtes und von dir Geändertes bleiben; Widersprüche stehen auf „bitte prüfen“.` : "Nichts neu einzuordnen (erst sieben)." });
+    return n;
+  }, [neuEinordnenLauf]);
   // Backup (0.4.36): „seit dem Backup geändert“ – jede Änderung nach dem Laden zählt, das Laden selbst nicht.
   const ersterStand = useRef(true);
   useEffect(() => { if (!geladen) return; if (ersterStand.current) { ersterStand.current = false; return; } geaendertMerken(); }, [geladen, dateien, stufe, verlauf, regeln, ordnerName]);
@@ -1091,7 +1133,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
