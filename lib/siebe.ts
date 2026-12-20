@@ -258,7 +258,7 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
-export const KERN_STAND = "2.28.131";
+export const KERN_STAND = "2.28.132"; // 0.4.48: Absender an „*“ und Formulartext abgeschnitten
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der

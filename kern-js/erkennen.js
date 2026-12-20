@@ -627,8 +627,27 @@ function dringlichkeit(frist, heute) {
   const tage = (Date.parse(`${frist}T12:00:00Z`) - Date.parse(`${heute}T12:00:00Z`)) / 864e5;
   return tage <= 7 ? "diese Woche" : "sp\xE4ter";
 }
+const absenderSchnittAlt = () => !!globalThis.__absenderSchnittAlt;
+const FORM_WORT = /^(einbehalten\w*|brutto\w*|netto\w*|lohnsteuer\w*|solidarit\w*|kirchensteuer\w*|steuerklasse|zeitraum|dauer|identifikationsnummer|steuer-?id\w*|personalnummer|etin|e-tin|bescheinigung\w*|arbeitslohn|versorgungsbez\w*|kurzarbeitergeld|datum|seite)\b/i;
+const RECHTSFORM_ENDE = /(?:\b(?:GmbH|mbH|AG|KG|OHG|UG|SE|GbR|KGaA)|e\.\s?V\.|e\.\s?K\.|&\s?Co\.?(?:\s?KG)?)(?![\p{L}])/u;
+function absenderSchnitt(s) {
+  let t = s;
+  if (t.includes("*")) {
+    const vorn = t.split("*")[0].trim();
+    if (vorn.length >= 3) t = vorn;
+  }
+  const nr = /\s+\d{1,2}[.)]\s+\p{Lu}/u.exec(t);
+  if (nr && nr.index >= 3) t = t.slice(0, nr.index);
+  const rf = RECHTSFORM_ENDE.exec(t);
+  if (rf) {
+    const ende = rf.index + rf[0].length, rest = t.slice(ende).trim();
+    if (rest && FORM_WORT.test(rest)) t = t.slice(0, ende);
+  }
+  return t.replace(/[\s,;:·|*–-]+$/, "").trim();
+}
 function absenderSauber(s) {
   if (/^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(karte|bescheinigung)\b/i.test(s.trim())) return "unbekannt";
+  if (!absenderSchnittAlt()) s = absenderSchnitt(s);
   const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ").replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
   return t.length >= 3 ? t : s;
 }
@@ -641,6 +660,7 @@ export {
   absenderAusRuecksende,
   absenderBestaetigt,
   absenderSauber,
+  absenderSchnitt,
   anschriftText,
   betragLohn,
   datumeImText,

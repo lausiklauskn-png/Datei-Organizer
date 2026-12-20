@@ -187,7 +187,7 @@ async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt:
   } else {
     // 2.28.131: nach einer Unterbrechung mitten im Speichern sind die ersten Briefe schon da – nicht noch einmal anlegen (gleicher Name, gleiche Trennung)
     const schon = teilAlt() ? new Set<string>() : briefeGespeichert(pfad, q.name, (zAktuell() || z).dateien).pfade;
-    for (const t of teile) { const p = `${TEIL_ORDNER}/${t.datei.name}`; if (schon.has(p)) { uebersprungen.push(p); continue; } neu.push(await alsQuellDatei(t, belegt, TEIL_ORDNER, schub.q)); }
+    for (const t of teile) { const p = `${TEIL_ORDNER}/${t.datei.name}`; if (schon.has(p)) { uebersprungen.push(p); continue; } neu.push(await alsQuellDatei(t, belegt, TEIL_ORDNER, schub.q, { datei: q.name, groesse: d?.groesse })); }
   }
   // 0.4.44 (HS3 16.12., Punkt 5): Teile einzeln einlesen – bei einem großen Scan (41 Teile) hing das Einlesen aller Teile in einem Zug; so steht
   // nach jedem Teil ein Stand in der Zeile, und ein Stillstand trifft nur einen Teil.
