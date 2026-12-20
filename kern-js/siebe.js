@@ -244,7 +244,7 @@ const KERN_FELDER = ["schriftstueck", "kategorie"];
 const unsicherKern = (d) => offeneFelder(d).some((f) => f === "schriftstueck" || f === "kategorie");
 const offeneNebenfelder = (d) => offeneFelder(d).filter((f) => f !== "schriftstueck" && f !== "kategorie");
 const vonHandGeaendert = (w) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
-const KERN_STAND = "2.28.131";
+const KERN_STAND = "2.28.132";
 function neuEinordnen(d, regeln = []) {
   if (gesperrt(d) || d.stufe < 2) return d;
   const frisch = siebe({ ...d, felder: {}, bestaetigt: {}, gehalt: void 0, fahrzeug: void 0, stufe: 1 }, d.stufe, regeln);

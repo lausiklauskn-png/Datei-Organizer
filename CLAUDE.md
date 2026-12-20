@@ -16,6 +16,17 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.48 Herkunft je Brief, Absender-Schnitt, Titel nie nur Datum (HS5 20.12.2026, Klaus: ~60 Unterlagen aus einer früheren Übergabe desselben Scan-Ordners; Zweig `claude/do-herkunft`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Anlass:** neu getrennte Briefe haben (ressourcenSchlank, andere Trennung) andere Bytes – die Akte erkannte eine erneute Übergabe nur an Prüfsumme oder Name+Größe, es entstanden Doppelte.
+- **Herkunft (Kern `lib/typen.ts` `Herkunft`, Index `herkunft: { datei, groesse?, seiten }`, Seiten 1-basiert):** jeder getrennte Brief trägt Quelldatei, deren Größe und seine Seiten
+  (`alsQuellDatei(…, quelle)` in `src/stapel-fenster.tsx`, aus Lauf und Stapel-Fenster; `einlesenAus` übernimmt sie in die `Datei`); ganze Dateien haben keine. Die Akte (FA-PR) erkennt daran
+  denselben Brief und aktualisiert die vorhandene Unterlage. Schalter `__herkunftAlt`. Probe `tests/herkunft-probe.mjs` (5, Lauf + Neuladen + Übergabe), Gegenprobe gegen cd85255 ROT (2).
+- **Absender-Schnitt (`absenderSchnitt` in `lib/erkennen.ts`, über `absenderSauber`):** an „*“ („Firma GmbH*Straße 6*PLZ Ort“), vor einer Feldnummer („ 5. Einbehaltener …“) und vor einem
+  Formularwort hinter der Rechtsform. Schalter `__absenderSchnittAlt`. **Titel nie nur ein Datum** (`namensVorschlag`): ohne Art und Absender „Unterlage · Datum“ (`__titelNurDatumAlt`).
+  `KERN_STAND` 2.28.132. Probe `scripts/run-absender-schnitt-tests.mjs` (14, im Bau), Gegenprobe gegen cd85255 ROT (7). Prüfstapel (29 Ordner, 4484 Stücke) gegen cd85255: Absender nur neu richtig 1,
+  nur alt richtig 0; Bereich, Art, Person, Frist unverändert.
+
 ## 0.4.47 (Code 87, Vorrat v68; HS5/Klaus 20.12.2026, Sammel mit FA 2.28.131) – **veröffentlicht 20.12.** Android und Windows (Läufe 50644209194/50645025651, Release `v0.4.47`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.47.json`), nicht erneut ausgeben; nächste 0.4.48 (Code 88)
 
 - Fassung 0.4.47 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 87, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,

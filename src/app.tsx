@@ -381,6 +381,7 @@ function useOrganizer() {
         const bek = qd.text?.trim() ? qd.text : "";
         if (bek) teile = teile.map((t, k) => (k === 0 && !t.auffaellig && !(t.volltext || "").trim() ? { ...t, volltext: bek, kopfText: bek.slice(0, 1500), textQuelle: "ocr" as const, textGrund: undefined } : t));
         if (qd.vorgabe) teile = teile.map((t) => mitVorgabe(t, qd.vorgabe!));
+        if (qd.herkunft) teile = teile.map((t, k) => (k === 0 ? { ...t, herkunft: qd.herkunft } : t)); // 0.4.48: Quelldatei + Seiten eines getrennten Briefs
         originale.current.set(qd.pfad, qd);
         // C: mit Arbeitsordner bleibt im Speicher nur der Anfang langer Texte; der ganze Text kommt in den Arbeitsordner.
         if (ar) teile = teile.map((t) => { const s = schlank(t); if (s.lang) blockTexte[t.pfad] = s.lang; return s.d; });

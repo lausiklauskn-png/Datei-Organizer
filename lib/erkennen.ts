@@ -637,9 +637,25 @@ export function dringlichkeit(frist: string | undefined, heute: string): "Frist 
 }
 
 /** 0.4.45 (HS4/Klaus 17.12.): Absender ohne Reste wie „TAN 22198786“ oder lange Ziffernfolgen („Betriebsstätte West TAN 22198786“ → „Betriebsstätte West“). */
+const absenderSchnittAlt = () => !!(globalThis as { __absenderSchnittAlt?: boolean }).__absenderSchnittAlt;
+const FORM_WORT = /^(einbehalten\w*|brutto\w*|netto\w*|lohnsteuer\w*|solidarit\w*|kirchensteuer\w*|steuerklasse|zeitraum|dauer|identifikationsnummer|steuer-?id\w*|personalnummer|etin|e-tin|bescheinigung\w*|arbeitslohn|versorgungsbez\w*|kurzarbeitergeld|datum|seite)\b/i;
+const RECHTSFORM_ENDE = /(?:\b(?:GmbH|mbH|AG|KG|OHG|UG|SE|GbR|KGaA)|e\.\s?V\.|e\.\s?K\.|&\s?Co\.?(?:\s?KG)?)(?![\p{L}])/u;
+/** 0.4.48: Absender an „*“, vor Feldnummern („ 5. Einbehaltener …“) und vor Formularwörtern hinter der Rechtsform abschneiden. */
+export function absenderSchnitt(s: string): string {
+  let t = s;
+  if (t.includes("*")) { const vorn = t.split("*")[0].trim(); if (vorn.length >= 3) t = vorn; }
+  const nr = /\s+\d{1,2}[.)]\s+\p{Lu}/u.exec(t); if (nr && nr.index >= 3) t = t.slice(0, nr.index);
+  const rf = RECHTSFORM_ENDE.exec(t);
+  if (rf) { const ende = rf.index + rf[0].length, rest = t.slice(ende).trim(); if (rest && FORM_WORT.test(rest)) t = t.slice(0, ende); }
+  return t.replace(/[\s,;:·|*–-]+$/, "").trim();
+}
 export function absenderSauber(s: string): string {
   // Prüf-Sitzung 17.12. (Punkt 15): eine Überschrift ist kein Absender („Lohnsteuerkarte 1996“, „Lohnsteuerbescheinigung 2024“)
   if (/^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(karte|bescheinigung)\b/i.test(s.trim())) return "unbekannt";
+  // 0.4.48 (HS5 20.12., Klaus' Bild – Lohnsteuerbescheinigungen): die ganze Anschriftzeile mit „*“-Trennern („Firma GmbH*Straße 6*PLZ Ort“) und
+  // Folgetext aus dem Formular („Firma GmbH 5. Einbehaltener Solidaritätszuschlag“) gehören nicht zum Absender – abgeschnitten an „*“, vor einer
+  // Feldnummer („5.“) und vor einem Formularwort hinter der Rechtsform
+  if (!absenderSchnittAlt()) s = absenderSchnitt(s);
   const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ")
     .replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
   return t.length >= 3 ? t : s;
