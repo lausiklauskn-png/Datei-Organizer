@@ -11,6 +11,7 @@ const L = (f) => import(pathToFileURL(`${wurzel}/lib/${f}`).href);
 const { betragLohn, absenderSauber } = await L("erkennen.ts");
 const { einlesen } = await L("einlesen.ts");
 const { siebe } = await L("siebe.ts");
+const { namensVorschlag } = await import(pathToFileURL(`${wurzel}/src/namens-vorschlag.ts`).href);
 const reihe = existsSync(`${wurzel}/lib/lohnreihe.ts`) ? await L("lohnreihe.ts") : { lohnReiheKumuliert: () => new Set() };
 let gruen = 0, rot = 0;
 const soll = (name, bed, mehr = "") => { if (bed) { gruen++; console.log(`🟢 ${name}`); } else { rot++; console.log(`🔴 ${name}${mehr ? ` – ${mehr}` : ""}`); } };
@@ -56,6 +57,44 @@ const ohneKopfzeile = abrechnung(2).split("\n").slice(1).join("\n") + "\nMuster 
 const d2 = await datei(ohneKopfzeile, 1);
 soll(`Ohne Briefkopf („Betriebsstätte“ am Zeilenende, darunter der Tabellenkopf): Absender nicht „SV-Tage …“ („${d2.felder.absender?.wert}“)`, !/SV-Tage|KV RV/.test(d2.felder.absender?.wert || ""), d2.felder.absender?.grund);
 soll(`Ganze Abrechnung: Betrag = Monatsauszahlung („${d.felder.betrag?.wert}“)`, /^1\.886,05/.test(d.felder.betrag?.wert || ""), d.felder.betrag?.grund);
+// Lexware-ähnliche Seite (HS5 18:03, Klaus' Bilder – erfundener Nachbau): Absenderzeile über dem Anschriftfeld, Tabellenkopf rechts oben, unten links „Aufgelaufene
+// Jahreswerte“ mit „Auszahlung 11.781,89 EUR“ (kumuliert), rechte Spalte „Summe Netto Be-/Abzüge“ → „Auszahlung 1.385,89 EUR“ (Monat). Spalten in der Texterkennung zusammengezogen.
+const lexware = ({ dezember = false } = {}) => `Muster Lohnbau GmbH , Hafenstraße 6, 12345 Beispielstadt          SV-Tage KV RV AV PV St-Tage SV-AG Anteil
+Herrn                                                               30 1 1 1 1 30 1
+Ole Probe zus.
+Lindenweg 4
+12345 Beispielstadt
+Abrechnung der Brutto/Netto-Bezüge für ${dezember ? "Dezember" : "August"} 2004
+Personalnummer 004711   Steuerklasse 3
+Gehalt                                    1.658,00
+Gesamt-Brutto                             1.658,00
+Lohnsteuer 120,16
+Solidaritätszuschlag 6,60
+Kirchensteuer 10,81
+Krankenversicherung 117,72
+Rentenversicherung 161,66
+Arbeitslosenversicherung 53,89
+Pflegeversicherung 14,10
+Netto-Verdienst 1.173,06
+Aufgelaufene Jahreswerte          Summe Netto Be-/Abzüge ${dezember ? "-800,00" : "212,83"}
+Gesamt-Brutto 13.264,00
+Steuer-Brutto 13.264,00
+Lohnsteuer 961,28
+Auszahlung 11.781,89 EUR${dezember ? "" : `
+                                    Auszahlung 1.385,89 EUR`}`;
+const lx = await datei(lexware(), 3);
+soll(`Lexware: Absender = Arbeitgeber aus der Absenderzeile, nicht der Tabellenkopf („${lx.felder.absender?.wert}“)`, /Muster Lohnbau/.test(lx.felder.absender?.wert || "") && !/SV-Tage/.test(lx.felder.absender?.wert || ""), lx.felder.absender?.grund);
+soll(`Lexware: Betrag = Monats-Auszahlung 1.385,89 €, nie die aufgelaufene 11.781,89 („${lx.felder.betrag?.wert}“)`, /^1\.385,89/.test(lx.felder.betrag?.wert || ""), lx.felder.betrag?.grund);
+soll(`Lexware: Person nie „Herr zus“ („${lx.felder.betrifft?.wert}“)`, !/\bzus\b/i.test(lx.felder.betrifft?.wert || ""));
+const titel = namensVorschlag(lx);
+soll(`Lexware: Titel nennt die Firma, nicht den Tabellenkopf („${titel}“)`, /Muster Lohnbau/.test(titel) && !/SV-Tage/.test(titel));
+const rollen = Object.fromEntries((lx.betraege || []).map((x) => [x.rolle, x.cent]));
+soll(`Lexware: Rollen wie BookLedgerPro (brutto, lohnsteuer, soli, kirchensteuer, sv-an, auszahlung): ${JSON.stringify(rollen)}`, rollen.brutto === 165800 && rollen.lohnsteuer === 12016 && rollen.soli === 660 && rollen.kirchensteuer === 1081 && rollen["sv-an"] === 34737 && rollen.auszahlung === 138589);
+soll("Lexware: Gegenprüfung Netto = Brutto − Steuern − SV-AN stimmt → Brutto/Netto sicher", (lx.betraege || []).filter((x) => x.rolle === "brutto" || x.rolle === "netto").every((x) => x.sicher));
+const falsch = await datei(lexware().replace("Netto-Verdienst 1.173,06", "Netto-Verdienst 1.273,06"), 4);
+soll("Lexware: Netto passt nicht zu Brutto − Steuern − SV-AN → Brutto/Netto „bitte prüfen“", (falsch.betraege || []).some((x) => x.rolle === "netto" && !x.sicher));
+const dez = await datei(lexware({ dezember: true }), 5);
+soll(`Dezember ohne Monats-Auszahlung: kein sicherer negativer Betrag, nie die aufgelaufene 11.781,89 („${dez.felder.betrag?.wert}“, ${dez.felder.betrag?.sicher ? "sicher" : "unsicher"})`, !(dez.felder.betrag?.sicher && /^-/.test(dez.felder.betrag?.wert || "")) && !(dez.felder.betrag?.sicher && /11\.781,89/.test(dez.felder.betrag?.wert || "")));
 // (3b) Plausibilität über die Monate: wie eine Summe wachsende Beträge → unsicher
 const F = (wert, sicher = true, quelle = "regel") => ({ wert, sicher, grund: "", quelle });
 const lohn = (m, betrag) => ({ pfad: `L${m}.pdf`, name: `L${m}.pdf`, stufe: 5, volltext: abrechnung(m), kopfText: abrechnung(m).slice(0, 1500),

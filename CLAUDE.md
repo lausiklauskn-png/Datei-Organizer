@@ -27,6 +27,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   am Ende ≥ 1,5-fach), wird der Betrag unsicher („Auszahlung steigt Monat für Monat wie eine Jahressumme – bitte prüfen“); von dir/KI Gesetztes bleibt. Läuft nach dem Vorbild-Abgleich
   (`src/app.tsx`). Schalter `__lohnReiheAlt`. Probe `scripts/run-gehalt-2004-tests.mjs` (15, im Bau), Gegenprobe gegen cd85255 ROT (4, darunter genau der Gerätefund).
   Prüfstapel (29 Ordner, 4484 Stücke) gegen #208: alle fünf Felder unverändert; Betrag auf 5250 Texten unverändert.
+- **Lexware-Aufbau (HS5 18:03/18:07, Klaus' Bilder, erfundener Nachbau):** Auszahlung im Block „Aufgelaufene Jahreswerte“ bzw. größer als das Gesamt-Brutto des Monats (kleinster
+  Gesamt-Brutto-Wert) ist nie der Betrag; bleiben zwei, gilt die kleinere (`betragLohn`, Schalter `__jahrblockAlt`). Person „Herr zus“: der Name im Anschriftfeld beginnt groß und ist
+  kein Kürzel (`istNamensWort`, Schalter `__nameKleinAlt`). Negativer Hauptbetrag einer Gehaltsabrechnung (Dezember „-800,00“ aus den Netto-Abzügen) bleibt unsicher. **Rollen wie BookLedgerPro**
+  (`lohnbuchung.js`): `lohnsteuer`, `soli`, `kirchensteuer`, `sv-an` neu in `BETRAG_ROLLEN` (dazu `brutto`, `netto`, `auszahlung`), aus `gehaltLesen`; Gegenprüfung Netto ≈ Brutto − Steuern −
+  SV-Anteil (± 1 €) → sonst Brutto/Netto „bitte prüfen“; Hauptbetrag bleibt die Monats-Auszahlung (Schalter `__lohnRollenAlt`). Jahreswerte als eigene Rollen (`jahr*`) nicht gebaut.
+  Probe `run-gehalt-2004` jetzt 23 (Gegenprobe gegen cd85255 ROT 8: genau 11.781,89 € und „Herr zus“). Prüfstapel gegen #208: Person +1 richtig, sonst gleich; Betrag auf 5250 Texten gleich.
 - **Vorschau wartet 60 s (`src/seiten.tsx`):** statt 20 s, während des Wartens „Vorschau wird gezeichnet … 22 s“ (`[data-vorschau-sekunden]`), „Erneut versuchen“ bleibt. Schalter
   `__vorschau20Alt`. Probe `tests/vorschau-frist-probe.mjs` (5, Original kommt nach 24 s), Gegenprobe gegen cd85255 ROT (3).
 

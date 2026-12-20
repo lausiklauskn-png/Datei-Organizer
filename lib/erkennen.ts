@@ -440,9 +440,13 @@ export function anschriftText(text: string): string {
   }
   return z.join("\n");
 }
+const nameKleinAlt = () => !!(globalThis as { __nameKleinAlt?: boolean }).__nameKleinAlt;
+const KEIN_NAMENSWORT = /^(zus|zzgl|inkl|ggf|bzw|und|oder|von|zu|im|am|an|der|die|das|des|den|dem|vom|zur|zum|abs|abt|str|nr|tel|fax)\.?$/i;
+/** 0.4.48: ein Namenswort beginnt mit einem Großbuchstaben, hat mindestens zwei Buchstaben und ist kein Kürzel („zus.“, „zzgl.“, „Nr.“). */
+export const istNamensWort = (x: string) => /^[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+(?:-[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+)?$/.test(x) && !KEIN_NAMENSWORT.test(x);
 export function erkenneBetrifft(text: string): Wert | undefined {
   const anrede = text.match(/sehr geehrte[r]?\s+(frau|herr)\s+((?:dr\.\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
-  if (anrede) return w(`${anrede[1][0].toUpperCase()}${anrede[1].slice(1).toLowerCase()} ${anrede[2]}`, true, `Anrede „${anrede[0].trim()}“`);
+  if (anrede && (nameKleinAlt() || istNamensWort(anrede[2].replace(/^dr\.\s+/i, "").split(/\s+/)[0]))) return w(`${anrede[1][0].toUpperCase()}${anrede[1].slice(1).toLowerCase()} ${anrede[2]}`, true, `Anrede „${anrede[0].trim()}“`);
   const anredeFamilie = text.match(/(?:sehr geehrte|liebe)\s+familie\s+([A-ZÄÖÜ][\wäöüß-]+)/i);
   if (anredeFamilie) return w(`Familie ${anredeFamilie[1]}`, true, `Anrede „${anredeFamilie[0].trim()}“`);
   // ausdrücklich genannte Person (Schüler, Kind, Patient) – vor dem Anschriftfeld, das bei Schulbriefen nur die Eltern nennt
@@ -454,7 +458,9 @@ export function erkenneBetrifft(text: string): Wert | undefined {
   if (feld) { const zeilen = feld[2].split("\n").map((x) => x.trim()).filter(Boolean);
     const titel = /^((ober|regierungs|amts|justiz|studien|stadt|bau)?(rat|rätin)|dr\.?|prof\.?|rechtsanwalt|rechtsanwältin|notar|notarin|steuerberater|steuerberaterin|pfarrer|pfarrerin)$/i;
     const zeile = titel.test(zeilen[0] || "") && zeilen[1] ? zeilen[1] : zeilen[0] || "";
-    return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${zeile.split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld"); }
+    // 0.4.48 (Klaus' Abrechnungen 2005: Person „Herr zus“): der Nachname beginnt groß und ist kein Kürzel – die Suche ohne Groß-/Kleinschreibung nahm sonst „zus.“
+    const woerter = zeile.split(/\s+/), name = nameKleinAlt() ? woerter.slice(-1)[0] : [...woerter].reverse().find(istNamensWort);
+    if (name) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${name}`, true, "Anschriftfeld"); }
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld „Familie …“");
   // 0.4.45 (HS4/Klaus 17.12.): ein Kennzeichen ist der Bezug „Fahrzeug“ (Datei.fahrzeug, Sieb 5), nicht die Person
@@ -593,7 +599,8 @@ export function betragLohn(text: string): Wert | undefined {
   const felder = (z: string) => [...z.matchAll(new RegExp(String.raw`(?<![\p{L}])(?:auszahlung(?:sbetrag)?|auszuzahlen(?:der\s+betrag)?|überweisung(?:sbetrag)?|ueberweisung(?:sbetrag)?|zahlbetrag)(?![\p{L}])\s*(\*+)?[^\d*]{0,25}?(${B_BETRAG.source})\s*(eur|€|dm)?`, "giu"))]
     .filter((m) => !m[1]).map((m) => ({ wert: m[2].replace(/\s/g, "."), waehrung: (m[4] || "").toLowerCase() }));
   // die Auszahlung UNTER den Nettoabzügen: dieselbe Zeile hinter dem Abzug-Wort oder eine der nächsten Zeilen; rechte Spalte = letzter Betrag der Zeile
-  for (let i = abzugIdx; i < Math.min(zeilen.length, abzugIdx + 8); i++) {
+  const kandidaten: Array<{ w: Wert; cent: number; zeile: string; i: number }> = [];
+  for (let i = abzugIdx; i < Math.min(zeilen.length, abzugIdx + 12); i++) {
     const z = zeilen[i], m = AUSZAHLUNG.exec(z); if (!m) continue;
     if (i === abzugIdx && (m.index || 0) < (NETTO_ABZUG.exec(z)?.index || 0)) continue;
     let fs = felder(i === abzugIdx ? z.slice(m.index || 0) : z);
@@ -612,10 +619,21 @@ export function betragLohn(text: string): Wert | undefined {
     const nur = (x?: string) => { if (!x) return 0; const b = betraege(x); return bCent(b[spalte(b.length)]); };
     const netto = nur(nettoZ), abz = betraege(zeilen[abzugIdx]).length ? nur(zeilen[abzugIdx]) : 0;
     const passt = !netto || !abz || Math.abs(netto - abz - cent) <= 100 || Math.abs(netto + abz - cent) <= 100;
-    return w(`${wert} ${dm ? "DM" : "€"}`, passt, passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
+    const wert1 = w(`${wert} ${dm ? "DM" : "€"}`, passt, passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
+    if (jahrblockAlt()) return wert1;
+    kandidaten.push({ w: wert1, cent, zeile: z, i });
   }
-  return undefined;
+  // 0.4.48 (Klaus' Lexware-Abrechnungen: „Auszahlung 11.781,89 EUR“ im Block „Aufgelaufene Jahreswerte“ wurde genommen, der Monat war 1.385,89 EUR):
+  // eine Auszahlung in einer Zeile mit Jahres-/kumulierten Werten oder über dem Gesamt-Brutto des Monats (kleinster Gesamt-Brutto-Wert) ist nie der Betrag
+  const bruttoMonat = Math.min(...zeilen.filter((z) => /gesamt\s*-?\s*brutto/i.test(z)).flatMap((z) => betraege(z).map(bCent)).filter((c) => c > 0));
+  const gut = kandidaten.filter((k) => k.cent > 0 && !JAHR_ZEILE.test(k.zeile) && !(Number.isFinite(bruttoMonat) && k.cent > bruttoMonat + 100));
+  // bleiben zwei, gilt die kleinere: eine aufgelaufene Summe ist nie kleiner als der Monat (DM/EUR: EUR ist kleiner)
+  if (gut.length) return gut.reduce((a, b) => (b.cent < a.cent ? b : a)).w;
+  return kandidaten.length ? { ...kandidaten[0].w, sicher: false, grund: "Auszahlung größer als das Gesamt-Brutto des Monats bzw. ein Jahreswert – bitte prüfen" } : undefined;
 }
+const jahrblockAlt = () => !!(globalThis as { __jahrblockAlt?: boolean }).__jahrblockAlt;
+/** Zeile mit Jahres-/kumulierten Werten („Aufgelaufene Jahreswerte“, „kumuliert“, „lfd. Jahr“, „Jahressumme“). */
+const JAHR_ZEILE = /(aufgelaufen|jahreswert|jahressumme|kumuliert|lfd\.?\s*jahr|seit\s+jahresbeginn)/i;
 export function erkenneBetrag(text: string): Wert | undefined {
   if (!text) return undefined;
   const lohn = betragLohn(text); if (lohn) return lohn;

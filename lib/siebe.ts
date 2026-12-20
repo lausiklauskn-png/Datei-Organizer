@@ -7,7 +7,7 @@ import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
 import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.ts";
-import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
+import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag, type BetragRolle } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.ts";
@@ -199,11 +199,26 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g || istGehaltsabrechnung(voll);
         const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
         if (ausz) { const ohne = liste.filter((b) => b.rolle !== "auszahlung"); ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" }); liste.splice(0, liste.length, ...ohne); }
+        // 0.4.48 (HS5: Rollen wie BookLedgerPro `lohnbuchung.js` – brutto, lohnsteuer, soli, kirchensteuer, svAN, auszahlung): die Monatswerte der Abrechnung
+        // mit fester Rolle, und dieselbe Gegenprüfung Netto ≈ Brutto − Steuern − SV-Anteil (cent-genau ± 1 €); passt sie nicht, sind Brutto/Netto „bitte prüfen“
+        if (g && gehalt && !lohnRollenAlt()) {
+          const dazu = (rolle: BetragRolle, cent: number | null | undefined, grund: string) => { if (cent && cent > 0 && !liste.some((b) => b.rolle === rolle)) liste.push({ rolle, cent, quelle: "regel", sicher: true, grund }); };
+          dazu("brutto", centAus(g.brutto), "Gesamt-Brutto der Abrechnung"); dazu("netto", centAus(g.netto), "Netto-Verdienst der Abrechnung");
+          dazu("lohnsteuer", centAus(g.lohnsteuer), "Lohnsteuer"); dazu("soli", centAus(g.soli), "Solidaritätszuschlag"); dazu("kirchensteuer", centAus(g.kirchensteuer), "Kirchensteuer");
+          const sv = [g.kv, g.rv, g.av, g.pv].map((x) => centAus(x)).filter((c): c is number => !!c && c > 0);
+          if (sv.length) dazu("sv-an", sv.reduce((a, b) => a + b, 0), `Sozialversicherung Arbeitnehmer (${sv.length} Zweige)`);
+          const c = (r: string) => liste.find((b) => b.rolle === r)?.cent || 0;
+          if (c("brutto") && c("netto") && c("lohnsteuer") && c("sv-an") && Math.abs(c("netto") - (c("brutto") - c("lohnsteuer") - c("soli") - c("kirchensteuer") - c("sv-an"))) > 100)
+            for (const b of liste) if (b.rolle === "brutto" || b.rolle === "netto") { b.sicher = false; b.grund = "Netto passt nicht zu Brutto − Steuern − SV-Anteil – bitte prüfen"; }
+        }
         const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b) => b.rolle === haupt);
         d.betraege = liste;
         // Kontoauszug (2.28.131): der neue Saldo ist der Hauptbetrag, auch gegen eine „Summe …“, die der allgemeine Leser fand
         const kontoHaupt = haupt === "saldo-neu" && d.felder.betrag?.quelle !== "du" && d.felder.betrag?.quelle !== "ki";
-        if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt) && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" }); }
+        if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt) && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
+        // 0.4.48 (Klaus' Dezember-Abrechnung: Betrag „-800,00 €“ aus den Netto-Abzügen): eine Gehaltsabrechnung hat nie einen negativen Hauptbetrag – ohne Auszahlung bleibt er unsicher
+        const bc = centAus(d.felder.betrag?.wert);
+        if (gehalt && !lohnRollenAlt() && bc !== null && bc < 0 && d.felder.betrag?.quelle === "regel") setze(d, "betrag", { ...d.felder.betrag!, sicher: false, grund: "negativer Betrag aus den Netto-Abzügen – keine Auszahlung gefunden, bitte prüfen" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -260,6 +275,7 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
+const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
 const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
 export const KERN_STAND = "2.28.132"; // 0.4.48: Absender an „*“ und Formulartext abgeschnitten
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
