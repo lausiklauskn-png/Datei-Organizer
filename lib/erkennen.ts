@@ -440,9 +440,13 @@ export function anschriftText(text: string): string {
   }
   return z.join("\n");
 }
+const nameKleinAlt = () => !!(globalThis as { __nameKleinAlt?: boolean }).__nameKleinAlt;
+const KEIN_NAMENSWORT = /^(zus|zzgl|inkl|ggf|bzw|und|oder|von|zu|im|am|an|der|die|das|des|den|dem|vom|zur|zum|abs|abt|str|nr|tel|fax)\.?$/i;
+/** 0.4.48: ein Namenswort beginnt mit einem Großbuchstaben, hat mindestens zwei Buchstaben und ist kein Kürzel („zus.“, „zzgl.“, „Nr.“). */
+export const istNamensWort = (x: string) => /^[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+(?:-[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+)?$/.test(x) && !KEIN_NAMENSWORT.test(x);
 export function erkenneBetrifft(text: string): Wert | undefined {
   const anrede = text.match(/sehr geehrte[r]?\s+(frau|herr)\s+((?:dr\.\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
-  if (anrede) return w(`${anrede[1][0].toUpperCase()}${anrede[1].slice(1).toLowerCase()} ${anrede[2]}`, true, `Anrede „${anrede[0].trim()}“`);
+  if (anrede && (nameKleinAlt() || istNamensWort(anrede[2].replace(/^dr\.\s+/i, "").split(/\s+/)[0]))) return w(`${anrede[1][0].toUpperCase()}${anrede[1].slice(1).toLowerCase()} ${anrede[2]}`, true, `Anrede „${anrede[0].trim()}“`);
   const anredeFamilie = text.match(/(?:sehr geehrte|liebe)\s+familie\s+([A-ZÄÖÜ][\wäöüß-]+)/i);
   if (anredeFamilie) return w(`Familie ${anredeFamilie[1]}`, true, `Anrede „${anredeFamilie[0].trim()}“`);
   // ausdrücklich genannte Person (Schüler, Kind, Patient) – vor dem Anschriftfeld, das bei Schulbriefen nur die Eltern nennt
@@ -454,7 +458,9 @@ export function erkenneBetrifft(text: string): Wert | undefined {
   if (feld) { const zeilen = feld[2].split("\n").map((x) => x.trim()).filter(Boolean);
     const titel = /^((ober|regierungs|amts|justiz|studien|stadt|bau)?(rat|rätin)|dr\.?|prof\.?|rechtsanwalt|rechtsanwältin|notar|notarin|steuerberater|steuerberaterin|pfarrer|pfarrerin)$/i;
     const zeile = titel.test(zeilen[0] || "") && zeilen[1] ? zeilen[1] : zeilen[0] || "";
-    return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${zeile.split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld"); }
+    // 0.4.48 (Klaus' Abrechnungen 2005: Person „Herr zus“): der Nachname beginnt groß und ist kein Kürzel – die Suche ohne Groß-/Kleinschreibung nahm sonst „zus.“
+    const woerter = zeile.split(/\s+/), name = nameKleinAlt() ? woerter.slice(-1)[0] : [...woerter].reverse().find(istNamensWort);
+    if (name) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${name}`, true, "Anschriftfeld"); }
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld „Familie …“");
   // 0.4.45 (HS4/Klaus 17.12.): ein Kennzeichen ist der Bezug „Fahrzeug“ (Datei.fahrzeug, Sieb 5), nicht die Person
@@ -575,34 +581,59 @@ const NETTO_ABZUG = /(summe\s+)?netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge|abz(ü|
 /** „Summe Netto Be-/Abzüge“ bzw. „Summe Nettoabzüge“ – der eigentliche Anker; nur wenn es keine Summe gibt, die erste Netto-Abzüge-Zeile. */
 const NETTO_SUMME = /summe\s+netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge/i;
 const AUSZAHLUNG = /(?<![\p{L}])(auszahlung(sbetrag)?|auszuzahlen(der\s+betrag)?|überweisung(sbetrag)?|ueberweisung(sbetrag)?|zahlbetrag)(?![\p{L}])/iu;
+const jahrAlt = () => !!(globalThis as { __lohnJahrAlt?: boolean }).__lohnJahrAlt;
+/** Spaltenkopf einer Jahres-/kumulierten Spalte („Jahr“, „kumuliert“, „Jahressumme“, „lfd. Jahr“, „bis lfd. Monat“, „seit Jahresbeginn“). */
+const JAHR_SPALTE = /(?<![\p{L}])(jahres(?:summe|wert|werte|betrag|betr(?:ä|ae)ge)|kumuliert|kumul\.|lfd\.?\s*jahr|bis\s+(?:lfd\.?\s*)?monat|seit\s+jahresbeginn|jahr)(?![\p{L}])/iu;
+const MONAT_SPALTE = /(?<![\p{L}])(lfd\.?\s*monat|abrechnungsmonat|monat|aktuell|betrag)(?![\p{L}])/iu;
 export function betragLohn(text: string): Wert | undefined {
   if (!text || !LOHN_ART.test(text.slice(0, 2500))) return undefined;
   const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
   const betraege = (z: string) => [...z.matchAll(new RegExp(B_BETRAG.source, "g"))].map((m) => m[1]);
   const summeIdx = zeilen.findIndex((z) => NETTO_SUMME.test(z)), abzugIdx = summeIdx >= 0 ? summeIdx : zeilen.findIndex((z) => NETTO_ABZUG.test(z));
   if (abzugIdx < 0) return undefined;
+  // Spalten der Tabelle: kommt eine Jahres-/kumulierte Spalte vor, welche Stelle ist der Monat? (Kopfzeile mit Monat/Betrag und Jahr, Reihenfolge entscheidet)
+  const kopf = jahrAlt() ? undefined : zeilen.slice(0, abzugIdx + 1).find((z) => JAHR_SPALTE.test(z) && !/\d/.test(z));
+  const jahrZuerst = !!kopf && MONAT_SPALTE.test(kopf) && (JAHR_SPALTE.exec(kopf)!.index < MONAT_SPALTE.exec(kopf)!.index);
+  const spalte = (n: number) => (!kopf || n < 2 ? n - 1 : jahrZuerst ? n - 1 : n - 2);
   // Klaus' Abrechnung 2002: „Auszahlung 3.520,21 DM   Auszahlung 1.799,85 EUR“ – das Feld ganz rechts, bei DM und EUR das EUR-Feld; „Auszahlung **“ (Jahreswerte) nie
   const felder = (z: string) => [...z.matchAll(new RegExp(String.raw`(?<![\p{L}])(?:auszahlung(?:sbetrag)?|auszuzahlen(?:der\s+betrag)?|überweisung(?:sbetrag)?|ueberweisung(?:sbetrag)?|zahlbetrag)(?![\p{L}])\s*(\*+)?[^\d*]{0,25}?(${B_BETRAG.source})\s*(eur|€|dm)?`, "giu"))]
     .filter((m) => !m[1]).map((m) => ({ wert: m[2].replace(/\s/g, "."), waehrung: (m[4] || "").toLowerCase() }));
   // die Auszahlung UNTER den Nettoabzügen: dieselbe Zeile hinter dem Abzug-Wort oder eine der nächsten Zeilen; rechte Spalte = letzter Betrag der Zeile
-  for (let i = abzugIdx; i < Math.min(zeilen.length, abzugIdx + 8); i++) {
+  const kandidaten: Array<{ w: Wert; cent: number; zeile: string; i: number }> = [];
+  for (let i = abzugIdx; i < Math.min(zeilen.length, abzugIdx + 12); i++) {
     const z = zeilen[i], m = AUSZAHLUNG.exec(z); if (!m) continue;
     if (i === abzugIdx && (m.index || 0) < (NETTO_ABZUG.exec(z)?.index || 0)) continue;
     let fs = felder(i === abzugIdx ? z.slice(m.index || 0) : z);
+    // mit Spaltenkopf Monat/Jahr: alle Beträge der Zeile sind Spalten (das Wort „Auszahlung“ steht nur einmal davor)
+    if (kopf && fs.length < 2) { const alle = betraege(z.slice(m.index || 0)); if (alle.length >= 2) fs = alle.map((x) => ({ wert: x.replace(/\s/g, "."), waehrung: "" })); }
     if (!fs.length && /\*\*/.test(z)) continue; // Jahreswerte
     if (!fs.length) { const b = betraege(z.slice(m.index || 0)).length ? betraege(z.slice(m.index || 0)) : (zeilen[i + 1] && !AUSZAHLUNG.test(zeilen[i + 1]) ? betraege(zeilen[i + 1]) : []); fs = b.map((x) => ({ wert: x.replace(/\s/g, "."), waehrung: "" })); }
     if (!fs.length) continue;
-    const eur = fs.filter((f) => f.waehrung === "eur" || f.waehrung === "€"), f = (eur.length ? eur : fs)[(eur.length ? eur : fs).length - 1];
+    // 0.4.48 (Klaus' Abrechnungen 2004: „Auszahlung“ stieg Monat für Monat – die Jahres-/kumulierte Spalte): steht über der Tabelle eine Spalte „Jahr/kumuliert/
+    // Jahressumme“, zählt der Betrag der Monatsspalte, nie der der Jahresspalte
+    const eur = fs.filter((f) => f.waehrung === "eur" || f.waehrung === "€");
+    const reihe = eur.length ? eur : fs, f = reihe[spalte(reihe.length)];
     const wert = f.wert, cent = bCent(wert), dm = f.waehrung === "dm";
     // Logik-Probe: Netto-Verdienst ± Summe Netto Be-/Abzüge (Netto-Bezüge wie Verpflegungsmehraufwand werden addiert, Abzüge abgezogen)
     const nettoZ = zeilen.slice(0, abzugIdx + 1).reverse().find((x) => /(?<![\p{L}])netto\s*-?\s*(bezug|bezüge|verdienst|betrag|entgelt|lohn|gehalt)?(?![\p{L}])/iu.test(x) && !NETTO_ABZUG.test(x) && betraege(x).length);
-    const nur = (x?: string) => (x ? bCent(betraege(x).slice(-1)[0]) : 0);
+    const nur = (x?: string) => { if (!x) return 0; const b = betraege(x); return bCent(b[spalte(b.length)]); };
     const netto = nur(nettoZ), abz = betraege(zeilen[abzugIdx]).length ? nur(zeilen[abzugIdx]) : 0;
     const passt = !netto || !abz || Math.abs(netto - abz - cent) <= 100 || Math.abs(netto + abz - cent) <= 100;
-    return w(`${wert} ${dm ? "DM" : "€"}`, passt, passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
+    const wert1 = w(`${wert} ${dm ? "DM" : "€"}`, passt, passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
+    if (jahrblockAlt()) return wert1;
+    kandidaten.push({ w: wert1, cent, zeile: z, i });
   }
-  return undefined;
+  // 0.4.48 (Klaus' Lexware-Abrechnungen: „Auszahlung 11.781,89 EUR“ im Block „Aufgelaufene Jahreswerte“ wurde genommen, der Monat war 1.385,89 EUR):
+  // eine Auszahlung in einer Zeile mit Jahres-/kumulierten Werten oder über dem Gesamt-Brutto des Monats (kleinster Gesamt-Brutto-Wert) ist nie der Betrag
+  const bruttoMonat = Math.min(...zeilen.filter((z) => /gesamt\s*-?\s*brutto/i.test(z)).flatMap((z) => betraege(z).map(bCent)).filter((c) => c > 0));
+  const gut = kandidaten.filter((k) => k.cent > 0 && !JAHR_ZEILE.test(k.zeile) && !(Number.isFinite(bruttoMonat) && k.cent > bruttoMonat + 100));
+  // bleiben zwei, gilt die kleinere: eine aufgelaufene Summe ist nie kleiner als der Monat (DM/EUR: EUR ist kleiner)
+  if (gut.length) return gut.reduce((a, b) => (b.cent < a.cent ? b : a)).w;
+  return kandidaten.length ? { ...kandidaten[0].w, sicher: false, grund: "Auszahlung größer als das Gesamt-Brutto des Monats bzw. ein Jahreswert – bitte prüfen" } : undefined;
 }
+const jahrblockAlt = () => !!(globalThis as { __jahrblockAlt?: boolean }).__jahrblockAlt;
+/** Zeile mit Jahres-/kumulierten Werten („Aufgelaufene Jahreswerte“, „kumuliert“, „lfd. Jahr“, „Jahressumme“). */
+const JAHR_ZEILE = /(aufgelaufen|jahreswert|jahressumme|kumuliert|lfd\.?\s*jahr|seit\s+jahresbeginn)/i;
 export function erkenneBetrag(text: string): Wert | undefined {
   if (!text) return undefined;
   const lohn = betragLohn(text); if (lohn) return lohn;
@@ -649,7 +680,20 @@ export function absenderSchnitt(s: string): string {
   if (rf) { const ende = rf.index + rf[0].length, rest = t.slice(ende).trim(); if (rest && FORM_WORT.test(rest)) t = t.slice(0, ende); }
   return t.replace(/[\s,;:·|*–-]+$/, "").trim();
 }
+const tabellenkopfAlt = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
+const KOPF_WORT = /^(brutto|netto|steuerklasse|stkl\.?|anteil|anteile|tage|summe|betrag|beträge|lohnart|bezeichnung|menge|faktor|satz|abzüge|abzug|bezüge|monat|jahr|kumuliert|gesamt|arbeitgeber|arbeitnehmer|ag|an|kv|rv|av|pv|uv|sv|lst|kist|soli|solz|st|kirchensteuer|lohnsteuer|einheit|stunden|std\.?|zuschlag|zulage|freibetrag|kinder|kinderfreibetrag|konfession|gruppe|schlüssel|pgr|bgr)$/i;
+/** 0.4.48 (Klaus' Abrechnungen 2004: „SV-Tage KV RV AV PV St-Tage SV-AG Anteil“ war der Absender): eine Zeile aus Spaltenköpfen und Abkürzungen der
+ *  Abrechnungstabelle ist nie ein Absender – mindestens drei Wörter, davon mindestens drei Viertel Kürzel (bis 4 Großbuchstaben, „SV-Tage“, „St-Tage“)
+ *  oder Spaltenwörter, keine Rechtsform. */
+export function istTabellenkopf(s: string): boolean {
+  if (tabellenkopfAlt()) return false;
+  const w = s.replace(/[|·:;,/]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (w.length < 3 || /(?<![-\p{L}])(?:GmbH|mbH|AG|KG|OHG|UG|SE|GbR|KGaA)(?![-\p{L}])|e\.\s?[VK]\./u.test(s)) return false; // „SV-AG“ ist keine Rechtsform
+  const kurz = (x: string) => /^[A-ZÄÖÜ]{1,4}(?:-[A-Za-zÄÖÜäöüß]{1,8})?\.?$/.test(x) || /^[A-ZÄÖÜ][a-zäöü]?-[A-ZÄÖÜ][a-zäöüß]{1,8}$/.test(x) || KOPF_WORT.test(x.replace(/\.$/, ""));
+  return w.filter(kurz).length >= Math.ceil(w.length * 0.75);
+}
 export function absenderSauber(s: string): string {
+  if (istTabellenkopf(s)) return "unbekannt";
   // Prüf-Sitzung 17.12. (Punkt 15): eine Überschrift ist kein Absender („Lohnsteuerkarte 1996“, „Lohnsteuerbescheinigung 2024“)
   if (/^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(karte|bescheinigung)\b/i.test(s.trim())) return "unbekannt";
   // 0.4.48 (HS5 20.12., Klaus' Bild – Lohnsteuerbescheinigungen): die ganze Anschriftzeile mit „*“-Trennern („Firma GmbH*Straße 6*PLZ Ort“) und

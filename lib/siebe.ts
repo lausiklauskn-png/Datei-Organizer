@@ -1,13 +1,13 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
 import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
-import { absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
+import { absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istTabellenkopf, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
 import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.ts";
-import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
+import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag, type BetragRolle } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.ts";
@@ -101,7 +101,9 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // „Nach § 41b EStG übermittelt“ oder die Überschrift
       // 2.28.124 (Klaus' Abrechnung 2002: Absender war der Empfänger): bei Gehaltsabrechnungen ohne sicheren Briefkopf der Arbeitgeber – „Betriebsstätte …“ bzw.
       // die erste Zeile mit Rechtsform –, nie der Name im Empfängerfeld
-      const betrieb = !regel?.sicher && istGehaltsabrechnung(voll) ? (/betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll)) : null;
+      // 0.4.48: „Betriebsstätte“ am Zeilenende nahm nie die nächste Zeile (dort stand der Tabellenkopf „SV-Tage KV RV …“), ein Tabellenkopf ist nie der Arbeitgeber
+      const ohneKopf = (x?: string | null) => (x && !istTabellenkopf(x) ? x : null);
+      const betrieb = !regel?.sicher && istGehaltsabrechnung(voll) ? (ohneKopf((tabellenkopfAltS() ? /betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im : /betriebsst(?:ä|ae)tte[ \t]*:?[ \t]*(\S.{2,69}?)(?=\s{2,}|\s*[,;·|]|$)/im).exec(voll)?.[1]?.trim()) || ohneKopf(arbeitgeberZeile(voll))) : null;
       const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : betrieb;
       setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : istMeldebescheinigung(voll) ? "Arbeitgeber/Krankenkasse auf der Meldebescheinigung" : "Arbeitgeber auf der Gehaltsabrechnung (Betriebsstätte)", quelle: "regel" }
         : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
@@ -197,11 +199,26 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g || istGehaltsabrechnung(voll);
         const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
         if (ausz) { const ohne = liste.filter((b) => b.rolle !== "auszahlung"); ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" }); liste.splice(0, liste.length, ...ohne); }
+        // 0.4.48 (HS5: Rollen wie BookLedgerPro `lohnbuchung.js` – brutto, lohnsteuer, soli, kirchensteuer, svAN, auszahlung): die Monatswerte der Abrechnung
+        // mit fester Rolle, und dieselbe Gegenprüfung Netto ≈ Brutto − Steuern − SV-Anteil (cent-genau ± 1 €); passt sie nicht, sind Brutto/Netto „bitte prüfen“
+        if (g && gehalt && !lohnRollenAlt()) {
+          const dazu = (rolle: BetragRolle, cent: number | null | undefined, grund: string) => { if (cent && cent > 0 && !liste.some((b) => b.rolle === rolle)) liste.push({ rolle, cent, quelle: "regel", sicher: true, grund }); };
+          dazu("brutto", centAus(g.brutto), "Gesamt-Brutto der Abrechnung"); dazu("netto", centAus(g.netto), "Netto-Verdienst der Abrechnung");
+          dazu("lohnsteuer", centAus(g.lohnsteuer), "Lohnsteuer"); dazu("soli", centAus(g.soli), "Solidaritätszuschlag"); dazu("kirchensteuer", centAus(g.kirchensteuer), "Kirchensteuer");
+          const sv = [g.kv, g.rv, g.av, g.pv].map((x) => centAus(x)).filter((c): c is number => !!c && c > 0);
+          if (sv.length) dazu("sv-an", sv.reduce((a, b) => a + b, 0), `Sozialversicherung Arbeitnehmer (${sv.length} Zweige)`);
+          const c = (r: string) => liste.find((b) => b.rolle === r)?.cent || 0;
+          if (c("brutto") && c("netto") && c("lohnsteuer") && c("sv-an") && Math.abs(c("netto") - (c("brutto") - c("lohnsteuer") - c("soli") - c("kirchensteuer") - c("sv-an"))) > 100)
+            for (const b of liste) if (b.rolle === "brutto" || b.rolle === "netto") { b.sicher = false; b.grund = "Netto passt nicht zu Brutto − Steuern − SV-Anteil – bitte prüfen"; }
+        }
         const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b) => b.rolle === haupt);
         d.betraege = liste;
         // Kontoauszug (2.28.131): der neue Saldo ist der Hauptbetrag, auch gegen eine „Summe …“, die der allgemeine Leser fand
         const kontoHaupt = haupt === "saldo-neu" && d.felder.betrag?.quelle !== "du" && d.felder.betrag?.quelle !== "ki";
-        if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt) && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" }); }
+        if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt) && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
+        // 0.4.48 (Klaus' Dezember-Abrechnung: Betrag „-800,00 €“ aus den Netto-Abzügen): eine Gehaltsabrechnung hat nie einen negativen Hauptbetrag – ohne Auszahlung bleibt er unsicher
+        const bc = centAus(d.felder.betrag?.wert);
+        if (gehalt && !lohnRollenAlt() && bc !== null && bc < 0 && d.felder.betrag?.quelle === "regel") setze(d, "betrag", { ...d.felder.betrag!, sicher: false, grund: "negativer Betrag aus den Netto-Abzügen – keine Auszahlung gefunden, bitte prüfen" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -258,6 +275,8 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
+const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
+const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
 export const KERN_STAND = "2.28.132"; // 0.4.48: Absender an „*“ und Formulartext abgeschnitten
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)

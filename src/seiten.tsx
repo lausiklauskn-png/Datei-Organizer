@@ -915,12 +915,16 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
   // HS4/Klaus 17.12. (Brief aus einem 107-Seiten-Stapel, Auge: „nichts passiert“): nie still – sofort „Brief wird vorbereitet …“, Zeitgrenze, und
   // scheitert Holen oder Zeichnen, eine Zeile mit Grund und „Erneut versuchen“ (vorher blieb ein Fehler ungefangen, die Vorschau kam nie).
   const [vorschauFehler, setVorschauFehler] = useState("");
+  const [warteSeit, setWarteSeit] = useState(0), [, setTakt] = useState(0);
+  useEffect(() => { if (!holt && pdf !== "laedt") return; const t = setInterval(() => setTakt((x) => x + 1), 1000); return () => clearInterval(t); }, [holt, pdf]);
   const oeffnen = async (anzeigen: boolean) => {
     if (anzeigen && d.art === "pdf" && pdf && pdf !== "laedt") { setPdf(null); return; }
     if (anzeigen && d.art === "bild" && bild) { setBild(null); return; }
     if (anzeigen) setHolt(true);
     setVorschauFehler("");
-    const frist = (globalThis as { __vorschauFrist?: number }).__vorschauFrist ?? 20000;
+    // 0.4.48 (Klaus' Tablet, Lauf nebenher: „dauert länger als 20 s“): 60 s, während des Wartens zählen die Sekunden mit
+    const frist = (globalThis as { __vorschauFrist?: number }).__vorschauFrist ?? ((globalThis as { __vorschau20Alt?: boolean }).__vorschau20Alt ? 20000 : 60000);
+    setWarteSeit(Date.now());
     let uhr: ReturnType<typeof setTimeout> | undefined;
     // G3 (2.28.124): kommt die Vorschau nach der Frist doch noch, verschwindet die Zeile „dauert länger als 20 s“ wieder.
     const jetzt = oeffnenJetzt(anzeigen); void jetzt.then(() => setVorschauFehler(""), () => {});
@@ -987,7 +991,7 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
         onClick={lesenTippen} data-jetzt-lesen data-wartet={wartet || undefined}>
         {genau && <Aktiv/>}{lesenText("Jetzt lesen")}</button>
     </div>}
-    {(holt || pdf === "laedt") && <p className="leise status-zeile" role="status" data-vorschau-laedt><Aktiv/><span>{pdf === "laedt" ? "Vorschau wird gezeichnet …" : "Brief wird vorbereitet …"}</span></p>}
+    {(holt || pdf === "laedt") && <p className="leise status-zeile" role="status" data-vorschau-laedt><Aktiv/><span>{pdf === "laedt" ? "Vorschau wird gezeichnet …" : "Brief wird vorbereitet …"}{warteSeit && Date.now() - warteSeit >= 1000 ? <span data-vorschau-sekunden> {Math.floor((Date.now() - warteSeit) / 1000)} s</span> : null}</span></p>}
     {vorschauFehler && !holt && !(pdf && pdf !== "laedt") && !bild && <p className="status-zeile" role="alert" data-vorschau-fehler><span className="grund text-fehlt">{vorschauFehler}</span> <button type="button" className="text-link" onClick={() => void oeffnen(true)} data-vorschau-nochmal>Erneut versuchen</button></p>}
     {pdf && pdf !== "laedt" && <div data-pdf-vorschau>
       {pdf.bilder.map((u, i) => <img key={u} src={u} alt={`${d.name}, Seite ${i + 1}`} className={`vorschau-bild ${gross ? "gross" : ""}`} onClick={() => setGross(!gross)} title={gross ? "Tippen: kleiner" : "Tippen: größer"}/>)}

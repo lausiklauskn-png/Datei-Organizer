@@ -54,6 +54,7 @@ import { kopieHolen, kopienLeeren, kopienPfade, kopienSchreiber, kopienSchutz, k
 import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEintrag } from "./arbeit-ablage.ts";
 import { pause } from "./pause.ts";
 import { gesiebt, hakenBereinigen, hakenFp, hakenGilt, istFertig, mitHaken, offenFuerKi, zuBestaetigen } from "./ziel.tsx";
+import { lohnReihePruefen } from "../lib/lohnreihe.ts";
 import { VORBILD_GRUND, kennungenVon, kennungHash, vorbildAbgleich, type VorbildSpeicher } from "../lib/vorbild.ts";
 import { absenderFuerKontoauszug } from "../lib/konto.ts";
 import { gleicheGruppe, titelAusMuster, titelMusterLernen, type TitelDaten, type TitelMuster } from "../lib/titelmuster.ts";
@@ -197,7 +198,9 @@ function useOrganizer() {
     let speicher: VorbildSpeicher = {}; try { speicher = JSON.parse(localStorage.getItem(VORBILD_KEY) || "{}") || {}; } catch { /* neu */ }
     const r = vorbildAbgleich(dateien, { speicher, bestaetigt: (d, f) => hakenGilt(d) || (!!d.felder[f]?.wert && (!!d.bestaetigt?.[f] || d.felder[f]!.quelle === "du" || d.felder[f]!.quelle === "ki")) });
     try { localStorage.setItem(VORBILD_KEY, JSON.stringify(r.speicher)); } catch { /* nur für diese Sitzung */ }
-    if (r.geaendert) { sv.von = r.dateien; dateienRef.current = r.dateien; setDateien(r.dateien); }
+    // 0.4.48: Auszahlung, die über die Abrechnungen eines Arbeitgebers wie eine Jahressumme wächst → unsicher (lib/lohnreihe.ts)
+    const lr = lohnReihePruefen(r.dateien);
+    if (r.geaendert || lr.geaendert) { sv.von = lr.dateien; dateienRef.current = lr.dateien; setDateien(lr.dateien); }
   }, [dateien, geladen]);
   // 2.28.125 (HS5/Klaus 18.12.: Briefe aus dem Nachtlauf behielten nach dem Update die alten Werte): nach einem Wechsel der Sieb-Regeln (KERN_STAND)
   // einmal alles neu einordnen, was nicht von dir bzw. der KI stammt – im Hintergrund, EINE Laufzeile; Bestätigtes und gültige Haken bleiben.
