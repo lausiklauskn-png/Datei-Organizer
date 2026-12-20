@@ -16,6 +16,26 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 2.28.131 / 0.4.47 Kontoauszüge (HS5/Klaus 20.12.2026, Gerätefund: Kontoinhaber als Absender, Zweig `claude/do-131-kontoauszug`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Absender = Bank (Kern, FA/PA ziehen nach):** `lib/konto.ts` (neu; Konto-Kennung, IBAN-Berichtigung, Kontoinhaber aus `lib/vorbild.ts` hierher gezogen, dort re-exportiert):
+  `bankImKontoauszug` – Bank im Kopf (Zeilen vor der ersten Buchung), sonst im Fuß, sonst eindeutige BLZ der eigenen IBAN; Gegenkonten in Buchungszeilen nie; „Sparkasse X Kontoauszug 1/2026“
+  → „Sparkasse X“; Kassen, die keine Bank sind (Geschäfts-/Kranken-/Stadtkasse …), nie. Im 4. Sieb (`lib/siebe.ts`): Kontoinhaber („Kontoinhaber:“, Anschriftfeld, „Herrn/Frau …“, dein Name)
+  nie Absender (`istKontoinhaber`); ohne Bank bleibt er offen („… ist der Kontoinhaber“), eine Buchungszeile ebenso; das Vorbild desselben Kontos füllt ihn danach. **Person** = Kontoinhaber
+  („Kontoinhaber:“ geht vor bloßer Anrede „Frau X“/„Familie X“). Neu einordnen ersetzt einen bestätigten Kontoinhaber-Absender. `KERN_STAND` 2.28.131. Schalter `__kontoauszugAlt`.
+- **Vorzeichen (`lib/vorzeichen.ts`, ganzer Betrags-Leser):** vor-/nachgestelltes Minus („59,90-“), „S/H“, „Soll/Haben“, „DR/CR“ am Betrag, Spalte unter einer Kopfzeile „Soll | Haben“
+  (nur `betraegeLesen`); `felder.betrag` mit „-“, `centAus` liest das Minus. Schalter `__vorzeichenAlt`. Dazu Betrag vierstellig ohne Tausenderpunkt („2940,95“ – vorher „940,95“) und
+  kein Jahr davor („2026 550,00“ – vorher „026.550,00“) in `betraegeLesen` und `erkenneBetrag`.
+- **Kopfzahlen:** beim Kontoauszug nur die Rollen `saldo-alt`, `saldo-neu`, `gutschriften`, `belastungen` (neu in `BETRAG_ROLLEN`), keine Einzelbuchungen; Hauptbetrag = neuer Saldo;
+  gedruckter Zeitraum → `Datei.zeitraum` (Index `zeitraum: { von, bis }`, `zeitraumImKontoauszug`, kein Raten aus Buchungen).
+- **Messung** (72 Kontoauszüge mit Soll): Absender sicher richtig 64 → 67, sicher falsch 3 → 1, offen 5 → 4; Person sicher richtig 0 → 4 (Soll meist „Vorname Nachname“, Anschriftfeld
+  „Frau X“). Prüfstapel 7632: Betrag 266 Werte anders (63 nur Vorzeichen wie gedruckt, 65 Jahr/Ziffer davor weg, 13 vierstellig ganz, übrige neuer Saldo bzw. statt Jahr-Betrag-Gemisch).
+- **Wer überschrieb den Bank-Absender (HS5-Präzisierung):** die alte Regel „erste Zeile mit Anschrift darunter“ nahm den Kontoinhaber oben im Anschriftblock sicher als Absender,
+  der Vorbild-Abgleich gab ihn (auch einen per KI bestätigten) an alle Auszüge desselben Kontos weiter, der KI-Auftrag erlaubte „bei einer Person ihr Platzhalter“. Jetzt: Inhaber-Absender
+  ist kein Vorbild und wird nicht übernommen (`absenderFuerKontoauszug` in `lib/konto.ts`, genutzt in `lib/vorbild.ts` und `planUebernehmen`), KI-Auftrag „beim Kontoauszug die Bank,
+  nie der Kontoinhaber“.
+- Probe `scripts/run-kontoauszug-tests.mjs` (28, im Bau), Gegenprobe gegen 3a7c86b ROT (24); `run-betraege-tests` erwartet die Retoure „-10,00“ jetzt negativ.
+
 ## 0.4.46 (Code 86, Vorrat v67; HS5/Klaus 19.12.2026, Sammel mit FA 2.28.130) – **veröffentlicht 19.12.** Android und Windows (Läufe 50538442000/50539037692, Release `v0.4.46`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.46.json`), nicht erneut ausgeben; nächste 0.4.47 (Code 87)
 
 - Fassung 0.4.46 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 86, `windows/` package/Cargo (nur `datei-organizer-pro`, nicht `chrono`)/tauri.conf,

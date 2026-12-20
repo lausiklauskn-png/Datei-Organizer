@@ -10,6 +10,10 @@ import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
+import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.ts";
+/** Prüfschalter für die Gegenprobe (nur Proben): Kontoauszug wie vor 2.28.131. */
+const kontoauszugAlt = () => !!(globalThis as { __kontoauszugAlt?: boolean }).__kontoauszugAlt;
+export { istKontoinhaber } from "./konto.ts";
 import type { Lernregel } from "./typen.ts";
 
 /**
@@ -140,6 +144,19 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     // 2.28.125 (HS5 08:30): ausgehender Brief (dein Name im Briefkopf/in der Unterschrift, Empfänger jemand anderes) – du bist der Absender, Richtung „aus“
     { const ich = !d.email?.von ? ausstellerIch(voll) : undefined;
       if (ich) { setze(d, "absender", { wert: ich, sicher: true, grund: "du bist der Aussteller (dein Name im Briefkopf, Empfänger jemand anderes)", quelle: "regel" }); d.richtung = "aus"; } }
+    // 2.28.131 (HS5/Klaus 20.12., Gerätefund: beim Kontoauszug stand der Kontoinhaber als Absender): beim Kontoauszug ist die Bank der Absender
+    // (Kopf/Logo, sonst Fuß, sonst eindeutige Bankleitzahl der eigenen IBAN) – der Kontoinhaber nie; ohne Bank bleibt der Absender offen (Vorbild
+    // desselben Kontos füllt ihn danach). Von Hand Geändertes bleibt.
+    { const a = d.felder.absender;
+      if (/kontoauszug/i.test(d.felder.schriftstueck?.wert || "") && !d.email?.von && !textOhne(d) && a?.quelle !== "du" && a?.quelle !== "ki" && !kontoauszugAlt()) {
+        const bank = bankImKontoauszug(voll), inhaber = a && a.wert !== "unbekannt" && istKontoinhaber(a.wert, voll);
+        const istBank = !!a && a.wert !== "unbekannt" && !inhaber && BANKWORT.test(a.wert) && a.sicher;
+        // eine Bank im Briefkopf bleibt – außer sie trägt Reste der Zeile („Sparkasse Kranbachtal Kontoauszug“): dann der saubere Name
+        if (bank && (!istBank || (a!.wert !== bank.name && a!.wert.toLowerCase().startsWith(bank.name.toLowerCase())))) setze(d, "absender", { wert: bank.name, sicher: true, grund: bank.grund, quelle: "regel" });
+        else if (!bank && inhaber) setze(d, "absender", { wert: "unbekannt", sicher: false, grund: `„${a!.wert}“ ist der Kontoinhaber, nicht der Absender`, quelle: "regel" });
+        else if (!bank && a && BUCHUNG.test(a.wert)) setze(d, "absender", { wert: "unbekannt", sicher: false, grund: `„${a.wert.slice(0, 40)}“ ist eine Buchungszeile, nicht der Absender`, quelle: "regel" });
+        if (d.richtung === "aus") d.richtung = undefined;
+      } }
     // Gelerntes wirkt ab hier: es kennt den Absender
     absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
@@ -160,7 +177,12 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         const pt = personAbgleich(voll);
         if (pt && (pt.sicher || !bz.sicher)) bz = { wert: pt.name, sicher: pt.sicher, grund: `aus der Akte: ${pt.treffer.join(", ") || "Treffer"}`, quelle: "regel" };
       }
+      // 2.28.131 (HS5/Klaus 20.12.): beim Kontoauszug ist die Person der Kontoinhaber („Kontoinhaber: …“ im Kopf, sonst der Name im Anschriftfeld)
+      if (/kontoauszug/i.test(d.felder.schriftstueck?.wert || "") && !kontoauszugAlt() && (!bz.sicher || bz.wert === "unbekannt" || /^(?:herrn?|frau|familie)\s/i.test(bz.wert))) {
+        const ki = kontoinhaber(voll); if (ki) bz = { wert: ki, sicher: true, grund: "Kontoinhaber im Kopf des Kontoauszugs", quelle: "regel" };
+      }
       setze(d, "betrifft", bz);
+      if (/kontoauszug/i.test(d.felder.schriftstueck?.wert || "") && !kontoauszugAlt()) { const zr = zeitraumImKontoauszug(voll); if (zr) d.zeitraum = zr; else delete d.zeitraum; }
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
@@ -171,12 +193,14 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       const lohn = betragLohn(voll);
       if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
       // 2.28.125 (für BookLedger): alle Beträge mit Rolle; bei Gehalt die Auszahlung aus der festen Regel; `betrag` = Hauptbetrag (solange nicht von dir)
-      { const liste = betraegeLesen(voll), gehalt = !!g || istGehaltsabrechnung(voll);
+      { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g || istGehaltsabrechnung(voll);
         const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
         if (ausz) { const ohne = liste.filter((b) => b.rolle !== "auszahlung"); ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" }); liste.splice(0, liste.length, ...ohne); }
         const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b) => b.rolle === haupt);
         d.betraege = liste;
-        if (hb && hb.sicher && !d.felder.betrag?.sicher && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" }); }
+        // Kontoauszug (2.28.131): der neue Saldo ist der Hauptbetrag, auch gegen eine „Summe …“, die der allgemeine Leser fand
+        const kontoHaupt = haupt === "saldo-neu" && d.felder.betrag?.quelle !== "du" && d.felder.betrag?.quelle !== "ki";
+        if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt) && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -233,7 +257,7 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
-export const KERN_STAND = "2.28.129";
+export const KERN_STAND = "2.28.131";
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der
@@ -248,7 +272,7 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
   const gehalt = istGehaltsabrechnung(text);
   const falsch = (k: string, a: Wert, n?: Wert): boolean => {
     if (!n || n.wert === a.wert) return false;
-    if (k === "absender") return istEigenerName(a.wert, text);
+    if (k === "absender") return istEigenerName(a.wert, text) || (/kontoauszug/i.test(frisch.felder.schriftstueck?.wert || "") && !kontoauszugAlt() && istKontoinhaber(a.wert, text));
     if (k === "datum") {
       const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
       if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;

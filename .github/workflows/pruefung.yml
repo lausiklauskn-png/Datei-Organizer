@@ -375,6 +375,11 @@ jobs:
       - name: 2.28.129 Paket – Werkstattrechnungen trennen, Gegenprobe ohne Rechnungsnummer muss ROT sein
         run: |
           if node scripts/run-stapel-rechnung-tests.mjs --gegenprobe; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 2.28.131 Kontoauszug (Bank als Absender, Kontoinhaber als Person, Vorzeichen, Kopfzahlen) – Gegenprobe gegen 3a7c86b muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 || true
+          mkdir -p "$RUNNER_TEMP/alt-131" && git archive 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 lib | tar -x -C "$RUNNER_TEMP/alt-131"
+          if node scripts/run-kontoauszug-tests.mjs --wurzel "$RUNNER_TEMP/alt-131"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 2.28.130 Bank aus der Bankleitzahl – Gegenprobe gegen 41af684 (Abgleich ohne BLZ) muss ROT sein
         run: |
           git fetch -q --depth 1 origin 41af684ebabc4b809ffeaf1889d1201843643b7c || true

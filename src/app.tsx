@@ -52,6 +52,7 @@ import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEint
 import { pause } from "./pause.ts";
 import { gesiebt, hakenBereinigen, hakenFp, hakenGilt, istFertig, mitHaken, offenFuerKi, zuBestaetigen } from "./ziel.tsx";
 import { VORBILD_GRUND, vorbildAbgleich, type VorbildSpeicher } from "../lib/vorbild.ts";
+import { absenderFuerKontoauszug } from "../lib/konto.ts";
 const VORBILD_KEY = "do-vorbilder-v1";
 import { briefDatum, namensVorschlag } from "./namens-vorschlag.ts";
 
@@ -722,7 +723,9 @@ function useOrganizer() {
         if (w && alt?.wert && (alt.grund || "").startsWith(VORBILD_GRUND) && !gleich(w, alt.wert)) { widerspruch.push([f, alt.wert, w]); return undefined; }
         return w;
       };
-      const felder: Array<[FeldName, string | undefined]> = [["kategorie", nur("kategorie", x.kategorie)], ["frist", nur("frist", x.frist)], ["schriftstueck", nur("schriftstueck", x.schriftstueck)], ["absender", nur("absender", x.absender)], ["betrifft", nur("betrifft", x.betrifft)]];
+      // 2.28.131 (Gerätefund Kontoauszüge): beim Kontoauszug ist der Absender die Bank – nennt die KI den Kontoinhaber, gilt die Bank aus dem Text (sonst bleibt der bisherige Wert)
+      const kiAbsender = (w?: string) => { const k = absenderFuerKontoauszug(w, d.volltext || d.kopfText || "", x.schriftstueck || d.felder.schriftstueck?.wert); return k === undefined ? w : k ? k.wert : undefined; };
+      const felder: Array<[FeldName, string | undefined]> = [["kategorie", nur("kategorie", x.kategorie)], ["frist", nur("frist", x.frist)], ["schriftstueck", nur("schriftstueck", x.schriftstueck)], ["absender", kiAbsender(nur("absender", x.absender))], ["betrifft", nur("betrifft", x.betrifft)]];
       for (const [feld, wert] of felder) {
         if (!wert) continue;
         const von = n.felder[feld]?.wert ?? "";

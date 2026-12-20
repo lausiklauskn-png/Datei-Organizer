@@ -29,6 +29,8 @@ export type Steckbrief = {
   betraege?: Array<{ rolle: string; cent: number; quelle: string; sicher: boolean; haupt?: true }>;
   /** 2.28.125: „aus“ = von dir geschrieben (ausgehend). */
   richtung?: "aus";
+  /** 2.28.131: gedruckter Zeitraum eines Kontoauszugs (von–bis, ISO). */
+  zeitraum?: { von: string; bis: string };
   nummern: Array<{ art: string; wert: string }>;
   sicherheit: Record<string, "sicher" | "bitte prüfen" | "von dir" | "gelernt">;
   gruende: Record<string, string>;
@@ -83,7 +85,7 @@ export function steckbrief(d: Datei, heute: string, mitText = true): Steckbrief 
     auffaellig: d.auffaellig, doppeltVon: d.doppeltVon,
     gesiebt_bis: STUFEN[Math.min(d.stufe, 5)].name,
     schriftstueck: f.schriftstueck?.wert, datum: f.datum?.wert, kategorie: f.kategorie?.wert, absender: f.absender?.wert,
-    betrifft: f.betrifft?.wert, frist: f.frist?.wert, betrag: f.betrag?.wert, ...(d.betraege?.length ? { betraege: betraegeIndex(d) } : {}), ...(d.vorgang ? { vorgang: d.vorgang.slice(0, 120) } : {}), ...(d.richtung ? { richtung: d.richtung } : {}), ...(d.fahrzeug ? { fahrzeug: d.fahrzeug } : {}),
+    betrifft: f.betrifft?.wert, frist: f.frist?.wert, betrag: f.betrag?.wert, ...(d.betraege?.length ? { betraege: betraegeIndex(d) } : {}), ...(d.vorgang ? { vorgang: d.vorgang.slice(0, 120) } : {}), ...(d.richtung ? { richtung: d.richtung } : {}), ...(d.zeitraum ? { zeitraum: { von: d.zeitraum.von, bis: d.zeitraum.bis } } : {}), ...(d.fahrzeug ? { fahrzeug: d.fahrzeug } : {}),
     dringlichkeit: dringlichkeit(f.frist?.wert, heute),
     nummern: f.nummern || [],
     sicherheit: {}, gruende: {},
