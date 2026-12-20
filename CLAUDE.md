@@ -16,6 +16,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.47 (Code 87, Vorrat v68; HS5/Klaus 20.12.2026, Sammel mit FA 2.28.131) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- Fassung 0.4.47 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 87, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
+  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v68`. Inhalt gegenüber 0.4.46 (b71ac8a): #200 Kontoauszüge, #201 Personen der Akte → neu einordnen,
+  #202 Titel wandert mit / Sammel-Bearbeiten, #203 Griff der Seitenleiste, #204 Briefe speichern schnell (Paket @ FA 0878e41) und Teil fortsetzen. `KERN_STAND` 2.28.131 (seit #200).
+  „Was ist neu“ (Hilfe) um sechs Zeilen ergänzt.
+
 ## 0.4.47 Griff der Seitenleiste greifbar (HS5/Klaus 20.12.2026, wie FA #444 `useNahGross`, Zweig `claude/do-131-griff`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - `src/griff.ts` (Muster FA #444 @ 09a8856 `app/fliegend.tsx`, `useNahGross`/`useFangzone` wörtlich): Maus/Stift ≈ 40 px → `data-nah`, Finger → `data-fasst`
