@@ -46,6 +46,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Formularwort hinter der Rechtsform. Schalter `__absenderSchnittAlt`. **Titel nie nur ein Datum** (`namensVorschlag`): ohne Art und Absender „Unterlage · Datum“ (`__titelNurDatumAlt`).
   `KERN_STAND` 2.28.132. Probe `scripts/run-absender-schnitt-tests.mjs` (14, im Bau), Gegenprobe gegen cd85255 ROT (7). Prüfstapel (29 Ordner, 4484 Stücke) gegen cd85255: Absender nur neu richtig 1,
   nur alt richtig 0; Bereich, Art, Person, Frist unverändert.
+## 0.4.48 Lesen-Zeile deutlich (HS5/Klaus 20.12.2026: „▶ Lesen: Schnell · PDF mit Text: vorhandenen nutzen“ schwer zu erkennen, am Handy noch schwerer; Zweig `claude/do-lese-zeile`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- `LeseWahlZeile` (`src/seiten.tsx`, `.lese-wahl` in `src/styles.css`): Gewicht 600 in Textfarbe statt grau, 13 px, eigener Pfeil 14 px (dreht beim Öffnen), die Lesart („Schnell“/„Genau“) als Wort
+  hervorgehoben (Türkis auf hellem Grund), Handy kurz „PDF-Text: nutzen“ (`KurzWort`), eine Zeile ≤ 32 px; bleibt im Lauf sichtbar. Gilt auch im Klon (FA/PA).
+- Probe `tests/lese-zeile-probe.mjs` (8, 360/1280, im Lauf), Gegenprobe gegen cd85255 ROT (7). Fotos `docs/vorschau/0.4.48/lese-zeile-{360,1280}.png`.
 ## 0.4.48 Halber Stapel nach dem Update (HS5 20.12.2026, Gerätefund: Klaus installierte FA 2.28.131, während 2.28.130 bei „Briefe speichern 28 von 36“ stand; Zweig `claude/do-halbe-stapel`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Ursache:** bis 0.4.46 kam ein Stapel schon nach dem ERSTEN gespeicherten Brief in die Erledigt-Liste des Laufs (`do-nachtlauf-v1` `erledigt`); 0.4.47 setzte diesen
