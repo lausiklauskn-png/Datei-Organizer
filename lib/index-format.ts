@@ -49,7 +49,8 @@ export type OrganizerIndex = {
   verlauf: Korrektur[];
 };
 
-const sicherheit = (v?: Wert) => !v ? undefined : v.quelle === "du" || v.quelle === "ki" ? "von dir" : v.quelle === "gelernt" ? "gelernt" : v.sicher ? "sicher" : "bitte prüfen";
+// 2.28.131: ein Widerspruch („bitte prüfen: …“) geht als „bitte prüfen“ hinaus – auch wenn der Wert von dir stammt (die Akte nimmt ihn so nicht still an)
+const sicherheit = (v?: Wert) => !v ? undefined : /^bitte prüfen/.test(v.grund || "") ? "bitte prüfen" : v.quelle === "du" || v.quelle === "ki" ? "von dir" : v.quelle === "gelernt" ? "gelernt" : v.sicher ? "sicher" : "bitte prüfen";
 
 export function kurzfassung(d: Datei): string {
   const f = d.felder;

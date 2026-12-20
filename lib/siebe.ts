@@ -173,7 +173,8 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       { const ICH = ichJetzt(); if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && ICH && !(globalThis as { __personAlt?: boolean }).__personAlt && ichImAnschriftfeld(va) && !(hz && hz.wert !== "unbekannt" && !hz.sicher && !nameGleich(hz.wert, ICH.name))) bz = { wert: ICH.name, sicher: true, grund: "dein Name im Anschriftfeld", quelle: "regel" }; }
       { const ICH = ichJetzt(); if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } } }
       // 2.28.128 (HS5/Klaus 19.12.): die Akte gleicht alle Personen ab (Name, Anschrift, Geburtsdatum, Nummern) – sicher → ohne Rückfrage, sonst Vorschlag
-      if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && !(globalThis as { __personAktenAlt?: boolean }).__personAktenAlt) {
+      // 2.28.131: auch „Familie X“ ist keine Person – ein sicherer Treffer der Akte (z. B. über die Mitgliedsnummer) geht vor
+      if ((!bz.sicher || /^(?:herrn?|frau|familie)\s/i.test(bz.wert) && !hz?.sicher) && !(globalThis as { __personAktenAlt?: boolean }).__personAktenAlt) {
         const pt = personAbgleich(voll);
         if (pt && (pt.sicher || !bz.sicher)) bz = { wert: pt.name, sicher: pt.sicher, grund: `aus der Akte: ${pt.treffer.join(", ") || "Treffer"}`, quelle: "regel" };
       }
@@ -295,7 +296,19 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
     }
     if (w) (felder as Record<string, Wert>)[k] = w;
   }
+  // 2.28.131 (HS5/Klaus 20.12.: Personen werden in der Akte nachgetragen): eine bestätigte oder von Hand gesetzte Person bleibt – ordnet die Akte das
+  // Dokument aber über eine starke Kennung (Nummer: SV-, Personal-, Kunden-, Konto-Nr. …) sicher einer ANDEREN Person zu, steht das Feld auf
+  // „bitte prüfen“ mit beiden Werten (nie still überschrieben). Schalter `__personKonfliktAlt`.
+  let bestaetigtNeu = d.bestaetigt;
+  { const p = felder.betrifft as Wert | undefined;
+    if (p?.wert && p.wert !== "unbekannt" && (vonHand(p) || bestaetigt("betrifft", p)) && !(globalThis as { __personKonfliktAlt?: boolean }).__personKonfliktAlt) {
+      const pt = personAbgleich(text), gl = (a: string, b: string) => { const x = a.toLowerCase().replace(/[^a-zäöüß]/g, ""), y = b.toLowerCase().replace(/[^a-zäöüß]/g, ""); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+      if (pt?.sicher && pt.treffer.some((t) => /nummer/i.test(t)) && !gl(pt.name, p.wert) && !/^bitte prüfen/.test(p.grund || "")) {
+        (felder as Record<string, Wert>).betrifft = { ...p, sicher: false, grund: `bitte prüfen: die Akte ordnet „${pt.name}“ zu (${pt.treffer.join(", ")}) – gespeichert „${p.wert}“` };
+        if (bestaetigtNeu?.betrifft) { bestaetigtNeu = { ...bestaetigtNeu }; delete bestaetigtNeu.betrifft; }
+      }
+    } }
   const eigen: Betrag[] = (d.betraege || []).filter((b) => b.quelle !== "regel");
   const betraege = [...eigen, ...(frisch.betraege || []).filter((b) => !eigen.some((e) => e.rolle === b.rolle))];
-  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(betraege.length ? { betraege } : {}), ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
+  return { ...d, felder, ...(bestaetigtNeu !== d.bestaetigt ? { bestaetigt: bestaetigtNeu } : {}), gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(betraege.length ? { betraege } : {}), ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
 }

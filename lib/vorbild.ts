@@ -140,6 +140,10 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
     if (best(d, "betrifft") && !istVorbildWert(d.felder.betrifft) && !leerWert(d.felder.betrifft?.wert)) e.betrifft.add(d.felder.betrifft!.wert);
     if (best(d, "kategorie") && !istVorbildWert(d.felder.kategorie) && !leerWert(d.felder.kategorie?.wert)) e.kategorie.add(d.felder.kategorie!.wert);
   }
+  // 2.28.131 (HS5/Klaus 20.12.): Zahlendreher – Kennungen bestätigter Dokumente (roh, nur im Speicher), um eine fast gleiche Nummer zu erkennen
+  const roh: Array<{ art: string; wert: string; person: string; von: string }> = [];
+  if (!(globalThis as { __zahlendreherAlt?: boolean }).__zahlendreherAlt)
+    for (const d of dateien) { const p = d.felder.betrifft; if (!p?.wert || leerWert(p.wert) || !best(d, "betrifft") || istVorbildWert(p)) continue; for (const k of kennungenVon(d)) roh.push({ art: k.art, wert: k.wert, person: p.wert, von: d.name }); }
   let geaendert = 0;
   const aus = dateien.map((d) => {
     let neu: Datei | null = null;
@@ -172,6 +176,16 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
         setze(f, { wert: v, sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} „${e.von}“ · gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` });
       }
     }
+    // Zahlendreher: eine Kennung, die nur in einer Ziffer (oder zwei vertauschten) von der eines bestätigten Dokuments abweicht, und die Person ist eine
+    // andere oder offen → „bitte prüfen“ mit beiden Werten; nie still übernommen, nie überschrieben
+    if (roh.length) for (const k of kennungenVon(d)) {
+      if (speicher[kennungHash(k)]) continue;
+      const c = roh.find((r) => r.art === k.art && r.von !== d.name && zahlendreher(k.wert, r.wert)); if (!c) continue;
+      const w = (neu || d).felder.betrifft; if (w?.wert && w.wert === c.person) continue;
+      if (/^bitte prüfen/.test(w?.grund || "")) continue;
+      setze("betrifft", { wert: w?.wert || "unbekannt", sicher: false, quelle: w?.quelle || "regel", grund: `bitte prüfen: ${WORT[k.art] || k.art} …${k.wert.slice(-4)} fast wie …${c.wert.slice(-4)} bei „${c.von}“ (${c.person}) – Zahlendreher?` });
+      break;
+    }
     // Bank aus der Bankleitzahl (Verzeichnis der Bundesbank): nur beim Kontoauszug, Konto aus dem Kopf, Absender noch offen/unsicher und kein Vorbild;
     // sicher nur, wenn die BLZ eindeutig zu einer Bank gehört (HS5 19.12.)
     if (/kontoauszug/i.test((neu || d).felder.schriftstueck?.wert || "") && darf("absender") && !istVorbildWert((neu || d).felder.absender) && !blzAlt()) {
@@ -197,6 +211,15 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
     return neu || d;
   });
   return { dateien: aus, geaendert, speicher };
+}
+
+/** Zahlendreher: gleich lang, mindestens 6 Zeichen mit mindestens 5 Ziffern, genau eine Stelle anders oder genau zwei benachbarte vertauscht. */
+export function zahlendreher(a: string, b: string): boolean {
+  a = norm(a); b = norm(b);
+  if (a === b || a.length !== b.length || a.length < 6 || (a.match(/\d/g) || []).length < 5) return false;
+  const anders = [...a].map((ch, i) => (ch !== b[i] ? i : -1)).filter((i) => i >= 0);
+  if (anders.length === 1) return /\d/.test(a[anders[0]]) && /\d/.test(b[anders[0]]);
+  return anders.length === 2 && anders[1] === anders[0] + 1 && a[anders[0]] === b[anders[1]] && a[anders[1]] === b[anders[0]];
 }
 
 /** Für den KI-Auftrag: eine Zeile über dem Text eines offenen Dokuments („Vorbild (von mir bestätigt, gleiche Personalnummer): Absender: … · Person: …“).

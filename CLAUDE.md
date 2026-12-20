@@ -23,6 +23,19 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Bedienbares liegt – keine unsichtbare Fläche, ein Knopf daneben bleibt tippbar; `useSenkrecht`: Griff senkrecht lösbar (ab 6 px, ein Tipp öffnet wie bisher),
   dockt < 24 px am Platz ab Werk an, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`; `touch-action: none`. Schalter `__griffNahAlt`, `__fangzoneAlt`.
   Probe `tests/griff-probe.mjs` (14, CDP-Finger + Maus), Gegenprobe gegen 3a7c86b ROT (6); gegen den ersten Stand von #203 (51ff557, unsichtbare Fläche) ebenfalls ROT.
+## 2.28.131 / 0.4.47 Personen der Akte → neu einordnen (HS5/Klaus 20.12.2026, Zweig `claude/do-131-personen`, baut auf #200) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Anlass:** ~250 Briefe sind sortiert/teils übergeben, danach trägt Klaus in der Akte Personen nach (Name, Anschrift, Konto, SV-/Personalnummer …).
+- **Personen geändert:** `DO_RAHMEN.personenStand?()` (Kennwort/Hash der Personen, FA baut die Brücke) + Ereignis `do-rahmen-personen` am Fenster (auch beim Fokus geprüft, Merker
+  `do-personen-stand-v1`): Haushalt neu lesen, die Liste neu einordnen wie beim Kernwechsel (`neuEinordnenLauf` in `src/app.tsx`, EIN Lauf, ein laufender wird abgelöst), Meldung
+  „Personen in der Akte geändert – n Dateien werden neu eingeordnet …“. Offene/automatische Felder kommen neu (Person aus der Akte geht jetzt auch vor „Familie X“).
+- **Widerspruch nie still (Kern `neuEinordnen`):** bestätigte oder per Stift gesetzte Person bleibt im Wert; ordnet die Akte über eine Nummer (`personImText` Treffer „nummer“) sicher eine
+  andere Person zu → „bitte prüfen: die Akte ordnet „X“ zu (nummer) – gespeichert „Y““, Bestätigung des Felds weg, Haken verfällt (`hakenFp` zählt „bitte prüfen“ mit), Index
+  `sicherheit` = „bitte prüfen“ (auch bei Quelle „du“). Schalter `__personKonfliktAlt`.
+- **Zahlendreher (`lib/vorbild.ts`, `zahlendreher`):** Kennung, die nur in einer Ziffer oder zwei benachbarten vertauschten von der eines bestätigten Dokuments abweicht (≥ 6 Zeichen,
+  ≥ 5 Ziffern), und die Person ist eine andere/offen → „bitte prüfen: Personalnummer …1032 fast wie …1023 bei „…“ (Ole Probe) – Zahlendreher?“. Rohwerte nur im Speicher. Schalter `__zahlendreherAlt`.
+- **Von Hand:** Knopf „Neu einordnen“ in der Siebe-Karte (`[data-neu-einordnen]`, mit Haken in „Bitte prüfen“ nur die gewählten), derselbe Lauf (`z.neuEinordnenHand`).
+- Proben `scripts/run-personen-neu-tests.mjs` (12, im Bau), Gegenprobe gegen 3a7c86b ROT (7); `tests/personen-neu-probe.mjs` (9, App), Gegenprobe ROT (7).
 
 ## 2.28.131 / 0.4.47 Kontoauszüge (HS5/Klaus 20.12.2026, Gerätefund: Kontoinhaber als Absender, Zweig `claude/do-131-kontoauszug`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
