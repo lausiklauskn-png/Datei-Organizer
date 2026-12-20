@@ -16,6 +16,16 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 2.28.131 / 0.4.47 Titel wandert mit, Sammel-Bearbeiten (HS5/Klaus 20.12.2026, Zweig `claude/do-131-titel`, baut auf #201) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Kern `lib/titelmuster.ts` (Meister hier, die FA zieht byte-gleich nach – Akte-Bibliothek, FA-125):** `titelMusterLernen(titel, daten)` zerlegt einen umbenannten Titel in feste und
+  wechselnde Teile (Art, Absender, Person, Datum in 12 Schreibweisen – auch „MM JJJJ“, weil „/“ im Dateinamen zu Leerzeichen wird –, Zeitraum); null ohne wechselnden Teil.
+  `titelAusMuster(muster, daten)` (null, wenn eine Angabe fehlt), `gleicheGruppe` (gleiche Art + gleicher Absender oder gemeinsame starke Kennung/Konto).
+- **App:** nach dem Umbenennen (Stift „Name“) Karte „Auch n weitere so benennen?“ (`[data-titel-angebot]`, Vorschau alt → neu, `src/titel-angebot.tsx`), danach „✓ n benannt · Rückgängig“;
+  selbst Umbenanntes (`Datei.titelVonHand`) wird nie überschrieben. **Sammel-Bearbeiten** (`src/sammel.tsx`): in „Bitte prüfen“ mit ≥ 2 Haken „Gemeinsam ändern (n)“ → Absender, Person,
+  Bereich, Art oder Titelmuster für alle, Vorschau alt → neu, wie der Stift (Verlauf, Lernen, Quelle „du“), danach „Rückgängig“ (Dateien, Verlauf, Gelerntes von vorher).
+- Proben `scripts/run-titelmuster-tests.mjs` (9, im Bau; Datum auch aus Anfang/Ende des Zeitraums), Gegenprobe gegen 3a7c86b ROT (8); `tests/titel-sammel-probe.mjs` (7, App), Gegenprobe ROT.
+
 ## 2.28.131 / 0.4.47 Personen der Akte → neu einordnen (HS5/Klaus 20.12.2026, Zweig `claude/do-131-personen`, baut auf #200) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Anlass:** ~250 Briefe sind sortiert/teils übergeben, danach trägt Klaus in der Akte Personen nach (Name, Anschrift, Konto, SV-/Personalnummer …).
