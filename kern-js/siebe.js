@@ -6,22 +6,13 @@ import { FOTOS, UNKLAR } from "./kategorien.js";
 import { absenderName } from "./eml.js";
 import { absenderWaehlen } from "./absenderwahl.js";
 import { fristWaehlen } from "./fristwahl.js";
-import { anschriftfeldZeilen, ausstellerIch, empfaengerImText, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.js";
+import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.js";
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige } from "./betraege.js";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.js";
 import { artMitModell, bereichMitModell } from "./wortmodell.js";
-import { BANKWORT, BUCHUNG, bankImKontoauszug, kontoinhaber, zeitraumImKontoauszug } from "./konto.js";
+import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.js";
 const kontoauszugAlt = () => !!globalThis.__kontoauszugAlt;
-const nurBuchstaben = (s) => s.toLowerCase().normalize("NFC").replace(/[^a-zäöüß]/g, "");
-function istKontoinhaber(wert, text) {
-  if (istEigenerName(wert, text)) return true;
-  const w = nurBuchstaben(wert.replace(/^(?:herrn?|frau)\s+/i, ""));
-  if (w.length < 5) return false;
-  return [kontoinhaber(text), ...anschriftfeldZeilen(text), ...empfaengerImText(text)].some((n) => {
-    const x = n ? nurBuchstaben(n.replace(/^(?:herrn?|frau)\s+/i, "")) : "";
-    return x.length >= 5 && (x === w || x.includes(w) || w.includes(x));
-  });
-}
+import { istKontoinhaber as istKontoinhaber2 } from "./konto.js";
 const STUFEN = [
   { nr: 0, name: "Eingang", kurz: "alles in einem Ordner" },
   { nr: 1, name: "Art", kurz: "Dateikopf, Doppelte" },
@@ -303,7 +294,7 @@ export {
   gesperrt,
   haushaltSetzen,
   ichSetzen,
-  istKontoinhaber,
+  istKontoinhaber2 as istKontoinhaber,
   istUnsicher,
   neuEinordnen,
   offeneFelder,

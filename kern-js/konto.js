@@ -1,5 +1,6 @@
 // Erzeugt aus Datei-Organizer lib/konto.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
 import { bankAusBlz, blzSchreibweise } from "./blz.js";
+import { anschriftfeldZeilen, empfaengerImText, istEigenerName } from "./ich.js";
 const BUCHUNG = /^\s*\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?:\s|$)/;
 const VERWECHSEL = { O: ["0"], "0": ["O", "8", "6"], I: ["1"], L: ["1"], "1": ["7", "I"], S: ["5"], "5": ["S", "6"], B: ["8"], "8": ["B", "0", "3"], Z: ["2"], "2": ["Z"], G: ["6"], "6": ["G", "5", "8"], "3": ["8"], "7": ["1"], "4": ["9"], "9": ["4"] };
 function ibanGueltig(iban) {
@@ -101,12 +102,30 @@ function zeitraumImKontoauszug(text) {
   }
   return null;
 }
+const nurBuchstaben = (s) => s.toLowerCase().normalize("NFC").replace(/[^a-zäöüß]/g, "");
+function istKontoinhaber(wert, text) {
+  if (!wert) return false;
+  if (istEigenerName(wert, text)) return true;
+  const w = nurBuchstaben(wert.replace(/^(?:herrn?|frau)\s+/i, ""));
+  if (w.length < 5) return false;
+  return [kontoinhaber(text), ...anschriftfeldZeilen(text), ...empfaengerImText(text)].some((n) => {
+    const x = n ? nurBuchstaben(n.replace(/^(?:herrn?|frau)\s+/i, "")) : "";
+    return x.length >= 5 && (x === w || x.includes(w) || w.includes(x));
+  });
+}
+function absenderFuerKontoauszug(wert, text, art) {
+  if (!wert || !/kontoauszug/i.test(art || "") || globalThis.__kontoauszugAlt || !istKontoinhaber(wert, text)) return void 0;
+  const b = bankImKontoauszug(text);
+  return b ? { wert: b.name, grund: `${b.grund} \u2013 \u201E${wert}\u201C ist der Kontoinhaber, nicht der Absender` } : null;
+}
 export {
   BANKWORT,
   BUCHUNG,
+  absenderFuerKontoauszug,
   bankImKontoauszug,
   ibanBerichtigen,
   ibanGueltig,
+  istKontoinhaber,
   kontoKennung,
   kontoinhaber,
   zeitraumImKontoauszug

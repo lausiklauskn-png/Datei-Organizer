@@ -16,7 +16,7 @@
  *  · Gemerkt wird je Kennung nur ein Hash (nie die Nummer selbst) mit den Feldwerten – für Dokumente, die später kommen.
  */
 import { bankAusBlz, blzSchreibweise } from "./blz.ts";
-import { kontoKennung, kontoinhaber } from "./konto.ts";
+import { absenderFuerKontoauszug, kontoKennung, kontoinhaber } from "./konto.ts";
 import type { Datei, Wert } from "./typen.ts";
 
 export const VORBILD_FELDER = ["absender", "betrifft", "kategorie", "schriftstueck"] as const;
@@ -96,6 +96,8 @@ export function vorbilderSammeln(dateien: Datei[], o: VorbildOptionen = {}): Vor
       // beim Konto zählt auch ein sicher im Kopf erkannter Wert (Bank im Briefkopf, Kontoinhaber im Anschriftfeld) – sonst nur Bestätigtes
       for (const f of WEITER[k.art]) {
         const w = d.felder[f]; if (!w?.wert || leerWert(w.wert) || istVorbildWert(w)) continue;
+        // 2.28.131 (Gerätefund Kontoauszüge): der Kontoinhaber ist nie der Absender – ein (auch bestätigter) Inhaber-Absender ist kein Vorbild
+        if (f === "absender" && absenderFuerKontoauszug(w.wert, d.volltext || d.kopfText || "", d.felder.schriftstueck?.wert) !== undefined) continue;
         const ja = best(d, f), kopf = !ja && k.art === "Konto" && w.sicher && w.quelle === "regel";
         if (!ja && !kopf) continue;
         const h = kennungHash(k), e = (neu[h] ||= { felder: {}, kopf: {}, von: d.name, art: k.art });
@@ -166,6 +168,7 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
             setze(f, { ...w, grund: `${w.grund} · Vorbild „${e.von}“ sagt „${v}“ – nicht übernommen` });
           continue;
         }
+        if (f === "absender" && absenderFuerKontoauszug(v, d.volltext || d.kopfText || "", (neu || d).felder.schriftstueck?.wert) !== undefined) continue; // Kontoinhaber nie Absender
         setze(f, { wert: v, sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} „${e.von}“ · gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` });
       }
     }

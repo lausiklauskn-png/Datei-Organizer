@@ -6,20 +6,14 @@ import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
-import { anschriftfeldZeilen, ausstellerIch, empfaengerImText, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.ts";
+import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.ts";
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
-import { BANKWORT, BUCHUNG, bankImKontoauszug, kontoinhaber, zeitraumImKontoauszug } from "./konto.ts";
+import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.ts";
 /** Prüfschalter für die Gegenprobe (nur Proben): Kontoauszug wie vor 2.28.131. */
 const kontoauszugAlt = () => !!(globalThis as { __kontoauszugAlt?: boolean }).__kontoauszugAlt;
-const nurBuchstaben = (s: string) => s.toLowerCase().normalize("NFC").replace(/[^a-zäöüß]/g, "");
-/** Ist `wert` der Kontoinhaber (Feld „Kontoinhaber:“, Name im Anschriftfeld, „Herrn/Frau …“) oder dein Name? */
-export function istKontoinhaber(wert: string, text: string): boolean {
-  if (istEigenerName(wert, text)) return true;
-  const w = nurBuchstaben(wert.replace(/^(?:herrn?|frau)\s+/i, "")); if (w.length < 5) return false;
-  return [kontoinhaber(text), ...anschriftfeldZeilen(text), ...empfaengerImText(text)].some((n) => { const x = n ? nurBuchstaben(n.replace(/^(?:herrn?|frau)\s+/i, "")) : ""; return x.length >= 5 && (x === w || x.includes(w) || w.includes(x)); });
-}
+export { istKontoinhaber } from "./konto.ts";
 import type { Lernregel } from "./typen.ts";
 
 /**

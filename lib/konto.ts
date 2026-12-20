@@ -2,6 +2,7 @@
  *  Zeitraum. 2.28.131 (HS5/Klaus 20.12., Gerätefund): beim Kontoauszug ist die Bank der Absender – nie der Kontoinhaber; der Kontoinhaber ist die Person.
  *  Ohne Oberfläche, ohne Netz. */
 import { bankAusBlz, blzSchreibweise } from "./blz.ts";
+import { anschriftfeldZeilen, empfaengerImText, istEigenerName } from "./ich.ts";
 
 type Kennung = { art: string; wert: string };
 
@@ -97,4 +98,21 @@ export function zeitraumImKontoauszug(text: string): { von: string; bis: string;
     if (von <= bis) return { von, bis, grund: `„${z.trim().slice(0, 60)}“` };
   }
   return null;
+}
+
+// ---------- Kontoinhaber ----------
+const nurBuchstaben = (s: string) => s.toLowerCase().normalize("NFC").replace(/[^a-zäöüß]/g, "");
+/** Ist `wert` der Kontoinhaber (Feld „Kontoinhaber:“, Name im Anschriftfeld, „Herrn/Frau …“) oder dein Name? Beim Kontoauszug nie der Absender –
+ *  gilt für die Siebe, den KI-Plan und den Vorbild-Abgleich (2.28.131). */
+export function istKontoinhaber(wert: string, text: string): boolean {
+  if (!wert) return false;
+  if (istEigenerName(wert, text)) return true;
+  const w = nurBuchstaben(wert.replace(/^(?:herrn?|frau)\s+/i, "")); if (w.length < 5) return false;
+  return [kontoinhaber(text), ...anschriftfeldZeilen(text), ...empfaengerImText(text)].some((n) => { const x = n ? nurBuchstaben(n.replace(/^(?:herrn?|frau)\s+/i, "")) : ""; return x.length >= 5 && (x === w || x.includes(w) || w.includes(x)); });
+}
+/** Beim Kontoauszug: ein Absender von außen (KI-Plan, Vorbild), der der Kontoinhaber ist, wird nicht übernommen – statt dessen die Bank (oder nichts). */
+export function absenderFuerKontoauszug(wert: string | undefined, text: string, art: string | undefined): { wert: string; grund: string } | null | undefined {
+  if (!wert || !/kontoauszug/i.test(art || "") || (globalThis as { __kontoauszugAlt?: boolean }).__kontoauszugAlt || !istKontoinhaber(wert, text)) return undefined; // undefined = Wert passt
+  const b = bankImKontoauszug(text);
+  return b ? { wert: b.name, grund: `${b.grund} – „${wert}“ ist der Kontoinhaber, nicht der Absender` } : null; // null = nicht übernehmen
 }

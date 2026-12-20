@@ -113,5 +113,31 @@ if (S.neuEinordnen) {
   soll("KERN_STAND erhöht (die App ordnet einmal neu ein)", S.KERN_STAND && S.KERN_STAND >= "2.28.131", S.KERN_STAND);
 }
 
+// ---------- 7) HS5-Präzisierung: wer überschreibt den Bank-Absender? Vorbild-Kette und KI-Plan ----------
+let V = null; try { V = await import(pathToFileURL(`${wurzel}/lib/vorbild.ts`).href); } catch { /* alter Stand */ }
+let K = null; try { K = await import(pathToFileURL(`${wurzel}/lib/konto.ts`).href); } catch { /* alter Stand: keine konto.ts */ }
+const KS = await import(pathToFileURL(`${wurzel}/lib/ki-sortieren.ts`).href);
+{ const IB = iban("99999999", "5550001"); // gültige Prüfziffer, BLZ in keinem Verzeichnis → keine Bank aus der BLZ
+  const ausz = (nr, kopfBank) => `${kopfBank ? `${kopfBank}\n` : ""}Klaus Probemann\nAhornweg 5\n12345 Probestadt\n\nKontoauszug Nr. ${nr}\nKontoinhaber: Klaus Probemann\nIBAN ${IB}\n0${nr}.04. 0${nr}.04. Lastschrift Stadtwerke -50,00\nNeuer Saldo 1.000,00`;
+  const a = sieb("Auszug A.pdf", ausz(1, "Probebank Musterstadt eG"));
+  // so war es bei Klaus: der erste Auszug wurde (per KI) mit dem Kontoinhaber als Absender bestätigt
+  const A = { ...a, felder: { ...a.felder, absender: { wert: "Klaus Probemann", sicher: true, quelle: "ki", grund: "von der KI eingeordnet" } }, bestaetigt: { absender: true } };
+  const B = sieb("Auszug B.pdf", ausz(2)), C = sieb("Auszug C.pdf", ausz(3));
+  const liste = V ? V.vorbildAbgleich([A, B, C]).dateien : [A, B, C];
+  const b = liste[1].felder.absender, c = liste[2].felder.absender;
+  soll("Vorbild-Kette: ein mit dem Kontoinhaber bestätigter Auszug gibt „Klaus Probemann“ NICHT als Absender an andere Auszüge desselben Kontos weiter", b?.wert !== "Klaus Probemann" && c?.wert !== "Klaus Probemann", `${zeig(b)} / ${zeig(c)}`);
+  // ein sicher „im Kopf“ erkannter Inhaber-Absender (alter Stand: „Briefkopf oben“) ist ebenfalls kein Vorbild
+  const Aregel = { ...a, felder: { ...a.felder, absender: { wert: "Klaus Probemann", sicher: true, quelle: "regel", grund: "Briefkopf oben" } } };
+  const l2 = V ? V.vorbildAbgleich([Aregel, sieb("Auszug D.pdf", ausz(4))]).dateien : [];
+  soll("Vorbild-Kette: auch ein sicher im Kopf erkannter Inhaber-Absender ist kein Vorbild", !!V && l2[1]?.felder.absender?.wert !== "Klaus Probemann", zeig(l2[1]?.felder.absender));
+  // KI-Plan nennt den Kontoinhaber als Absender → die Bank aus dem Text gilt (sonst nichts übernommen)
+  const k1 = K?.absenderFuerKontoauszug?.("Klaus Probemann", ausz(1, "Probebank Musterstadt eG"), "Kontoauszug");
+  const k2 = K?.absenderFuerKontoauszug?.("Klaus Probemann", ausz(2), "Kontoauszug");
+  const k3 = K?.absenderFuerKontoauszug?.("Probebank Musterstadt eG", ausz(1, "Probebank Musterstadt eG"), "Kontoauszug");
+  soll("KI-Plan: „Klaus Probemann“ als Absender → Bank aus dem Text; ohne Bank nicht übernommen; eine Bank bleibt", k1?.wert === "Probebank Musterstadt eG" && k2 === null && k3 === undefined, `${JSON.stringify(k1)} / ${JSON.stringify(k2)} / ${JSON.stringify(k3)}`);
+  const auftrag = KS.sortierAuftrag ? KS.sortierAuftrag([{ kennung: "D01", text: "Kontoauszug" }]) : "";
+  soll("KI-Auftrag sagt: beim Kontoauszug die Bank, nie der Kontoinhaber", /Kontoauszug die Bank, nie der Kontoinhaber/.test(typeof auftrag === "string" ? auftrag : JSON.stringify(auftrag)));
+}
+
 console.log(`\nKontoauszug (2.28.131): ${gruen} grün, ${rot} rot`);
 process.exit(rot ? 1 : 0);

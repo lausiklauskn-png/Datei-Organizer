@@ -1,6 +1,6 @@
 // Erzeugt aus Datei-Organizer lib/vorbild.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
 import { bankAusBlz, blzSchreibweise } from "./blz.js";
-import { kontoKennung, kontoinhaber } from "./konto.js";
+import { absenderFuerKontoauszug, kontoKennung, kontoinhaber } from "./konto.js";
 const VORBILD_FELDER = ["absender", "betrifft", "kategorie", "schriftstueck"];
 const VORBILD_GRUND = "wie best\xE4tigtes Dokument";
 const WEITER = {
@@ -73,6 +73,7 @@ function vorbilderSammeln(dateien, o = {}) {
       for (const f of WEITER[k.art]) {
         const w = d.felder[f];
         if (!w?.wert || leerWert(w.wert) || istVorbildWert(w)) continue;
+        if (f === "absender" && absenderFuerKontoauszug(w.wert, d.volltext || d.kopfText || "", d.felder.schriftstueck?.wert) !== void 0) continue;
         const ja = best(d, f), kopf = !ja && k.art === "Konto" && w.sicher && w.quelle === "regel";
         if (!ja && !kopf) continue;
         const h = kennungHash(k), e = neu[h] || (neu[h] = { felder: {}, kopf: {}, von: d.name, art: k.art });
@@ -142,6 +143,7 @@ function vorbildAbgleich(dateien, o = {}) {
             setze(f, { ...w, grund: `${w.grund} \xB7 Vorbild \u201E${e2.von}\u201C sagt \u201E${v}\u201C \u2013 nicht \xFCbernommen` });
           continue;
         }
+        if (f === "absender" && absenderFuerKontoauszug(v, d.volltext || d.kopfText || "", (neu || d).felder.schriftstueck?.wert) !== void 0) continue;
         setze(f, { wert: v, sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} \u201E${e2.von}\u201C \xB7 gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` });
       }
     }
