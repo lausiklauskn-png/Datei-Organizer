@@ -25,7 +25,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/maske-alt" && for f in maske ki-auftrag namensmuster; do git show 88fbb6150c88f461835143c9746af5066a51e1df:lib/maske/$f.ts > "$RUNNER_TEMP/maske-alt/$f.ts"; done
           node scripts/run-maske-leck-tests.mjs --alt "$RUNNER_TEMP/maske-alt"
       - name: Browser
-        run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+        # 0.4.48: die Microsoft-Paketquelle des Runners (packages.microsoft.com) antwortet zeitweise 403 – apt-get des Playwright-Installers brach dann ab („Failed to install browsers“); sie wird für Chromium nicht gebraucht
+        run: sudo rm -f /etc/apt/sources.list.d/*microsoft* && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Oberfläche
         run: node tests/ui-probe.mjs
       - name: Oberfläche Spracherkennung (Whisper, Testfeld, Rückfall)
@@ -156,7 +157,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Browser
-        run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+        # 0.4.48: die Microsoft-Paketquelle des Runners (packages.microsoft.com) antwortet zeitweise 403 – apt-get des Playwright-Installers brach dann ab („Failed to install browsers“); sie wird für Chromium nicht gebraucht
+        run: sudo rm -f /etc/apt/sources.list.d/*microsoft* && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Alter Stand 0a7afa9 für die Gegenproben (Ordnerwahl, Mit KI bearbeiten)
         run: |
           git fetch -q --depth 1 origin 0a7afa953269247488657dc541a00c786a676a57
@@ -528,7 +530,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Browser
-        run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+        # 0.4.48: die Microsoft-Paketquelle des Runners (packages.microsoft.com) antwortet zeitweise 403 – apt-get des Playwright-Installers brach dann ab („Failed to install browsers“); sie wird für Chromium nicht gebraucht
+        run: sudo rm -f /etc/apt/sources.list.d/*microsoft* && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Speicher-Probe (94 Stapel ≈ 600 MB, Arbeitsordner, App-Speicher < 50 MB, Pausen, Freigeben)
         run: node tests/speicher-probe.mjs
       - name: Speicher-Probe – Gegenprobe gegen 3231e03 (vor 2.28.121) muss ROT sein
