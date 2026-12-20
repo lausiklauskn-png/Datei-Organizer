@@ -1400,6 +1400,13 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>„Neu auswerten“: markierte Briefe – auch schon bestätigte – mit den heutigen Regeln neu auswerten; du siehst je Feld alt → neu und wählst, was übernommen wird. Felder, die du selbst gesetzt hast, sind nicht angehakt.</li>
+        <li>Gehaltsabrechnungen: der Betrag ist die Monats-Auszahlung – nie die Jahres-/kumulierte Spalte, nie Aufgelaufenes, auch ohne Netto-Abzüge-Block nie Brutto oder ein Jahreswert. Wächst die Auszahlung Monat für Monat wie eine Summe, steht sie unter „bitte prüfen“.</li>
+        <li>Ein Tabellenkopf („SV-Tage KV RV …“) ist nie Absender, ein Feldwort („Geburtsdatum“) nie eine Nummer – bei einem Tabellenkopf gilt der Wert darunter.</li>
+        <li>Jeder getrennte Brief merkt sich Quelldatei und Seiten: übergibst du denselben Scan noch einmal, erkennt die Akte die Briefe wieder und legt keine Doppelten an. Ein Titel besteht nie nur aus einem Datum.</li>
+        <li>Wurde ein Stapel mitten im Speichern durch ein Update unterbrochen, holt der automatische Lauf die fehlenden Briefe nach.</li>
+        <li>Die Zeile „Lesen: Schnell · PDF mit Text“ an der Ordner-Karte ist deutlich lesbar, auch am Handy.</li>
+        <li>Die Vorschau wartet bis zu 60 Sekunden und zählt dabei mit.</li>
         <li>Briefe speichern viel schneller: aus einem großen Scan bekommt jeder Brief nur seine eigenen Seitenbilder (vorher trug jeder Brief alle Bilder des Stapels mit); „Rest ≈“ zählt das Speichern mit.</li>
         <li>Wird der automatische Lauf mitten im Speichern unterbrochen, holt er nach dem Neustart die fehlenden Briefe nach – keiner fehlt, keiner doppelt.</li>
         <li>Kontoauszüge: Absender ist die Bank, nie der Kontoinhaber; der Kontoinhaber ist die Person. Beträge mit Minus, „S/H“ oder „Soll/Haben“ werden mit Vorzeichen gelesen.</li>
