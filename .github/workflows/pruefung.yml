@@ -110,6 +110,13 @@ jobs:
           git fetch -q --depth 1 origin 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 || true
           mkdir -p "$RUNNER_TEMP/alt-131p" && git archive 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 app testdaten | tar -x -C "$RUNNER_TEMP/alt-131p"
           if node tests/personen-neu-probe.mjs --wurzel "$RUNNER_TEMP/alt-131p"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 2.28.131 Teil fortsetzen (Neustart mitten im Speichern – fehlende Briefe kommen, keiner doppelt)
+        run: node tests/teil-fortsetzen-probe.mjs
+      - name: 2.28.131 Teil fortsetzen – Gegenprobe gegen 3a7c86b muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 || true
+          mkdir -p "$RUNNER_TEMP/alt-131f" && git archive 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 app testdaten | tar -x -C "$RUNNER_TEMP/alt-131f"
+          if node tests/teil-fortsetzen-probe.mjs --wurzel "$RUNNER_TEMP/alt-131f"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
 
 
   # Zweiter Teil der Oberflächen-Proben, parallel zum ersten (17.12.2026: ein Job lief über 45 Minuten und wurde abgebrochen – auch auf main).
@@ -424,6 +431,9 @@ jobs:
       - name: 2.28.130 Paket – Lesetempo (Hybrid, Restzeit), Gegenprobe „jede Seite Genau“ muss ROT sein
         run: |
           if node scripts/run-stapel-tempo-tests.mjs --gegenprobe; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 2.28.131 Paket – Briefe speichern (nur die Seitenbilder des Teils, Restzeit mit Speicherphase), Gegenprobe muss ROT sein
+        run: |
+          if node scripts/run-stapel-speichern-tests.mjs --gegenprobe; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 2.28.127 Paket @ FA 181dc20 – Gegenprobe Trennstellen gegen e2f5b54 muss ROT sein
         run: |
           git fetch -q --depth 1 origin e2f5b54a2be70089b76e40f2bb54b63a3b76a6f0 || true

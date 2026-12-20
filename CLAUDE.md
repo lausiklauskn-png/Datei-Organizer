@@ -24,6 +24,24 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   dockt < 24 px am Platz ab Werk an, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`; `touch-action: none`. Schalter `__griffNahAlt`, `__fangzoneAlt`.
   Probe `tests/griff-probe.mjs` (14, CDP-Finger + Maus), Gegenprobe gegen 3a7c86b ROT (6); gegen den ersten Stand von #203 (51ff557, unsichtbare Fläche) ebenfalls ROT.
 
+## 2.28.131 / 0.4.47 Briefe speichern schnell (HS5/Klaus 20.12.2026, Gerätefund FA 2.28.130 + DO 0.4.46: „speichert 6 → 17 von 36“ in 3,5 h, „Rest ≈“ stand; Zweig `claude/do-131-speichern`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Ursache:** viele Scanner legen EIN Ressourcen-Verzeichnis mit allen Seitenbildern an; `copyPages` nahm in jeden Teil alle Bilder mit (35 Teile eines 70-Seiten-Scans 1.470 MB
+  statt 42 MB) – Brücke, `_Organizer-Arbeit` und Einlesen schleppten den ganzen Stapel je Brief.
+- **Paket @ FA main 0878e41 (FA #445 gemergt):** `ressourcenSchlank` (`stapel-werkzeug/kern/index.ts`, nur die genutzten XObjects je Seite, Original unverändert), Restzeit mit der Speicherphase
+  (`msBrief`, `briefeJeDatei`; Speichern ist keine Lesezeit). Laufender Stand bleibt. Schalter `__ressourcenSchlankAus`, `__restOhneSpeichernAlt`.
+- Probe `scripts/run-stapel-speichern-tests.mjs` (14, byte-gleich mit FA, im Bau), Gegenprobe ROT (10). Messung `tests/_speichern-messung.mjs` (kein CI-Schritt; 72 Seiten, 36 Briefe,
+  gemeinsame Bilder, Ordner der App nachgestellt): vorher 4.711 ms je Brief und 1.512 MB in den Arbeitsordner, jetzt 230 ms und 22 MB.
+- **Teil fortsetzen (`src/nachtlauf.tsx`):** bis 0.4.46 galt ein Stapel nach einem Neustart mitten im Speichern als erledigt (DO-Stand nach dem ERSTEN Brief, `schonGetrennt` bei
+  einem Brief in der Liste) – die übrigen Briefe fehlten still. Jetzt erledigt erst mit dem letzten Brief (`uebergebenEinzeln` k/n), „schon getrennt“ nur, wenn alle „Brief k von n“
+  da sind (`briefeGespeichert`; Merker `do-stapel-briefe-v1` ergänzt statt ersetzt), schon gespeicherte Briefe werden beim Fortsetzen nicht noch einmal angelegt. Schalter
+  `__teilFortsetzenAlt`. Probe `tests/teil-fortsetzen-probe.mjs` (7, der 4. Brief hängt, neu geladen), Gegenprobe gegen 3a7c86b ROT (nur 3 von 5, 3× zurückgelesen).
+- **Kein zweites Lesen je Brief (Klaus' Foto: „0 von 1 Dateien gelesen“ je gespeichertem Brief):** das war `einlesenAus` des Organizers – jeder Teil wurde aus dem
+  Arbeitsordner über die Brücke zurückgelesen, dann SHA-256, Prüfkern, PDF-Kennung (Text kam schon aus dem Lauf, keine zweite Texterkennung). Jetzt nimmt das Einlesen die Bytes
+  aus dem Speicher (`alsQuellDatei`, einmalig; Schalter `__teilZurueckLesenAlt`), Lieferungen des Laufs sind `still` (keine zweite Fortschrittszeile, keine Hinweis-Meldung; Fehler bleiben).
+- **Ältere Stände (Messung, 72 Seiten/36 Briefe):** 0.4.44 (da998f5) 4.464 ms je Brief, 0.4.46 (b71ac8a) 4.492 ms, je 1.512 MB – gleich langsam; vor 0.4.43 (3231e03, 8ae6aaa) mit der
+  Messung nicht vergleichbar (anderer Ablauf). Das Kopieren aller Bilder steckt seit jeher in `stapelZerlegen`; mit 0.4.43 kam Schreiben + Zurücklesen über die Brücke je Brief dazu.
+
 ## 2.28.131 / 0.4.47 Titel wandert mit, Sammel-Bearbeiten (HS5/Klaus 20.12.2026, Zweig `claude/do-131-titel`, baut auf #201) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Kern `lib/titelmuster.ts` (Meister hier, die FA zieht byte-gleich nach – Akte-Bibliothek, FA-125):** `titelMusterLernen(titel, daten)` zerlegt einen umbenannten Titel in feste und
