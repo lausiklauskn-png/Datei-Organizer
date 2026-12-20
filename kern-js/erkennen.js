@@ -89,6 +89,28 @@ const NUMMER_REGELN = [
   { art: "Z\xE4hlernummer", muster: /(?:zähler(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{3,20}[A-Z0-9])/i },
   { art: "Sendungsnummer", muster: /(?:sendungs(?:-?nr\.?|nummer)|tracking)\s*[:.]?\s*([A-Z0-9]{8,30})/i }
 ];
+function nummerTaugt(art, w2) {
+  if (art === "Aktenzeichen") return /[\d/]/.test(w2);
+  return /\d/.test(w2);
+}
+function nummerWert(t, r) {
+  const g = new RegExp(r.muster.source, r.muster.flags.includes("g") ? r.muster.flags : r.muster.flags + "g");
+  for (const m of t.matchAll(g)) {
+    const w2 = m[1].trim().replace(/\s{2,}/g, " ");
+    if (nummerTaugt(r.art, w2)) return w2;
+    const i = m.index ?? 0, za = t.lastIndexOf("\n", i) + 1, ze = t.indexOf("\n", i), naechste = ze < 0 ? "" : t.slice(ze + 1, (t.indexOf("\n", ze + 1) + 1 || t.length + 1) - 1);
+    const spalte = i - za;
+    for (const tok of naechste.matchAll(/\S+/g)) {
+      const a = tok.index ?? 0, e = a + tok[0].length;
+      if (e >= spalte && a <= spalte + 6) {
+        const v = tok[0].replace(/[.,;:]$/, "");
+        if (/^[A-Z0-9][A-Z0-9\-/]{1,20}$/i.test(v) && /\d/.test(v) && !/^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(v)) return v;
+        break;
+      }
+    }
+  }
+  return null;
+}
 function erkenneNummern(t) {
   const aus = [];
   const gesehen = /* @__PURE__ */ new Set();
@@ -100,8 +122,13 @@ function erkenneNummern(t) {
     }
   };
   for (const r of NUMMER_REGELN) {
-    const m = t.match(r.muster);
-    if (m) neu(r.art, m[1].trim().replace(/\s{2,}/g, " "));
+    if (globalThis.__nummerFeldwortAlt) {
+      const m = t.match(r.muster);
+      if (m) neu(r.art, m[1].trim().replace(/\s{2,}/g, " "));
+      continue;
+    }
+    const w2 = nummerWert(t, r);
+    if (w2) neu(r.art, w2);
   }
   const iban = t.match(/\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)\b/);
   if (iban) {
@@ -582,7 +609,7 @@ function betragLohn(text) {
   const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
   const betraege = (z) => [...z.matchAll(new RegExp(B_BETRAG.source, "g"))].map((m) => m[1]);
   const summeIdx = zeilen.findIndex((z) => NETTO_SUMME.test(z)), abzugIdx = summeIdx >= 0 ? summeIdx : zeilen.findIndex((z) => NETTO_ABZUG.test(z));
-  if (abzugIdx < 0) return void 0;
+  if (abzugIdx < 0) return ohneNettoAlt() || !/brutto|bezüge|bezuege/i.test(text) || !/lohnsteuer|rentenversicherung|krankenversicherung|sozialversicherung|\b(?:kv|rv|av|pv)\s*-?\s*an\b|steuerklasse/i.test(text) || /rechnung\s*(?:nr|nummer)|\bust\b|umsatzsteuer|bescheinigung|bescheid|bewilligung|kontoauszug|kontostand/i.test(zeilen.slice(0, 10).join("\n")) ? void 0 : lohnOhneNettoBlock(zeilen, betraege);
   const kopf = jahrAlt() ? void 0 : zeilen.slice(0, abzugIdx + 1).find((z) => JAHR_SPALTE.test(z) && !/\d/.test(z));
   const jahrZuerst = !!kopf && MONAT_SPALTE.test(kopf) && JAHR_SPALTE.exec(kopf).index < MONAT_SPALTE.exec(kopf).index;
   const spalte = (n) => !kopf || n < 2 ? n - 1 : jahrZuerst ? n - 1 : n - 2;
@@ -623,12 +650,39 @@ function betragLohn(text) {
   if (gut.length) return gut.reduce((a, b) => b.cent < a.cent ? b : a).w;
   return kandidaten.length ? { ...kandidaten[0].w, sicher: false, grund: "Auszahlung gr\xF6\xDFer als das Gesamt-Brutto des Monats bzw. ein Jahreswert \u2013 bitte pr\xFCfen" } : void 0;
 }
+const ohneNettoAlt = () => !!globalThis.__ohneNettoAlt;
+function lohnOhneNettoBlock(zeilen, betraege) {
+  const brutto = zeilen.filter((z) => !JAHR_ZEILE.test(z) && !/jahres/i.test(z)).flatMap((z) => [...z.matchAll(/(?<!steuer\s?-?\s?|sv\s?-?\s?)brutto[^\d\n]{0,30}/gi)].map((m) => betraege(z.slice((m.index || 0) + m[0].length))[0]).filter(Boolean).map((x) => bCent(x))).filter((c) => c > 0);
+  const bruttoMonat = brutto.length ? Math.max(...brutto) : NaN;
+  const NETTO_ZEILE = /(?<![\p{L}])(?:netto\s*-?\s*auszahlung|netto(?:betrag|verdienst|bezüge|bezuege|lohn|gehalt|entgelt)?|auszahlung(?:sbetrag)?|auszuzahlen(?:der\s+betrag)?|überweisung(?:sbetrag)?|ueberweisung(?:sbetrag)?|zahlbetrag)(?![\p{L}])/iu;
+  const kand = [];
+  zeilen.forEach((z0, i) => {
+    const z = z0.replace(/\b[A-Z]{2}[0-9O]{2}(?:\s?[0-9O]{4}){3,7}(?:\s?[0-9O]{1,3})?\b/g, " ");
+    if (JAHR_ZEILE.test(z) || /jahres|\*\*|\bvwl\b|vermögenswirks/i.test(z) || NETTO_ABZUG.test(z)) return;
+    const ms = [...z.matchAll(new RegExp(NETTO_ZEILE.source, "giu"))];
+    if (!ms.length) return;
+    const m = ms[ms.length - 1], rest = z.slice((m.index || 0) + m[0].length);
+    const b = betraege(rest);
+    if (!b.length || /^[^\d]*-\s*\d/.test(rest)) return;
+    const wert = b[0].replace(/\s/g, "."), cent = bCent(wert);
+    if (cent > 0) kand.push({ wert, cent, zeile: z0, ausz: AUSZAHLUNG.test(m[0]), i });
+  });
+  const gut = kand.filter((k) => !Number.isFinite(bruttoMonat) || k.cent <= bruttoMonat + 100);
+  const reihe = gut.some((k) => k.ausz) ? gut.filter((k) => k.ausz) : gut;
+  if (reihe.length) {
+    const k = reihe[reihe.length - 1];
+    const sicher = Number.isFinite(bruttoMonat) ? k.cent <= bruttoMonat : k.ausz && reihe.length === 1;
+    return w(`${k.wert} \u20AC`, sicher, sicher ? `Auszahlung der Gehaltsabrechnung \u201E${k.zeile.slice(0, 40)}\u201C (kleiner als das Gesamt-Brutto)` : `Auszahlung \u201E${k.zeile.slice(0, 40)}\u201C \u2013 kein Gesamt-Brutto zum Vergleich, bitte pr\xFCfen`);
+  }
+  return w("", false, "Gehaltsabrechnung ohne Auszahlung oder Netto \u2013 Brutto und Jahreswerte sind nie der Betrag, bitte pr\xFCfen");
+}
 const jahrblockAlt = () => !!globalThis.__jahrblockAlt;
 const JAHR_ZEILE = /(aufgelaufen|jahreswert|jahressumme|kumuliert|lfd\.?\s*jahr|seit\s+jahresbeginn)/i;
 function erkenneBetrag(text) {
   if (!text) return void 0;
   const lohn = betragLohn(text);
-  if (lohn) return lohn;
+  if (lohn?.wert) return lohn;
+  const ohneAusz = lohn && !lohn.wert ? lohn.grund : "";
   const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
   const kand = [];
   zeilen.forEach((z, idx) => {
@@ -646,6 +700,7 @@ function erkenneBetrag(text) {
   if (!gut.length) return void 0;
   const best = Math.min(...gut.map((k) => k.rang));
   const wahl = best === 50 ? gut.filter((k) => k.rang === 50).sort((a, b) => b.cent - a.cent)[0] : gut.filter((k) => k.rang === best).sort((a, b) => b.idx - a.idx)[0];
+  if (ohneAusz) return w(`${wahl.wert} \u20AC`, false, ohneAusz);
   return w(`${wahl.wert} \u20AC`, best < 50, best === 50 ? "gr\xF6\xDFter Betrag im Text (ohne Netto/MwSt)" : `\u201E${wahl.vor.trim().slice(-30)} ${wahl.wert}\u201C`);
 }
 function dringlichkeit(frist, heute) {

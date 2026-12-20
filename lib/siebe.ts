@@ -193,8 +193,8 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       setze(d, "betrag", erkenneBetrag(voll));
       const g = gehaltLesen(voll);
       // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
-      const lohn = betragLohn(voll);
-      if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
+      const lohn0 = betragLohn(voll), lohn = lohn0?.wert ? lohn0 : undefined, ohneAuszahlung = lohn0 && !lohn0.wert ? lohn0.grund : "";
+      if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (ohneAuszahlung) delete g.auszahlung; else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
       // 2.28.125 (für BookLedger): alle Beträge mit Rolle; bei Gehalt die Auszahlung aus der festen Regel; `betrag` = Hauptbetrag (solange nicht von dir)
       { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g || istGehaltsabrechnung(voll);
         const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
@@ -218,6 +218,8 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt) && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
         // 0.4.48 (Klaus' Dezember-Abrechnung: Betrag „-800,00 €“ aus den Netto-Abzügen): eine Gehaltsabrechnung hat nie einen negativen Hauptbetrag – ohne Auszahlung bleibt er unsicher
         const bc = centAus(d.felder.betrag?.wert);
+        // 0.4.48 (Gerätefund Aug 2012: 9.000,00 €): ohne Auszahlung/Netto-Zeile ist der Betrag einer Gehaltsabrechnung nie sicher (Brutto/Jahreswert)
+        if (ohneAuszahlung && d.felder.betrag?.quelle === "regel" && d.felder.betrag.sicher) setze(d, "betrag", { ...d.felder.betrag, sicher: false, grund: ohneAuszahlung });
         if (gehalt && !lohnRollenAlt() && bc !== null && bc < 0 && d.felder.betrag?.quelle === "regel") setze(d, "betrag", { ...d.felder.betrag!, sicher: false, grund: "negativer Betrag aus den Netto-Abzügen – keine Auszahlung gefunden, bitte prüfen" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
