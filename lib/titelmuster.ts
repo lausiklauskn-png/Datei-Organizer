@@ -5,7 +5,8 @@
 
 export type TitelDaten = { art?: string; absender?: string; person?: string; datum?: string /* ISO JJJJ-MM-TT */; zeitraum?: { von: string; bis: string } };
 export type TitelFeld = "art" | "absender" | "person" | "datum" | "zeitraum";
-export type TitelTeil = { fest: string } | { feld: TitelFeld; format?: string };
+/** `quelle` beim Datum: das Briefdatum (ab Werk), oder Anfang/Ende des Zeitraums (Kontoauszug „03/2015“ aus „vom 01.03. bis 31.03.2015“). */
+export type TitelTeil = { fest: string } | { feld: TitelFeld; format?: string; quelle?: "datum" | "von" | "bis" };
 export type TitelMuster = { fassung: 1; teile: TitelTeil[] };
 
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
@@ -45,8 +46,10 @@ export function titelMusterLernen(neuerTitel: string, d: TitelDaten): TitelMuste
   const kand: Array<{ text: string; teil: TitelTeil }> = [];
   const zr = zeitraumText(d.zeitraum); if (zr) kand.push({ text: zr, teil: { feld: "zeitraum" } });
   for (const f of ["absender", "person", "art"] as const) { const v = (d[f] || "").trim(); if (v.length >= 2 && !/^unbekannt$/i.test(v)) kand.push({ text: v, teil: { feld: f } }); }
-  const dq = d.datum || d.zeitraum?.bis;
-  for (const fm of DATUM_FORMATE) { const t = datumText(dq, fm); if (t) kand.push({ text: t, teil: { feld: "datum", format: fm } }); }
+  // Datum: zuerst das Briefdatum, dann Ende, dann Anfang des Zeitraums – derselbe Text zählt nur einmal (der erste gewinnt)
+  const gesehen = new Set<string>();
+  for (const [quelle, iso] of [["datum", d.datum], ["bis", d.zeitraum?.bis], ["von", d.zeitraum?.von]] as const)
+    for (const fm of DATUM_FORMATE) { const t = datumText(iso, fm); if (t && !gesehen.has(t)) { gesehen.add(t); kand.push({ text: t, teil: quelle === "datum" ? { feld: "datum", format: fm } : { feld: "datum", format: fm, quelle } }); } }
   kand.sort((a, b) => b.text.length - a.text.length);
   const teile: TitelTeil[] = []; let rest = titel, wechselt = false;
   while (rest) {
@@ -71,7 +74,8 @@ export function titelAusMuster(m: TitelMuster, d: TitelDaten): string | null {
   let aus = "";
   for (const t of m.teile) {
     if ("fest" in t) { aus += t.fest; continue; }
-    const v = t.feld === "datum" ? datumText(d.datum || d.zeitraum?.bis, t.format || "TT.MM.JJJJ") : t.feld === "zeitraum" ? zeitraumText(d.zeitraum) : (d[t.feld] || "").trim();
+    const iso = t.feld !== "datum" ? undefined : t.quelle === "von" ? d.zeitraum?.von : t.quelle === "bis" ? d.zeitraum?.bis : d.datum || d.zeitraum?.bis;
+    const v = t.feld === "datum" ? datumText(iso, t.format || "TT.MM.JJJJ") : t.feld === "zeitraum" ? zeitraumText(d.zeitraum) : (d[t.feld] || "").trim();
     if (!v || /^unbekannt$/i.test(v)) return null;
     aus += v;
   }
@@ -79,7 +83,8 @@ export function titelAusMuster(m: TitelMuster, d: TitelDaten): string | null {
 }
 
 const norm = (s?: string) => klein(String(s || "")).replace(/[^a-zäöüß0-9]/g, "");
-/** Gleiche Gruppe: gleiche Art und (gleicher Absender oder eine gemeinsame starke Kennung, z. B. dasselbe Konto). */
+/** Gleiche Gruppe: gleiche Art und (gleicher Absender oder eine gemeinsame starke Kennung, z. B. dasselbe Konto). `kennungen` = dieselben Werte wie beim
+ *  Vorbild-Abgleich: `kennungenVon(d).map(kennungHash)` aus lib/vorbild.ts (Konto, Personal-, Kunden-, Vertragsnummer …). */
 export function gleicheGruppe(a: TitelDaten & { kennungen?: string[] }, b: TitelDaten & { kennungen?: string[] }): boolean {
   if (!a.art || norm(a.art) !== norm(b.art)) return false;
   if (a.absender && norm(a.absender) && norm(a.absender) === norm(b.absender) && !/^unbekannt$/i.test(a.absender)) return true;

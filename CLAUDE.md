@@ -24,7 +24,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **App:** nach dem Umbenennen (Stift „Name“) Karte „Auch n weitere so benennen?“ (`[data-titel-angebot]`, Vorschau alt → neu, `src/titel-angebot.tsx`), danach „✓ n benannt · Rückgängig“;
   selbst Umbenanntes (`Datei.titelVonHand`) wird nie überschrieben. **Sammel-Bearbeiten** (`src/sammel.tsx`): in „Bitte prüfen“ mit ≥ 2 Haken „Gemeinsam ändern (n)“ → Absender, Person,
   Bereich, Art oder Titelmuster für alle, Vorschau alt → neu, wie der Stift (Verlauf, Lernen, Quelle „du“), danach „Rückgängig“ (Dateien, Verlauf, Gelerntes von vorher).
-- Proben `scripts/run-titelmuster-tests.mjs` (7, im Bau), Gegenprobe gegen 3a7c86b ROT (6); `tests/titel-sammel-probe.mjs` (7, App), Gegenprobe ROT.
+- Proben `scripts/run-titelmuster-tests.mjs` (9, im Bau; Datum auch aus Anfang/Ende des Zeitraums), Gegenprobe gegen 3a7c86b ROT (8); `tests/titel-sammel-probe.mjs` (7, App), Gegenprobe ROT.
 
 ## 2.28.131 / 0.4.47 Personen der Akte → neu einordnen (HS5/Klaus 20.12.2026, Zweig `claude/do-131-personen`, baut auf #200) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 

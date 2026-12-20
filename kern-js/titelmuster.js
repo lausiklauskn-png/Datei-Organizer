@@ -47,11 +47,15 @@ function titelMusterLernen(neuerTitel, d) {
     const v = (d[f] || "").trim();
     if (v.length >= 2 && !/^unbekannt$/i.test(v)) kand.push({ text: v, teil: { feld: f } });
   }
-  const dq = d.datum || d.zeitraum?.bis;
-  for (const fm of DATUM_FORMATE) {
-    const t = datumText(dq, fm);
-    if (t) kand.push({ text: t, teil: { feld: "datum", format: fm } });
-  }
+  const gesehen = /* @__PURE__ */ new Set();
+  for (const [quelle, iso] of [["datum", d.datum], ["bis", d.zeitraum?.bis], ["von", d.zeitraum?.von]])
+    for (const fm of DATUM_FORMATE) {
+      const t = datumText(iso, fm);
+      if (t && !gesehen.has(t)) {
+        gesehen.add(t);
+        kand.push({ text: t, teil: quelle === "datum" ? { feld: "datum", format: fm } : { feld: "datum", format: fm, quelle } });
+      }
+    }
   kand.sort((a, b) => b.text.length - a.text.length);
   const teile = [];
   let rest = titel, wechselt = false;
@@ -82,7 +86,8 @@ function titelAusMuster(m, d) {
       aus += t.fest;
       continue;
     }
-    const v = t.feld === "datum" ? datumText(d.datum || d.zeitraum?.bis, t.format || "TT.MM.JJJJ") : t.feld === "zeitraum" ? zeitraumText(d.zeitraum) : (d[t.feld] || "").trim();
+    const iso = t.feld !== "datum" ? void 0 : t.quelle === "von" ? d.zeitraum?.von : t.quelle === "bis" ? d.zeitraum?.bis : d.datum || d.zeitraum?.bis;
+    const v = t.feld === "datum" ? datumText(iso, t.format || "TT.MM.JJJJ") : t.feld === "zeitraum" ? zeitraumText(d.zeitraum) : (d[t.feld] || "").trim();
     if (!v || /^unbekannt$/i.test(v)) return null;
     aus += v;
   }
