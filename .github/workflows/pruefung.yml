@@ -131,6 +131,16 @@ jobs:
       - name: 0.4.48 Vorschau – Gegenprobe gegen 0.4.47 (cd85255) muss ROT sein
         run: |
           if node tests/vorschau-frist-probe.mjs --wurzel "$RUNNER_TEMP/alt-047k"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.48 Halber Stapel nach dem Update (0.4.46 unterbrochen → neue Fassung holt die fehlenden Briefe)
+        run: |
+          git fetch -q --depth 1 origin b71ac8ab2a6f044ba45dccc94e82484ec51d4d5b || true
+          mkdir -p "$RUNNER_TEMP/alt-046h" && git archive b71ac8ab2a6f044ba45dccc94e82484ec51d4d5b app | tar -x -C "$RUNNER_TEMP/alt-046h"
+          node tests/halber-stapel-probe.mjs --alt "$RUNNER_TEMP/alt-046h"
+      - name: 0.4.48 Halber Stapel – Gegenprobe gegen 0.4.47 (cd85255) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin cd852553fcec9d606db84cba026d60aab0d1c0bb || true
+          mkdir -p "$RUNNER_TEMP/alt-047h" && git archive cd852553fcec9d606db84cba026d60aab0d1c0bb app | tar -x -C "$RUNNER_TEMP/alt-047h"
+          if node tests/halber-stapel-probe.mjs --wurzel "$RUNNER_TEMP/alt-047h" --alt "$RUNNER_TEMP/alt-046h"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
 
 
   # Zweiter Teil der Oberflächen-Proben, parallel zum ersten (17.12.2026: ein Job lief über 45 Minuten und wurde abgebrochen – auch auf main).
