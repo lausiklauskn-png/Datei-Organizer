@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.47 Griff der Seitenleiste greifbar (HS5/Klaus 20.12.2026, wie FA #444 `useNahGross`, Zweig `claude/do-131-griff`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- `src/seitenleiste.tsx`: `useNahGross` (Maus/Stift ≈ 40 px → `data-nah`, Finger → `data-fasst`: sichtbar 27 × 114 statt 18 × 76, solange gefasst), unsichtbare Tippfläche
+  ≥ 44 px nach außen (`::before`, rem), Griff senkrecht verschiebbar (ab 6 px, ein Tipp öffnet wie bisher, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`). Ohne Nähe so schmal wie bisher.
+  Schalter `__griffNahAlt`. Probe `tests/griff-probe.mjs` (10), Gegenprobe gegen 3a7c86b ROT (5).
+
 ## 2.28.131 / 0.4.47 Kontoauszüge (HS5/Klaus 20.12.2026, Gerätefund: Kontoinhaber als Absender, Zweig `claude/do-131-kontoauszug`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Absender = Bank (Kern, FA/PA ziehen nach):** `lib/konto.ts` (neu; Konto-Kennung, IBAN-Berichtigung, Kontoinhaber aus `lib/vorbild.ts` hierher gezogen, dort re-exportiert):
