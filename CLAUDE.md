@@ -28,7 +28,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - **Ursache:** viele Scanner legen EIN Ressourcen-Verzeichnis mit allen Seitenbildern an; `copyPages` nahm in jeden Teil alle Bilder mit (35 Teile eines 70-Seiten-Scans 1.470 MB
   statt 42 MB) – Brücke, `_Organizer-Arbeit` und Einlesen schleppten den ganzen Stapel je Brief.
-- **Paket @ FA 82d002f (FA #445):** `ressourcenSchlank` (`stapel-werkzeug/kern/index.ts`, nur die genutzten XObjects je Seite, Original unverändert), Restzeit mit der Speicherphase
+- **Paket @ FA main 0878e41 (FA #445 gemergt):** `ressourcenSchlank` (`stapel-werkzeug/kern/index.ts`, nur die genutzten XObjects je Seite, Original unverändert), Restzeit mit der Speicherphase
   (`msBrief`, `briefeJeDatei`; Speichern ist keine Lesezeit). Laufender Stand bleibt. Schalter `__ressourcenSchlankAus`, `__restOhneSpeichernAlt`.
 - Probe `scripts/run-stapel-speichern-tests.mjs` (14, byte-gleich mit FA, im Bau), Gegenprobe ROT (10). Messung `tests/_speichern-messung.mjs` (kein CI-Schritt; 72 Seiten, 36 Briefe,
   gemeinsame Bilder, Ordner der App nachgestellt): vorher 4.711 ms je Brief und 1.512 MB in den Arbeitsordner, jetzt 230 ms und 22 MB.
