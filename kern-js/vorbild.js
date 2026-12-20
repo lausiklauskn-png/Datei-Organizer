@@ -1,5 +1,6 @@
 // Erzeugt aus Datei-Organizer lib/vorbild.ts (scripts/kern-js.mjs). Nicht von Hand ändern.
 import { bankAusBlz, blzSchreibweise } from "./blz.js";
+import { kontoKennung, kontoinhaber } from "./konto.js";
 const VORBILD_FELDER = ["absender", "betrifft", "kategorie", "schriftstueck"];
 const VORBILD_GRUND = "wie best\xE4tigtes Dokument";
 const WEITER = {
@@ -29,53 +30,7 @@ const WORT = {
   Kennzeichen: "Kennzeichen"
 };
 const norm = (s) => s.toUpperCase().replace(/[\s.\-/]/g, "");
-const BUCHUNG = /^\s*\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?:\s|$)/;
-const VERWECHSEL = { O: ["0"], "0": ["O", "8", "6"], I: ["1"], L: ["1"], "1": ["7", "I"], S: ["5"], "5": ["S", "6"], B: ["8"], "8": ["B", "0", "3"], Z: ["2"], "2": ["Z"], G: ["6"], "6": ["G", "5", "8"], "3": ["8"], "7": ["1"], "4": ["9"], "9": ["4"] };
-function ibanGueltig(iban) {
-  const s = iban.replace(/\s/g, "").toUpperCase();
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
-  const r = s.slice(4) + s.slice(0, 4);
-  let rest = 0;
-  for (const ch of r) {
-    const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55);
-    for (const z of v) rest = (rest * 10 + Number(z)) % 97;
-  }
-  return rest === 1;
-}
-function ibanBerichtigen(roh) {
-  const s = roh.replace(/\s/g, "").toUpperCase();
-  if (ibanGueltig(s)) return s;
-  const treffer = /* @__PURE__ */ new Set();
-  for (let i = 2; i < s.length; i++) for (const e of VERWECHSEL[s[i]] || []) {
-    const t = s.slice(0, i) + e + s.slice(i + 1);
-    if (ibanGueltig(t)) treffer.add(t);
-  }
-  return treffer.size === 1 ? [...treffer][0] : null;
-}
-function kontoKennung(text) {
-  const kopf = [];
-  for (const z of text.split(/\r?\n/)) {
-    if (BUCHUNG.test(z) && kopf.length > 2) break;
-    kopf.push(z);
-    if (kopf.length > 40) break;
-  }
-  const k = kopf.join("\n");
-  for (const m of k.matchAll(/IBAN[ \t]*:?[ \t]*([A-Z]{2} ?\d{2}(?: ?[A-Z0-9]{2,4}){3,8})/gi)) {
-    const iban = ibanBerichtigen(m[1]);
-    if (!iban) continue;
-    if (iban.startsWith("DE") && iban.length === 22) return { art: "Konto", wert: `DE|${iban.slice(4, 12)}|${iban.slice(12).replace(/^0+/, "")}` };
-    return { art: "Konto", wert: iban };
-  }
-  const blz = /\b(?:BLZ|Bankleitzahl)\s*:?\s*(\d{3}\s?\d{3}\s?\d{2})\b/i.exec(k)?.[1]?.replace(/\s/g, "");
-  const nr = /\b(?:Konto(?:-?nr\.?|nummer)?|Kto\.?(?:-?Nr\.?)?)\s*:?\s*(\d[\d ]{3,12}\d)\b/i.exec(k)?.[1]?.replace(/\s/g, "");
-  if (nr && blz) return { art: "Konto", wert: `DE|${blz}|${nr.replace(/^0+/, "")}` };
-  if (nr) return { art: "Konto", wert: `NR|${nr.replace(/^0+/, "")}` };
-  return null;
-}
-function kontoinhaber(text) {
-  const m = /Konto(?:inhaber(?:in)?|inh\.)[ \t]*:?[ \t]*([A-ZÄÖÜ][\p{L}'-]+(?:[ \t]+[A-ZÄÖÜ][\p{L}'-]+){1,3})/u.exec(text.split(/\r?\n/).slice(0, 40).join("\n"));
-  return m ? m[1].trim() : null;
-}
+import { ibanGueltig, ibanBerichtigen, kontoKennung as kontoKennung2, kontoinhaber as kontoinhaber2 } from "./konto.js";
 function kennungenVon(d) {
   const aus = [];
   const kz = (d.felder.nummern || []).filter((n) => n.art === "Kennzeichen").length;
@@ -240,8 +195,8 @@ export {
   ibanGueltig,
   kennungHash,
   kennungenVon,
-  kontoKennung,
-  kontoinhaber,
+  kontoKennung2 as kontoKennung,
+  kontoinhaber2 as kontoinhaber,
   vorbildAbgleich,
   vorbildZeile,
   vorbilderFuer,

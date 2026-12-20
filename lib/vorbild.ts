@@ -16,6 +16,7 @@
  *  · Gemerkt wird je Kennung nur ein Hash (nie die Nummer selbst) mit den Feldwerten – für Dokumente, die später kommen.
  */
 import { bankAusBlz, blzSchreibweise } from "./blz.ts";
+import { kontoKennung, kontoinhaber } from "./konto.ts";
 import type { Datei, Wert } from "./typen.ts";
 
 export const VORBILD_FELDER = ["absender", "betrifft", "kategorie", "schriftstueck"] as const;
@@ -44,48 +45,8 @@ const WORT: Record<string, string> = { Konto: "Konto", Personalnummer: "Personal
 export type Kennung = { art: string; wert: string };
 const norm = (s: string) => s.toUpperCase().replace(/[\s.\-/]/g, "");
 
-// ---------- Konto aus dem Kopf eines Kontoauszugs ----------
-/** Buchungszeile: beginnt mit einem Datum („12.03.“, „12.03.2024“) – Gegenkonten darin zählen nie. */
-const BUCHUNG = /^\s*\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?:\s|$)/;
-const VERWECHSEL: Record<string, string[]> = { O: ["0"], "0": ["O", "8", "6"], I: ["1"], L: ["1"], "1": ["7", "I"], S: ["5"], "5": ["S", "6"], B: ["8"], "8": ["B", "0", "3"], Z: ["2"], "2": ["Z"], G: ["6"], "6": ["G", "5", "8"], "3": ["8"], "7": ["1"], "4": ["9"], "9": ["4"] };
-export function ibanGueltig(iban: string): boolean {
-  const s = iban.replace(/\s/g, "").toUpperCase();
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
-  const r = s.slice(4) + s.slice(0, 4); let rest = 0;
-  for (const ch of r) { const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const z of v) rest = (rest * 10 + Number(z)) % 97; }
-  return rest === 1;
-}
-/** IBAN mit höchstens EINEM Lesefehler (O/0, I/1, S/5, B/8 …) über die Prüfziffer berichtigen; eindeutig oder null. */
-export function ibanBerichtigen(roh: string): string | null {
-  const s = roh.replace(/\s/g, "").toUpperCase();
-  if (ibanGueltig(s)) return s;
-  const treffer = new Set<string>();
-  for (let i = 2; i < s.length; i++) for (const e of VERWECHSEL[s[i]] || []) { const t = s.slice(0, i) + e + s.slice(i + 1); if (ibanGueltig(t)) treffer.add(t); }
-  return treffer.size === 1 ? [...treffer][0] : null;
-}
-/** Konto-Kennung eines Kontoauszugs aus dem Kopf (Zeilen vor der ersten Buchung): IBAN, sonst Kontonummer + BLZ, sonst Kontonummer mit Feldwort.
- *  Deutsche IBAN und Kontonummer + BLZ ergeben dieselbe Kennung („DE|BLZ|Konto“). */
-export function kontoKennung(text: string): Kennung | null {
-  const kopf: string[] = [];
-  for (const z of text.split(/\r?\n/)) { if (BUCHUNG.test(z) && kopf.length > 2) break; kopf.push(z); if (kopf.length > 40) break; }
-  const k = kopf.join("\n");
-  for (const m of k.matchAll(/IBAN[ \t]*:?[ \t]*([A-Z]{2} ?\d{2}(?: ?[A-Z0-9]{2,4}){3,8})/gi)) {
-    const iban = ibanBerichtigen(m[1]);
-    if (!iban) continue;
-    if (iban.startsWith("DE") && iban.length === 22) return { art: "Konto", wert: `DE|${iban.slice(4, 12)}|${iban.slice(12).replace(/^0+/, "")}` };
-    return { art: "Konto", wert: iban };
-  }
-  const blz = /\b(?:BLZ|Bankleitzahl)\s*:?\s*(\d{3}\s?\d{3}\s?\d{2})\b/i.exec(k)?.[1]?.replace(/\s/g, "");
-  const nr = /\b(?:Konto(?:-?nr\.?|nummer)?|Kto\.?(?:-?Nr\.?)?)\s*:?\s*(\d[\d ]{3,12}\d)\b/i.exec(k)?.[1]?.replace(/\s/g, "");
-  if (nr && blz) return { art: "Konto", wert: `DE|${blz}|${nr.replace(/^0+/, "")}` };
-  if (nr) return { art: "Konto", wert: `NR|${nr.replace(/^0+/, "")}` };
-  return null;
-}
-/** „Kontoinhaber: Vorname Nachname“ im Kopf eines Kontoauszugs. */
-export function kontoinhaber(text: string): string | null {
-  const m = /Konto(?:inhaber(?:in)?|inh\.)[ \t]*:?[ \t]*([A-ZÄÖÜ][\p{L}'-]+(?:[ \t]+[A-ZÄÖÜ][\p{L}'-]+){1,3})/u.exec(text.split(/\r?\n/).slice(0, 40).join("\n"));
-  return m ? m[1].trim() : null;
-}
+// Konto aus dem Kopf eines Kontoauszugs: lib/konto.ts (2.28.131 dorthin gezogen, die Siebe brauchen es auch)
+export { ibanGueltig, ibanBerichtigen, kontoKennung, kontoinhaber } from "./konto.ts";
 
 /** Starke Kennungen eines Dokuments: Nummern mit Feldwort aus dem Kopf (`felder.nummern`) und – nur beim Kontoauszug – das Konto. */
 export function kennungenVon(d: Pick<Datei, "felder" | "kopfText" | "volltext">): Kennung[] {

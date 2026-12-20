@@ -64,6 +64,7 @@ function steckbrief(d, heute, mitText = true) {
     ...d.betraege?.length ? { betraege: betraegeIndex(d) } : {},
     ...d.vorgang ? { vorgang: d.vorgang.slice(0, 120) } : {},
     ...d.richtung ? { richtung: d.richtung } : {},
+    ...d.zeitraum ? { zeitraum: { von: d.zeitraum.von, bis: d.zeitraum.bis } } : {},
     ...d.fahrzeug ? { fahrzeug: d.fahrzeug } : {},
     dringlichkeit: dringlichkeit(f.frist?.wert, heute),
     nummern: f.nummern || [],
