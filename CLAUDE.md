@@ -23,6 +23,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Bedienbares liegt – keine unsichtbare Fläche, ein Knopf daneben bleibt tippbar; `useSenkrecht`: Griff senkrecht lösbar (ab 6 px, ein Tipp öffnet wie bisher),
   dockt < 24 px am Platz ab Werk an, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`; `touch-action: none`. Schalter `__griffNahAlt`, `__fangzoneAlt`.
   Probe `tests/griff-probe.mjs` (14, CDP-Finger + Maus), Gegenprobe gegen 3a7c86b ROT (6); gegen den ersten Stand von #203 (51ff557, unsichtbare Fläche) ebenfalls ROT.
+
 ## 2.28.131 / 0.4.47 Titel wandert mit, Sammel-Bearbeiten (HS5/Klaus 20.12.2026, Zweig `claude/do-131-titel`, baut auf #201) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Kern `lib/titelmuster.ts` (Meister hier, die FA zieht byte-gleich nach – Akte-Bibliothek, FA-125):** `titelMusterLernen(titel, daten)` zerlegt einen umbenannten Titel in feste und
