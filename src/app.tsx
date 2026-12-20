@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { neuAuswertenAnwenden, type NeuFeld } from "../lib/neu-auswerten.ts";
 import { drucken, druckZiel, druckZielHoeren } from "./drucken.ts";
 import { Archive, ChevronDown, ChevronUp, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Download, Map as KarteSymbol, Printer, RefreshCw, Search, Settings, Telescope } from "lucide-react";
 import type { Datei, FeldName, Korrektur, Lernregel } from "../lib/typen.ts";
@@ -1129,6 +1130,28 @@ function useOrganizer() {
     setRegeln(st.regeln); if (st.korrekturen) setVerlauf((v) => v.slice(0, Math.max(0, v.length - st.korrekturen)));
     setSammelStand(null);
   }, [sammelStand]);
+  // 0.4.48 (HS5/Klaus 20.12.): „Neu auswerten“ – die heutigen Regeln auf den gespeicherten Text, je Feld gewählt (lib/neu-auswerten.ts); Rückgängig stellt die Dateien wieder her
+  const [neuAusStand, setNeuAusStand] = useState<{ vorher: Datei[]; felder: number; n: number } | null>(null);
+  const neuAuswerten = useCallback((wahl: Record<string, NeuFeld[]>): number => {
+    const neu = new Map<string, Datei>(), vorher: Datei[] = []; let felder = 0;
+    for (const d of dateienRef.current) {
+      const fs = wahl[d.pfad]; if (!fs?.length) continue;
+      let n = neuAuswertenAnwenden(d, fs, regelnRef.current); if (n === d) continue;
+      felder += n.neuEingeordnet?.length || 0;
+      if (!d.titelVonHand && / · /.test(d.name)) { const nv = namensVorschlag(n, n.vorgang); if (nv) n = { ...n, name: nv + (/\.[a-z0-9]{2,5}$/i.exec(d.name)?.[0] || "") }; }
+      neu.set(d.pfad, n); vorher.push(d);
+    }
+    if (!neu.size) { setMeldung({ text: "Nichts übernommen – kein Feld gewählt." }); return 0; }
+    const alle = dateienRef.current.map((d) => neu.get(d.pfad) || d); dateienRef.current = alle; setDateien(alle);
+    zaehlen("neu.auswerten", neu.size);
+    setNeuAusStand({ vorher, felder, n: neu.size });
+    return neu.size;
+  }, []);
+  const neuAuswertenZurueck = useCallback(() => {
+    const st = neuAusStand; if (!st) return;
+    const alt = new Map(st.vorher.map((d) => [d.pfad, d]));
+    const alle = dateienRef.current.map((d) => alt.get(d.pfad) || d); dateienRef.current = alle; setDateien(alle); setNeuAusStand(null);
+  }, [neuAusStand]);
   /** Angebot „Auch n weitere so benennen?“ annehmen; Rückgängig stellt die alten Namen wieder her. */
   const titelAngebotAnnehmen = useCallback(() => {
     const a = titelAngebot; if (!a) return;
@@ -1200,7 +1223,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {

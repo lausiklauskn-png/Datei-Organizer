@@ -1,4 +1,5 @@
 import { innenKurz } from "../lib/innen.ts";
+import { NeuAuswerten, NeuAuswertenErgebnis } from "./neu-auswerten.tsx";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Archive, Camera, Play, RefreshCw, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
@@ -466,6 +467,10 @@ export function Zusammenfassung({ z, gehe }: { z: AppZustand; gehe: (s: SeitenId
     {zahl.arbeit > 0 && <span className="zf-arbeit" data-zf-arbeit>· {zahl.arbeit} in Arbeit</span>}
     <ChevronRight size={15}/></button>;
 }
+/** 0.4.48 (HS5/Klaus 20.12.): „Neu auswerten (n)“ – die gewählten Briefe mit den heutigen Regeln auf dem gespeicherten Text, Vorschau alt → neu je Feld. */
+function NeuAuswertenKnopf({ n, tun, data }: { n: number; tun: () => void; data: string }) {
+  return <button type="button" className="button klein ohne-symbol-handy" disabled={!n} onClick={tun} title="Die gewählten Briefe mit den heutigen Regeln neu auswerten (gespeicherter Text, keine neue Texterkennung) – Vorschau alt → neu je Feld, du wählst, was übernommen wird" aria-label={`Neu auswerten (${n})`} {...{ [data]: "" }}><RefreshCw size={15}/><KurzWort lang={`Neu auswerten (${n})`} kurz={`Neu (${n})`}/></button>;
+}
 /** Klaus 14.12.2026 (Testpunkt 1): die Dateien stehen schon auf der Ordner-Seite, gleich nach dem Holen – je Zeile Haken, Name als
  *  fetter Textlink (eine Zeile, „…“), darunter klein der Stand (Unsicheres orange), rechts Ansehen/Bearbeiten/Papierkorb als Symbole.
  *  Oben EIN Haken wie im Mail-Programm und „Mit KI bearbeiten (n)“. Was zuletzt aus dem Stapel kam, ist markiert (Testpunkt 2). */
@@ -476,6 +481,7 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
   const [offen, setOffen] = useListeOffen("ordner");
   const sichtbar = listeSichtbar(liste, offen); // 0.4.45 (Klaus 17.12.): zu = 8 Zeilen, „Alle n zeigen ▾“ = volle Länge
   const gewaehlt = liste.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad);
+  const [neuAus, setNeuAus] = useState<string[] | null>(null);
   if (!z.dateien.length) return null;
   return <section className="card" data-ordner-liste>
     <div className="card-heading"><h2><ListenKopf id="ordner" titel="Briefe" n={liste.length} offen={offen} setOffen={setOffen}/></h2></div>
@@ -483,9 +489,12 @@ function OrdnerListe({ z, gehe, nurPruefen, setNurPruefen }: P & { nurPruefen: b
       <AlleHaken gesamt={liste.length} gewaehlt={gewaehlt.length} setzen={(an) => setWahl(an ? new Set(liste.map((d) => d.pfad)) : new Set())} data="data-ordner-alle"/>
       <Schnellwahl gesamt={liste.length} gewaehlt={gewaehlt.length} setzenN={(n) => setWahl(new Set(liste.slice(0, n).map((d) => d.pfad)))} data="data-ordner-schnell"/>
       <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => { kiWahlSetzen(gewaehlt); gehe("sortieren"); }} aria-label={kiKnopfText(gewaehlt.length).lang} title="Die gewählten Dateien pseudonymisiert an die große KI" data-ordner-ki><Sparkles size={15}/><KurzWort lang={kiKnopfText(gewaehlt.length).lang} kurz={kiKnopfText(gewaehlt.length).kurz}/></button>
+      <NeuAuswertenKnopf n={gewaehlt.length} tun={() => setNeuAus(neuAus ? null : gewaehlt)} data="data-ordner-neu-auswerten"/>
       {(zuPruefen > 0 || nurPruefen) && <button type="button" className={`chip-knopf${nurPruefen ? " an" : ""}`} aria-pressed={nurPruefen} onClick={() => setNurPruefen(!nurPruefen)} data-nur-pruefen>{/* 0.4.44 (Klaus 16.12.): auf dem Knopf steht, was passiert */}{nurPruefen ? "Alle zeigen" : <KurzWort lang={`Unsichere zeigen (${zuPruefen})`} kurz={`Unsichere (${zuPruefen})`}/>}</button>}
       <button type="button" className="text-link" onClick={() => gehe("sortieren")} data-ordner-sortieren>Weiter: Sortieren ›</button>
     </div>
+    <NeuAuswertenErgebnis z={z}/>
+    {neuAus && <NeuAuswerten z={z} pfade={neuAus} fertig={() => { setNeuAus(null); setWahl(new Set()); }}/>}
     <div className="liste-kasten" data-liste-kasten="ordner">
       {sichtbar.map((d) => <OrdnerZeile key={d.pfad} z={z} d={d} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}
     </div>
@@ -765,6 +774,7 @@ export function SortierenSeite({ z, gehe }: P) {
   // Alles auf einmal (Klaus 18.11.): Haken je Zeile, „Alle auswählen“, ein Knopf übernimmt die Vorschläge – ohne Haken für alle offenen.
   const [wahl, setWahl] = useState<Set<string>>(() => new Set());
   const gewaehlt = useMemo(() => offen.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad), [offen, wahl]);
+  const [neuAusP, setNeuAusP] = useState<string[] | null>(null);
   const [sammelOffen, setSammelOffen] = useState(false);
   const zuNehmen = gewaehlt.length ? gewaehlt : offen.map((d) => d.pfad);
   const alleNehmen = () => {
@@ -808,9 +818,12 @@ export function SortierenSeite({ z, gehe }: P) {
             <Schnellwahl gesamt={offen.length} gewaehlt={gewaehlt.length} setzenN={(n) => setWahl(new Set(offen.slice(0, n).map((d) => d.pfad)))} data="data-pruef-schnell"/>
             <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
             <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={kiKnopfText(gewaehlt.length).lang} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={kiKnopfText(gewaehlt.length).lang} kurz={kiKnopfText(gewaehlt.length).kurz}/></button>
+            <NeuAuswertenKnopf n={gewaehlt.length} tun={() => setNeuAusP(neuAusP ? null : gewaehlt)} data="data-neu-auswerten"/>
             {/* 2.28.131: mehrere gewählt → gemeinsam ändern (Absender, Person, Bereich, Art, Titelmuster) */}
             <button type="button" className="button klein symbol-handy" disabled={gewaehlt.length < 2} onClick={() => setSammelOffen((x) => !x)} title="Ein Feld oder das Titelmuster für alle gewählten Dateien auf einmal ändern – mit Vorschau und Rückgängig" aria-label={`Gemeinsam ändern (${gewaehlt.length})`} data-sammel-knopf><Pencil size={15}/><span className="knopf-wort">Gemeinsam ändern{gewaehlt.length >= 2 ? ` (${gewaehlt.length})` : ""}</span></button>
           </div>
+          <NeuAuswertenErgebnis z={z}/>
+          {neuAusP && <NeuAuswerten z={z} pfade={neuAusP} fertig={() => { setNeuAusP(null); setWahl(new Set()); }}/>}
           {sammelOffen && gewaehlt.length >= 2 && <SammelBearbeiten z={z} pfade={gewaehlt} fertig={() => { setSammelOffen(false); setWahl(new Set()); }}/>}
           <div className="liste-kasten" data-liste-kasten="pruefen">{sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}</div>
           <MehrZeigen id="pruefen" n={offen.length} offen={pOffen} setOffen={setPOffen}/></>}

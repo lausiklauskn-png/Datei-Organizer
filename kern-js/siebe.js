@@ -182,10 +182,11 @@ ${voll}`));
       setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));
       setze(d, "betrag", erkenneBetrag(voll));
       const g = gehaltLesen(voll);
-      const lohn = betragLohn(voll);
+      const lohn0 = betragLohn(voll), lohn = lohn0?.wert ? lohn0 : void 0, ohneAuszahlung = lohn0 && !lohn0.wert ? lohn0.grund : "";
       if (g) {
         d.gehalt = g;
         if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, "");
+        else if (ohneAuszahlung) delete g.auszahlung;
         else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} \u20AC`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" });
       }
       {
@@ -220,6 +221,7 @@ ${voll}`));
         const kontoHaupt = haupt === "saldo-neu" && d.felder.betrag?.quelle !== "du" && d.felder.betrag?.quelle !== "ki";
         if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt) && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
         const bc = centAus(d.felder.betrag?.wert);
+        if (ohneAuszahlung && d.felder.betrag?.quelle === "regel" && d.felder.betrag.sicher) setze(d, "betrag", { ...d.felder.betrag, sicher: false, grund: ohneAuszahlung });
         if (gehalt && !lohnRollenAlt() && bc !== null && bc < 0 && d.felder.betrag?.quelle === "regel") setze(d, "betrag", { ...d.felder.betrag, sicher: false, grund: "negativer Betrag aus den Netto-Abz\xFCgen \u2013 keine Auszahlung gefunden, bitte pr\xFCfen" });
       }
     }

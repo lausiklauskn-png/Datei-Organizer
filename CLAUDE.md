@@ -36,6 +36,21 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Vorschau wartet 60 s (`src/seiten.tsx`):** statt 20 s, während des Wartens „Vorschau wird gezeichnet … 22 s“ (`[data-vorschau-sekunden]`), „Erneut versuchen“ bleibt. Schalter
   `__vorschau20Alt`. Probe `tests/vorschau-frist-probe.mjs` (5, Original kommt nach 24 s), Gegenprobe gegen cd85255 ROT (3).
 
+## 0.4.48 Neu auswerten, Nummern nie Feldwort, Gehalt ohne Netto-Block (HS5/Klaus 20.12.2026, Zweig `claude/do-neu-auswerten`, baut auf #210) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **„Neu auswerten (n)“** (Klaus: nach dem Update stehen noch Werte aus dem alten Lesen): Briefe markieren (Liste „Briefe“ auf der Ordner-Seite, auch fertig bestätigte;
+  ebenso in „Bitte prüfen“) → Knopf neben „Mit KI bearbeiten“ (`[data-ordner-neu-auswerten]`/`[data-neu-auswerten]`) → Karte mit alt → neu je Feld und Haken (`src/neu-auswerten.tsx`);
+  heutige Regeln auf den gespeicherten Text, keine neue Texterkennung (Kern `lib/neu-auswerten.ts`: `neuAuswertenVorschau`, `neuAuswertenAnwenden`). Felder „von dir“ ab Werk ohne Haken (wählbar),
+  sonst an; übernommen werden nur angehakte Felder, sie verlieren ihre Bestätigung (wieder prüfen), unveränderte bleiben bestätigt; danach „Rückgängig“. Das automatische „Neu einordnen“
+  (#201, Knopf in der Siebe-Karte) bleibt wie es war.
+- **Nummer nie ein Feldwort** (Gerätefund „Nummern: Personalnummer: Geburtsdatum“ aus dem Tabellenkopf): ein Nummernwert braucht eine Ziffer (Aktenzeichen: Ziffer oder „/“); steht das Feldwort im
+  Tabellenkopf, gilt der Wert derselben Spalte darunter (`nummerWert` in `lib/erkennen.ts`, Schalter `__nummerFeldwortAlt`). Prüfstapel: 86 Satzreste weg („angeben“, „Nachricht“, „IBAN“), 0 echte verloren.
+- **Gehaltsabrechnung ohne Netto-Block** (Gerätefund Aug 2012 mit 9.000,00 €): `betragLohn` nimmt dann die unterste Auszahlung/Überweisung/Netto-Zeile – nie mit Jahreswerten, nie über dem
+  Monats-Brutto, nie ein Abzug „-40,00“, IBAN-Ziffern (auch OCR „DEOO“) nie im Betrag; sicher nur ≤ Monats-Brutto. Ohne solche Zeile bleibt der Betrag unsicher. Nicht für Rechnungen,
+  Bescheinigungen, Bescheide, Kontoauszüge. Schalter `__ohneNettoAlt`. Gate: Brutto-/Bezüge-Wort und ein Lohnwort (Lohnsteuer, KV/RV …, Steuerklasse). Ohne Brutto zum Vergleich ist nur eine eindeutige Auszahlung/Zahlbetrag-Zeile sicher.
+  Prüfstapel gegen #210 (Siebe, 5250 Texte): 23 Gehaltsabrechnungen Brutto → Auszahlung (Stichprobe richtig), keine sicher → unsicher, keine Nicht-Gehaltsunterlage geändert; Absender, Person, Frist unverändert.
+- Proben `scripts/run-neu-auswerten-tests.mjs` (25, im Bau), Gegenprobe gegen cd85255 ROT (8); `tests/neu-auswerten-probe.mjs` (13, App), Gegenprobe ROT. Fotos `docs/vorschau/0.4.48/neu-auswerten-*`.
+
 ## 0.4.48 Herkunft je Brief, Absender-Schnitt, Titel nie nur Datum (HS5 20.12.2026, Klaus: ~60 Unterlagen aus einer früheren Übergabe desselben Scan-Ordners; Zweig `claude/do-herkunft`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Anlass:** neu getrennte Briefe haben (ressourcenSchlank, andere Trennung) andere Bytes – die Akte erkannte eine erneute Übergabe nur an Prüfsumme oder Name+Größe, es entstanden Doppelte.
