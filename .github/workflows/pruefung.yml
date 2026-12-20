@@ -417,6 +417,9 @@ jobs:
       - name: 2.28.130 Paket – Lesetempo (Hybrid, Restzeit), Gegenprobe „jede Seite Genau“ muss ROT sein
         run: |
           if node scripts/run-stapel-tempo-tests.mjs --gegenprobe; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 2.28.131 Paket – Briefe speichern (nur die Seitenbilder des Teils, Restzeit mit Speicherphase), Gegenprobe muss ROT sein
+        run: |
+          if node scripts/run-stapel-speichern-tests.mjs --gegenprobe; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 2.28.127 Paket @ FA 181dc20 – Gegenprobe Trennstellen gegen e2f5b54 muss ROT sein
         run: |
           git fetch -q --depth 1 origin e2f5b54a2be70089b76e40f2bb54b63a3b76a6f0 || true

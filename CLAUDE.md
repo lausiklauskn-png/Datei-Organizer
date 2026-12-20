@@ -16,6 +16,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 2.28.131 / 0.4.47 Briefe speichern schnell (HS5/Klaus 20.12.2026, Gerätefund FA 2.28.130 + DO 0.4.46: „speichert 6 → 17 von 36“ in 3,5 h, „Rest ≈“ stand; Zweig `claude/do-131-speichern`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Ursache:** viele Scanner legen EIN Ressourcen-Verzeichnis mit allen Seitenbildern an; `copyPages` nahm in jeden Teil alle Bilder mit (35 Teile eines 70-Seiten-Scans 1.470 MB
+  statt 42 MB) – Brücke, `_Organizer-Arbeit` und Einlesen schleppten den ganzen Stapel je Brief.
+- **Paket @ FA 82d002f (FA #445):** `ressourcenSchlank` (`stapel-werkzeug/kern/index.ts`, nur die genutzten XObjects je Seite, Original unverändert), Restzeit mit der Speicherphase
+  (`msBrief`, `briefeJeDatei`; Speichern ist keine Lesezeit). Laufender Stand bleibt. Schalter `__ressourcenSchlankAus`, `__restOhneSpeichernAlt`.
+- Probe `scripts/run-stapel-speichern-tests.mjs` (14, byte-gleich mit FA, im Bau), Gegenprobe ROT (10). Messung `tests/_speichern-messung.mjs` (kein CI-Schritt; 72 Seiten, 36 Briefe,
+  gemeinsame Bilder, Ordner der App nachgestellt).
+
 ## 2.28.131 / 0.4.47 Titel wandert mit, Sammel-Bearbeiten (HS5/Klaus 20.12.2026, Zweig `claude/do-131-titel`, baut auf #201) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Kern `lib/titelmuster.ts` (Meister hier, die FA zieht byte-gleich nach – Akte-Bibliothek, FA-125):** `titelMusterLernen(titel, daten)` zerlegt einen umbenannten Titel in feste und
