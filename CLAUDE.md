@@ -26,6 +26,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Formularwort hinter der Rechtsform. Schalter `__absenderSchnittAlt`. **Titel nie nur ein Datum** (`namensVorschlag`): ohne Art und Absender „Unterlage · Datum“ (`__titelNurDatumAlt`).
   `KERN_STAND` 2.28.132. Probe `scripts/run-absender-schnitt-tests.mjs` (14, im Bau), Gegenprobe gegen cd85255 ROT (7). Prüfstapel (29 Ordner, 4484 Stücke) gegen cd85255: Absender nur neu richtig 1,
   nur alt richtig 0; Bereich, Art, Person, Frist unverändert.
+## 0.4.48 Halber Stapel nach dem Update (HS5 20.12.2026, Gerätefund: Klaus installierte FA 2.28.131, während 2.28.130 bei „Briefe speichern 28 von 36“ stand; Zweig `claude/do-halbe-stapel`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Ursache:** bis 0.4.46 kam ein Stapel schon nach dem ERSTEN gespeicherten Brief in die Erledigt-Liste des Laufs (`do-nachtlauf-v1` `erledigt`); 0.4.47 setzte diesen
+  Stand fort und ließ den Stapel aus – die übrigen Briefe fehlten still (#204 half nur für Stände, die 0.4.47 selbst geschrieben hat).
+- **Jetzt (`src/nachtlauf.tsx`):** beim Start/Fortsetzen wird ein halber Stapel (Briefe dieses Stapels gespeichert, aber nicht alle „Brief k von n“, `briefeGespeichert`) aus der
+  Erledigt-Liste genommen; der Motor liest ihn nur, wenn er ihn nicht selbst als erledigt kennt (er merkt erst nach dem letzten Brief – ganz getrennte, später übergebene Stapel
+  werden darum nicht neu angelegt), angelegt werden nur die fehlenden Briefe. Schalter `__halbeStapelAlt`.
+- Probe `tests/halber-stapel-probe.mjs` (6: die ALTE Fassung b71ac8a = 0.4.46 trennt, der 4. Brief hängt, dann Update auf die neue Fassung im selben Speicher → 5 von 5, kein „_2“),
+  Gegenprobe gegen 0.4.47 cd85255 ROT (3 von 5).
 
 ## 0.4.47 (Code 87, Vorrat v68; HS5/Klaus 20.12.2026, Sammel mit FA 2.28.131) – **veröffentlicht 20.12.** Android und Windows (Läufe 50644209194/50645025651, Release `v0.4.47`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.47.json`), nicht erneut ausgeben; nächste 0.4.48 (Code 88)
 
