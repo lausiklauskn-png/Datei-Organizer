@@ -509,7 +509,8 @@ export function LeseWahlZeile() {
     <button type="button" role="radio" aria-checked={an} className={`chip-knopf${an ? " gewaehlt" : ""}`} title={titel} onClick={tun} {...attr}>{text}</button>;
   // eine Zeile (Klaus' erste Bildschirmseite: der Listenkopf muss bei 360 × 740 ohne Scrollen sichtbar bleiben); Tipp öffnet die beiden Auswahlreihen
   return <details className="lese-wahl" data-lese-wahl>
-    <summary className="leise" data-lese-zusammen>Lesen: {lesart === "genau" ? "Genau" : "Schnell"} · PDF mit Text: {nutzen ? "vorhandenen nutzen" : "immer selbst lesen"}</summary>
+    {/* 0.4.48 (HS5/Klaus 20.12.: „schwer zu erkennen, am Handy noch schwerer“): kräftig in Textfarbe, deutlicher Pfeil, die Lesart als Wort hervorgehoben */}
+    <summary data-lese-zusammen><span className="lese-pfeil" aria-hidden="true">▶</span>Lesen: <strong className="lese-wort" data-lese-wort>{lesart === "genau" ? "Genau" : "Schnell"}</strong> · <KurzWort lang={`PDF mit Text: ${nutzen ? "vorhandenen nutzen" : "immer selbst lesen"}`} kurz={`PDF-Text: ${nutzen ? "nutzen" : "selbst lesen"}`}/></summary>
     <div className="lese-wahl-reihen">
     <div className="weg-wahl" role="radiogroup" aria-label="Texterkennung" data-lese-lesart={lesart}><span className="leise">Lesen:</span>
       {chip(lesart === "genau", "Genau", "Weniger Lesefehler, braucht länger – der automatische Lauf liest immer „Genau“", () => lesartSetzen("genau"), { "data-lese-genau": "" })}
