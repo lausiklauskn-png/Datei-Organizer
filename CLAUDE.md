@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.48 Lesen-Zeile deutlich (HS5/Klaus 20.12.2026: „▶ Lesen: Schnell · PDF mit Text: vorhandenen nutzen“ schwer zu erkennen, am Handy noch schwerer; Zweig `claude/do-lese-zeile`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- `LeseWahlZeile` (`src/seiten.tsx`, `.lese-wahl` in `src/styles.css`): Gewicht 600 in Textfarbe statt grau, 13 px, eigener Pfeil 14 px (dreht beim Öffnen), die Lesart („Schnell“/„Genau“) als Wort
+  hervorgehoben (Türkis auf hellem Grund), Handy kurz „PDF-Text: nutzen“ (`KurzWort`), eine Zeile ≤ 32 px; bleibt im Lauf sichtbar. Gilt auch im Klon (FA/PA).
+- Probe `tests/lese-zeile-probe.mjs` (8, 360/1280, im Lauf), Gegenprobe gegen cd85255 ROT (7). Fotos `docs/vorschau/0.4.48/lese-zeile-{360,1280}.png`.
+
 ## 0.4.47 (Code 87, Vorrat v68; HS5/Klaus 20.12.2026, Sammel mit FA 2.28.131) – **veröffentlicht 20.12.** Android und Windows (Läufe 50644209194/50645025651, Release `v0.4.47`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.47.json`), nicht erneut ausgeben; nächste 0.4.48 (Code 88)
 
 - Fassung 0.4.47 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 87, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
