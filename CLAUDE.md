@@ -18,9 +18,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## 0.4.47 Griff der Seitenleiste greifbar (HS5/Klaus 20.12.2026, wie FA #444 `useNahGross`, Zweig `claude/do-131-griff`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
-- `src/seitenleiste.tsx`: `useNahGross` (Maus/Stift ≈ 40 px → `data-nah`, Finger → `data-fasst`: sichtbar 27 × 114 statt 18 × 76, solange gefasst), unsichtbare Tippfläche
-  ≥ 44 px nach außen (`::before`, rem), Griff senkrecht verschiebbar (ab 6 px, ein Tipp öffnet wie bisher, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`). Ohne Nähe so schmal wie bisher.
-  Schalter `__griffNahAlt`. Probe `tests/griff-probe.mjs` (10), Gegenprobe gegen 3a7c86b ROT (5).
+- `src/griff.ts` (Muster FA #444 @ 09a8856 `app/fliegend.tsx`, `useNahGross`/`useFangzone` wörtlich): Maus/Stift ≈ 40 px → `data-nah`, Finger → `data-fasst`
+  (sichtbar 27 × 114 statt 18 × 76 über Breite/Höhe, nie `scale`, nach dem Loslassen klein); **Fangzone** ≥ 44 px (wächst mit der Schrift) nur, wo darunter nichts
+  Bedienbares liegt – keine unsichtbare Fläche, ein Knopf daneben bleibt tippbar; `useSenkrecht`: Griff senkrecht lösbar (ab 6 px, ein Tipp öffnet wie bisher),
+  dockt < 24 px am Platz ab Werk an, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`; `touch-action: none`. Schalter `__griffNahAlt`, `__fangzoneAlt`.
+  Probe `tests/griff-probe.mjs` (14, CDP-Finger + Maus), Gegenprobe gegen 3a7c86b ROT (6); gegen den ersten Stand von #203 (51ff557, unsichtbare Fläche) ebenfalls ROT.
 
 ## 2.28.131 / 0.4.47 Kontoauszüge (HS5/Klaus 20.12.2026, Gerätefund: Kontoinhaber als Absender, Zweig `claude/do-131-kontoauszug`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
