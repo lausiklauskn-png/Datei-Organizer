@@ -16,6 +16,20 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.48 Gehaltsabrechnungen 2004, Vorschau 60 s (HS5/Klaus 20.12.2026, Gerätefunde; Zweig `claude/do-gehalt-2004`, baut auf #208) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Tabellenkopf nie Absender (Kern `istTabellenkopf` in `lib/erkennen.ts`):** „SV-Tage KV RV AV PV St-Tage SV-AG Anteil“ war Arbeitgeber („Arbeitgeber auf der Gehaltsabrechnung
+  (Betriebsstätte)“) – „Betriebsstätte“ am Zeilenende nahm die nächste Zeile (`\s*` über den Zeilenumbruch). Jetzt nur in derselben Zeile, und eine Zeile aus ≥ 3 Wörtern, davon ≥ ¾ Kürzel
+  (bis 4 Großbuchstaben, „SV-Tage“) oder Spaltenwörter, ohne Rechtsform („SV-AG“ zählt nicht), ist nie Absender (`absenderSauber` → offen). Schalter `__tabellenkopfAlt`.
+- **Auszahlung aus der Monatsspalte (`betragLohn`):** steht über der Tabelle ein Spaltenkopf „Jahr/kumuliert/Jahressumme/lfd. Jahr/bis lfd. Monat“ (Zeile ohne Ziffern), zählt die Monatsspalte
+  (Reihenfolge Monat/Jahr aus dem Kopf), auch für die Netto-Probe; vorher nahm er die rechte (Jahres-)Spalte bzw. nur die erste Zahl nach „Auszahlung“. Schalter `__lohnJahrAlt`.
+- **Plausibilität über die Monate (`lib/lohnreihe.ts`, neu, Kern):** wächst die Auszahlung eines Arbeitgebers in ≥ 3 Abrechnungen wie eine Summe (je Monat Abstand ≥ 20 % des ersten Werts dazu,
+  am Ende ≥ 1,5-fach), wird der Betrag unsicher („Auszahlung steigt Monat für Monat wie eine Jahressumme – bitte prüfen“); von dir/KI Gesetztes bleibt. Läuft nach dem Vorbild-Abgleich
+  (`src/app.tsx`). Schalter `__lohnReiheAlt`. Probe `scripts/run-gehalt-2004-tests.mjs` (15, im Bau), Gegenprobe gegen cd85255 ROT (4, darunter genau der Gerätefund).
+  Prüfstapel (29 Ordner, 4484 Stücke) gegen #208: alle fünf Felder unverändert; Betrag auf 5250 Texten unverändert.
+- **Vorschau wartet 60 s (`src/seiten.tsx`):** statt 20 s, während des Wartens „Vorschau wird gezeichnet … 22 s“ (`[data-vorschau-sekunden]`), „Erneut versuchen“ bleibt. Schalter
+  `__vorschau20Alt`. Probe `tests/vorschau-frist-probe.mjs` (5, Original kommt nach 24 s), Gegenprobe gegen cd85255 ROT (3).
+
 ## 0.4.48 Herkunft je Brief, Absender-Schnitt, Titel nie nur Datum (HS5 20.12.2026, Klaus: ~60 Unterlagen aus einer früheren Übergabe desselben Scan-Ordners; Zweig `claude/do-herkunft`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Anlass:** neu getrennte Briefe haben (ressourcenSchlank, andere Trennung) andere Bytes – die Akte erkannte eine erneute Übergabe nur an Prüfsumme oder Name+Größe, es entstanden Doppelte.
