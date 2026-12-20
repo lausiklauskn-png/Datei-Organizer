@@ -16,6 +16,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.48 Lesen-Zeile deutlich (HS5/Klaus 20.12.2026: „▶ Lesen: Schnell · PDF mit Text: vorhandenen nutzen“ schwer zu erkennen, am Handy noch schwerer; Zweig `claude/do-lese-zeile`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- `LeseWahlZeile` (`src/seiten.tsx`, `.lese-wahl` in `src/styles.css`): Gewicht 600 in Textfarbe statt grau, 13 px, eigener Pfeil 14 px (dreht beim Öffnen), die Lesart („Schnell“/„Genau“) als Wort
+  hervorgehoben (Türkis auf hellem Grund), Handy kurz „PDF-Text: nutzen“ (`KurzWort`), eine Zeile ≤ 32 px; bleibt im Lauf sichtbar. Gilt auch im Klon (FA/PA).
+- Probe `tests/lese-zeile-probe.mjs` (8, 360/1280, im Lauf), Gegenprobe gegen cd85255 ROT (7). Fotos `docs/vorschau/0.4.48/lese-zeile-{360,1280}.png`.
 ## 0.4.48 Halber Stapel nach dem Update (HS5 20.12.2026, Gerätefund: Klaus installierte FA 2.28.131, während 2.28.130 bei „Briefe speichern 28 von 36“ stand; Zweig `claude/do-halbe-stapel`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Ursache:** bis 0.4.46 kam ein Stapel schon nach dem ERSTEN gespeicherten Brief in die Erledigt-Liste des Laufs (`do-nachtlauf-v1` `erledigt`); 0.4.47 setzte diesen
