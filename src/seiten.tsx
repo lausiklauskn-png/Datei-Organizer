@@ -1382,6 +1382,12 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Briefe speichern viel schneller: aus einem großen Scan bekommt jeder Brief nur seine eigenen Seitenbilder (vorher trug jeder Brief alle Bilder des Stapels mit); „Rest ≈“ zählt das Speichern mit.</li>
+        <li>Wird der automatische Lauf mitten im Speichern unterbrochen, holt er nach dem Neustart die fehlenden Briefe nach – keiner fehlt, keiner doppelt.</li>
+        <li>Kontoauszüge: Absender ist die Bank, nie der Kontoinhaber; der Kontoinhaber ist die Person. Beträge mit Minus, „S/H“ oder „Soll/Haben“ werden mit Vorzeichen gelesen.</li>
+        <li>Trägst du in der Akte Personen nach, ordnet der Organizer die Liste neu ein; ein Widerspruch zu Bestätigtem oder ein möglicher Zahlendreher steht unter „bitte prüfen“.</li>
+        <li>Einen Titel umbenannt? Der Organizer bietet an, gleichartige Dateien genauso zu benennen. In „Bitte prüfen“ änderst du mit „Gemeinsam ändern“ ein Feld für alle gewählten Dateien.</li>
+        <li>Der Griff der Seitenleiste wird größer, wenn Finger oder Maus nahe kommen, und lässt sich nach oben oder unten schieben.</li>
         <li>Schneller lesen: der automatische Lauf liest erst „Schnell“ und nur schlecht gelesene Seiten „Genau“; die Laufzeile zeigt, wie lange es noch etwa dauert („Rest ≈ …“).</li>
         <li>Was du bestätigt hast, hilft bei den übrigen: Unterlagen mit derselben Kennung (Konto, Personal-, Kunden-, Vertragsnummer …) übernehmen Absender, Person, Bereich und Art – nie Datum oder Betrag, nie etwas, das du selbst geändert hast; der Grund steht dabei.</li>
         <li>Kontoauszüge ohne Bank im Kopf: die Bank kommt aus der Bankleitzahl der IBAN (Verzeichnis der Bundesbank), wenn sie eindeutig ist.</li>
