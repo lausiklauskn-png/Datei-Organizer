@@ -18,6 +18,7 @@ import { verlaufOrdnen, type VerlaufOrdnung } from "./verlauf.ts";
 import { Ablaufbild, AlleHaken, Schnellwahl, TippPunkte, useTipp, FesterBaum, Info, KurzWort, Mehr, OrdnerBaum, Seitentitel, type Schritt } from "./ui.tsx";
 import { testordnerDa, ausAuswahl, nativGemerkt, nativPlattform, nativVergessen, nativSpeichernMoeglich, nativWaehlen, nativWieder, nativerOrdner, ordnerWaehlen, ordnerWahlMoeglich, testOrdner, type GemerkterOrdner } from "./quellen.ts";
 import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
+import { SammelBearbeiten, SammelErgebnis } from "./sammel.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
@@ -764,6 +765,7 @@ export function SortierenSeite({ z, gehe }: P) {
   // Alles auf einmal (Klaus 18.11.): Haken je Zeile, „Alle auswählen“, ein Knopf übernimmt die Vorschläge – ohne Haken für alle offenen.
   const [wahl, setWahl] = useState<Set<string>>(() => new Set());
   const gewaehlt = useMemo(() => offen.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad), [offen, wahl]);
+  const [sammelOffen, setSammelOffen] = useState(false);
   const zuNehmen = gewaehlt.length ? gewaehlt : offen.map((d) => d.pfad);
   const alleNehmen = () => {
     const n = zuNehmen.length;
@@ -792,6 +794,7 @@ export function SortierenSeite({ z, gehe }: P) {
         <button type="button" className="button symbol-handy" aria-label={gewaehlt.length ? `Neu einordnen (${gewaehlt.length})` : "Neu einordnen"} title={gewaehlt.length ? `Die ${gewaehlt.length} gewählten Dateien mit den heutigen Regeln und Personen der Akte neu einordnen – Bestätigtes und von dir Geändertes bleiben, Widersprüche stehen auf „bitte prüfen“` : "Alle Dateien mit den heutigen Regeln und Personen der Akte neu einordnen – Bestätigtes und von dir Geändertes bleiben, Widersprüche stehen auf „bitte prüfen“"} disabled={!z.dateien.some((d) => d.stufe >= 2)} onClick={() => z.neuEinordnenHand(gewaehlt.length ? gewaehlt : undefined)} data-neu-einordnen><RefreshCw size={17}/><span className="knopf-wort">Neu einordnen{gewaehlt.length ? ` (${gewaehlt.length})` : ""}</span></button>
       </div>
       <Meldung z={z} gehe={gehe}/>
+      <SammelErgebnis z={z}/>
     </section>
     <Abschluss z={z}/>
     {/* 0.4.45 (Klaus 17.12., Erste Bildschirmseite): „Mit großer KI sortieren“ vor den Listen – auf einen Blick sichtbar */}
@@ -805,7 +808,10 @@ export function SortierenSeite({ z, gehe }: P) {
             <Schnellwahl gesamt={offen.length} gewaehlt={gewaehlt.length} setzenN={(n) => setWahl(new Set(offen.slice(0, n).map((d) => d.pfad)))} data="data-pruef-schnell"/>
             <button type="button" className="button klein primary ohne-symbol-handy" onClick={alleNehmen} title="Die Vorschläge übernehmen, ohne einzeln zu prüfen" aria-label={gewaehlt.length && gewaehlt.length < offen.length ? `Auswahl übernehmen (${gewaehlt.length})` : "Alle übernehmen"} data-alle-uebernehmen><Check size={15}/>{gewaehlt.length && gewaehlt.length < offen.length ? <KurzWort lang={`Auswahl übernehmen (${gewaehlt.length})`} kurz={`Übernehmen (${gewaehlt.length})`}/> : <KurzWort lang={"Alle übernehmen"} kurz={"Übernehmen"}/>}</button>
             <button type="button" className="button klein ohne-symbol-handy" disabled={!gewaehlt.length} onClick={() => kiWahlSetzen(gewaehlt)} title="Die gewählten Dateien pseudonymisiert an die große KI – Text erkennen, wo er fehlt, dann sortieren und benennen" aria-label={kiKnopfText(gewaehlt.length).lang} data-ki-bearbeiten><Sparkles size={15}/><KurzWort lang={kiKnopfText(gewaehlt.length).lang} kurz={kiKnopfText(gewaehlt.length).kurz}/></button>
+            {/* 2.28.131: mehrere gewählt → gemeinsam ändern (Absender, Person, Bereich, Art, Titelmuster) */}
+            <button type="button" className="button klein symbol-handy" disabled={gewaehlt.length < 2} onClick={() => setSammelOffen((x) => !x)} title="Ein Feld oder das Titelmuster für alle gewählten Dateien auf einmal ändern – mit Vorschau und Rückgängig" aria-label={`Gemeinsam ändern (${gewaehlt.length})`} data-sammel-knopf><Pencil size={15}/><span className="knopf-wort">Gemeinsam ändern{gewaehlt.length >= 2 ? ` (${gewaehlt.length})` : ""}</span></button>
           </div>
+          {sammelOffen && gewaehlt.length >= 2 && <SammelBearbeiten z={z} pfade={gewaehlt} fertig={() => { setSammelOffen(false); setWahl(new Set()); }}/>}
           <div className="liste-kasten" data-liste-kasten="pruefen">{sichtbar.map((d) => <PruefZeile key={d.pfad} z={z} d={d} neu={neuOffen(d) && neuZahl < offen.length ? z.stufe : 0} gewaehlt={wahl.has(d.pfad)} waehlen={(an) => setWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })}/>)}</div>
           <MehrZeigen id="pruefen" n={offen.length} offen={pOffen} setOffen={setPOffen}/></>}
     </section>}

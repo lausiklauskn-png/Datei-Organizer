@@ -23,6 +23,16 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Bedienbares liegt – keine unsichtbare Fläche, ein Knopf daneben bleibt tippbar; `useSenkrecht`: Griff senkrecht lösbar (ab 6 px, ein Tipp öffnet wie bisher),
   dockt < 24 px am Platz ab Werk an, bleibt ganz im Fenster, Lage `do-seitenleiste-lage-v1`; `touch-action: none`. Schalter `__griffNahAlt`, `__fangzoneAlt`.
   Probe `tests/griff-probe.mjs` (14, CDP-Finger + Maus), Gegenprobe gegen 3a7c86b ROT (6); gegen den ersten Stand von #203 (51ff557, unsichtbare Fläche) ebenfalls ROT.
+## 2.28.131 / 0.4.47 Titel wandert mit, Sammel-Bearbeiten (HS5/Klaus 20.12.2026, Zweig `claude/do-131-titel`, baut auf #201) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Kern `lib/titelmuster.ts` (Meister hier, die FA zieht byte-gleich nach – Akte-Bibliothek, FA-125):** `titelMusterLernen(titel, daten)` zerlegt einen umbenannten Titel in feste und
+  wechselnde Teile (Art, Absender, Person, Datum in 12 Schreibweisen – auch „MM JJJJ“, weil „/“ im Dateinamen zu Leerzeichen wird –, Zeitraum); null ohne wechselnden Teil.
+  `titelAusMuster(muster, daten)` (null, wenn eine Angabe fehlt), `gleicheGruppe` (gleiche Art + gleicher Absender oder gemeinsame starke Kennung/Konto).
+- **App:** nach dem Umbenennen (Stift „Name“) Karte „Auch n weitere so benennen?“ (`[data-titel-angebot]`, Vorschau alt → neu, `src/titel-angebot.tsx`), danach „✓ n benannt · Rückgängig“;
+  selbst Umbenanntes (`Datei.titelVonHand`) wird nie überschrieben. **Sammel-Bearbeiten** (`src/sammel.tsx`): in „Bitte prüfen“ mit ≥ 2 Haken „Gemeinsam ändern (n)“ → Absender, Person,
+  Bereich, Art oder Titelmuster für alle, Vorschau alt → neu, wie der Stift (Verlauf, Lernen, Quelle „du“), danach „Rückgängig“ (Dateien, Verlauf, Gelerntes von vorher).
+- Proben `scripts/run-titelmuster-tests.mjs` (9, im Bau; Datum auch aus Anfang/Ende des Zeitraums), Gegenprobe gegen 3a7c86b ROT (8); `tests/titel-sammel-probe.mjs` (7, App), Gegenprobe ROT.
+
 ## 2.28.131 / 0.4.47 Personen der Akte → neu einordnen (HS5/Klaus 20.12.2026, Zweig `claude/do-131-personen`, baut auf #200) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Anlass:** ~250 Briefe sind sortiert/teils übergeben, danach trägt Klaus in der Akte Personen nach (Name, Anschrift, Konto, SV-/Personalnummer …).

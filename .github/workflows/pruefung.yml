@@ -96,6 +96,13 @@ jobs:
       - name: Vorbild-Abgleich in der App – Gegenprobe gegen 0.4.45 (f2fa959) muss ROT sein
         run: |
           if node tests/vorbild-probe.mjs --wurzel "$RUNNER_TEMP/alt-tempo"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: Titel wandert mit + Sammel-Bearbeiten (2.28.131)
+        run: node tests/titel-sammel-probe.mjs
+      - name: Titel wandert mit + Sammel-Bearbeiten – Gegenprobe gegen 3a7c86b muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 || true
+          mkdir -p "$RUNNER_TEMP/alt-131t" && git archive 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 app testdaten | tar -x -C "$RUNNER_TEMP/alt-131t"
+          if node tests/titel-sammel-probe.mjs --wurzel "$RUNNER_TEMP/alt-131t"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Personen der Akte geändert → neu einordnen (2.28.131)
         run: node tests/personen-neu-probe.mjs
       - name: Personen neu einordnen – Gegenprobe gegen 3a7c86b muss ROT sein
@@ -389,6 +396,11 @@ jobs:
       - name: 2.28.129 Paket – Werkstattrechnungen trennen, Gegenprobe ohne Rechnungsnummer muss ROT sein
         run: |
           if node scripts/run-stapel-rechnung-tests.mjs --gegenprobe; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 2.28.131 Titelmuster (Kern) – Gegenprobe gegen 3a7c86b muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 || true
+          mkdir -p "$RUNNER_TEMP/alt-131tm" && git archive 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 lib | tar -x -C "$RUNNER_TEMP/alt-131tm"
+          if node scripts/run-titelmuster-tests.mjs --wurzel "$RUNNER_TEMP/alt-131tm"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 2.28.131 Personen neu einordnen (Kern) – Gegenprobe gegen 3a7c86b muss ROT sein
         run: |
           git fetch -q --depth 1 origin 3a7c86b6e83a9a5fe2566671d67748221ffd6a52 || true
