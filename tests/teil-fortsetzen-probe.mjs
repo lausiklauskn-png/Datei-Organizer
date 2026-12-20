@@ -31,14 +31,14 @@ const scan = Buffer.from(await d.save({ useObjectStreams: false }));
 const st = { phase: new Map([["Scan_007.pdf", scan]]), arbeit: new Map(), offen: new Map(), id: 0, angelegt: 0 };
 const liste = (pfad) => pfad === "_Organizer-Arbeit" ? [...st.arbeit].map(([n, b]) => ({ name: n, art: "datei", groesse: b.length, geaendert: 1 })) : pfad ? [] : [...[...st.phase].map(([n, b]) => ({ name: n, art: "datei", groesse: b.length, geaendert: 1765000000000 })), ...(st.arbeit.size ? [{ name: "_Organizer-Arbeit", art: "ordner", groesse: 0 }] : [])];
 const datei = (pfad) => pfad.startsWith("_Organizer-Arbeit/") ? st.arbeit.get(pfad.slice(18)) : st.phase.get(pfad);
-let haengen = 0; // > 0: der n-te Brief hängt beim Anlegen (nie fertig)
+let haengen = 0, zurueckGelesen = 0, zweiteZeile = 0; // > 0: der n-te Brief hängt beim Anlegen (nie fertig)
 async function rufen(op, a = {}) {
   switch (op) {
     case "waehlen": return { token: "t", name: "Scans", id: "g1" };
     case "gemerkt": return { ordner: [{ id: "g1", name: "Scans", da: true }] };
     case "wieder": return { token: "t", name: "Scans" };
     case "liste": return { eintraege: liste(a.pfad || "") };
-    case "lesen": { const b = datei(a.pfad); if (!b) { const e = new Error("DO_NICHT_GEFUNDEN"); e.code = "DO_NICHT_GEFUNDEN"; throw e; } return { data: b.subarray(a.offset, a.offset + a.laenge).toString("base64") }; }
+    case "lesen": { if (String(a.pfad).startsWith("_Organizer-Arbeit/")) zurueckGelesen++; const b = datei(a.pfad); if (!b) { const e = new Error("DO_NICHT_GEFUNDEN"); e.code = "DO_NICHT_GEFUNDEN"; throw e; } return { data: b.subarray(a.offset, a.offset + a.laenge).toString("base64") }; }
     case "beginn": { st.angelegt++; if (haengen && st.angelegt === haengen) return new Promise(() => {}); const n = String(a.pfad).slice(18); if (st.arbeit.has(n)) { const e = new Error("TRESOR_DATEI_DA"); e.code = "TRESOR_DATEI_DA"; throw e; } const id = `w${++st.id}`; st.offen.set(id, { n, teile: [] }); return { id }; }
     case "anhaengen": { st.offen.get(a.id).teile.push(Buffer.from(a.data, "base64")); return { size: 0 }; }
     case "fertig": { const w = st.offen.get(a.id); const b = Buffer.concat(w.teile); st.arbeit.set(w.n, b); st.offen.delete(a.id); return { size: b.length, sha256: "" }; }
@@ -62,8 +62,13 @@ try {
   await p.waitForSelector("[data-nachtlauf-starten]", { timeout: 30000 });
   haengen = 4;
   await p.locator("[data-nachtlauf-starten]").first().click();
+  // während des Laufs: keine zweite Zeile „n von m Dateien gelesen“ je gespeichertem Brief (Klaus' Foto 20.12.)
+  const wache = setInterval(() => { void p.evaluate(() => /\d+ von \d+ Dateien gelesen/.test(document.body.innerText)).then((x) => { if (x) zweiteZeile++; }, () => {}); }, 40);
   await p.waitForFunction(() => /speicher\w* 3\s*(\/|von)/.test(document.querySelector("[data-nachtlauf]")?.textContent || ""), null, { timeout: 90000 }).catch(() => {});
   await p.waitForTimeout(1500);
+  clearInterval(wache);
+  soll(`Gespeicherte Briefe werden nicht noch einmal aus dem Arbeitsordner gelesen (${zurueckGelesen}×)`, zurueckGelesen === 0);
+  soll(`Keine zweite Fortschrittszeile „… Dateien gelesen“ neben der Laufzeile (${zweiteZeile}× gesehen)`, zweiteZeile === 0);
   const vorher = st.arbeit.size;
   soll(`Unterbrochen mitten im Speichern: 3 Briefe im Arbeitsordner`, vorher === 3, `${vorher}`);
   haengen = 0;

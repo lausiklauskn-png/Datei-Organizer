@@ -192,7 +192,7 @@ async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt:
   // nach jedem Teil ein Stand in der Zeile, und ein Stillstand trifft nur einen Teil.
   for (let i = 0; i < neu.length; i++) {
     herzschlag(); // jeder eingelesene Teil ist ein Lebenszeichen; „Briefe speichern k von n“ zählt der Motor über teilFertig
-    await (zAktuell() || z).einlesenAus({ ...schub.q, dateien: async () => [neu[i]] }, true, { direkt: true }); teilFertig?.(i + 1); await tick();
+    await (zAktuell() || z).einlesenAus({ ...schub.q, dateien: async () => [neu[i]] }, true, { direkt: true, still: true }); teilFertig?.(i + 1); await tick();
   }
   if (neu.length) (zAktuell() || z).setMeldung(null);
   if (aufgeteilt && inListe(pfad)) { (zAktuell() || z).entfernen([pfad], "Der getrennte Stapel wurde"); await tick(); }
@@ -274,7 +274,7 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
   // 2.28.131: nur ein GANZ gespeicherter Stapel gilt als getrennt; ein teilweise gespeicherter wird fortgesetzt (die fehlenden Briefe)
   // (übergebene/entfernte Briefe zählen für „ganz“ mit, „schon getrennt“ heißt es aber nur, solange Briefe in der Liste stehen – sonst „schon erledigt“ wie bisher)
   const schonGetrennt = (d: QuellDatei) => { const vor = `${TEIL_ORDNER}/${basis(d.name)} – Brief`; const da = jetztZ().dateien.some((x) => x.pfad.startsWith(vor)); return teilAlt() ? da : da && briefeGespeichert(d.pfad, d.name, jetztZ().dateien).ganz; };
-  const dazuLegen = async (neu: QuellDatei[]) => { if (!neu.length) return; await jetztZ().einlesenAus({ ...q!, dateien: async () => neu }, true, { direkt: true }); await tick(); jetztZ().setMeldung(null); }; // die eine Zeile sagt den Stand, keine Meldung je Stapel
+  const dazuLegen = async (neu: QuellDatei[]) => { if (!neu.length) return; await jetztZ().einlesenAus({ ...q!, dateien: async () => neu }, true, { direkt: true, still: true }); await tick(); jetztZ().setMeldung(null); }; // die eine Zeile sagt den Stand, keine Meldung je Stapel
   let angehalten = false, pause: NachtStand["pause"];
   const wachLauf = wachGeteilt(); await wachLauf?.start(`${rahmen()?.name || "Datei-Organizer"} verarbeitet`); // EIN Wachhalten für den ganzen Lauf (über alle Schübe)
   try {
@@ -419,7 +419,7 @@ export async function bilderAlsPdf(z: AppZustand): Promise<void> {
     }
     // Erst das Bild weg, dann die PDFs dazu – je mit frischem Zustand (sonst überschreibt ein alter Stand die neuen Einträge).
     if (alt.length) { (zAktuell() || z).entfernen(alt, alt.length === 1 ? "Das Bild wurde als PDF übernommen und" : `${alt.length} Bilder wurden als PDF übernommen und`); await tick(); }
-    if (neu.length) { await (zAktuell() || z).einlesenAus({ art: "auswahl", name: stand!.quelleName, dateien: async () => neu }, true, { direkt: true }); await tick(); }
+    if (neu.length) { await (zAktuell() || z).einlesenAus({ art: "auswahl", name: stand!.quelleName, dateien: async () => neu }, true, { direkt: true, still: true }); await tick(); }
     stand = { ...stand!, bilder: [], pfade: [...stand!.pfade, ...neu.map((x) => x.pfad)] }; melden();
     (zAktuell() || z).setMeldung({ text: `${neu.length} ${neu.length === 1 ? "Bild" : "Bilder"} als PDF übernommen${fehlt.length ? ` · nicht möglich: ${fehlt.join(", ")}` : ""}. „Zurück“ auf der Seite Sortieren holt die Bilder wieder.`, art: fehlt.length ? "halt" : undefined });
   } finally { bildLauf = false; }

@@ -295,7 +295,11 @@ function useOrganizer() {
     return () => { clearTimeout(t); window.removeEventListener("pagehide", weg); document.removeEventListener("visibilitychange", sicht); };
   }, [geladen, arbeitFehlt, arbeit, dateien, stufe, verlauf, regeln, ordnerName, quelleArt]);
 
-  const einlesenAus = useCallback(async (q: Quelle, dazu = false, o: { direkt?: boolean; stapel?: boolean } = {}) => {
+  const einlesenAus = useCallback(async (q: Quelle, dazu = false, o: { direkt?: boolean; stapel?: boolean; still?: boolean } = {}) => {
+    // 2.28.131 (Klaus' Foto: „0 von 1 Dateien gelesen“ als zweite Zeile je gespeichertem Brief): Lieferungen des automatischen Laufs (`still`) zeigen
+    // keinen eigenen Fortschritt und keine Hinweis-Meldung – die Laufzeile sagt „speichert k/n“; Fehler und Halt bleiben sichtbar
+    const zeigeFortschritt: typeof setFortschritt = o.still ? (x) => { if (x === null) setFortschritt(null); } : setFortschritt;
+    const zeigeMeldung: typeof setMeldung = o.still ? (x) => { if (x && typeof x === "object" && "art" in x && (x.art === "fehler" || x.art === "halt")) setMeldung(x); } : setMeldung;
     if (!geladenRef.current) {
       setMeldung({ text: `Lädt die gemerkte Liste … danach kommt „${q.name}“ dazu.` });
       await new Promise<void>((ok) => geladenWarte.current.push(ok));
@@ -307,25 +311,25 @@ function useOrganizer() {
       const anderer = q.art !== "auswahl" && q.name !== ordnerRef.current;
       const n = dateienRef.current.length;
       if (anderer && window.confirm(`„${q.name}“ statt der ${n} Dateien in der Liste öffnen?\n\nOK = ersetzen (der jetzige Stand mit Bestätigtem und Korrekturen wird vorher gesichert und kommt zurück, wenn du „${ordnerRef.current || "den Ordner"}“ wieder öffnest).\nAbbrechen = zu den ${n} Dateien hinzufügen.`)) {
-        setMeldung({ text: `Sichere den Stand von „${ordnerRef.current}“ …` }); setFortschritt({ phase: "suchen", fertig: 0, gesamt: 0, name: q.name }); // sofort sichtbar, nie still
+        zeigeMeldung({ text: `Sichere den Stand von „${ordnerRef.current}“ …` }); zeigeFortschritt({ phase: "suchen", fertig: 0, gesamt: 0, name: q.name }); // sofort sichtbar, nie still
         await standSichernRef.current("vor dem Ersetzen");
       } else dazu = true;
     }
     setGewaehlt(null);
-    setMeldung({ text: `Lese „${q.name}“ …` });
-    setFortschritt({ phase: "suchen", fertig: 0, gesamt: 0, name: q.name }); await luft();
+    zeigeMeldung({ text: `Lese „${q.name}“ …` });
+    zeigeFortschritt({ phase: "suchen", fertig: 0, gesamt: 0, name: q.name }); await luft();
     let liste: QuellDatei[];
-    try { liste = await q.dateien(); } catch (e) { setFortschritt(null); setMeldung({ text: `Ordner „${q.name}“ nicht lesbar: ${(e as Error).message}. Die Anzeige ist unverändert.`, art: "fehler" }); return; }
-    if (!liste.length) { setFortschritt(null); setMeldung({ text: `In „${q.name}“ liegen keine lesbaren Dateien. Die Anzeige ist unverändert.`, art: "halt" }); return; }
+    try { liste = await q.dateien(); } catch (e) { zeigeFortschritt(null); zeigeMeldung({ text: `Ordner „${q.name}“ nicht lesbar: ${(e as Error).message}. Die Anzeige ist unverändert.`, art: "fehler" }); return; }
+    if (!liste.length) { zeigeFortschritt(null); zeigeMeldung({ text: `In „${q.name}“ liegen keine lesbaren Dateien. Die Anzeige ist unverändert.`, art: "halt" }); return; }
     // Stapeltrennung als Schritt ③ (0.4.42): ist eine PDF dabei, kommt erst das Stapel-Werkzeug; es ruft danach mit `direkt` wieder
     // hierher. Nicht beim erfundenen Testordner (Vorführung, kein Eingang).
     // 2.28.121 (HS2 C12): ein Ordner, den die App wieder öffnen kann, mit PDFs → erst nur gewählt; vorn steht „▶ Alles automatisch verarbeiten“,
     // daneben „Selbst prüfen“ (Stapel-Fenster) und „Nur einlesen“. Nichts wird gelesen oder kopiert, bevor du wählst.
     if (!o.direkt && !o.stapel && (q.art === "nativ" || q.art === "ordner") && liste.some(fuerStapel)) {
       if (dazu && ordnerUebernimmt(q)) { setOrdnerName(q.name); setQuelleArt(q.art); }
-      setGewaehlt({ q, liste, dazu }); setQuelle(q); setFortschritt(null); setMeldung(null); return;
+      setGewaehlt({ q, liste, dazu }); setQuelle(q); zeigeFortschritt(null); zeigeMeldung(null); return;
     }
-    if (!o.direkt && q.art !== "test" && stapelBeimHolen(q, liste, dazu)) { setFortschritt(null); setMeldung(null); return; }
+    if (!o.direkt && q.art !== "test" && stapelBeimHolen(q, liste, dazu)) { zeigeFortschritt(null); zeigeMeldung(null); return; }
     const lesePdf = await pdfLeser(bildLeser);
     let neu: Datei[] = [];
     if (!dazu) originale.current.clear();
@@ -341,7 +345,7 @@ function useOrganizer() {
     const laufStand = (): Lauf => ({ fassung: 1, quelleName: q.name, quelleArt: q.art, merkId: q.merkId || (fortgesetzt ? alt?.merkId : undefined), dazu, gesamt: liste.length,
       erledigt: [...erledigt], dateien: neu, begonnen: fortgesetzt && alt ? alt.begonnen : jetzt(), zeit: jetzt() });
     anhaltenRef.current = false;
-    setFortschritt({ phase: "lesen", fertig: erledigt.size, gesamt: liste.length });
+    zeigeFortschritt({ phase: "lesen", fertig: erledigt.size, gesamt: liste.length });
     let gezeichnet = performance.now(), seitBlock = 0, ganzGeladen = 0, stueckweise = 0, speicherHalt = "";
     const ar = arbeitRef.current;
     let blockTexte: Record<string, string> = {};
@@ -398,7 +402,7 @@ function useOrganizer() {
       }
       // Ein Schub geht nie über das Ende eines Blocks hinaus: Merken und Speicherprüfung bleiben je Block wie bisher.
       const schub = offen.slice(i, i + Math.max(1, Math.min(leistung.gleichzeitig, leistung.block - seitBlock)));
-      if (performance.now() - gezeichnet > 80) { setFortschritt({ phase: "lesen", fertig: erledigt.size, gesamt: liste.length, name: schub[0].name, haelt: anhaltenRef.current }); await luft(); gezeichnet = performance.now(); }
+      if (performance.now() - gezeichnet > 80) { zeigeFortschritt({ phase: "lesen", fertig: erledigt.size, gesamt: liste.length, name: schub[0].name, haelt: anhaltenRef.current }); await luft(); gezeichnet = performance.now(); }
       const ergebnisse = await Promise.all(schub.map(leseEine));
       for (const [k, qd] of schub.entries()) {
         neu.push(...ergebnisse[k]);
@@ -412,16 +416,16 @@ function useOrganizer() {
       }
       i += schub.length;
     }
-    await texteAblegen().catch((e) => setMeldung({ text: `Lange Texte nicht abgelegt: ${arbeitFehler(e)}`, art: "fehler" }));
+    await texteAblegen().catch((e) => zeigeMeldung({ text: `Lange Texte nicht abgelegt: ${arbeitFehler(e)}`, art: "fehler" }));
     if (erledigt.size < liste.length) {
-      const l = laufStand(); await laufMerken(l); setAngefangen(l); setFortschritt(null);
-      setMeldung({ text: `${speicherHalt || "Angehalten:"} ${erledigt.size} von ${liste.length} Dateien aus „${q.name}“ gelesen. „Weitermachen“ liest nur den Rest – auch nach dem Schließen der App.`, art: "halt" });
+      const l = laufStand(); await laufMerken(l); setAngefangen(l); zeigeFortschritt(null);
+      zeigeMeldung({ text: `${speicherHalt || "Angehalten:"} ${erledigt.size} von ${liste.length} Dateien aus „${q.name}“ gelesen. „Weitermachen“ liest nur den Rest – auch nach dem Schließen der App.`, art: "halt" });
       return;
     }
     await laufWeg(); setAngefangen(null);
     void ganzGeladen;
     const grossText = stueckweise ? ` · ${stueckweise} große Datei${stueckweise === 1 ? "" : "en"} Stück für Stück geprüft` : "";
-    setFortschritt({ phase: "lesen", fertig: liste.length, gesamt: liste.length }); await luft();
+    zeigeFortschritt({ phase: "lesen", fertig: liste.length, gesamt: liste.length }); await luft();
     const weiter = (fortgesetzt ? ` · fortgesetzt: ${fortgesetzt} schon gelesen, ${liste.length - fortgesetzt} neu gelesen` : "") + grossText
       + (kopien?.zuGross.length ? ` · ${kopien.zuGross.length} zu groß zum Merken in der App (Grenze ${mb(GRENZE_BYTES)} zusammen) – nach einem Neustart bitte neu wählen` : "");
     if (dazu) {
@@ -440,9 +444,9 @@ function useOrganizer() {
       if (stufe >= 4) alle = absenderVereinheitlichen(alle);
       stapel.current = [];
       eingelesenZaehlen(alle.filter((d) => pfade.has(d.pfad)));
-      dateienRef.current = alle; setDateien(alle); setFortschritt(null); if (!ordnerRef.current || ordnerUebernimmt(q)) { setOrdnerName(q.name); setQuelleArt(q.art); if (q.art !== "auswahl") setQuelle(q); if (!stufe) setStufe(1); }
+      dateienRef.current = alle; setDateien(alle); zeigeFortschritt(null); if (!ordnerRef.current || ordnerUebernimmt(q)) { setOrdnerName(q.name); setQuelleArt(q.art); if (q.art !== "auswahl") setQuelle(q); if (!stufe) setStufe(1); }
       const dopp = alle.filter((d) => pfade.has(d.pfad) && d.doppeltVon).length;
-      setMeldung({ text: `${frisch.length} ${frisch.length === 1 ? "Datei" : "Dateien"} hinzugefügt – jetzt ${alle.length} im Eingang${dopp ? ` · ${dopp} davon doppelt (gleicher Inhalt liegt schon da)` : ""}${weiter}.`, art: dopp ? "halt" : undefined });
+      zeigeMeldung({ text: `${frisch.length} ${frisch.length === 1 ? "Datei" : "Dateien"} hinzugefügt – jetzt ${alle.length} im Eingang${dopp ? ` · ${dopp} davon doppelt (gleicher Inhalt liegt schon da)` : ""}${weiter}.`, art: dopp ? "halt" : undefined });
       return;
     }
     let fertig = markieren(neu);
