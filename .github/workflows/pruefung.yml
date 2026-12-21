@@ -487,6 +487,13 @@ jobs:
           git fetch -q --depth 1 origin e2f5b54a2be70089b76e40f2bb54b63a3b76a6f0 || true
           mkdir -p "$RUNNER_TEMP/alt-paket-126" && git archive e2f5b54a2be70089b76e40f2bb54b63a3b76a6f0 stapel-werkzeug | tar -x -C "$RUNNER_TEMP/alt-paket-126"
           if node scripts/run-trennstellen-tests.mjs --wurzel "$RUNNER_TEMP/alt-paket-126"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.50 – drittes Ziel „Private Brain Pro“ (Pro-Tresor, Fach eingang-private-brain; Rahmen mit drei Zielen)
+        run: node tests/private-brain-probe.mjs
+      - name: 0.4.50 – Gegenprobe gegen 76fe197 (0.4.49) muss ROT sein
+        run: |
+          git fetch -q --depth 1 origin 76fe197f66acf759a8496513f7f43abaaaf5213c || true
+          mkdir -p "$RUNNER_TEMP/alt-76fe" && git archive 76fe197f66acf759a8496513f7f43abaaaf5213c app testdaten android/app/src/main/java | tar -x -C "$RUNNER_TEMP/alt-76fe"
+          if node tests/private-brain-probe.mjs --wurzel "$RUNNER_TEMP/alt-76fe"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 2.28.125 Punkt 5 – Zielwahl (DO_RAHMEN.ziele, zielBereit, je Ziel ein uebergeben)
         run: node tests/ziele-probe.mjs
       - name: 2.28.125 Punkt 5 – Gegenprobe gegen 552580c muss ROT sein
