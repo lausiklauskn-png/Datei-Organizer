@@ -16,6 +16,17 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.49 Unten frei (HS5 21.12.2026, wie Familienakte 2.28.133 #451 – Gerätefund Klaus: Tablet quer, Android-Navigationsleiste eingeblendet, Leisten unten lagen darunter; Zweig `claude/do-unten-frei`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
+
+- **Hülle (`MainActivity`):** eigener Hörer an der WebView (den der Fensterwurzel hält Capacitors SystemBars), misst die sichtbare Navigationsleiste minus das schon gehaltene
+  Polster der Fensterwurzel und setzt sie als CSS-Variable **`--unten-frei`** (CSS-px; 0 = Variable weg), auch nach jedem `onPageFinished`; die Ränder gehen unverändert an die WebView.
+- **Seite:** ab Werk `--unten-frei: env(safe-area-inset-bottom, 0px)`; was unten am Rand steht, steht mindestens 8 px darüber: Fuß, Fenster (`.modal-backdrop`, Backup-Frage),
+  Stapel-Fenster samt Knopfleiste (Höhe und Polster, Override in `src/styles.css`, das Paket bleibt byte-gleich), Griff der Seitenleiste (`src/griff.ts`, Grenze beim Zeichnen –
+  geht die Leiste wieder, steht er am gemerkten Platz), ⓘ-Fenster (`src/ui.tsx`). Messen in `src/unten-frei.ts` (`untenFrei`, `beiUntenFrei`). **Regel für Neues:** unten
+  fixiert = `calc(<Abstand> + var(--unten-frei))`. Kein ✦ und keine Toasts unten im eigenständigen Organizer (Update-Meldung steht oben).
+- Proben `tests/unten-frei-probe.mjs` (12, 360×740 und 1280×800, simulierte Systemleiste 48 px; ohne Leiste unverändert), Gegenprobe gegen 0.4.48 ece7a3b ROT (4);
+  `test-native` +2 (mit Gegenprobe, 112). Fotos `docs/vorschau/0.4.49/unten-frei-{,seite-}{360,1280}.png`. **Grenzen:** am Gerät ungeprüft, Java nur in der CI gebaut.
+
 ## 0.4.48 (Code 88, Vorrat v69; HS5/Klaus 20.12.2026, Sammel mit FA 2.28.132) – **veröffentlicht 20.12.** Android und Windows (Läufe 50691361725/50692117265, Release `v0.4.48`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.48.json`), nicht erneut ausgeben; nächste 0.4.49 (Code 89)
 
 - Fassung 0.4.48 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 88, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
