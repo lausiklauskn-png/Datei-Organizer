@@ -1400,6 +1400,7 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Am Tablet und Handy mit eingeblendeter Navigationsleiste liegen Knöpfe, Fenster und Leisten unten nicht mehr darunter.</li>
         <li>„Neu auswerten“: markierte Briefe – auch schon bestätigte – mit den heutigen Regeln neu auswerten; du siehst je Feld alt → neu und wählst, was übernommen wird. Felder, die du selbst gesetzt hast, sind nicht angehakt.</li>
         <li>Gehaltsabrechnungen: der Betrag ist die Monats-Auszahlung – nie die Jahres-/kumulierte Spalte, nie Aufgelaufenes, auch ohne Netto-Abzüge-Block nie Brutto oder ein Jahreswert. Wächst die Auszahlung Monat für Monat wie eine Summe, steht sie unter „bitte prüfen“.</li>
         <li>Ein Tabellenkopf („SV-Tage KV RV …“) ist nie Absender, ein Feldwort („Geburtsdatum“) nie eine Nummer – bei einem Tabellenkopf gilt der Wert darunter.</li>
