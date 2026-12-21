@@ -494,6 +494,10 @@ jobs:
           node tests/dazu-probe.mjs --alt "$RUNNER_TEMP/alt-dazu"
           if node tests/dazu-probe.mjs --app "$RUNNER_TEMP/alt-dazu"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
           if node tests/dazu-probe.mjs --sabotage --alt "$RUNNER_TEMP/alt-dazu"; then echo "Selbst-Gegenprobe NICHT rot"; exit 1; else echo "Selbst-Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.50 – Stapel-Fenster, Ordner der App/am PC, Teilen, fehlender Arbeitsordner (Gegenprobe 76fe197, jeder Teil muss ROT sein)
+        run: |
+          node tests/dazu-wege-probe.mjs
+          if node tests/dazu-wege-probe.mjs --app "$RUNNER_TEMP/alt-dazu"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 0.4.50 – drittes Ziel „Private Brain Pro“ (Pro-Tresor, Fach eingang-private-brain; Rahmen mit drei Zielen)
         run: node tests/private-brain-probe.mjs
       - name: 0.4.50 – Gegenprobe gegen 76fe197 (0.4.49) muss ROT sein
