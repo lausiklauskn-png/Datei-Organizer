@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.49 (Code 89, Vorrat v70; HS5 21.12.2026, Sammel mit FA 2.28.133) – nicht veröffentlicht, Ausgabe durch HS5
+
+- Fassung 0.4.49 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 89, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
+  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v70`. Inhalt gegenüber 0.4.48 (ece7a3b): #214 Unten frei. `KERN_STAND` unverändert (2.28.132).
+  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Der FA-Klon wird nicht nachgezogen (FA 2.28.133 hat „unten frei“ selbst).
+
 ## 0.4.49 Unten frei (HS5 21.12.2026, wie Familienakte 2.28.133 #451 – Gerätefund Klaus: Tablet quer, Android-Navigationsleiste eingeblendet, Leisten unten lagen darunter; Zweig `claude/do-unten-frei`) – nicht veröffentlicht, Merge erst nach HS5-„ok“
 
 - **Hülle (`MainActivity`):** eigener Hörer an der WebView (den der Fensterwurzel hält Capacitors SystemBars), misst die sichtbare Navigationsleiste minus das schon gehaltene
