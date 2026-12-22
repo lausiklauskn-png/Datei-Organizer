@@ -73,7 +73,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   **Schon gespeicherte Briefe** bleiben, wie sie sind; hinaus geht eine saubere Kopie (`fuerDraussen` in `src/weitergeben.ts`: Übergabe an die Akten samt Tresor, Teilen, Öffnen im Browser; Kennung,
   Prüfsumme und Größe im Übergabe-Index gelten für die Kopie, `bereinigtVon` = SHA-256 des gespeicherten Briefs – daran erkennt die Akte ihn wieder). Nur eigene Einträge (`eigenerEintrag`) und PDFs, deren Ersteller mit Familienakte, Datei-Organizer, Workflow PDF, Private Akte oder Private Brain beginnt (`ERSTELLER`, dieselbe Liste wie in den Akten); fremde Originale gehen Byte für Byte hinaus. **Regel:** jeder neue Weg nach
   draußen über `fuerDraussen`. Grenze: „Sortierung speichern“ legt nur den Index in den Ordner – alte Briefe, die eine Akte selbst aus dem Ordner liest, bereinigt der Organizer nicht.
-  **Fassung 7** (Pin @ 6f9e518): gewarnt wird bei `verdacht` mit Grund; eine nur eingelesene, nie geänderte PDF unserer Apps bleibt Byte für Byte, solange nichts Weggelassenes darin steckt (`unberuehrt`). **Abgleich:** die Liste der Akte trägt die Prüfsumme der Kopie; `akteAbgleichen` vergleicht darum auch mit der hier ausgerechneten (`sauberErgaenzen`, gemerkt `do-bereinigt-v1`) und mit `bereinigtVon` aus der Liste. Probe `tests/pdf-rein-probe.mjs` (29, sechs Wege), Gegenprobe `--ohne-rein` alle sechs ROT.
+  **Fassung 7** (Pin @ 6f9e518): gewarnt wird bei `verdacht` mit Grund; eine nur eingelesene, nie geänderte PDF unserer Apps bleibt Byte für Byte, solange nichts Weggelassenes darin steckt (`unberuehrt`). **Abgleich:** die Liste der Akte trägt die Prüfsumme der Kopie; `akteAbgleichen` vergleicht darum auch mit der hier ausgerechneten (`sauberErgaenzen`, gemerkt `do-bereinigt-v1`) und mit `bereinigtVon` aus der Liste. Probe `tests/pdf-rein-probe.mjs` (40, sechs Wege; zählt auch die Seitenobjekte in der Datei: ohne Baustein trug ein Brief von einer Seite vier), Gegenprobe `--ohne-rein` alle sechs ROT.
 - **Seite entfernen** nimmt die Seite aus dem geladenen PDF statt es aus Kopien neu zu bauen (`seitenOrdnen`) – Links, Lesezeichen und Felder zwischen bleibenden Seiten bleiben. Das Dokument rechnet alle vier `--sicher-*` ein.
 - Probe `tests/dokument-probe.mjs` (42, `--fotos`), Gegenprobe gegen 0.4.50 9a79408 ROT, Selbst-Gegenprobe `--sabotage` ROT. Fotos `docs/vorschau/0.4.54/dokument-*`. **Grenzen:** am Gerät
   ungeprüft; endet ein Zug weit rechts neben der Zeile, markiert der Baustein nur das erste Wort (an HS-WPP gemeldet); Urheber der Anmerkung heißt „Workflow PDF Pro“ (steht fest im Baustein).
@@ -90,7 +90,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Regel:** Gegenproben in der CI nur über `node tools/ci/gegenprobe.mjs <Probe> [Optionen]`: grün nur, wenn die Probe bis zu ihrer Schlusszeile lief und mindestens eine Prüfung rot war; Absturz, fehlende Datei
   oder nur „abgebrochen“ beweisen nichts. Selbsttest (8) in der CI. Vorher galt jeder Fehler als „rot wie erwartet“.
 - Alle 92 Gegenproben am Protokoll von 0.4.53 nachgewertet: 90 echt rot, zwei waren (auch) Abstürze: „KI-Wege“ lief vor dem Auspacken des alten Stands (fand die Datei nicht; jetzt danach, 21 ROT),
-  „Bestätigen“ gegen a27d956 brach nach 8 roten Prüfungen ab (läuft jetzt durch, 16 ROT).
+  „Bestätigen“ gegen a27d956 brach nach 8 roten Prüfungen ab (läuft jetzt durch, 16 ROT). Die Dokumentansicht (neu mit 0.4.54) war gegen 0.4.50 nur „abgebrochen“; die Probe prüft jetzt zuerst, ob es „Lesen und markieren“ gibt.
+## 0.4.54 Zu viel verdeckt: „VIP-Platz 3“, „Parkplatz 20,00 EUR“ (HS5 22.12.2026, Fund der PA) – nicht veröffentlicht, Merge macht HS5
+
+- **Kein Leck, aber der Betrag fehlte der KI** (0.4.53 und älter). Jetzt: ein einziger Teil vor dem Strich, der keine Straße benennt („Zahlungs-“, „Arbeits-“, „Schul-“, „VIP-“ vor -Platz/-Hof/-Weg), bleibt lesbar
+  (`keinStrassenname`, wie FA @ 90a31940); „ABC-Straße 5“ und „Schul-Hof 3, 24103 Kiel“ bleiben verdeckt. Beträge hinter „…platz“, „…weg“ liegen während der Maske als Marke beiseite (`betraegeHalten`), weil die
+  gepinnte Maske sie mitnimmt; „immer verdecken“ geht vor. Entfällt, sobald die Maske der FA nachgezogen ist.
+- Probe `run-maske-strassen-tests` 138, Gegenprobe gegen 0.4.53 b547ab3 ROT (3). 7549 Prüftexte: 2 geändert, beide Beträge jetzt lesbar. **Grenze:** „Parkplatz 3“ ohne Betrag bleibt verdeckt (gepinnte Maske);
+  Postleitzahl und Ort hinter einer Straße mit eigenem Straßenwort können lesbar bleiben („⟦ADRESSE-1⟧, 24103 Kiel seit Mai“).
 
 ## 0.4.54 Prüfkern direkt vom Meister (HS5 22.12.2026) – nicht veröffentlicht, Merge macht HS5
 
@@ -120,7 +127,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   „Berliner Allee 10“, „Platz der Einheit 2“, „Straße des 17. Juni 5“, „Lerchenstieg 14“, „Lindenhof 3“, „Kornmarkt 7“ blieben im Satz lesbar, ohne Leck – auch mit „, 24103 Kiel“ dahinter; dicht waren sie meist nur im Anschriftblock oder hinter „Anschrift:“.
 - **Jetzt:** `strassenWerte` (`lib/maske-breit.ts`) liest Wort für Wort von der Hausnummer nach vorn (kein Muster über mehrere Wörter, keine Hänger) → ⟦ADRESSE-n⟧ in Auftrag, Getipptem und Co-Pilot; der
   Straßenname gilt danach auch ohne Nummer. Marken ⟦Tn⟧ sind je Auftrag eindeutig, und die Zuordnung enthält nie eine Marke (`markenAufloesen`, sonst käme der Rückweg falsch zurück).
-- Probe `scripts/run-maske-strassen-tests.mjs` (128, im Bau, mit den Beispielen von PA und FA), Gegenprobe gegen a7eaa13 ROT. 7640 Prüftexte: 214 verschiedene Treffer; einer erkennbar keine Anschrift („Busbahnhof Steig 6“).
+- Probe `scripts/run-maske-strassen-tests.mjs` (128, seit 0.4.54 138, im Bau, mit den Beispielen von PA und FA), Gegenprobe gegen a7eaa13 ROT. 7640 Prüftexte: 214 verschiedene Treffer; einer erkennbar keine Anschrift („Busbahnhof Steig 6“).
   Angehängt auch -stieg, -pfad, -hof, -markt, -graben, -wall, -kamp … (`ANGEHAENGT`, Ausnahmen „Anstieg“, „Bahnhof“ … in `KEINE_STRASSE`).
   **Grenze:** ohne Straßenwort („Hinter dem Hof 8“, „Lerchenfeld 3“) bleibt sie im Satz lesbar; bei „24103 Kiel“ ohne Komma bleibt der Ort stehen. Behebt die FA die Quelle, nachziehen und prüfen, ob das hier entfallen kann.
 

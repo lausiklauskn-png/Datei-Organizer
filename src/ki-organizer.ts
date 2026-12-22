@@ -18,7 +18,7 @@ import { auftragFahren, type Ausfuehrer, type Bote, type Ergebnis, type Modus, t
 import { WERKZEUGE, type WerkzeugName } from "../lib/claudekern/werkzeuge.ts";
 import { GRENZEN_VORGABE, MODELL_VORGABE, type Grenzen, type ModellId } from "../lib/claudekern/kosten.ts";
 import { auf, istPaket, schluesselForm, zu } from "../lib/claudekern/schluessel.ts";
-import { ebnen, immerVerdecken, leckNoch, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde, tabellenWerte, typVerdecken, mailWerte, strassenWerte, kurzeWerte, langeBeiseite, ohneFehlertext, markenAufloesen, mitMarken, ohneMarken, doppelnamenTeile } from "../lib/maske-breit.ts";
+import { ebnen, immerVerdecken, leckNoch, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde, tabellenWerte, typVerdecken, betraegeHalten, mailWerte, strassenWerte, kurzeWerte, langeBeiseite, ohneFehlertext, markenAufloesen, mitMarken, ohneMarken, doppelnamenTeile } from "../lib/maske-breit.ts";
 import { anweisungPruefer, claudeTor, type Pruefliste } from "../lib/claudetor/claude-tor.ts";
 import type { MaskeProfil } from "../lib/maske/maske.ts";
 import { bekanntePersonen, personenBereit } from "./personen-bekannt.ts";
@@ -222,7 +222,7 @@ export const organizerTor = (p: Pseudonymisierer, dateien: Datei[], personen: re
   personen = kurzeWerte(personen).kurz;
   const grund = organizerProfil(dateien), profil = personen.length ? { ...grund, personen: [...new Set([...personen, ...grund.personen])] } : grund, basis = claudeTor(p, profil);
   const sicher = torSichern((text, map) => {
-    const tab = tabellenWerte(text), extra = [...nummernFunde(text), ...tab.namen], marken: string[] = [], v = typVerdecken(text, [...tab.werte, ...mailWerte(text), ...strassenWerte(text)], map, marken);
+    const tab = tabellenWerte(text), extra = [...nummernFunde(text), ...tab.namen], marken: string[] = [], v = typVerdecken(betraegeHalten(text, marken), [...tab.werte, ...mailWerte(text), ...strassenWerte(text)], map, marken);
     const r = (extra.length ? claudeTor(p, { ...profil, personen: [...extra, ...profil.personen] }) : basis).verdecken(v.text, mitMarken(v.text, v.map));
     const b = breitVerdecken(r.text, moeglicheNamen(p, [text], { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...profil.stellen] }), r.map);
     const iv = immerVerdecken(b.text, [...personen, ...bekanntePersonen(dateien), ...doppelnamenTeile(b.map, [text], profil.personen)], profil.stellen, b.map); // auch klein geschrieben („lüdtke zahlt“)

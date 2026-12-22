@@ -332,6 +332,16 @@ const NAMENSTEIL = /^\p{Lu}[\p{L}.'’-]*$/u, KLEINTEIL = /^(?:von|van|vom|zu|zu
 const VOR_KEIN_NAME = /^(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|kein|keine|keinen|auf|in|im|am|an|um|zu|zum|zur|von|vom|bei|beim|mit|für|und|oder|nach|dieser|diese|diesen|diesem|jeder|jede|jeden|ihr|ihre|ihren|unser|unsere|mein|meine|sein|seine|welche|welcher|erster|erste|zweiter|dritter|letzter|nächster|straße|strasse|anschrift|adresse|wohnhaft|tabelle|spalte|zeile|seite|punkt|reihe|nummer|abschnitt)$/i;
 // angehängt, was die Maske nicht kennt: „Lerchenstieg 14“, „Rosenpfad 2“, „Lindenhof 3“ – nicht „Anstieg 5“, „Bahnhof 5“
 const ANGEHAENGT = /^\p{Lu}\p{L}{2,}(?:stieg|pfad|promenade|wall|graben|twiete|stiege|kamp|winkel|hof|markt)$/iu, KEINE_STRASSE = /(?:^(?:an|ab|auf|um|ein|aus|zu|über|wieder|kosten|preis|temperatur)stieg|bahnhof|friedhof|innenhof|hinterhof|schulhof|pausenhof|gerichtshof|bauhof|betriebshof|supermarkt|baumarkt|arbeitsmarkt|aktienmarkt|flohmarkt|wochenmarkt|weihnachtsmarkt|getränkemarkt|verbrauchermarkt|fachmarkt|elektromarkt|gartenmarkt|erdwall|schutzwall|lehrpfad|dateipfad|blickwinkel|neigungswinkel|kurswinkel)$/iu;
+/** Ein einziger Teil vor dem Strich, der keine Straße benennt (Fund der PA, 22.12.2026; wie FA @ 90a31940): „Zahlungs-Weg 3“, „Arbeits-Platz 3“, „Schul-Hof 3“, „VIP-Platz 3“.
+ *  Kürzel in GROSS nur vor Platz, Hof, Weg …, nicht vor -Straße/-Allee: „ABC-Straße 5“ ist eine Anschrift. */
+const keinStrassenname = (wort: string): boolean => {
+  const m = /^([\p{L}]+)-(\p{L}+)\.?$/u.exec(wort); if (!m) return false;
+  return /(?:ungs|eits|ions|täts|dienst|schul|rechts)$/iu.test(m[1]) || KEINE_STRASSE.test(m[1] + m[2]) || (/^\p{Lu}{2,4}$/u.test(m[1]) && !/^\p{Lu}+$/u.test(m[2]) && !/^(?:str|straße|strasse|allee|gasse|chaussee|ufer|damm)$/i.test(m[2]));
+};
+/** Ein Betrag ist keine Hausnummer: „Parkplatz 20,00 EUR“, „Stellplatz 45 €“. Die gepinnte Maske nimmt die Zahl hinter jedem „…platz“, „…weg“ mit; darum liegt der Betrag währenddessen
+ *  als Marke beiseite und kommt mit `zurueck` unverändert wieder. „17,24103 Kiel“ und „12,14“ sind kein Betrag. Was die Person verdecken will (`verdecken`), bleibt dabei verdeckt. */
+const BETRAG_NACH_STRASSE = /(?<=(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ \t]{1,3})(?:\d{1,3}(?:\.\d{3}){1,3}|\d{1,6})(?:,\d{2}(?!\d)[ \t]{0,2}(?:€|EUR|Euro)(?!\p{L})|,(?:00|--?)(?![\d-])|[ \t]{0,2}(?:%|€|EUR|Euro|Uhr|Prozent|Stück|Tagen?|Wochen?|Monaten?|Jahren?)(?!\p{L}))/giu;
+export const betraegeHalten = (text: string, marken: string[], verdecken: readonly string[] = []): string => text.replace(BETRAG_NACH_STRASSE, (m) => (verdecken.some((v) => v.trim() && (m.includes(v.trim()) || v.includes(m))) ? m : `⟦T${marken.push(m)}⟧`));
 export function strassenWerte(text: string): Array<{ art: string; wert: string }> {
   // Wörter mit ihrer Lage; „Straße5“ zählt wie „Straße 5“
   const w: Array<{ t: string; ab: number; bis: number; neueZeile: boolean }> = []; let vorher = 0;
@@ -343,6 +353,7 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
   const aus = new Set<string>(), ohneKlammer = (t: string) => t.replace(/^[("„'“]+/, "");
   /** Gehört Wort i ohne Unterbrechung zu Wort i + 1? (gleiche Zeile und Spalte oder Trennstrich am Zeilenende) */
   const haengt = (i: number) => i >= 0 && !/^[(\[]/.test(w[i + 1].t) && (w[i + 1].neueZeile ? w[i].t.endsWith("-") : w[i + 1].ab - w[i].bis < 3);
+  const plzDahinter = (bis: number) => /^[ ]?[,|·•]?\s{0,3}(?:D-)?\d{5}[ ]\p{Lu}/u.test(text.slice(bis, bis + 16));
   for (let i = 1; i < w.length; i++) {
     const nr = HAUSNUMMER.exec(w[i].t); if (!nr || w[i].neueZeile) continue;
     let bis = w[i].ab + nr[1].length;
@@ -352,7 +363,7 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
       else if (/^[-\/]$/.test(w[i + 1].t) && w[i + 2] && !w[i + 2].neueZeile && /^\d{1,4}[a-z]?[,.;:)]*$/i.test(w[i + 2].t)) bis = w[i + 2].ab + /^\d+[a-z]?/i.exec(w[i + 2].t)![0].length;
     }
     let j = i - 1, start = -1; const letztes = ohneKlammer(w[j].t);
-    if (letztes.includes("-") && STRASSENENDE.test(letztes.slice(letztes.lastIndexOf("-") + 1)) && /\p{L}{2}/u.test(letztes.slice(0, letztes.lastIndexOf("-")))) { if (!/^[\p{L}]+(?:ungs|eits|ions|täts|dienst|schul|rechts)-\p{L}+$/iu.test(letztes)) start = j; } // nicht „Zahlungs-Weg 3“
+    if (letztes.includes("-") && STRASSENENDE.test(letztes.slice(letztes.lastIndexOf("-") + 1)) && /\p{L}{2}/u.test(letztes.slice(0, letztes.lastIndexOf("-")))) { if (plzDahinter(bis) || !keinStrassenname(letztes)) start = j; }
     else if (ANGEHAENGT.test(letztes) && !KEINE_STRASSE.test(letztes)) start = j;
     else if (STRASSENWORT.test(letztes) && haengt(j - 1)) {
       // „Alte Straße“, „Karl von Ossietzky Straße“, „Karl-Marx-⏎Straße“: höchstens vier Wörter davor
@@ -385,7 +396,7 @@ export function typVerdecken(text: string, werte: Array<{ art: string; wert: str
 }
 
 /** Werte der Zuordnung, in denen noch eine Marke ⟦Tn⟧ steht, auf den echten Text bringen (sonst käme beim Zurückführen „⟦T1⟧, 24103 Kiel“ heraus). */
-export const markenAufloesen = (map: Record<string, string>, marken: readonly string[]): Record<string, string> => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, typeof v === "string" && v.includes("⟦T") ? v.replace(/⟦T(\d+)⟧/g, (m, n) => map[marken[+n - 1]] ?? m) : v]));
+export const markenAufloesen = (map: Record<string, string>, marken: readonly string[]): Record<string, string> => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, typeof v === "string" && v.includes("⟦T") ? v.replace(/⟦T(\d+)⟧/g, (m, n) => { const w = marken[+n - 1]; return map[w] ?? (w && !w.startsWith("⟦") ? w : m); }) : v]));
 
 /** Ein gespeicherter Wert, der länger ist, taugt nicht als Suchmuster: ab rund 9000 Zeichen wirft der Browser, und die Fehlermeldung enthält den Wert (Fund HS-WPP, 22.12.2026). */
 const WERT_MAX = 300;
@@ -420,7 +431,7 @@ function auftragBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, v
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
   const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set(tab.flatMap((x) => x.namen))].filter((x) => !bleibt.has(x.toLowerCase()));
   // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
-  let vor = vorher; const marken: string[] = [], werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => [...mailWerte(k.text), ...strassenWerte(k.text)])].filter((x) => { const v = x.wert.toLowerCase(); return ![...bleibt].some((b) => v === b || (/\s/.test(b) && v.endsWith(` ${b}`))); }), typ = klar.map((k) => { const v = typVerdecken(k.text, werte, vor, marken); vor = v.map; return v; });
+  let vor = vorher; const marken: string[] = [], werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => [...mailWerte(k.text), ...strassenWerte(k.text)])].filter((x) => { const v = x.wert.toLowerCase(); return ![...bleibt].some((b) => v === b || (/\s/.test(b) && v.endsWith(` ${b}`))); }), typ = klar.map((k) => { const v = typVerdecken(betraegeHalten(k.text, marken, korr.verdecken), werte, vor, marken); vor = v.map; return v; });
   const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, mitMarken(typ.map((v) => v.text).join("\n"), vor));
   const teile = doppelnamenTeile(m.map, klar.map((k) => k.text), korr.verdecken);
   if (teile.length) m.stuecke = m.stuecke.map((s) => { if (!s.fassung) return s; const iv = immerVerdecken(s.fassung, teile, korr.bleibt, m.map); m.map = iv.map; return iv.neu ? { ...s, fassung: iv.text, funde: s.funde + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; });

@@ -46,6 +46,8 @@ function reste(b, worte = [WORT, TITEL, FELD, BILD]) {
   const alles = teile.join("\n"), gross = alles.toUpperCase(), hex = (s) => Buffer.from(s).toString("hex").toUpperCase(), breit = (s) => [...s].map((c) => c.charCodeAt(0).toString(16).padStart(4, "0")).join("").toUpperCase();
   return worte.filter((w) => alles.includes(w) || gross.includes(hex(w)) || gross.includes(breit(w)));
 }
+/** Fund der PB (22.12.2026): ein Link auf Seite 5 nahm Seite 5 unsichtbar in den ersten Brief mit. Darum werden die Seitenobjekte in der Datei gezählt, nicht nur die Seiten im Seitenbaum. */
+async function seitenObjekte(b) { const d = await lib.PDFDocument.load(b, { updateMetadata: false }); let n = 0; for (const [, o] of d.context.enumerateIndirectObjects()) if (o instanceof lib.PDFDict && String(o.get(lib.PDFName.of("Type"))) === "/Page") n++; return n; }
 const Q = await bau(), browser = await chromium.launch(), wege = {}; let gruen = 0, rot = 0, ganzRot = false;
 const soll = (weg, name, bed, mehr = "") => { wege[weg] ??= true; if (bed) gruen++; else { rot++; wege[weg] = false; } console.log(`  ${bed ? "✓" : "✗ ROT:"} ${weg}: ${name}${bed || !mehr ? "" : ` – ${mehr}`}`); };
 const bis = async (f, ms = 30000) => { let w; for (const ab = Date.now(); Date.now() - ab < ms;) { w = await f(); if (w) return w; await new Promise((ok) => setTimeout(ok, 150)); } return w; };
@@ -53,22 +55,25 @@ const b64 = (p, f, a) => p.evaluate(f, a).then((s) => s && Buffer.from(s, "base6
 const kopie = (p, muster) => b64(p, (m) => new Promise((ok) => { const r = indexedDB.open("DateiOrganizerDateien1", 1); r.onupgradeneeded = () => r.result.createObjectStore("dateien"); r.onsuccess = () => { const s = r.result.transaction("dateien").objectStore("dateien"), n = s.getAllKeys(), w = s.getAll(); w.onsuccess = async () => { r.result.close(); const i = n.result.findIndex((k) => new RegExp(m).test(k)); if (i < 0) return ok(""); const b = new Uint8Array(await w.result[i].blob.arrayBuffer()); let t = ""; for (let k = 0; k < b.length; k += 8192) t += String.fromCharCode(...b.subarray(k, k + 8192)); ok(btoa(t)); }; }; }), muster);
 async function seite(ohne = false) {
   const k = await browser.newContext({ viewport: { width: 1280, height: 860 } }), p = await k.newPage(); p.setDefaultTimeout(60000); p.on("dialog", (d) => void d.accept()); p.on("pageerror", (e) => soll("Seite", String(e).slice(0, 160), false));
+  // Der Markier-Baustein löscht eine radierte Notiz seit 4.1 auch selbst: die Gegenprobe schaltet darum zusätzlich das Löschen in pdf-lib aus, sonst bewiese dieser Weg nichts
+  if (AUS) await p.addInitScript(() => { window.__ohneLoeschen = true; });
   if (AUS || ohne) await p.addInitScript(OHNE);
   await p.goto(basis + "#ordner"); await p.waitForSelector("[data-ablage]"); await p.locator("[data-dateien-eingabe]").setInputFiles([{ name: "Q.pdf", mimeType: "application/pdf", buffer: Q }]); return { k, p };
 }
 /** Baustein aus (nur Probe): einer mit höherer Fassung steht schon da und tut nichts, der echte hängt sich dann nicht ein. */
-const OHNE = () => { if (localStorage.getItem("probe-rein-an")) return; window.WFPPdfRein = { FASSUNG: 99, speichernUmhuellen: () => true, einhaengen() {}, bytes: async (b) => ({ bytes: b, geaendert: false, grund: "", verdacht: false }) }; };
+const OHNE = () => { if (localStorage.getItem("probe-rein-an")) return; window.WFPPdfRein = { FASSUNG: 99, speichernUmhuellen: (l) => { if (window.__ohneLoeschen) l.PDFContext.prototype.delete = () => false; return true; }, einhaengen() {}, bytes: async (b) => ({ bytes: b, geaendert: false, grund: "", verdacht: false }) }; };
 const seiten = async (b) => (await lib.PDFDocument.load(b)).getPageCount();
 async function stapel() {
   const { k, p } = await seite(); await p.locator("[data-stapel-weiter]").click(); await p.waitForSelector("[data-stapel-briefe]");
   await p.locator("[data-zf-oeffnen]").click(); for (const i of [0, 2]) await p.locator(`[data-zf-seite-dazu="${i}"]`).click(); await p.locator("[data-zf-los]").click();
   await p.waitForFunction(() => window.__zfErgebnis); const z = await b64(p, async () => { const b = new Uint8Array(await window.__zfErgebnis.datei.arrayBuffer()); let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); });
-  soll("Zusammenführen im Stapel-Fenster", "2 Seiten", (await seiten(z)) === 2); soll("Zusammenführen im Stapel-Fenster", "nichts von Seite 2 in der Datei", !reste(z).length, reste(z).join(", ")); await k.close();
+  soll("Zusammenführen im Stapel-Fenster", "2 Seiten", (await seiten(z)) === 2); soll("Zusammenführen im Stapel-Fenster", "nichts von Seite 2 in der Datei", !reste(z).length, reste(z).join(", ")); { const n = await seitenObjekte(z); soll("Zusammenführen im Stapel-Fenster", `genau 2 Seitenobjekte in der Datei (${n})`, n === 2); } await k.close();
 }
 async function trennen() {
   const { k, p } = await seite(); await p.locator("[data-stapel-weiter]").click(); await p.waitForSelector("[data-stapel-briefe]"); await p.locator("[data-stapel-weiter]").click(); await p.locator("[data-stapel-fertig]").click(); await p.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
   const b1 = await bis(() => kopie(p, "Brief 1 von 3")), b2 = await bis(() => kopie(p, "Brief 2 von 3")); soll("Briefe trennen", "drei Briefe, Brief 1 hat eine Seite", !!b1 && !!b2 && (await seiten(b1)) === 1);
-  if (b1) soll("Briefe trennen", "nichts aus Brief 2 in Brief 1", !reste(b1).length, reste(b1).join(", ")); if (b2) soll("Briefe trennen", "Brief 2 trägt seinen eigenen Text weiter", reste(b2).includes(WORT)); await k.close();
+  { const kern = await p.evaluate(() => typeof window.PDFLib?.PDFDocument.prototype.copyPages.__kern === "function"); soll("Briefe trennen", "der Aufräumer hängt an genau der pdf-lib, mit der getrennt wird (copyPages.__kern)", kern); }
+  if (b1) soll("Briefe trennen", "nichts aus Brief 2 in Brief 1", !reste(b1).length, reste(b1).join(", ")); for (const [i, b] of [b1, b2, await bis(() => kopie(p, "Brief 3 von 3"))].entries()) { const n = b ? await seitenObjekte(b) : 0; soll("Briefe trennen", `Brief ${i + 1}: genau 1 Seitenobjekt in der Datei (${n})`, n === 1); } if (b2) soll("Briefe trennen", "Brief 2 trägt seinen eigenen Text weiter", reste(b2).includes(WORT)); await k.close();
 }
 async function dokument() {
   const { k, p } = await seite(); await p.locator("[data-stapel-ohne-trennen]").click(); await p.waitForSelector("[data-stapel-fertig]").then(() => p.locator("[data-stapel-fertig]").click()); await p.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
@@ -82,11 +87,11 @@ async function dokument() {
   const n = await kopie(p, F); soll("Notiz entfernen", "danach ist ihr Text aus der Datei weg", !(await p.locator(".pm-notiz").count()) && !reste(n, ["ZEBRANOTIZ"]).length, reste(n, ["ZEBRANOTIZ"]).join());
   // Zusammenführen: Seite 1 und 3
   await p.locator('[data-dok-gruppe="zusammen"]').click(); for (const i of [0, 2]) await p.locator(`[data-dok-seite-dazu="${i}"]`).click(); await p.locator("[data-zf-los]").click();
-  const z = await bis(() => kopie(p, "zusammengeführt")); soll("Zusammenführen im Dokument", "2 Seiten, nichts von Seite 2 in der Datei", !!z && (await seiten(z)) === 2 && !reste(z).length, z ? reste(z).join(", ") : "keine Datei");
+  const z = await bis(() => kopie(p, "zusammengeführt")); soll("Zusammenführen im Dokument", "2 Seiten, nichts von Seite 2 in der Datei", !!z && (await seiten(z)) === 2 && !reste(z).length, z ? reste(z).join(", ") : "keine Datei"); { const n = z ? await seitenObjekte(z) : 0; soll("Zusammenführen im Dokument", `genau 2 Seitenobjekte in der Datei (${n})`, n === 2); }
   await ruhig();
   // Seite 2 entfernen
   await p.locator('[data-dok-gruppe="seiten"]').click(); await p.waitForSelector('[data-dok-seite="1"] img'); await p.locator('[data-dok-seite-weg="1"]').click();
-  const s = await bis(async () => { const x = await kopie(p, F); return x && (await seiten(x)) === 2 && x; }); soll("Seite entfernen", "2 Seiten, nichts von Seite 2 in der Datei", !!s && !reste(s).length, s ? reste(s).join(", ") : "nicht entfernt");
+  const s = await bis(async () => { const x = await kopie(p, F); return x && (await seiten(x)) === 2 && x; }); soll("Seite entfernen", "2 Seiten, nichts von Seite 2 in der Datei", !!s && !reste(s).length, s ? reste(s).join(", ") : "nicht entfernt"); { const n = s ? await seitenObjekte(s) : 0; soll("Seite entfernen", `genau 2 Seitenobjekte in der Datei (${n})`, n === 2); }
   if (s && !AUS) { const d = await lib.PDFDocument.load(s), an = d.getPage(0).node.Annots(), N = lib.PDFName.of; let links = 0, ziel = false; for (let i = 0; i < (an?.size() || 0); i++) if (String(an.lookup(i).lookup(N("Subtype"))) === "/Link") { links++; ziel = an.lookup(i).lookup(N("Dest"))?.get(0) === d.getPage(1).ref; } soll("Seite entfernen", "der Link auf die behaltene Seite bleibt und führt dorthin, die drei ins Leere sind weg", links === 1 && ziel, String(links)); }
   const o = await kopie(p, "^Q\\.pdf$"); soll("Original", "bleibt Byte für Byte", o.equals(Q));
   // Scheitert das Aufräumen: gespeichert wird trotzdem, und die App sagt es
@@ -116,7 +121,7 @@ async function alterBrief() {
   await p.evaluate(() => { location.hash = "akte"; }); if (UMGESCHRIEBEN) await p.evaluate(() => { const R = window.WFPPdfRein, f = R.bytes; R.bytes = (b, l, o) => f(b, l, { ...o, unberuehrt: false }); });
   await p.locator("[data-uebergeben]").first().click(); await p.waitForFunction(() => window.__paket);
   const pk = await p.evaluate(() => window.__paket), von = (m) => pk.dateien.find((d) => m.test(d.pfad)), b1 = von(/Brief 1 von 3/), roh = b1 && Buffer.from(b1.b, "base64"), e = JSON.parse(pk.index).dateien.find((x) => x.pfad === b1?.pfad), sha = roh && createHash("sha256").update(roh).digest("hex");
-  soll(W, `Übergabe an die Akte: sauber, noch eine Seite (${pk.dateien.length} Dateien)`, !!roh && !reste(roh).length && (await seiten(roh)) === 1, roh ? reste(roh).join(", ") : "fehlt");
+  soll(W, `Übergabe an die Akte: sauber, noch eine Seite (${pk.dateien.length} Dateien)`, !!roh && !reste(roh).length && (await seiten(roh)) === 1, roh ? reste(roh).join(", ") : "fehlt"); { const n = roh ? await seitenObjekte(roh) : 0; soll(W, `Übergabe: genau 1 Seitenobjekt in der Datei (${n})`, n === 1); }
   soll(W, "Kennung, Prüfsumme und Größe im Index passen zur übergebenen Datei", !!roh && b1.kennung === sha && e?.sha256 === sha && e?.groesse === roh.length);
   const alteSha = createHash("sha256").update(vor).digest("hex"), eintraege = JSON.parse(pk.index).dateien;
   soll(W, "bereinigtVon = SHA-256 des gespeicherten Briefs, nur bei bereinigten Kopien", e?.bereinigtVon === alteSha && !eintraege.find((x) => /^Fremd/.test(x.pfad))?.bereinigtVon && eintraege.every((x) => !x.bereinigtVon || x.bereinigtVon !== x.sha256), JSON.stringify(eintraege.map((x) => [x.pfad, x.bereinigtVon])));
