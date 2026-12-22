@@ -341,7 +341,15 @@ const keinStrassenname = (wort: string): boolean => {
 /** Ein Betrag ist keine Hausnummer: „Parkplatz 20,00 EUR“, „Stellplatz 45 €“. Die gepinnte Maske nimmt die Zahl hinter jedem „…platz“, „…weg“ mit; darum liegt der Betrag währenddessen
  *  als Marke beiseite und kommt mit `zurueck` unverändert wieder. „17,24103 Kiel“ und „12,14“ sind kein Betrag. Was die Person verdecken will (`verdecken`), bleibt dabei verdeckt. */
 const BETRAG_NACH_STRASSE = /(?<=(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ \t]{1,3})(?:\d{1,3}(?:\.\d{3}){1,3}|\d{1,6})(?:,\d{2}(?!\d)[ \t]{0,2}(?:€|EUR|Euro)(?!\p{L})|,(?:00|--?)(?![\d-])|[ \t]{0,2}(?:%|€|EUR|Euro|Uhr|Prozent|Stück|Tagen?|Wochen?|Monaten?|Jahren?)(?!\p{L}))/giu;
-export const betraegeHalten = (text: string, marken: string[], verdecken: readonly string[] = []): string => text.replace(BETRAG_NACH_STRASSE, (m) => (verdecken.some((v) => v.trim() && (m.includes(v.trim()) || v.includes(m))) ? m : `⟦T${marken.push(m)}⟧`));
+export const betraegeHalten = (text: string, marken: string[], verdecken: readonly string[] = [], bleibt: readonly string[] = []): string => haltenKlar(text, marken, verdecken, bleibt).replace(BETRAG_NACH_STRASSE, (m) => (verdecken.some((v) => v.trim() && (m.includes(v.trim()) || v.includes(m))) ? m : `⟦T${marken.push(m)}⟧`));
+const PLZ_ORT = /^[ ]{0,3}[,;|·•-]?[ ]{0,3}(?:D-)?(\d{5}[ ]\p{Lu}[\p{L}-]+)/u;
+/** „Pausen-Hof 2“, „VIP-Platz 3“: keine Straße (`keinStrassenname`), die Maske nimmt sie trotzdem mit; und was ausdrücklich bleiben darf. Liegt wie ein Betrag beiseite. */
+const haltenKlar = (text: string, marken: string[], verdecken: readonly string[], bleibt: readonly string[]): string => {
+  const soll = verdecken.map((v) => v.trim().toLowerCase()).filter((v) => v.length > 1); // „immer verdecken“ geht vor
+  text = text.replace(/(?<![\p{L}\d-])(\p{Lu}\p{L}*-\p{Lu}\p{L}+)[ ]{1,3}\d{1,4}(?![\p{L}\d]|[-/.,:]\d)/gu, (m, wort, ab: number, ganz: string) => (keinStrassenname(wort) && !soll.some((v) => m.toLowerCase().includes(v) || v.includes(m.toLowerCase())) && !PLZ_ORT.test(ganz.slice(ab + m.length, ab + m.length + 80)) ? `⟦T${marken.push(m)}⟧` : m));
+  for (const b of [...bleibt].map((x) => x.trim()).filter((x) => /\p{L}{3}.*\d/u.test(x) && x.length <= 80).sort((x, y) => y.length - x.length)) if (strassenWerte(b).length) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(b)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"), (m) => `⟦T${marken.push(m)}⟧`);
+  return text;
+};
 export function strassenWerte(text: string): Array<{ art: string; wert: string }> {
   // Wörter mit ihrer Lage; „Straße5“ zählt wie „Straße 5“
   const w: Array<{ t: string; ab: number; bis: number; neueZeile: boolean }> = []; let vorher = 0;
@@ -350,7 +358,7 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
     if (geklebt && /(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer)$/i.test(geklebt[1])) { const mitte = ab + geklebt[1].length; w.push({ t: geklebt[1], ab, bis: mitte, neueZeile }, { t: geklebt[2], ab: mitte, bis: vorher, neueZeile: false }); }
     else w.push({ t: m[0], ab, bis: vorher, neueZeile });
   }
-  const aus = new Set<string>(), ohneKlammer = (t: string) => t.replace(/^[("„'“]+/, "");
+  const ort = new Set<string>(), aus = new Set<string>(), ohneKlammer = (t: string) => t.replace(/^[("„'“]+/, "");
   /** Gehört Wort i ohne Unterbrechung zu Wort i + 1? (gleiche Zeile und Spalte oder Trennstrich am Zeilenende) */
   const haengt = (i: number) => i >= 0 && !/^[(\[]/.test(w[i + 1].t) && (w[i + 1].neueZeile ? w[i].t.endsWith("-") : w[i + 1].ab - w[i].bis < 3);
   const plzDahinter = (bis: number) => /^[ ]?[,|·•]?\s{0,3}(?:D-)?\d{5}[ ]\p{Lu}/u.test(text.slice(bis, bis + 16));
@@ -377,9 +385,12 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
     const ab = w[start].ab + (w[start].t.length - ohneKlammer(w[start].t).length), name = text.slice(ab, w[j].bis);
     // „Anschrift: …, 24103 Kiel“ ersetzt die Maske selbst; eine Marke davor nähme ihr den Halt, und die ganze Zeile verschwände samt Frist und Betrag
     if (/^\p{Lu}[\p{L}-]*(?: \p{Lu}[\p{L}-]*)*$/u.test(name) && /(?:anschrift|adresse)\s*:[ ]*$/i.test(text.slice(Math.max(0, ab - 20), ab)) && /^,[ ]?\d{5}[ ]\p{Lu}/u.test(text.slice(bis, bis + 12)) && text.indexOf(name) === text.lastIndexOf(name)) continue;
+    { const o = PLZ_ORT.exec(text.slice(bis, bis + 80)); if (o) ort.add(o[1]); } // die Marke der Straße nähme der Maske den Halt für den Ort dahinter
     aus.add(text.slice(ab, bis)); aus.add(name); // der Straßenname einer erkannten Anschrift gilt auch ohne Nummer
   }
-  return [...aus].sort((a, b) => b.length - a.length).map((wert) => ({ art: "ADRESSE", wert }));
+  // „Fliederweg 12,14“: zwei Hausnummern; die Maske hält „12,14“ für eine Kommazahl. Beträge liegen da schon beiseite, „Radweg 2,5 km“ ist ein Maß
+  for (const m of text.matchAll(/(?<![\p{L}-])\p{Lu}[\p{Ll}]{2,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ ]{1,3}\d{1,4}[a-z]?(?=,\d{1,4}[a-z]?(?![\p{L}\d]))/gu)) if (!KEINE_HAUSNUMMER.test(text.slice(m.index! + m[0].length).replace(/^,\d+[a-z]?[ ]*/i, "")) && !/^,(?:00|--)/.test(text.slice(m.index! + m[0].length))) aus.add(m[0]);
+  return [...[...aus].sort((a, b) => b.length - a.length).map((wert) => ({ art: "ADRESSE", wert })), ...[...ort].map((wert) => ({ art: "ORT", wert }))];
 }
 /** Werte durch ⟦ART-n⟧ ersetzen (ganzes Wort, nie in einem Platzhalter; gleicher Wert = gleicher Platzhalter). Bis `zurueck` steht im Text nur die Marke ⟦Tn⟧ –
  *  mit drei fertigen Platzhaltern hielte die Maske den Text für schon pseudonymisiert und täte nichts.
@@ -431,7 +442,7 @@ function auftragBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, v
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
   const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set(tab.flatMap((x) => x.namen))].filter((x) => !bleibt.has(x.toLowerCase()));
   // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
-  let vor = vorher; const marken: string[] = [], werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => [...mailWerte(k.text), ...strassenWerte(k.text)])].filter((x) => { const v = x.wert.toLowerCase(); return ![...bleibt].some((b) => v === b || (/\s/.test(b) && v.endsWith(` ${b}`))); }), typ = klar.map((k) => { const v = typVerdecken(betraegeHalten(k.text, marken, korr.verdecken), werte, vor, marken); vor = v.map; return v; });
+  let vor = vorher; const marken: string[] = [], werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => [...mailWerte(k.text), ...strassenWerte(k.text)])].filter((x) => { const v = x.wert.toLowerCase(); return ![...bleibt].some((b) => v === b || (/\s/.test(b) && v.endsWith(` ${b}`))); }), typ = klar.map((k) => { const v = typVerdecken(betraegeHalten(k.text, marken, korr.verdecken, korr.bleibt), werte, vor, marken); vor = v.map; return v; });
   const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, mitMarken(typ.map((v) => v.text).join("\n"), vor));
   const teile = doppelnamenTeile(m.map, klar.map((k) => k.text), korr.verdecken);
   if (teile.length) m.stuecke = m.stuecke.map((s) => { if (!s.fassung) return s; const iv = immerVerdecken(s.fassung, teile, korr.bleibt, m.map); m.map = iv.map; return iv.neu ? { ...s, fassung: iv.text, funde: s.funde + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; });
