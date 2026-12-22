@@ -513,6 +513,12 @@ jobs:
         run: |
           node tests/dazu-wege-probe.mjs
           if node tests/dazu-wege-probe.mjs --app "$RUNNER_TEMP/alt-dazu"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.51 – Schutz vor Verlust (Arbeitsordner, Speicher voll, angefangene Eingaben; Gegenprobe 0.4.50 9a79408, jeder Teil muss ROT sein)
+        run: |
+          node tests/verlust-probe.mjs
+          git fetch -q --depth 1 origin 9a794080444bc8c789418b10c395d622c5c0cedc || true
+          mkdir -p "$RUNNER_TEMP/alt-9a79" && git archive 9a794080444bc8c789418b10c395d622c5c0cedc app testdaten | tar -x -C "$RUNNER_TEMP/alt-9a79"
+          if node tests/verlust-probe.mjs --app "$RUNNER_TEMP/alt-9a79"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 0.4.50 – drittes Ziel „Private Brain Pro“ (Pro-Tresor, Fach eingang-private-brain; Rahmen mit drei Zielen)
         run: node tests/private-brain-probe.mjs
       - name: 0.4.50 – Gegenprobe gegen 76fe197 (0.4.49) muss ROT sein

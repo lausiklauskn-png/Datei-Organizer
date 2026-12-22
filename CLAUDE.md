@@ -16,6 +16,22 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.51 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
+
+- **Arbeitsordner – Notstand (`src/notstand.ts`, Verhalten wie `vault-notstand.js` in WPP):** jede Änderung liegt sofort im App-Speicher (IndexedDB `DateiOrganizerNotstand1`, je Datei
+  ein Eintrag, nur der Unterschied zur Karte) und geht weg, sobald sie dort bestätigt steht. Beim nächsten Öffnen desselben Arbeitsordners eingespielt („n Änderungen vom letzten Mal
+  wiederhergestellt.“), auch nach einem halb geschriebenen Stand. Hat ein anderes Gerät dorthin geschrieben, bleibt dessen Stand, nur neue Dateien kommen dazu. Vorher bis 1,5 s
+  (im Dauerbetrieb länger) nur im Arbeitsspeicher. Ohne App-Speicher wird sofort auf die Karte geschrieben.
+- **Reihenfolge:** `ArbeitSpeicher.speichern` schreibt nacheinander, der neueste Stand zuletzt (vorher konnten sich zwei Läufe überholen, der ältere blieb liegen). Spätestens nach 10 s
+  (App-Speicher 5 s) wird geschrieben, auch wenn ständig etwas kommt.
+- **„In den Tresor umziehen“ auf derselben Karte (Fehler seit 0.4.37):** die App schrieb bis zum Neustart weiter in den ALTEN Ordner und las danach den neuen – was dazwischen kam, fehlte.
+  Jetzt zählt Karte + Platz (`arbeitKennung`). Früher so Verlorenes liegt noch im alten Ordner; ein automatisches Zurückholen gibt es nicht.
+- **Speicher voll:** scheitert das Speichern im App-Speicher, sagt es eine Meldung (vorher still).
+- **Tipp-Brücke:** angefangene Eingaben (Stift-Formular, „Text bearbeiten“) bleiben bis Übernehmen/Abbrechen (`entwurfMerken` in `src/formular.ts`, nur im Speicher der Sitzung), auch wenn die
+  Zeile die Liste wechselt oder du die Seite wechselst.
+- Pro-Tresor-Sammeln (`vault-db.js`) trifft hier nicht zu: der Organizer schreibt nur Übergaben in den Tresor. Probe `tests/verlust-probe.mjs` (17), Gegenprobe gegen 0.4.50 9a79408 ROT in
+  jedem Teil. **Grenze:** am Gerät ungeprüft (Karte in Node nachgestellt).
+
 ## 0.4.50 Drittes Ziel „Private Brain Pro“ (HS5 21.12.2026, Zweig `claude/do-private-brain`; Fassung 0.4.50, Code 90, Vorrat v71) – **veröffentlicht 22.12.** Android und Windows (Läufe 50939897708/50941121555, Release `v0.4.50`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.50.json`), nicht erneut ausgeben; nächste 0.4.51 (Code 91)
 
 - **Format (von der PB-Sitzung festgelegt):** Fach `eingang-private-brain` (Tresor-Kanon, `Fach.java` hat es schon), Vertrag `familienakte-uebergabe/1`, quelle „datei-organizer“,

@@ -32,7 +32,7 @@ const KERN_STAND_KEY = "do-kern-stand-v1";
 const PERSONEN_KEY = "do-personen-stand-v1";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt, sha256Hex } from "../lib/dateiart.ts";
-import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitGetrennt, arbeitGetrenntMerken, arbeitGetrenntWeg, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
+import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitKennung, arbeitGetrennt, arbeitGetrenntMerken, arbeitGetrenntWeg, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
 import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
@@ -144,7 +144,8 @@ function useOrganizer() {
   const [arbeitFehlt, setArbeitFehlt] = useState("");
   const arbeitFehltRef = useRef(""); arbeitFehltRef.current = arbeitFehlt;
   const arbeitRef = useRef<ArbeitSpeicher | null>(null);
-  if (arbeit && arbeitRef.current?.a.id !== arbeit.id) arbeitRef.current = new ArbeitSpeicher(arbeit);
+  // 0.4.51: auch der Platz auf der Karte zählt – nach „In den Tresor umziehen“ auf derselben Karte schrieb die App sonst weiter in den alten Ordner
+  if (arbeit && (!arbeitRef.current || arbeitKennung(arbeitRef.current.a) !== arbeitKennung(arbeit))) arbeitRef.current = new ArbeitSpeicher(arbeit);
   if (!arbeit) arbeitRef.current = null;
   const langeTexte = useRef<Record<string, string>>({});
   // Stand des Einlesens: im Arbeitsordner, wenn es einen gibt, sonst im App-Speicher.
@@ -162,6 +163,8 @@ function useOrganizer() {
   /** Doppelte, Ähnliche und den Abgleich mit der Akte in einem Zug markieren. */
   const markieren = useCallback((l: Datei[]) => akteAbgleichen(doppelteMarkieren(l, doppeltWahl.current), akteListe.current, akteBehalten.current), []);
 
+  // 0.4.51: Änderungen, die beim letzten Mal nicht mehr in den Arbeitsordner kamen, sind aus dem App-Speicher wieder da
+  const eingespieltMelden = (e: { n: number; nicht: number }) => { if (e.n || e.nicht) setMeldung({ text: `${e.n ? `${e.n} ${e.n === 1 ? "Änderung" : "Änderungen"} vom letzten Mal wiederhergestellt.` : ""}${e.nicht ? ` ${e.nicht} nicht übernommen – im Arbeitsordner liegt inzwischen ein neuerer Stand von einem anderen Gerät.` : ""}`.trim(), art: e.nicht ? "halt" : undefined }); };
   // gemerkten Stand holen
   // 0.4.45 (HS4 17.12.): Haushalt der Hülle (Profil der Akte) – Person aus dem Haushalt statt „unbekannt“
   useEffect(() => { const h = rahmen()?.haushalt; if (h) Promise.resolve().then(h).then(haushaltSetzen).catch(() => {}); }, []);
@@ -179,6 +182,7 @@ function useOrganizer() {
         const quelle = st || z;
         if (quelle) { dateienRef.current = hakenBereinigen(quelle.dateien); ordnerRef.current = quelle.ordnerName || ""; setDateien(dateienRef.current); setStufe(quelle.stufe); setVerlauf(quelle.verlauf as Korrektur[]); setRegeln(quelle.regeln as Lernregel[]); setOrdnerName(quelle.ordnerName); setQuelleArt(quelle.quelle); }
         langeTexte.current = (st?.langeTexte as Record<string, string>) || {};
+        if (st?.eingespielt) eingespieltMelden(st.eingespielt);
         setAngefangen(await arbeitRef.current.laufLaden<Lauf>());
         const g = arbeitGemerkt(); if (g) arbeitGetrenntWeg(g);
       } catch (e) {
@@ -281,22 +285,30 @@ function useOrganizer() {
     return n;
   }, [neuEinordnenLauf]);
   // Backup (0.4.36): „seit dem Backup geändert“ – jede Änderung nach dem Laden zählt, das Laden selbst nicht.
+  const wartetSeit = useRef(0), speichernGing = useRef(true);
   const ersterStand = useRef(true);
   useEffect(() => { if (!geladen) return; if (ersterStand.current) { ersterStand.current = false; return; } geaendertMerken(); }, [geladen, dateien, stufe, verlauf, regeln, ordnerName]);
   useEffect(() => {
     if (!geladen || arbeitFehlt) return;
     const zeit = new Date().toISOString(), ar = arbeitRef.current;
+    // 0.4.51: kommen Änderungen ohne Pause (automatischer Lauf), wird trotzdem spätestens nach 10 s bzw. 5 s geschrieben
+    const seit = (wartetSeit.current ||= Date.now()), frist = (ruhe: number, hoechstens: number) => Math.max(0, Math.min(ruhe, seit + hoechstens - Date.now()));
     if (ar) {
       // Im Arbeitsordner: nur geänderte Teile schreiben; der App-Speicher behält nur einen leeren Stand (schlank, übersteht nichts Wichtiges).
-      const t = setTimeout(() => {
-        void ar.speichern({ ordnerName, quelle: quelleArt, stufe, dateien, verlauf, regeln, zeit, langeTexte: langeTexte.current })
-          .catch((e) => setMeldung({ text: `Speichern im Arbeitsordner fehlgeschlagen: ${arbeitFehler(e)}`, art: "fehler" }));
-        void speichern({ fassung: 1, ordnerName, quelle: quelleArt, stufe, dateien: [], verlauf: [], regeln, zeit });
-      }, 1500);
+      const bild = { ordnerName, quelle: quelleArt, stufe, dateien, verlauf, regeln, zeit, langeTexte: langeTexte.current };
+      const schreiben = () => { wartetSeit.current = 0;
+        ar.speichern(bild).then(() => speichern({ fassung: 1, ordnerName, quelle: quelleArt, stufe, dateien: [], verlauf: [], regeln, zeit }))
+          .catch((e) => setMeldung({ text: `Speichern im Arbeitsordner fehlgeschlagen: ${arbeitFehler(e)} Deine Änderungen sind in der App gemerkt.`, art: "fehler" })); };
+      const t = setTimeout(schreiben, frist(1500, 10000));
+      // Sofort im App-Speicher sichern (src/notstand.ts); geht das nicht, gleich auf die Karte
+      void ar.vormerken(bild).then((ja) => { if (!ja) { clearTimeout(t); schreiben(); } });
       return () => clearTimeout(t);
     }
-    const jetzt = () => { void speichern({ fassung: 1, ordnerName, quelle: quelleArt, stufe, dateien, verlauf, regeln, zeit }); };
-    const t = setTimeout(jetzt, 400);
+    const jetzt = () => { wartetSeit.current = 0; void speichern({ fassung: 1, ordnerName, quelle: quelleArt, stufe, dateien, verlauf, regeln, zeit }).then((ja) => {
+      if (ja) { speichernGing.current = true; return; }
+      if (speichernGing.current) setMeldung({ text: "Die Liste ließ sich nicht speichern (Speicher voll?). Bitte offen lassen, unter „Ordner“ Speicher freigeben oder ein Backup machen – sonst fehlt nach dem Schließen das Letzte.", art: "fehler" });
+      speichernGing.current = false; }); };
+    const t = setTimeout(jetzt, frist(400, 5000));
     // 0.4.42: wird die Seite vorher verlassen (im Rahmen: „‹ Akte“ und zurück lädt neu), sofort sichern – sonst fehlte die letzte Änderung.
     const weg = () => { clearTimeout(t); jetzt(); };
     window.addEventListener("pagehide", weg); const sicht = () => { if (document.visibilityState === "hidden") weg(); }; document.addEventListener("visibilitychange", sicht);
@@ -642,7 +654,7 @@ function useOrganizer() {
     try {
       const w = await arbeitWaehlen();
       if (!w) return;
-      const { a, st } = w, da = dateienRef.current;
+      const { a, st, speicher } = w, da = dateienRef.current;
       arbeitGetrenntWeg(a);
       if (st && st.dateien.length) {
         // Dort liegt schon eine Liste (Neuinstallation, Karte wieder da): leer hier → übernehmen; sonst beide zusammenlegen, nie überschreiben (0.4.50).
@@ -654,7 +666,7 @@ function useOrganizer() {
         setVerlauf(standZusammen({ dateien: [], verlauf }, { dateien: [], verlauf: st.verlauf as Korrektur[] }).verlauf); setRegeln((r) => regelnZusammen(r, st.regeln as Lernregel[]));
         setMeldung({ text: da.length ? `Arbeitsordner ${arbeitAnzeige(a)}: ${neu.length - da.length} Dateien aus der dortigen Liste kamen dazu, deine ${da.length} hier bleiben.` : `Arbeitsordner ${arbeitAnzeige(a)}: ${st.dateien.length} Dateien aus dem gespeicherten Stand übernommen.` });
       } else setMeldung({ text: `Arbeitsordner ist jetzt ${arbeitAnzeige(a)}. Liste, Texte und Sortierung liegen ab jetzt dort.` });
-      arbeitFehltRef.current = ""; setArbeitFehlt(""); setArbeit(a);
+      arbeitRef.current = speicher; arbeitFehltRef.current = ""; setArbeitFehlt(""); setArbeit(a);
     } catch (e) { setMeldung({ text: arbeitFehler(e), art: "fehler" }); }
   }, [verlauf, markieren]);
   /** „In den Tresor umziehen“: aktuellen Stand sichern, kopieren und prüfen (arbeitUmziehen), erst dann umstellen. Der alte Ordner bleibt. */
