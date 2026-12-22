@@ -154,7 +154,7 @@ try {
   soll("Mikrofon-Liste vom Plugin (Bluetooth)", /Bluetooth: Funkgerät/.test(await ap.locator("[data-sr-mikrofon]").innerText()));
   await ap.locator("[data-sr-mikrofon] select").selectOption("android:7");
   await ap.goto(basis + "#ordner"); await ap.locator("[data-testordner]").click();
-  await ap.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladebalken]"), null, { timeout: 60000 }).catch(() => {});
+  await ap.waitForFunction(() => /\d+ (Dateien|sortiert)/.test(document.body.innerText) && !document.querySelector("[data-ladeanzeige]"), null, { timeout: 60000 }).catch(() => {});
   await ap.evaluate(() => { location.hash = "finden"; }); await ap.waitForSelector("[data-diktat]", { timeout: 10000 });
   await ap.locator("[data-diktat]").click(); await ap.waitForTimeout(800);
   const zwischen = await ap.locator("[data-suche]").inputValue();
