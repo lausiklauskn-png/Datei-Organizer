@@ -1,0 +1,67 @@
+name: Handy-Ränder im Emulator (nur Messung)
+# Datei-Organizer hochkant, quer und im freien Fenster: 0.4.52 gegen 0.4.53, Android 12 (WebView 124 aus dem Abbild 35) und Android 15. Nicht für main.
+on:
+  push:
+    branches: [claude/do-raender-messung]
+permissions:
+  contents: read
+concurrency:
+  group: raender-messung
+  cancel-in-progress: true
+jobs:
+  bau:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21', cache: gradle }
+      - run: npm ci
+      - name: Neuer Stand
+        run: |
+          npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 assembleDebug)
+          mkdir -p /tmp/apk && cp android/app/build/outputs/apk/debug/*.apk /tmp/apk/neu.apk
+      - name: Alter Stand (0.4.52, claude/do-0452)
+        run: |
+          git checkout -q 996c73e67bee31aaa8d8a73ab4cda8da55b0e6ff -- app capacitor.config.json tools/native/prepare-web.mjs android/app/src/main/java/de/familyprojekt/dateiorganizer/MainActivity.java
+          npm run sync:android && (cd android && bash ../tools/ci/gradle-mit-wiederholung.sh --no-daemon --max-workers=2 assembleDebug)
+          cp android/app/build/outputs/apk/debug/*.apk /tmp/apk/alt.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: /tmp/apk/, retention-days: 3, if-no-files-found: error }
+  messen:
+    needs: bau
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: /tmp/apk }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          which convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
+      - name: Android 15, Handy (dazu die WebView für Android 12 holen)
+        id: a15
+        continue-on-error: true
+        run: |
+          bash tools/native/emulator-starten.sh 35 handy
+          python3 tools/native/webview-runtime.py collect work/webview-runtime
+          python3 tools/native/raender-messen.py api35 /tmp/apk/alt.apk /tmp/apk/neu.apk
+      - name: Emulator beenden
+        run: adb emu kill || true; sleep 15; adb kill-server || true; rm -rf ~/.android/avd/*
+      - name: Android 12, Tablet
+        id: a12
+        continue-on-error: true
+        env: { WEBVIEW_QUELLE: '35' }
+        run: |
+          bash tools/native/emulator-starten.sh 31 tablet
+          python3 tools/native/webview-runtime.py install work/webview-runtime
+          python3 tools/native/raender-messen.py api31 /tmp/apk/alt.apk /tmp/apk/neu.apk
+      - name: Ergebnis
+        run: test "${{ steps.a15.outcome }}" = success && test "${{ steps.a12.outcome }}" = success
