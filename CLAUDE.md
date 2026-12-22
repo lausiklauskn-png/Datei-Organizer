@@ -38,6 +38,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (7, abgefangene Anfrage, Direkt, Kopieren, Pseudonymisierer), Gegenproben gegen 0.4.50 9a79408 ROT.
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (4, abgefangene Anfrage, Direkt und Kopieren), Gegenproben gegen 0.4.50 9a79408 ROT.
+## 0.4.52 Eigener Auftrag über `freiVerdecken` (HS5 22.12.2026, Zweig `claude/do-pseudo-pin`, baut auf #223) – nicht veröffentlicht, Merge macht HS5
+
+- **Pin `lib/pseudo/` @ PseudoDoc f4bcd84:** `auftragText` nimmt den freien Text nur noch als Objekt aus `freiVerdecken` an (Zeichenkette, Kopie oder Gespeichertes → Abbruch).
+  Anschluss `eigenerAuftrag` (`lib/maske-breit.ts`): bekannte Namen → `freiVerdecken` → breite Maske → `freiVerdecken`; `map` wird mit gemerkt, auch wenn danach Dateien dazukommen. Im Speicher des Geräts
+  steht der Auftrag weiter wie getippt (`GetippteWahl`), nie das verdeckte Objekt. Neu gegenüber 0.4.51: IBAN mit Tippfehler, Telefon mit Klammern („(0171) …“) in Getipptem; „darf bleiben“ gilt auch dort.
+- Proben: die Fälle aus PseudoDoc in `scripts/run-pseudo-tests.mjs` über den Weg der App, `run-ki-wege-tests` 22 (gegen 0.4.51 20abc91 ROT 2), `ki-fremd-probe` und `pseudo-probe` unverändert grün.
+
 ## 0.4.52 (Code 92, Vorrat v73) Einstellungen als eine Liste (HS5 22.12.2026, Zweig `claude/do-einstellungen-liste`, baut auf der Dokumentansicht) – nicht veröffentlicht, Merge macht HS5
 
 - Fassung 0.4.52 in allen Versionsdateien, Vorrat `datei-organizer-v73`; Inhalt gegenüber 0.4.51: Verlustschutz, Dokumentansicht, Einstellungsliste. „Was ist neu“ um drei Zeilen ergänzt.

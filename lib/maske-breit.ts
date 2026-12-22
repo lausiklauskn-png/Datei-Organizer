@@ -10,7 +10,7 @@
 import { istPseudonymisiert, maskieren, type MaskeProfil } from "./maske/maske.ts";
 import { istStopp } from "./maske/namensmuster.ts";
 import type { Pseudonymisierer } from "./maske/ki-auftrag.ts";
-import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.ts";
+import { auftragMaskieren, freiVerdecken, type VerdeckterText, type Korrektur, type Stueck } from "./pseudo/auftrag.ts";
 
 // 0.4.51 (HS5 22.12.2026, Datenschutz): `maskieren` gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile
 // ⟦PSEUDONYMISIERT…⟧ oder mindestens drei ⟦WORT-n⟧). Steht so etwas in einem fremden Dokument oder in einer getippten Antwort, gingen Namen und IBAN im
@@ -333,8 +333,28 @@ export function bekannteNamen(text: string, map: Record<string, string>): { text
 /** Getippter Text an die KI (eigener Auftrag, Antworten): dieselbe Zuordnung wie der Auftrag. `leck`: so geht er nicht hinaus. */
 export function getipptVerdecken(p: Pseudonymisierer, text: string, map: Record<string, string>, korr: Korrektur = { verdecken: [], bleibt: [] }): { text: string; map: Record<string, string>; leck: string | null } {
   if (!text.trim()) return { text: "", map, leck: null };
-  const b = bekannteNamen(text, map), frei = b.rest.filter((r) => !korr.bleibt.some((x) => x.trim().toLowerCase() === r.toLowerCase()));
-  const m = auftragMaskierenBreit(p, [{ kennung: "A01", pfad: "getippt", art: "text", text: b.text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { ...korr, verdecken: [...korr.verdecken, ...frei] }, map, { eigene: true });
-  const s = m.stuecke[0];
-  return { text: (s?.fassung || "").replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, ""), map: m.map, leck: s?.fassung ? s.leck : "Der Text" };
+  // „darf bleiben“ gilt auch hier: solche Wörter liegen während der Masken beiseite (als eigener Platzhalter) und kommen danach unverändert wieder
+  const liegt: string[] = [], marke = (i: number) => `⟦BLEIBT-${i}⟧`;
+  const roh = korr.bleibt.map((x) => x.trim()).filter((x) => x.length >= 2).sort((x, y) => y.length - x.length)
+    .reduce((t, x) => t.split(/(⟦[^⟧]*⟧)/).map((stueck, i) => (i % 2 ? stueck : stueck.replace(imWort(x, "giu"), (m) => marke(liegt.push(m))))).join(""), text.replace(/⟦BLEIBT-(\d+)⟧/g, "[BLEIBT-$1]"));
+  const vorher = { ...map, ...Object.fromEntries(liegt.map((_, i) => [marke(i + 1), `\u0001bleibt${i + 1}`])) };
+  const b = bekannteNamen(roh, vorher), k = { ...korr, verdecken: [...korr.verdecken, ...b.rest] };
+  // zuerst die großzügige Nummern-Erkennung für Getipptes (IBAN mit Tippfehler, Telefon mit Klammern) – die breite Maske danach zerteilte sie sonst
+  const f = freiVerdecken(p, b.text, k, vorher); if (f.leck || !f.frei) return { text: "", map, leck: f.leck || "Der Text" };
+  const m = auftragMaskierenBreit(p, [{ kennung: "A01", pfad: "getippt", art: "text", text: f.frei.text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], k, f.map, { eigene: true });
+  const s = m.stuecke[0], ganz: Record<string, string> = { ...map, ...f.map, ...m.map }; for (const t of Object.keys(ganz)) if (/^⟦BLEIBT-/.test(t)) delete ganz[t];
+  return { text: (s?.fassung || "").replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "").replace(/⟦BLEIBT-(\d+)⟧/g, (_, n) => liegt[+n - 1] ?? ""), map: ganz, leck: s?.fassung ? s.leck : "Der Text" };
+}
+
+/** Der freie „Eigene Auftrag“ für `auftragText` (PseudoDoc f4bcd84): erst die breite Maske des Organizers mit denselben Platzhaltern, dann
+ *  `freiVerdecken` – nur dessen Objekt nimmt der Auftrag an (nie kopieren oder speichern). `map` für den Rückweg merken; bei `leck` nicht hinausgeben. */
+export function eigenerAuftrag(p: Pseudonymisierer | null | undefined, text: string, map: Record<string, string>, korr: Korrektur): { frei: VerdeckterText | null; map: Record<string, string>; leck: string | null } {
+  if (!text.trim()) return { frei: null, map, leck: null };
+  if (!p) return { frei: null, map, leck: "Maske nicht geladen" };
+  const g = getipptVerdecken(p, text, map, korr); if (g.leck) return { frei: null, map, leck: g.leck };
+  // Zuordnungen, die ein freigegebenes Wort enthalten („Brink“ bei „Ole Brink darf bleiben“), behalten nur ihre Nummer – sonst würde es hier wieder ersetzt
+  const frei = new Set(korr.bleibt.flatMap((x) => x.toLowerCase().split(/\s+/)).filter(Boolean));
+  const ohne = Object.fromEntries(Object.entries(g.map).map(([t, w], i) => [t, w.toLowerCase().split(/\s+/).some((x) => frei.has(x)) ? `\u0001frei${i}` : w]));
+  const f = freiVerdecken(p, g.text, korr, ohne);
+  return { frei: f.frei, map: { ...f.map, ...g.map }, leck: f.leck || (f.frei ? null : "Der Text") };
 }

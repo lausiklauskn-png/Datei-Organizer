@@ -55,6 +55,7 @@ for (const q of ["Was will die Verwaltung von Holzapfel?", "Ist Drosselmann pün
   const map = { "⟦NAME-1⟧": "Gerlinde Finkenstedt" }, g = M.getipptVerdecken ? (t) => M.getipptVerdecken(p, t, map) : (t) => ({ text: t, leck: null });
   const a = g("Bitte Finkenstedt um Ratenzahlung, IBAN DE02 1203 0000 0000 2020 51"); soll("Getippt: derselbe Platzhalter wie im Dokument, IBAN verdeckt", a.text.includes("⟦NAME-1⟧") && !NAMEN.test(a.text) && !a.text.includes("DE02"), a.text);
   const b = g("Das ist Ole Finkenstedt, nicht gerlinde"); soll("Getippt: anderer Vorname wird nicht derselben Person zugeordnet und bleibt nicht lesbar", !NAMEN.test(b.text) && !/Ole/.test(b.text), b.text);
+  for (const [was, x, l] of [["IBAN mit Tippfehler", "auf DE03 1203 0000 0000 2020 51", ["DE03", "1203", "2020"]], ["Telefon mit Klammern", "ruf (0171) 9876543 an", ["0171", "9876543"]]]) { const t = g(x).text; soll(`Getippt: ${was} ganz verdeckt (0.4.52)`, !l.some((y) => t.includes(y)), t); }
   soll("Getippt: gewöhnlicher Satz unverändert", g("Bitte um Ratenzahlung in drei Raten").text === "Bitte um Ratenzahlung in drei Raten");
 }
 console.log(`KI-Wege: ${gruen} grün · ${rot} ROT`); process.exit(rot ? 1 : 0);
