@@ -1412,6 +1412,7 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Gehaltsabrechnungen: Der Tabellenkopf („SV-Tage KV RV …“) wird nicht mehr zum Absender, und der Betrag ist die Auszahlung – oder bleibt offen, nie das Brutto.</li>
         <li>Android: Kopf, Knöpfe und Fenster liegen auch quer und im freien Fenster nicht mehr unter den Leisten des Geräts.</li>
         <li>Datenschutz: Straßen wie „Karl-Marx-Straße 5“, „Alte Straße 12“ oder „Platz der Einheit 2“ sind für die KI jetzt auch mitten im Satz verdeckt.</li>
         <li>Datenschutz: Namen, Telefonnummern und IBAN sind für die KI auch dann verdeckt, wenn sie besondere Leerzeichen oder Striche enthalten (Word, PDF), in einer Tabelle stehen oder wenn die Akte die Person kennt.</li>
