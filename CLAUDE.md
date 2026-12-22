@@ -43,7 +43,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Pin `lib/pseudo/` @ PseudoDoc f4bcd84:** `auftragText` nimmt den freien Text nur noch als Objekt aus `freiVerdecken` an (Zeichenkette, Kopie oder Gespeichertes → Abbruch).
   Anschluss `eigenerAuftrag` (`lib/maske-breit.ts`): bekannte Namen → `freiVerdecken` → breite Maske → `freiVerdecken`; `map` wird mit gemerkt, auch wenn danach Dateien dazukommen. Im Speicher des Geräts
   steht der Auftrag weiter wie getippt (`GetippteWahl`), nie das verdeckte Objekt. Neu gegenüber 0.4.51: IBAN mit Tippfehler, Telefon mit Klammern („(0171) …“) in Getipptem; „darf bleiben“ gilt auch dort.
-- Proben: die Fälle aus PseudoDoc in `scripts/run-pseudo-tests.mjs` über den Weg der App, `run-ki-wege-tests` 22 (gegen 0.4.51 20abc91 ROT 2), `ki-fremd-probe` und `pseudo-probe` unverändert grün.
+- **Auch in Dokumenten** (`nummernFunde`, Auftrag und Co-Pilot): Telefon mit Vorwahl in Klammern ohne „Tel.“ davor und IBAN mit Lesefehler blieben (teils) lesbar, die gepinnte Maske kennt sie nicht (FA informiert).
+- Proben: die Fälle aus PseudoDoc in `scripts/run-pseudo-tests.mjs` über den Weg der App, `run-ki-wege-tests` 27 (gegen 0.4.51 20abc91 ROT), `ki-fremd-probe` und `pseudo-probe` unverändert grün.
 
 ## 0.4.52 (Code 92, Vorrat v73) Einstellungen als eine Liste (HS5 22.12.2026, Zweig `claude/do-einstellungen-liste`, baut auf der Dokumentansicht) – nicht veröffentlicht, Merge macht HS5
 

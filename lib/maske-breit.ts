@@ -219,9 +219,18 @@ export function aktenzeichenVerdecken(text: string, map: Record<string, string>)
   return { text: aus + text.slice(pos), map: ganz, neu };
 }
 
+/** Nummern, die die Maske der Familienakte nicht (ganz) erkennt: Telefon mit Vorwahl in Klammern ohne „Tel.“ davor, IBAN mit Lesefehler (Prüfziffer stimmt nicht –
+ *  davon blieben Land, Prüfziffer und erster Block stehen). Sie gehen als „immer verdecken“ mit. */
+export function nummernFunde(text: string): string[] {
+  const iban = (text.match(/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ ]?\d{4}){3,7}(?:[ ]?\d{1,3})?(?![\p{L}\p{N}])/gu) || []);
+  const telefon = (text.match(/(?<![\p{L}\p{N}])(?:\+\d{2}[ ]?)?\(0\d{0,5}\)[ /-]?\d(?:[ /-]?\d){4,}(?![\p{L}\p{N}]|[.,]\d)/gu) || []);
+  return [...new Set([...iban, ...telefon])].sort((a, b) => b.length - a.length);
+}
+
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
-  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i].text })), korr, vorher);
+  const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
+  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i].text })), nummern.length ? { ...korr, verdecken: [...korr.verdecken, ...nummern] } : korr, vorher);
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
   return { map: m.map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(s.fassung), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
 }
