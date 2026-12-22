@@ -20,6 +20,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - Fassung 0.4.55 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle`, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf, `src/public/version.json`,
   `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v76`. Inhalt gegenüber 0.4.54 (cce30a94): die drei folgenden Abschnitte.
+- **Lecktest:** ab Maske @ FA dba6a8cd verdeckt die enge Maske alle sechs Briefe allein, die Gegenprobe `--ohne-breit` blieb grün. Neuer Brief 7 (Name ohne Anrede mitten im Satz – die FA meldet ihn mit Absicht nur als „möglich“): 18 grün, `--ohne-breit` ROT.
 - **Offen bis zum Merge:** Maske der FA (GROSS-Nachname, Gebiete, Rechenzeit, Rückfrage bei fremdsprachigem Text) und Lesekern aus WPP 1.0.33 („Genau“ kann unter Windows hängen).
 
 ## 0.4.55 Mikrofon blieb nach frühem Stopp an (HS5 22.12.2026, Fund von Workflow PDF Pro, Zweig `claude/do-maske-138`) – nicht veröffentlicht, Merge macht HS5
