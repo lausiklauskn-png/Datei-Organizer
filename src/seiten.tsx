@@ -2,10 +2,10 @@ import { innenKurz } from "../lib/innen.ts";
 import { NeuAuswerten, NeuAuswertenErgebnis } from "./neu-auswerten.tsx";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Archive, Camera, Play, RefreshCw, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, Highlighter, HelpCircle, History, ListChecks, Mail, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Play, RefreshCw, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, Highlighter, HelpCircle, History, ListChecks, Mail, Lock, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
-import { srHier, srWeiter } from "./sr-zustand.ts";
+import { srErkennung, srHier, srWeiter } from "./sr-zustand.ts";
 import type { Datei, FeldName } from "../lib/typen.ts";
 import { STUFEN, offeneFelder, offeneNebenfelder, gesperrt, istUnsicher, unsicherKern } from "../lib/siebe.ts";
 import { ALLE_BEHALTEN } from "../lib/einlesen.ts";
@@ -25,7 +25,8 @@ import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, T
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { kiKnopfText, KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx";
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
-import { BackupKarte, sicherungDa } from "./sicherung.tsx";
+import { EinstListe, einstOeffnen, type Abschnitt, type EinstStand } from "./einstellungen-liste.tsx";
+import { BackupKarte, backupStand, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
 import { SCHLECHT } from "./text-neu.ts";
 import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
@@ -267,7 +268,7 @@ export function OrdnerSeite({ z, gehe }: P) {
           "Die Originale bleiben, wo sie sind. Der Organizer liest nur.",
           `„Alles automatisch verarbeiten“: ${AUTO_ERKLAERT}`,
         ]}/></div>
-      {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)} · <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>ändern</button></p>}
+      {z.arbeit && !z.arbeitFehlt && <p className="leise" data-arbeit-zeile>Arbeitsordner: {arbeitAnzeige(z.arbeit)} · <button type="button" className="text-link" onClick={() => { einstOeffnen("arbeit"); gehe("einstellungen"); }}>ändern</button></p>}
       <button type="button" className={`ablage-feld ablage ${ziehtDrueber ? "drueber" : ""}`} data-ablage disabled={laeuft} aria-disabled={sperre || undefined} title={sperrGrund} {...(nativ ? { "data-nativ-ordner": "" } : pc ? { "data-pc-ordner": "" } : {})}
         onClick={() => { if (nativ) void los(async () => { const q = await nativWaehlen(); if (q) await z.einlesenAus(q); }); else if (handy) void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); else if (pc) void los(async () => { const q = await ordnerWaehlen(); if (q) await z.einlesenAus(q); }); else dateiWahl.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setZiehtDrueber(true); }} onDragLeave={() => setZiehtDrueber(false)}
@@ -1361,25 +1362,36 @@ export function EinstellungenSeite({ z, gehe }: P) {
   const srDa = useMemo(() => srHier(), []);
   const tresor = !rahmen() && !!tresorPlugin();
   const [laeuft, setLaeuft] = useState(false);
+  const [tz, setTz] = useState<TresorZustand | null>(null);
+  useEffect(() => { if (!tresor) return; let weg = false; const h = () => void tresorStand().then((x) => { if (!weg) setTz(x); }); h(); const t = setInterval(h, 3000); return () => { weg = true; clearInterval(t); }; }, [tresor]);
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
+  // 0.4.51: EINE Liste mit Zustand je Zeile statt vieler Karten untereinander (src/einstellungen-liste.tsx)
+  const liste: Abschnitt[] = [
+    ...(arbeitMoeglich() ? [{ id: "arbeit", titel: "Arbeitsplatz", symbol: <FolderTree/>, inhalt: <div data-einst-arbeit><ArbeitKarte z={z} laeuft={laeuft} los={los}/></div>,
+      stand: (): EinstStand => z.arbeitFehlt ? { text: "nicht erreichbar?", art: "offen" } : !z.arbeit ? { text: "App-Speicher" } : !amArbeitsplatz(z.arbeit) ? { text: "umziehen?", art: "offen" } : { text: `${z.arbeit.name} ✓`, art: "gut" } }] : []),
+    ...(sicherungDa() ? [{ id: "backup", titel: "Backup", symbol: <Archive/>, inhalt: <div data-einst-backup><BackupKarte z={z}/></div>, stand: backupStand }] : []),
+    ...(tresor ? [{ id: "tresor", titel: "Pro-Tresor", symbol: <Lock/>, stand: (): EinstStand | null => !tz ? null : tz.status === "offen" ? { text: "verbunden ✓", art: "gut" } : tz.status === "gesperrt" ? { text: "gesperrt" } : tz.status === "nicht_erreichbar" ? { text: "nicht erreichbar?", art: "offen" } : { text: "nicht verbunden" },
+      inhalt: <section className="card" data-einst-tresor>
+        <div className="card-heading"><h3>Pro-Tresor</h3><Info titel="Pro-Tresor" punkte={[
+          "Der gemeinsame Tresor aller Pro-Apps. Über ihn gehen Dateien und Sortierung an die Familienakte und die Private Akte.",
+          "Verbinden ist nur einmal nötig. Liegt der Tresor jetzt woanders (verschoben, neue Karte): „Anderen Ort wählen“ – derselbe Tresor, dasselbe Passwort.",
+          "Der Organizer legt nie einen Tresor an und schreibt nur in die Übergabefächer.",
+        ]}/></div>
+        <TresorVerbindung neuLesen=""/>
+      </section> }] : []),
+    // R9: im Rahmen mit Texterkennung der Hülle wählt die Hülle Genau/Schnell – der Abschnitt entfällt hier.
+    ...(!rahmen()?.ocr ? [{ id: "text", titel: "Texterkennung", symbol: <FileText/>, stand: (): EinstStand => ({ text: leserWahl() === "genau" ? "Genau" : "Schnell" }), inhalt: <section className="card" data-einst-texterkennung><TexterkennungKarte/></section> }] : []),
+    ...(srDa ? [{ id: "sprache", titel: "Spracherkennung", symbol: <Mic/>, stand: (): EinstStand => ({ text: { google: "Google", android: "Android", geraet: "Auf dem Gerät" }[srErkennung()] }), inhalt: <div data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></div> }] : []),
+    ...(!rahmen()?.gesundheitZurKi ? [{ id: "ki", titel: "Große KI", symbol: <Sparkles/>, stand: (): EinstStand => { let frei = false; try { frei = localStorage.getItem("do-ki-gesundheit") === "frei"; } catch { /* ab Werk */ } return { text: frei ? "Gesundheit geht mit" : "ohne Gesundheit" }; }, inhalt: <section className="card" data-einst-gesundheit><GesundKiKarte/></section> }] : []),
+    { id: "lernbericht", titel: "Lernbericht", symbol: <History/>, inhalt: <LernberichtKarte z={z}/> },
+  ];
+  // Beim ersten Mal offen: was noch fehlt, sonst nichts. Nach einem Neustart für die Mikrofon-Erlaubnis geht es bei der Spracherkennung weiter.
+  const erst = useRef(srWeiter?.wo === "testfeld" ? "sprache" : arbeitMoeglich() && (!z.arbeit || z.arbeitFehlt) ? "arbeit" : sicherungDa() && backupStand().art === "offen" ? "backup" : "").current;
+  useEffect(() => { if (srWeiter?.wo === "testfeld") einstOeffnen("sprache"); }, []);
   return <>
     <Seitentitel symbol={<Settings size={24}/>} titel="Einstellungen"/>
     <Meldung z={z} gehe={gehe}/>
-    {sicherungDa() && <div data-einst-backup><BackupKarte z={z}/></div>}
-    <LernberichtKarte z={z}/>
-    {/* R9: im Rahmen mit Texterkennung der Hülle wählt die Hülle Genau/Schnell – die Karte entfällt hier. */}
-    {!rahmen()?.ocr && <section className="card" data-einst-texterkennung><TexterkennungKarte/></section>}
-    {!rahmen()?.gesundheitZurKi && <section className="card" data-einst-gesundheit><GesundKiKarte/></section>}
-    {srDa && <div data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></div>}
-    {tresor && <section className="card" data-einst-tresor>
-      <div className="card-heading"><h3>Pro-Tresor</h3><Info titel="Pro-Tresor" punkte={[
-        "Der gemeinsame Tresor aller Pro-Apps. Über ihn gehen Dateien und Sortierung an die Familienakte und die Private Akte.",
-        "Verbinden ist nur einmal nötig. Liegt der Tresor jetzt woanders (verschoben, neue Karte): „Anderen Ort wählen“ – derselbe Tresor, dasselbe Passwort.",
-        "Der Organizer legt nie einen Tresor an und schreibt nur in die Übergabefächer.",
-      ]}/></div>
-      <TresorVerbindung neuLesen=""/>
-    </section>}
-    {arbeitMoeglich() && <section className="card" data-einst-arbeit><ArbeitKarte z={z} laeuft={laeuft} los={los}/></section>}
+    <EinstListe abschnitte={liste} vorgabe={erst}/>
   </>;
 }
 
@@ -1411,6 +1423,9 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>PDFs groß lesen: im Steckbrief „Lesen und markieren“ – suchen, in fünf Farben markieren, unterstreichen, Notizen am Rand, Text kopieren, Seiten drehen, ziehen, entfernen und mit anderen PDFs zusammenführen. Dein Original bleibt unverändert, Änderungen liegen in „… – bearbeitet“.</li>
+        <li>Nichts geht verloren, wenn die App mitten im Speichern endet: deine letzten Änderungen kommen beim nächsten Start von selbst zurück. Auch angefangene Eingaben bleiben stehen, wenn du die Seite wechselst.</li>
+        <li>Einstellungen sind eine Liste: je Zeile siehst du gleich den Zustand, ein Tipp klappt auf.</li>
         <li>Neue Dateien kommen immer zu dem dazu, was schon in der Liste steht – über jeden Weg, auch ein anderer Ordner. Eine Datei mit gleichem Namen überschreibt nichts mehr. Neu anfangen geht nur über „Neu beginnen“.</li>
         <li>Drittes Ziel „Private Brain Pro“: in der Android-App gehen Dateien und Sortierung über den Pro-Tresor auch an Private Brain Pro.</li>
         <li>Am Tablet und Handy mit eingeblendeter Navigationsleiste liegen Knöpfe, Fenster und Leisten unten nicht mehr darunter.</li>
