@@ -40,6 +40,22 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (7, abgefangene Anfrage, Direkt, Kopieren, Pseudonymisierer), Gegenproben gegen 0.4.50 9a79408 ROT.
 
+## 0.4.52 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
+
+- **Arbeitsordner – Notstand (`src/notstand.ts`, Verhalten wie `vault-notstand.js` in WPP):** jede Änderung liegt sofort im App-Speicher (IndexedDB `DateiOrganizerNotstand1`, je Datei
+  ein Eintrag, nur der Unterschied zur Karte) und geht weg, sobald sie dort bestätigt steht. Beim nächsten Öffnen desselben Arbeitsordners eingespielt („n Änderungen vom letzten Mal
+  wiederhergestellt.“), auch nach einem halb geschriebenen Stand. Hat ein anderes Gerät dorthin geschrieben, bleibt dessen Stand, nur neue Dateien kommen dazu. Vorher bis 1,5 s
+  (im Dauerbetrieb länger) nur im Arbeitsspeicher. Ohne App-Speicher wird sofort auf die Karte geschrieben.
+- **Reihenfolge:** `ArbeitSpeicher.speichern` schreibt nacheinander, der neueste Stand zuletzt (vorher konnten sich zwei Läufe überholen, der ältere blieb liegen). Spätestens nach 10 s
+  (App-Speicher 5 s) wird geschrieben, auch wenn ständig etwas kommt.
+- **„In den Tresor umziehen“ auf derselben Karte (Fehler seit 0.4.37):** die App schrieb bis zum Neustart weiter in den ALTEN Ordner und las danach den neuen – was dazwischen kam, fehlte.
+  Jetzt zählt Karte + Platz (`arbeitKennung`). Früher so Verlorenes liegt noch im alten Ordner: steht dort etwas, das hier fehlt, bietet eine Zeile „Dazulegen“ an (`[data-alter-ordner]`, `alterOrdnerLesen`, einmal je Stand, `do-alter-ordner-v1`). Bewusst nicht von selbst – dort steht auch, was inzwischen übergeben oder entfernt wurde.
+- **Speicher voll:** scheitert das Speichern im App-Speicher, steht es als bleibende Zeile über der Seite (`[data-speicher-voll]`), bis es wieder geht (vorher still).
+- **Tipp-Brücke:** angefangene Eingaben (Stift-Formular, „Text bearbeiten“) bleiben bis Übernehmen/Abbrechen (`entwurfMerken` in `src/formular.ts`, nur im Speicher der Sitzung), auch wenn die
+  Zeile die Liste wechselt oder du die Seite wechselst.
+- Pro-Tresor-Sammeln (`vault-db.js`) trifft hier nicht zu: der Organizer schreibt nur Übergaben in den Tresor. Probe `tests/verlust-probe.mjs` (24), Gegenprobe gegen 0.4.50 9a79408 ROT in
+  jedem Teil. **Grenze:** am Gerät ungeprüft (Karte in Node nachgestellt).
+
 ## 0.4.50 Drittes Ziel „Private Brain Pro“ (HS5 21.12.2026, Zweig `claude/do-private-brain`; Fassung 0.4.50, Code 90, Vorrat v71) – **veröffentlicht 22.12.** Android und Windows (Läufe 50939897708/50941121555, Release `v0.4.50`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.50.json`), nicht erneut ausgeben; nächste 0.4.51 (Code 91)
 
 - **Format (von der PB-Sitzung festgelegt):** Fach `eingang-private-brain` (Tresor-Kanon, `Fach.java` hat es schon), Vertrag `familienakte-uebergabe/1`, quelle „datei-organizer“,
