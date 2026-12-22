@@ -30,6 +30,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - `lib/maske/` nachgezogen (FA #471). Der DO-Schutz `strassenWerte` bleibt: „Rathaus-Platz 5“, „Karl von Ossietzky Straße 5“, „Fliederweg 12,14“ sind in der Maske der FA noch lesbar (gemeldet).
 - **Neu verdeckt:** Postleitzahl und ganzer Ort hinter einer Straße („37999 Bad Hellingen“, „60311 Frankfurt am Main“; `PLZ_ORT`), Hausnummer mit angeklebter Postleitzahl. **Regel:** den Ort nur direkt hinter der
   Marke der Straße ersetzen – überall ersetzt, verlor die Maske den Halt für andere Straßen („Salzgassc 14 · 21335 …“). „Pausen-Hof 2“ und „darf bleiben“ liegen als Klartext-Marke beiseite (`haltenKlar`); „immer verdecken“ geht vor.
+- **Buchstaben am Stück (Fund der PA, kein Leck, nur Rechenzeit; auch in veröffentlichten Fassungen):** 20 000 Zeichen rund 4 s, 50 000 über 15 s – im Organizer nur im Pseudonymisierer erreichbar („Mit großer KI sortieren“ kürzt vorher).
+  Eigenes Muster in `ebnen` behoben (nur am Wortanfang beginnen; Zeitprobe 51, Gegenprobe ROT 2); zwei Muster der gepinnten Maske (`maske.ts:923`, `:1234`) kommen mit der FA.
 - Proben `run-maske-strassen-tests`, Gegenprobe gegen den Stand von #240 ROT. 7549 Prüftexte: rund 300 geändert, kein neues Leck; Beträge und Firmenwörter jetzt öfter lesbar. **Grenze:** Schul- und Ortsnamen im Satz ohne
   Anschrift („Gymnasium Kaiserdeich“) bleiben teils lesbar.
 

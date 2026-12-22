@@ -38,7 +38,8 @@ export function ebnen(roh: string): string {
     .replace(GRUPPEN, (m) => m.replace(/\s+/g, " "))
     // 0.4.54: „Ab-Ab-Ab-…“ – im Straßenmuster der gepinnten Maske verdoppelt jeder Teil die Rechenzeit (24 Teile 4 s, 50 Teile hängt; an die FA gemeldet). Nach zwölf
     // Teilen kommt darum ein Zeilenwechsel; so lange Namen, Straßen oder Kennungen gibt es nicht.
-    .replace(/(?:\p{Lu}[\p{L}.]*(?:-+(?!\p{Lu})[\p{L}.]+)*-+){12}(?=\p{Lu})/gu, "$&\n");
+    // `(?<![\p{L}.])`: nur am Wortanfang beginnen, sonst rechnet es bei Buchstaben am Stück quadratisch.
+    .replace(/(?<![\p{L}.])(?:\p{Lu}[\p{L}.]*(?:-+(?!\p{Lu})[\p{L}.]+)*-+){12}(?=\p{Lu})/gu, "$&\n");
 }
 
 // 0.4.51 (HS5 22.12.2026, Datenschutz): `maskieren` gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile
