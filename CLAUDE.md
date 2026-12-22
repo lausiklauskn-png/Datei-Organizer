@@ -85,6 +85,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   öffnen den Abschnitt (`einstOeffnen`, `einstOeffnenUm`). **Neuer Abschnitt** = Eintrag in `EinstellungenSeite` (`src/seiten.tsx`), keine eigene Karte.
 - Proben: `tests/einstellungen-probe.mjs` (18, 360/1280), Gegenprobe gegen 0.4.50 9a79408 ROT. `knopfmass-probe` misst jetzt jeden Abschnitt einzeln aufgeklappt; übrige Proben öffnen ihren Abschnitt vorher.
 
+## Gegenproben: ein Absturz zählt nicht als rot (HS5 22.12.2026, Zweig `claude/do-gegenproben`) – nur CI, Merge macht HS5
+
+- **Regel:** Gegenproben in der CI nur über `node tools/ci/gegenprobe.mjs <Probe> [Optionen]`: grün nur, wenn die Probe bis zu ihrer Schlusszeile lief und mindestens eine Prüfung rot war; Absturz, fehlende Datei
+  oder nur „abgebrochen“ beweisen nichts. Selbsttest (8) in der CI. Vorher galt jeder Fehler als „rot wie erwartet“.
+- Alle 92 Gegenproben am Protokoll von 0.4.53 nachgewertet: 90 echt rot, zwei waren (auch) Abstürze: „KI-Wege“ lief vor dem Auspacken des alten Stands (fand die Datei nicht; jetzt danach, 21 ROT),
+  „Bestätigen“ gegen a27d956 brach nach 8 roten Prüfungen ab (läuft jetzt durch, 16 ROT).
+
 ## 0.4.54 Prüfkern direkt vom Meister (HS5 22.12.2026) – nicht veröffentlicht, Merge macht HS5
 
 - `pruefkern/pruefer-anhang.js` byte-gleich aus Auslieferung-Pruefer @ 1c48d1c (kein Fehlalarm bei senkrechter Randnummer); nachziehen jetzt mit `node scripts/vendor-nachziehen.mjs --pruefkern <Klon> --commit <sha>`.
