@@ -39,7 +39,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Bekannte Personen (Fund der PA):** „Mit großer KI sortieren“ gab der Maske keine Namen mit – „jörg müller zahlt“, „Müller war da“ blieben lesbar. Jetzt `bekanntePersonen` (`src/personen-bekannt.ts`): Personen der Akte
   (`DO_RAHMEN.haushalt`, `ich`; Haushalt nur über `haushaltMerken` setzen) und sichere volle Namen in „betrifft“ – für Auftrag, Übersicht, Antworten und Co-Pilot. Vor jedem Auftrag frisch (`personenHolen`; die Akte
   gibt vor dem Laden null). Teile von Doppelnamen („Lüdtke“ aus „Müller-Lüdtke“) und Nachnamen ab 6 Buchstaben gelten auch allein, gewöhnliche Wörter („Winter“) nicht.
-  Probe `scripts/run-maske-tabelle-tests.mjs` (59, im Bau), Gegenprobe gegen a7eaa13 ROT (34); `tests/ki-fremd-probe.mjs` +1 (Rahmen mit Personen, 8).
+  **Akte noch nie geladen** (HS5: anhalten): „Die Akte lädt noch – bitte gleich noch einmal.“ (`personenBereit`); null heißt aber auch „keine Person mit Vor- und Nachnamen“ – darum
+  fragt er nach 10 s beim nächsten Versuch, ein Ja gilt für die Sitzung. Ohne Rahmen kein Anhalten.
+  Probe `scripts/run-maske-tabelle-tests.mjs` (63, im Bau), Gegenprobe gegen a7eaa13 ROT (38); `tests/ki-fremd-probe.mjs` +2 (Rahmen mit Personen, 9).
 
 ## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
 

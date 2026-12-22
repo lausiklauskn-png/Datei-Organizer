@@ -21,7 +21,7 @@ import { auf, istPaket, schluesselForm, zu } from "../lib/claudekern/schluessel.
 import { ebnen, immerVerdecken, leckNoch, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde, tabellenWerte, typVerdecken, mailWerte } from "../lib/maske-breit.ts";
 import { anweisungPruefer, claudeTor, type Pruefliste } from "../lib/claudetor/claude-tor.ts";
 import type { MaskeProfil } from "../lib/maske/maske.ts";
-import { bekanntePersonen, personenHolen } from "./personen-bekannt.ts";
+import { bekanntePersonen, personenBereit } from "./personen-bekannt.ts";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { firmenBleiben } from "../lib/ki-sortieren.ts";
 import { SICHTEN, baum, suche } from "../lib/sichten.ts";
@@ -259,8 +259,7 @@ export type OrganizerAuftrag = {
 };
 /** Fährt eine Frage über den Kern. Vorschläge im Ergebnis sind nur Karten – ausgeführt wird nichts. */
 export async function organizerFragen(o: OrganizerAuftrag): Promise<Ergebnis> {
-  await personenHolen();
-  const modus = o.modus || "maske", grenzen = o.grenzen || GRENZEN_VORGABE, z = o.zugang();
+  const modus = o.modus || "maske", halt = modus === "maske" ? await personenBereit() : null, grenzen = o.grenzen || GRENZEN_VORGABE, z = o.zugang();
   const dok = modus === "maske" && o.p ? torMitDokumenten(o.p, z.dateien) : null, tor = modus === "offen" ? OFFEN_TOR : dok?.tor || null;
   const frage = dok ? dok.frage(o.frage) : o.frage;
   // Wechsel „offen“ → „Maske“: der alte Verlauf steht im Klartext und ginge mit jeder Anfrage noch einmal hinaus
@@ -272,7 +271,7 @@ export async function organizerFragen(o: OrganizerAuftrag): Promise<Ergebnis> {
     return r;
   };
   // Ohne Maske-Baustein geht im Modus „maske“ nichts hinaus: ein Tor, das jede Angabe als Leck meldet.
-  const zu: Tor = tor || { verdecken: (text, map) => ({ text, map, leck: "Baustein zum Unkenntlichmachen fehlt" }), zurueck: (text) => ({ text, offen: [] }), pruefen: () => [] };
+  const zu: Tor = (halt ? null : tor) || { verdecken: (text, map) => ({ text, map, leck: halt || "Baustein zum Unkenntlichmachen fehlt" }), zurueck: (text) => ({ text, offen: [] }), pruefen: () => [] };
   const erg = await auftragFahren({
     bote: o.bote, modell: o.modell || MODELL_VORGABE, modus, verlauf: neuBeginnen ? [] : o.verlauf || [], map: o.map || {}, frage,
     lage: `Heute: ${z.heute} · Datei-Organizer, ${z.dateien.length} Dateien`, ausfuehrer: { ...lesen, suchen: sicher(lesen.suchen), unterlage_lesen: sicher(lesen.unterlage_lesen), uebersicht: sicher(lesen.uebersicht) }, tor: zu,

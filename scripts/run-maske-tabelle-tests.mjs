@@ -46,6 +46,13 @@ for (const [weg, f] of Object.entries(WEGE)) {
   { const alt = globalThis.window; let ruf = 0; globalThis.window = { DO_RAHMEN: { name: "Akte", uebergeben: async () => ({ ok: true }), haushalt: () => (++ruf === 2 ? { name: "Probe", personen: [{ vorname: "Tjark", name: "Wolkenstein", anrede: "Herr" }] } : null) } };
     await P?.personenHolen?.(); const a = (P?.bekanntePersonen([]) || []).includes("Jörg Müller"); await P?.personenHolen?.(); const b = (P?.bekanntePersonen([]) || []).includes("Tjark Wolkenstein"); await P?.personenHolen?.(); const c = (P?.bekanntePersonen([]) || []).includes("Tjark Wolkenstein");
     soll("Personen frisch vor jedem Auftrag; antwortet die Akte mit null, gilt der letzte Stand", ruf === 3 && a && b && c, `${ruf} ${a} ${b} ${c}`); if (alt === undefined) delete globalThis.window; else globalThis.window = alt; }
+  { const alt = globalThis.window, jetzt = Date.now; let h = null, fragen = 0; const nein = () => { fragen++; return false; }, ja = () => { fragen++; return true; };
+    soll("ohne Rahmen: kein Anhalten", (await P?.personenBereit?.(nein)) === null); P?.haushaltMerken(null); globalThis.window = { DO_RAHMEN: { name: "Akte", uebergeben: async () => ({ ok: true }), haushalt: () => h } };
+    const a = await P?.personenBereit?.(ja), b = await P?.personenBereit?.(ja), f0 = fragen; Date.now = () => jetzt() + 11000; const c = await P?.personenBereit?.(nein), d = await P?.personenBereit?.();
+    soll("Akte noch nie geladen: der Auftrag hält an, erst später fragt er, ein Nein hält weiter an", [a, b, c, d].every((x) => x === "Die Akte lädt noch – bitte gleich noch einmal.") && f0 === 0 && fragen === 1, [a, b, c, d, fragen].join("|"));
+    h = { name: "Probe", personen: [] }; const e = await P?.personenBereit?.(nein); h = null; const g = await P?.personenBereit?.(nein); soll("Akte geladen: es geht los, auch wenn sie danach einmal null sagt", e === null && g === null && fragen === 1);
+    P?.haushaltMerken(null); const k = await P?.personenBereit?.(ja), l = await P?.personenBereit?.(nein); soll("Akte ohne Personen: ein ausdrückliches Ja gilt für die Sitzung", k === null && l === null && fragen === 2);
+    Date.now = jetzt; if (alt === undefined) delete globalThis.window; else globalThis.window = alt; }
   P?.haushaltMerken({ name: "Probe", personen: [{ vorname: "Jörg", name: "Müller", anrede: "Herr" }] });
   const c = O.organizerTor(p, []).verdecken("jörg müller zahlt", {}); soll("Co-Pilot kennt die Personen der Akte", !/müller/i.test(c.text), c.text); P?.haushaltMerken(null);
 }
