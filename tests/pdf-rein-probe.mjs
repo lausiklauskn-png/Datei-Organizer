@@ -110,6 +110,8 @@ async function alterBrief() {
   const pk = await p.evaluate(() => window.__paket), von = (m) => pk.dateien.find((d) => m.test(d.pfad)), b1 = von(/Brief 1 von 3/), roh = b1 && Buffer.from(b1.b, "base64"), e = JSON.parse(pk.index).dateien.find((x) => x.pfad === b1?.pfad), sha = roh && createHash("sha256").update(roh).digest("hex");
   soll(W, `Übergabe an die Akte: sauber, noch eine Seite (${pk.dateien.length} Dateien)`, !!roh && !reste(roh).length && (await seiten(roh)) === 1, roh ? reste(roh).join(", ") : "fehlt");
   soll(W, "Kennung, Prüfsumme und Größe im Index passen zur übergebenen Datei", !!roh && b1.kennung === sha && e?.sha256 === sha && e?.groesse === roh.length);
+  const alteSha = createHash("sha256").update(vor).digest("hex"), eintraege = JSON.parse(pk.index).dateien;
+  soll(W, "bereinigtVon = SHA-256 des gespeicherten Briefs, nur bei bereinigten Kopien", e?.bereinigtVon === alteSha && !eintraege.find((x) => /^Fremd/.test(x.pfad))?.bereinigtVon && eintraege.every((x) => !x.bereinigtVon || x.bereinigtVon !== x.sha256), JSON.stringify(eintraege.map((x) => [x.pfad, x.bereinigtVon])));
   soll(W, "fremdes Original geht Byte für Byte hinaus", !!von(/^Fremd/) && Buffer.from(von(/^Fremd/).b, "base64").equals(FREMD));
   await p.evaluate(() => { location.hash = "finden"; }); await p.locator('[data-datei*="Brief 1 von 3"]').first().click(); const geteilt = async () => { await p.waitForFunction(() => window.__geteilt); const s = await p.evaluate(() => { const g = window.__geteilt; window.__geteilt = null; return g; }); return Buffer.from(s, "base64"); };
   await p.locator("[data-teilen]").first().click(); let g = await geteilt(); soll(W, "Teilen aus dem Steckbrief: sauber", !reste(g).length, reste(g).join(", "));

@@ -58,6 +58,9 @@ export type Datei = {
   /** 0.4.52 (HS5 22.12.): von dir bearbeitete Fassung (Markierungen, Notizen, Seiten) – Pfad des unveränderten Originals in derselben Liste.
    *  Nur Oberfläche, geht nicht in den Index. */
   fassungVon?: string;
+  /** 0.4.52 (HS5 22.12.): nur im Übergabe-Index – diese Datei ist die bereinigte Kopie eines gespeicherten Briefs, hier dessen SHA-256. Die Akte
+   *  erkennt daran einen früher (mit Resten) übergebenen Brief wieder. In der Liste selbst nie gesetzt. */
+  bereinigtVon?: string;
   /** 0.4.44 (FA 2.28.122): Vorgang, zu dem der Brief gehört (aus dem KI-Plan), ≤ 120 Zeichen – geht als Index-Feld `vorgang` an die Akte,
    *  die einen offenen Vorgang gleichen Namens nutzt oder EINEN anlegt. Der Kern sortiert nicht danach. */
   vorgang?: string;

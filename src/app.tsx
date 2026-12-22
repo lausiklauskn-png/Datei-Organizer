@@ -79,9 +79,6 @@ const indexFuerAkte = (text: string) => { try { const o = JSON.parse(text) as { 
   if (!Array.isArray(o.dateien) || !o.dateien.some((e) => typeof e.pfad === "string" && e.pfad.includes(" › "))) return text;
   o.dateien = o.dateien.map((e) => ({ ...e, ...(typeof e.pfad === "string" ? { pfad: zuAkte(e.pfad) } : {}), ...(typeof e.doppeltVon === "string" ? { doppeltVon: zuAkte(e.doppeltVon) } : {}) }));
   return JSON.stringify(o, null, 1); } catch { return text; } };
-/** Prüfsumme und Größe der sauberen Kopien (src/weitergeben.ts) in den Index der Übergabe – die Liste hier behält ihre eigenen. */
-const indexMitSauberen = (text: string, sauber: Map<string, { sha256: string; groesse: number }>) => { if (!sauber.size) return text;
-  const o = JSON.parse(text) as { dateien: Array<{ pfad: string }> }; o.dateien = o.dateien.map((e) => ({ ...e, ...sauber.get(e.pfad) })); return JSON.stringify(o, null, 1); };
 /** Titel/Datum, die an der Trennlinie von Hand gesetzt wurden (Paket FA #384): Name = Titel (Endung bleibt), Datum „von dir“ und vor den Sieben geschützt. */
 function mitVorgabe(d0: Datei, v: { titel?: string; datum?: string; kopfzeile?: string }): Datei {
   // Paket 122: die große Überschrift der ersten Seite („Jährliche Mitteilung 2024“) wird der Vorgang (Index `vorgang`, Gruppe in „Fertig sortiert“)
@@ -968,7 +965,8 @@ function useOrganizer() {
     setMeldung({ text: r.neu ? `${r.neu} Archivnummern vergeben.` : "Keine neue Datei bereit." });
   }, [dateien]);
 
-  const indexText = useCallback((mitText: boolean) => JSON.stringify(organizerIndex(dateien.map(mitHaken), regeln, verlauf, heute(), `Datei-Organizer ${FASSUNG}`, mitText), null, 1), [dateien, regeln, verlauf]);
+  /** `sauber`: Prüfsumme und Größe der bereinigten Kopien (src/weitergeben.ts) samt Prüfsumme des gespeicherten Briefs – nur für die Übergabe. */
+  const indexText = useCallback((mitText: boolean, sauber?: Map<string, Pick<Datei, "sha256" | "groesse" | "bereinigtVon">>) => JSON.stringify(organizerIndex(dateien.map((d) => ({ ...mitHaken(d), ...sauber?.get(d.pfad) })), regeln, verlauf, heute(), `Datei-Organizer ${FASSUNG}`, mitText), null, 1), [dateien, regeln, verlauf]);
   // HS4/Klaus 17.12.: vor jedem Ersetzen bzw. „Neu beginnen“ den Stand sichern – im Gerätespeicher (immer) und als organizer-index.json im Ordner
   // (wenn er schreibbar ist). Öffnest du den Ordner wieder, erkennt das Einlesen Bestätigtes daran (Index im Ordner, sonst diese Sicherung).
   const standSichern = useCallback(async (grund: string) => {
@@ -1130,7 +1128,7 @@ function useOrganizer() {
       // Ladeanzeige (0.4.18, Klaus 18.11.: „hat lange gedauert, kein Ladebalken zu sehen“): Datei für Datei, dann das Übergeben selbst.
       // Abgleich mit der Familienakte (S2): „schon in der Akte“ und noch nicht entschiedenes „ähnlich“ gehen nicht an die Familienakte.
       const nachFa = r.name === "Familienakte", akteZurueck = nachFa ? dateien.filter((d) => !d.auffaellig && !d.doppeltVon && haeltAkteZurueck(d)).length : 0;
-      const paket: Array<{ kennung: string; pfad: string; datei: File; text?: string }> = [], fehlen: string[] = [], sauber = new Map<string, { sha256: string; groesse: number }>(), mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
+      const paket: Array<{ kennung: string; pfad: string; datei: File; text?: string }> = [], fehlen: string[] = [], sauber = new Map<string, { sha256: string; groesse: number; bereinigtVon: string }>(), mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: mit.length });
       for (const [i, d] of mit.entries()) {
         setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); if (i % 5 === 0) await luft(); // 2.28.124: jede Datei mit Namen in der Zeile
@@ -1138,14 +1136,14 @@ function useOrganizer() {
         if (o.signal?.aborted) { setMeldung({ text: "Übergabe abgebrochen – die Dateien bleiben im Organizer." }); return; }
         const roh = await original(d.pfad).catch(() => null), b = roh && await fuerDraussen(d, roh);
         // 0.4.52: ein alter Brief mit Resten geht als saubere Kopie hinaus – Kennung, Prüfsumme und Größe im Index gelten dann für diese Kopie
-        if (b && b !== roh) sauber.set(zuAkte(d.pfad), { sha256: await sha256Hex(new Uint8Array(await b.arrayBuffer())), groesse: b.size });
+        if (b && b !== roh) sauber.set(d.pfad, { sha256: await sha256Hex(new Uint8Array(await b.arrayBuffer())), groesse: b.size, bereinigtVon: d.sha256 || await sha256Hex(new Uint8Array(await roh!.arrayBuffer())) });
         // 0.4.44 (FA 122): der erkannte Text reist je Datei mit (auch ohne Haken „Erkannten Text mitgeben“ im Index) – die Akte muss nicht neu lesen
         const tx = (d.volltext || d.kopfText || "").slice(0, TEXT_JE_DATEI);
-        if (b) paket.push({ kennung: sauber.get(zuAkte(d.pfad))?.sha256 || d.sha256 || d.pfad, pfad: zuAkte(d.pfad), datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }), ...(tx ? { text: tx } : {}) }); else fehlen.push(d.sha256 || d.pfad);
+        if (b) paket.push({ kennung: sauber.get(d.pfad)?.sha256 || d.sha256 || d.pfad, pfad: zuAkte(d.pfad), datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }), ...(tx ? { text: tx } : {}) }); else fehlen.push(d.sha256 || d.pfad);
       }
       if (!paket.length) { setMeldung({ text: akteZurueck && !fehlen.length ? `Nichts Neues für die Familienakte: ${akteZurueck} ${akteZurueck === 1 ? "Datei liegt" : "Dateien liegen"} schon dort oder ähnlich – siehe „In der Familienakte“ auf der Seite Sortieren.` : fehlen.length ? "Die Originale sind nicht mehr erreichbar. Bitte den Ordner noch einmal wählen." : "Nichts zum Übergeben.", art: "fehler" }); return; }
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: 0, name: r.name }); await luft();
-      const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexMitSauberen(indexFuerAkte(indexText(mitText)), sauber), dateien: paket, fehlen, ...(o.nurFertig ? { nurBestaetigt: true } : {}) });
+      const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexFuerAkte(indexText(mitText, sauber)), dateien: paket, fehlen, ...(o.nurFertig ? { nurBestaetigt: true } : {}) });
       setFortschritt(null);
       // Abschluss (E5/R5): Fehler je Zeile zurück; was angenommen ist, verlässt den Organizer, Unfertiges und Fehlerhaftes bleibt.
       const fz0 = antwortFehler(a, (k) => paket.find((x) => x.kennung === k)?.pfad), unterwegs = antwortUnterwegs(a).map(vonAkte);

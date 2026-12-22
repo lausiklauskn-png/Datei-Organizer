@@ -68,6 +68,7 @@ function steckbrief(d, heute, mitText = true) {
     ...d.fahrzeug ? { fahrzeug: d.fahrzeug } : {},
     dringlichkeit: dringlichkeit(f.frist?.wert, heute),
     ...d.herkunft?.seiten?.length ? { herkunft: { datei: d.herkunft.datei, ...d.herkunft.groesse ? { groesse: d.herkunft.groesse } : {}, seiten: [...d.herkunft.seiten] } } : {},
+    ...d.bereinigtVon ? { bereinigtVon: d.bereinigtVon } : {},
     nummern: f.nummern || [],
     sicherheit: {},
     gruende: {},
