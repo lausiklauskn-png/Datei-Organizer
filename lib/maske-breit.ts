@@ -342,7 +342,8 @@ const keinStrassenname = (wort: string): boolean => {
  *  als Marke beiseite und kommt mit `zurueck` unverändert wieder. „17,24103 Kiel“ und „12,14“ sind kein Betrag. Was die Person verdecken will (`verdecken`), bleibt dabei verdeckt. */
 const BETRAG_NACH_STRASSE = /(?<=(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ \t]{1,3})(?:\d{1,3}(?:\.\d{3}){1,3}|\d{1,6})(?:,\d{2}(?!\d)[ \t]{0,2}(?:€|EUR|Euro)(?!\p{L})|,(?:00|--?)(?![\d-])|[ \t]{0,2}(?:%|€|EUR|Euro|Uhr|Prozent|Stück|Tagen?|Wochen?|Monaten?|Jahren?)(?!\p{L}))/giu;
 export const betraegeHalten = (text: string, marken: string[], verdecken: readonly string[] = [], bleibt: readonly string[] = []): string => haltenKlar(text, marken, verdecken, bleibt).replace(BETRAG_NACH_STRASSE, (m) => (verdecken.some((v) => v.trim() && (m.includes(v.trim()) || v.includes(m))) ? m : `⟦T${marken.push(m)}⟧`));
-const PLZ_ORT = /^[ ]{0,3}[,;|·•-]?[ ]{0,3}(?:D-)?(\d{5}[ ]\p{Lu}[\p{L}-]+)/u;
+/** Postleitzahl und Ort hinter der Straße, ganz: „37999 Bad Hellingen“, „84996 Markt Wolfering“, „60311 Frankfurt am Main“ – nicht „24103 Kiel am Montag“. */
+const PLZ_ORT = /^[ ]{0,3}[,;|·•-]?[ ]{0,3}(?:D-)?(\d{5}[ ](?:(?:Bad|Markt|Sankt|St\.|Burg|Groß|Klein|Hohen|Königs|Neu|Alt|\p{Lu}\p{Ll}+isch|Deutsch|Hann\.)[ ](?=\p{Lu}))?\p{Lu}[\p{L}-]+(?:[ ](?:am|an der|in der|im|ob der|vor der|a\. ?d\.|a\.|i\. ?d\.|v\. ?d\.)[ ](?!\p{L}*(?:[Tt]ag|[Aa]bend|[Mm]orgen|[Mm]ittwoch|[Ww]oche|[Jj]ahr|[Mm]onat|Januar|Februar|März|April|Mai|Juni|Juli|August|[a-z]+ember|Oktober)(?!\p{L}))\p{Lu}\p{L}+)?)/u;
 /** „Pausen-Hof 2“, „VIP-Platz 3“: keine Straße (`keinStrassenname`), die Maske nimmt sie trotzdem mit; und was ausdrücklich bleiben darf. Liegt wie ein Betrag beiseite. */
 const haltenKlar = (text: string, marken: string[], verdecken: readonly string[], bleibt: readonly string[]): string => {
   const soll = verdecken.map((v) => v.trim().toLowerCase()).filter((v) => v.length > 1); // „immer verdecken“ geht vor
@@ -389,7 +390,7 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
     aus.add(text.slice(ab, bis)); aus.add(name); // der Straßenname einer erkannten Anschrift gilt auch ohne Nummer
   }
   // „Fliederweg 12,14“: zwei Hausnummern; die Maske hält „12,14“ für eine Kommazahl. Beträge liegen da schon beiseite, „Radweg 2,5 km“ ist ein Maß
-  for (const m of text.matchAll(/(?<![\p{L}-])\p{Lu}[\p{Ll}]{2,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ ]{1,3}\d{1,4}[a-z]?(?=,\d{1,4}[a-z]?(?![\p{L}\d]))/gu)) if (!KEINE_HAUSNUMMER.test(text.slice(m.index! + m[0].length).replace(/^,\d+[a-z]?[ ]*/i, "")) && !/^,(?:00|--)/.test(text.slice(m.index! + m[0].length))) aus.add(m[0]);
+  for (const m of text.matchAll(/(?<![\p{L}-])\p{Lu}[\p{Ll}]{2,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ ]{1,3}\d{1,4}[a-z]?(?=,\d{1,4}[a-z]?(?![\p{L}\d])|[.,]\d{5})/gu)) if (!KEINE_HAUSNUMMER.test(text.slice(m.index! + m[0].length).replace(/^,\d+[a-z]?[ ]*/i, "")) && !/^,(?:00|--)/.test(text.slice(m.index! + m[0].length))) aus.add(m[0]);
   return [...[...aus].sort((a, b) => b.length - a.length).map((wert) => ({ art: "ADRESSE", wert })), ...[...ort].map((wert) => ({ art: "ORT", wert }))];
 }
 /** Werte durch ⟦ART-n⟧ ersetzen (ganzes Wort, nie in einem Platzhalter; gleicher Wert = gleicher Platzhalter). Bis `zurueck` steht im Text nur die Marke ⟦Tn⟧ –
@@ -397,8 +398,9 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
  *  `marken` gemeinsam für alle Stücke eines Auftrags: jede Marke ist eindeutig, und eine Angabe der Maske, die eine Marke umschließt („⟦T1⟧, 24103 Kiel“), findet zurück (`markenAufloesen`). */
 export function typVerdecken(text: string, werte: Array<{ art: string; wert: string }>, map: Record<string, string>, marken: string[] = []): { text: string; map: Record<string, string>; zurueck: (t: string) => string } {
   const ganz = { ...map };
-  for (const { art, wert } of [...werte].sort((a, b) => b.wert.length - a.wert.length)) {
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"); if (!re.test(text)) continue; re.lastIndex = 0;
+  for (const { art, wert } of [...werte].sort((a, b) => Number(a.art === "ORT") - Number(b.art === "ORT") || b.wert.length - a.wert.length)) {
+    // Postleitzahl und Ort nur direkt hinter der Marke einer Straße: überall ersetzt, verlöre die Maske an anderer Stelle den Halt für die Straße davor („Salzgassc 14 · 21335 …“)
+    const re = new RegExp(`${art === "ORT" ? "(?<=⟦T\\d+⟧[ ]{0,3}[,;|·•-]?[ ]{0,3}(?:D-)?)" : ""}(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"); if (!re.test(text)) continue; re.lastIndex = 0;
     let tok = Object.keys(ganz).find((k) => ganz[k] === wert);
     if (!tok) { tok = `⟦${art}-${Math.max(0, ...Object.keys(ganz).map((k) => Number(new RegExp(`^⟦${art}-(\\d+)⟧$`).exec(k)?.[1] || 0))) + 1}⟧`; ganz[tok] = wert; }
     const m = `⟦T${marken.push(tok)}⟧`; text = text.replace(re, () => m);

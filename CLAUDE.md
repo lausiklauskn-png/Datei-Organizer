@@ -16,6 +16,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.55 Maske @ FA dba6a8cd: Straßen in der Maske selbst (HS5 22.12.2026, Zweig `claude/do-maske-138`, baut auf #240) – nicht veröffentlicht, Merge macht HS5
+
+- `lib/maske/` nachgezogen (FA #471). Der DO-Schutz `strassenWerte` bleibt: „Rathaus-Platz 5“, „Karl von Ossietzky Straße 5“, „Fliederweg 12,14“ sind in der Maske der FA noch lesbar (gemeldet).
+- **Neu verdeckt:** Postleitzahl und ganzer Ort hinter einer Straße („37999 Bad Hellingen“, „60311 Frankfurt am Main“; `PLZ_ORT`), Hausnummer mit angeklebter Postleitzahl. **Regel:** den Ort nur direkt hinter der
+  Marke der Straße ersetzen – überall ersetzt, verlor die Maske den Halt für andere Straßen („Salzgassc 14 · 21335 …“). „Pausen-Hof 2“ und „darf bleiben“ liegen als Klartext-Marke beiseite (`haltenKlar`); „immer verdecken“ geht vor.
+- Proben `run-maske-strassen-tests`, Gegenprobe gegen den Stand von #240 ROT. 7549 Prüftexte: rund 300 geändert, kein neues Leck; Beträge und Firmenwörter jetzt öfter lesbar. **Grenze:** Schul- und Ortsnamen im Satz ohne
+  Anschrift („Gymnasium Kaiserdeich“) bleiben teils lesbar.
+
 ## 0.4.55 Stapel-Paket @ FA a13bfed: ein Brief trägt nur seine eigenen Seiten (HS5/FA 22.12.2026, Zweig `claude/do-stapel-paket`, baut auf #237) – nicht veröffentlicht, Merge macht HS5
 
 - `stapel-werkzeug/` byte-gleich nachgezogen (31 Dateien): `kern/eigene-seiten.ts` nimmt beim Trennen und Zusammenführen Verweise auf fremde Seiten samt deren Inhalt weg – auch ohne den Baustein
