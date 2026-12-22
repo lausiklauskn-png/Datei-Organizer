@@ -15,8 +15,8 @@ import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.
 // 0.4.52 (HS5 22.12.2026, Datenschutz): die Maske erkennt nur gewöhnliche Zeichen. Geschützte und schmale Leerzeichen (Word und PDF setzen sie gern in Namen und
 // Nummern) ließen Telefonnummer und Nachnamen lesbar, andere unsichtbare Zeichen und breite Ziffern jede Angabe. Darum wird jeder Text zuerst eingeebnet.
 const ZIFFERN = [0x660, 0x6f0, 0x7c0, 0x966]; // Ziffernreihen anderer Schriften
-/** Zahlengruppen einer IBAN oder Telefonnummer mit mehreren Leerzeichen oder Tabulator dazwischen (Texterkennung, Tabellen) – nur dort, Spalten bleiben Spalten. */
-const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{1,4}[A-Z0-9]{4}){3,7}(?:[ \t]{1,4}\d{1,3})?(?![\p{L}\p{N}])|(?<![\p{L}\p{N}.,])(?:\+\d{2}[ \t]{1,4}\d{2,5}|0\d{2,4})(?:[ \t]{1,4}\d{2,8}){1,4}(?![\p{L}\p{N}]|[.,]\d)/gu;
+/** Zahlengruppen einer IBAN oder Telefonnummer mit mehreren Leerzeichen, Tabulator oder (IBAN) Zeilenende dazwischen (Texterkennung, Tabellen) – nur dort, Spalten bleiben Spalten. */
+const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}[A-Z0-9]{4}){3,7}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}\d{1,3}(?![\p{L}\p{N}]))?(?![\p{L}\p{N}])|(?<![\p{L}\p{N}.,])(?:\+\d{2}[ \t]{1,4}\d{2,5}|0\d{2,4})(?:[ \t]{1,4}\d{2,8}){1,4}(?![\p{L}\p{N}]|[.,]\d)/gu;
 export function ebnen(roh: string): string {
   return roh.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")
     // Trennung am Zeilenende: „Flieder-⏎weg“ → „Fliederweg“; „Haupt-⏎und Nebenkosten“ bleibt
@@ -24,8 +24,8 @@ export function ebnen(roh: string): string {
     .replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").normalize("NFC")
     .replace(/[\uFF01-\uFF5E\u{1D400}-\u{1D7FF}]/gu, (c) => c.normalize("NFKC"))
     .replace(/\p{Nd}/gu, (c) => { const n = c.codePointAt(0)!, ab = ZIFFERN.find((z) => n >= z && n < z + 10); return ab === undefined ? c : String(n - ab); })
-    .replace(/[\p{Zs}]/gu, " ").replace(/[\u2010\u2011]/g, "-").replace(/(?<=\d)[\u2012\u2013\u2212](?=\d)/g, "-")
-    .replace(GRUPPEN, (m) => m.replace(/[ \t]+/g, " "));
+    .replace(/[\p{Zs}]/gu, " ").replace(/[\u2010-\u2012\u2212\uFE63]/g, "-").replace(/(?<=\d)\u2013(?=\d)/g, "-") // der Gedankenstrich im Satz bleibt
+    .replace(GRUPPEN, (m) => m.replace(/\s+/g, " "));
 }
 
 // 0.4.51 (HS5 22.12.2026, Datenschutz): `maskieren` gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile
