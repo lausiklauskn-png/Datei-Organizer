@@ -528,7 +528,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/alt-dok" && git archive 9a794080444bc8c789418b10c395d622c5c0cedc app testdaten | tar -x -C "$RUNNER_TEMP/alt-dok"
           if node tests/dokument-probe.mjs --app "$RUNNER_TEMP/alt-dok"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
           if node tests/dokument-probe.mjs --sabotage; then echo "Selbst-Gegenprobe NICHT rot"; exit 1; else echo "Selbst-Gegenprobe rot wie erwartet"; fi
-      - name: 0.4.52 – Datenschutz, weggelassene Seiten stecken nicht mehr in der Datei (fünf Wege; Gegenprobe ohne Baustein muss überall ROT sein)
+      - name: 0.4.52 – Datenschutz, weggelassene Seiten stecken nicht mehr in der Datei (sechs Wege, alte Briefe beim Weitergeben; Gegenprobe ohne Baustein muss überall ROT sein)
         run: |
           node tests/pdf-rein-probe.mjs
           rc=0; node tests/pdf-rein-probe.mjs --ohne-rein || rc=$?

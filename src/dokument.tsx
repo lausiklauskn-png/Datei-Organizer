@@ -21,6 +21,7 @@ import type { AppZustand } from "./app.tsx";
 import { drucken } from "./drucken.ts";
 import { Info } from "./ui.tsx";
 import { PdfWarnung } from "./pdf-warnung.tsx";
+import { fuerDraussen } from "./weitergeben.ts";
 import { pdfLibLaden } from "./stapel-anschluss.tsx";
 import { STAPEL_PROGRAMM } from "./stapel-namen.ts";
 import { pdfOeffnen, seiteErkennen, seiteZeichnen, seitenOrdnen, textAus, textDerSeite, textOrdnen, zeilenAus, type PdfDok, type SeitenInfo, type SeitenPlan, type SeitenText, type Stueck } from "./dokument-pdf.ts";
@@ -245,7 +246,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
   };
 
   const teilen = async (f?: File) => {
-    await marker?.ruhe(); const x = f || (stand && new File([stand.s.bytes as BlobPart], /\.pdf$/i.test(name) ? name : `${name}.pdf`, { type: "application/pdf" })); if (!x) return;
+    await marker?.ruhe(); const x = f || (stand && new File([datei ? await fuerDraussen(datei, new Blob([stand.s.bytes as BlobPart])) : stand.s.bytes as BlobPart], /\.pdf$/i.test(name) ? name : `${name}.pdf`, { type: "application/pdf" })); if (!x) return;
     const nav = navigator as Navigator & { canShare?: (o: { files: File[] }) => boolean };
     try { if (nav.canShare?.({ files: [x] })) { await nav.share({ files: [x], title: x.name }); return; } } catch (e) { if ((e as Error).name === "AbortError") return; }
     const u = URL.createObjectURL(x), a = document.createElement("a"); a.href = u; a.download = x.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);

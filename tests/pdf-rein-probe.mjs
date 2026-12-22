@@ -1,14 +1,16 @@
 // Probe 0.4.52 (HS5 22.12.2026, Datenschutz): eine weggelassene Seite steckt nicht mehr in der ausgegebenen Datei – auch dann nicht, wenn eine behaltene
 // Seite auf sie verweist (Link, benanntes Ziel, Lesezeichen, Formularfeld). Alle fünf Wege durch die App: Briefe trennen, Zusammenführen im
-// Stapel-Fenster, Seite entfernen, Zusammenführen im Dokument, Notiz entfernen. Gesucht wird in den BYTES, auch in entpackten Strömen. Nur erfundene Daten.
+// Stapel-Fenster, Seite entfernen, Zusammenführen im Dokument, Notiz entfernen; dazu
+// ein alter belasteter Brief: gespeichert unverändert, weitergegeben (Akte, Teilen) sauber. Gesucht wird in den BYTES, auch in entpackten Strömen. Nur erfundene Daten.
 //   node tests/pdf-rein-probe.mjs [--fotos]        → grün
-//   node tests/pdf-rein-probe.mjs --ohne-rein      → Gegenprobe: Baustein aus; exit 3 nur, wenn alle fünf Wege ROT sind (ein Absturz gilt nicht)
+//   node tests/pdf-rein-probe.mjs --ohne-rein      → Gegenprobe: Baustein aus; exit 3 nur, wenn alle sechs Wege ROT sind (ein Absturz gilt nicht)
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const HIER = fileURLToPath(new URL("..", import.meta.url)), AUS = process.argv.includes("--ohne-rein");
@@ -50,7 +52,7 @@ const b64 = (p, f, a) => p.evaluate(f, a).then((s) => s && Buffer.from(s, "base6
 const kopie = (p, muster) => b64(p, (m) => new Promise((ok) => { const r = indexedDB.open("DateiOrganizerDateien1", 1); r.onupgradeneeded = () => r.result.createObjectStore("dateien"); r.onsuccess = () => { const s = r.result.transaction("dateien").objectStore("dateien"), n = s.getAllKeys(), w = s.getAll(); w.onsuccess = async () => { r.result.close(); const i = n.result.findIndex((k) => new RegExp(m).test(k)); if (i < 0) return ok(""); const b = new Uint8Array(await w.result[i].blob.arrayBuffer()); let t = ""; for (let k = 0; k < b.length; k += 8192) t += String.fromCharCode(...b.subarray(k, k + 8192)); ok(btoa(t)); }; }; }), muster);
 async function seite() {
   const k = await browser.newContext({ viewport: { width: 1280, height: 860 } }), p = await k.newPage(); p.setDefaultTimeout(60000); p.on("dialog", (d) => void d.accept()); p.on("pageerror", (e) => soll("Seite", String(e).slice(0, 160), false));
-  if (AUS) await p.addInitScript(() => { window.__reinAlt = { aus: true }; });
+  if (AUS) await p.addInitScript(() => { window.__reinAlt = { aus: true, alteBleiben: true }; });
   await p.goto(basis + "#ordner"); await p.waitForSelector("[data-ablage]"); await p.locator("[data-dateien-eingabe]").setInputFiles([{ name: "Q.pdf", mimeType: "application/pdf", buffer: Q }]); return { k, p };
 }
 const seiten = async (b) => (await lib.PDFDocument.load(b)).getPageCount();
@@ -91,8 +93,31 @@ async function dokument() {
     await p.locator("[data-dok-zu]").click(); soll("Fehler", "Warnung bleibt auch in der Liste stehen, bis „Verstanden“", await p.locator("[data-pdf-warnung]").isVisible()); await p.locator("[data-pdf-warnung] button").click(); soll("Fehler", "danach weg", !(await p.locator("[data-pdf-warnung]").count())); }
   await k.close();
 }
+/** Ein Brief, den eine Fassung bis 0.4.51 geschrieben hat (Baustein aus): gespeichert bleibt er, weitergegeben wird eine saubere Kopie. */
+async function alterBrief() {
+  const W = "Alten Brief weitergeben", { k, p } = await seite(); await p.evaluate(() => { window.__reinAlt = { aus: true, alteBleiben: true }; });
+  await p.locator("[data-stapel-weiter]").click(); await p.waitForSelector("[data-stapel-briefe]"); await p.locator("[data-stapel-weiter]").click(); await p.locator("[data-stapel-fertig]").click(); await p.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
+  const B1 = "Brief 1 von 3", vor = await bis(() => kopie(p, B1)); soll(W, "Ausgangslage: der alte Brief 1 trägt Reste von Brief 2", !!vor && reste(vor).includes(WORT));
+  // dazu ein fremdes PDF mit einer ausgehängten Seite – das ist ein Original und bleibt, wie es ist
+  const fd = await lib.PDFDocument.load(Q); fd.removePage(1); const FREMD = Buffer.from(await fd.save({ useObjectStreams: false }));
+  await p.waitForTimeout(900); await p.locator("[data-dateien-eingabe]").setInputFiles([{ name: "Fremd.pdf", mimeType: "application/pdf", buffer: FREMD }]); await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click(); await bis(() => kopie(p, "^Fremd")); await p.waitForTimeout(900);
+  if (!AUS) await p.addInitScript(() => { window.__reinAlt = {}; });
+  await p.addInitScript(() => { const b64 = async (f) => { const b = new Uint8Array(await f.arrayBuffer()); let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); };
+    window.DO_RAHMEN = { name: "Private Akte", uebergeben: async (pk) => { window.__paket = { index: pk.index, dateien: await Promise.all(pk.dateien.map(async (d) => ({ kennung: d.kennung, pfad: d.pfad, b: await b64(d.datei) }))) }; return { ok: true }; } };
+    navigator.canShare = () => true; navigator.share = async (d) => { window.__geteilt = await b64(d.files[0]); }; });
+  await p.reload(); await p.waitForTimeout(1500);
+  await p.evaluate(() => { location.hash = "akte"; }); await p.locator("[data-uebergeben]").first().click(); await p.waitForFunction(() => window.__paket);
+  const pk = await p.evaluate(() => window.__paket), von = (m) => pk.dateien.find((d) => m.test(d.pfad)), b1 = von(/Brief 1 von 3/), roh = b1 && Buffer.from(b1.b, "base64"), e = JSON.parse(pk.index).dateien.find((x) => x.pfad === b1?.pfad), sha = roh && createHash("sha256").update(roh).digest("hex");
+  soll(W, `Übergabe an die Akte: sauber, noch eine Seite (${pk.dateien.length} Dateien)`, !!roh && !reste(roh).length && (await seiten(roh)) === 1, roh ? reste(roh).join(", ") : "fehlt");
+  soll(W, "Kennung, Prüfsumme und Größe im Index passen zur übergebenen Datei", !!roh && b1.kennung === sha && e?.sha256 === sha && e?.groesse === roh.length);
+  soll(W, "fremdes Original geht Byte für Byte hinaus", !!von(/^Fremd/) && Buffer.from(von(/^Fremd/).b, "base64").equals(FREMD));
+  await p.evaluate(() => { location.hash = "finden"; }); await p.locator('[data-datei*="Brief 1 von 3"]').first().click(); const geteilt = async () => { await p.waitForFunction(() => window.__geteilt); const s = await p.evaluate(() => { const g = window.__geteilt; window.__geteilt = null; return g; }); return Buffer.from(s, "base64"); };
+  await p.locator("[data-teilen]").first().click(); let g = await geteilt(); soll(W, "Teilen aus dem Steckbrief: sauber", !reste(g).length, reste(g).join(", "));
+  await p.locator("[data-dokument-oeffnen]").first().click(); await p.waitForSelector("[data-dokument] [data-leser-seite] canvas.fertig"); await p.locator('[data-dok-knopf="teilen"], [data-dok-gruppe="teilen"], [data-dok-teilen]').first().click(); g = await geteilt(); soll(W, "Teilen aus dem Dokument: sauber", !reste(g).length, reste(g).join(", "));
+  soll("Original", "gespeichert bleibt der alte Brief Byte für Byte", (await kopie(p, B1)).equals(vor)); await k.close();
+}
 soll("Probe", "sieht im Original alles (Kontrolle)", reste(Q).length === 4, reste(Q).join());
-for (const r of await Promise.allSettled([stapel(), trennen(), dokument()])) if (r.status === "rejected") soll("Ablauf", String(r.reason?.message || r.reason).split("\n").slice(0, 3).join(" "), false);
+for (const r of await Promise.allSettled([stapel(), trennen(), dokument(), alterBrief()])) if (r.status === "rejected") soll("Ablauf", String(r.reason?.message || r.reason).split("\n").slice(0, 3).join(" "), false);
 await browser.close(); server.close();
-if (AUS) { const fuenf = ["Zusammenführen im Stapel-Fenster", "Briefe trennen", "Zusammenführen im Dokument", "Notiz entfernen", "Seite entfernen"], nicht = fuenf.filter((w) => wege[w] !== false); console.log(nicht.length ? `Gegenprobe unvollständig, nicht rot: ${nicht.join(", ")}` : "Gegenprobe: alle fünf Wege ROT"); process.exit(nicht.length || wege.Ablauf === false ? 1 : 3); }
+if (AUS) { const alle = ["Zusammenführen im Stapel-Fenster", "Briefe trennen", "Zusammenführen im Dokument", "Notiz entfernen", "Seite entfernen", "Alten Brief weitergeben"], nicht = alle.filter((w) => wege[w] !== false); console.log(nicht.length ? `Gegenprobe unvollständig, nicht rot: ${nicht.join(", ")}` : "Gegenprobe: alle sechs Wege ROT"); process.exit(nicht.length || wege.Ablauf === false ? 1 : 3); }
 console.log(rot ? `PDF-ohne-Reste-Probe ROT: ${rot}` : `PDF-ohne-Reste-Probe grün (${gruen})`); process.exit(rot ? 1 : 0);
