@@ -259,7 +259,13 @@ const ibanStimmt = (v: string): boolean => { const z = v.replace(/\s/g, ""); ret
  *  davon blieben Land, Prüfziffer und erster Block stehen). Sie gehen als „immer verdecken“ mit. */
 export function nummernFunde(text: string): string[] {
   const iban = (text.match(/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ ]?\d{4}){3,7}(?:[ ]?\d{1,3})?(?![\p{L}\p{N}])/gu) || []).filter((v) => !ibanStimmt(v)); // richtige IBANs verdeckt die Maske selbst als ⟦IBAN-n⟧
-  const telefon = (text.match(/(?<![\p{L}\p{N}])(?:\+\d{2}[ ]?)?\(0\d{0,5}\)[ /-]?\d(?:[ /-]?\d){4,}(?![\p{L}\p{N}]|[.,]\d)/gu) || []);
+  // 0.4.54 (Fund HS-WPP): mit Landesvorwahl in jeder Schreibweise („0049 (0) 171 …“, „+49 (4321) …“, „(+49) 4321 …“), Vorwahl in Klammern, „04321 / 98 76 54“
+  // Nie mitten in einer längeren Nummer beginnen (IBAN „… 0000 0041 5520 18“, Steuernummer „00/000/00057“): sonst bliebe deren Anfang lesbar
+  const LUECKE = "[ /-]{0,3}", ENDE = "(?![\\p{L}\\p{N}]|[.,/]\\d)", REST = `(?:${LUECKE}\\d){4,11}${ENDE}`;
+  const NUMMER = [`(?:\\((?:\\+|00)\\d{1,3}\\)|(?:\\+|00)[1-9]\\d{0,2})${LUECKE}(?:\\(\\d{1,5}\\)${LUECKE})?\\d${REST}`, `\\(0\\d{0,5}\\)${LUECKE}\\d${REST}`, `0[1-9]\\d{1,4} ?/ ?\\d(?:[ -]{0,2}\\d){4,9}${ENDE}`];
+  const ziffern = (v: string) => v.replace(/\D/g, "").length;
+  const telefon = (text.match(new RegExp(`(?<![\\p{L}\\p{N}.,]|\\d[ /-]|\\p{L}[/-])(?:${NUMMER.join("|")})`, "gu")) || [])
+    .filter((v) => ziffern(v) >= (v.startsWith("00") ? 10 : 7) && (!/^\(0\d?\)/.test(v) || ziffern(v.slice(v.indexOf(")"))) >= 7)); // „(05) 12 Stück“ ist keine Nummer
   return [...new Set([...iban, ...telefon])].sort((a, b) => b.length - a.length);
 }
 
@@ -379,7 +385,34 @@ export function typVerdecken(text: string, werte: Array<{ art: string; wert: str
 /** Werte der Zuordnung, in denen noch eine Marke ⟦Tn⟧ steht, auf den echten Text bringen (sonst käme beim Zurückführen „⟦T1⟧, 24103 Kiel“ heraus). */
 export const markenAufloesen = (map: Record<string, string>, marken: readonly string[]): Record<string, string> => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, typeof v === "string" && v.includes("⟦T") ? v.replace(/⟦T(\d+)⟧/g, (m, n) => map[marken[+n - 1]] ?? m) : v]));
 
+/** Ein gespeicherter Wert, der länger ist, taugt nicht als Suchmuster: ab rund 9000 Zeichen wirft der Browser, und die Fehlermeldung enthält den Wert (Fund HS-WPP, 22.12.2026). */
+const WERT_MAX = 300;
+/** Lange Einträge in Stücke zu höchstens 200 Zeichen zerlegen (an Leerzeichen); ein einzelnes Wort über der Grenze steht in `ganz` und wird nur wörtlich gesucht. */
+export function kurzeWerte(werte: readonly string[]): { kurz: string[]; ganz: string[] } {
+  if (werte.every((v) => v.length <= WERT_MAX)) return { kurz: [...werte], ganz: [] };
+  const kurz: string[] = [], ganz: string[] = [];
+  for (const v of werte) { if (v.length <= WERT_MAX) { kurz.push(v); continue; }
+    let teil = ""; for (const w of v.split(/\s+/)) { if (w.length > 200) { ganz.push(w); continue; } if (teil && teil.length + w.length > 200) { kurz.push(teil); teil = ""; } teil = teil ? `${teil} ${w}` : w; } if (teil.length >= 3) kurz.push(teil); }
+  return { kurz: [...new Set(kurz)], ganz };
+}
+/** Zuordnung ohne überlange Werte: jeder steht nur als Merker da (die Nummer bleibt vergeben) und kommt mit `zurueck` wieder. */
+export function langeBeiseite(map: Record<string, string>): { map: Record<string, string>; zurueck: (m: Record<string, string>) => Record<string, string> } {
+  const lang = Object.entries(map).filter(([, v]) => v.length > WERT_MAX); if (!lang.length) return { map, zurueck: (m) => m };
+  const merker = new Map(lang.map(([, v], i) => [`\u0001lang${i}`, v]));
+  return { map: { ...map, ...Object.fromEntries(lang.map(([k], i) => [k, `\u0001lang${i}`])) }, zurueck: (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, merker.get(v) ?? v])) };
+}
+/** Fehler der Maske nie mit ihrem Text weitergeben oder protokollieren – er kann den Wert enthalten, der gerade gesucht wurde. */
+export const MASKE_FEHLER = "Die Maske konnte den Text nicht verdecken.";
+export function ohneFehlertext<T>(tun: () => T): T { try { return tun(); } catch { throw new Error(MASKE_FEHLER); } }
+
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
+  return ohneFehlertext(() => {
+    const v = kurzeWerte(korr.verdecken), b = kurzeWerte(korr.bleibt), l = langeBeiseite(vorher), r = auftragBreit(p, stuecke, { ...korr, verdecken: v.kurz, bleibt: b.kurz }, l.map, o);
+    // ein überlanges Wort steht wirklich im Text: so geht er nicht hinaus
+    return { map: l.zurueck(r.map), stuecke: v.ganz.length ? r.stuecke.map((s) => (v.ganz.some((w) => (s.text || "").includes(w)) ? { ...s, leck: "ein sehr langer Wert" } : s)) : r.stuecke };
+  });
+}
+function auftragBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
   korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
@@ -519,6 +552,9 @@ const getippteNummern = (text: string): string[] => [...new Set([...(text.match(
   ...(text.match(/(?<![\d.,\p{L}-])(?:\+|\(0|0)[\d ()/-]{5,24}\d(?!\d|[.,]\d)/gu) || []).filter((v) => v.replace(/\D/g, "").length >= 7)])].map((x) => x.trim());
 /** Getippter Text an die KI (eigener Auftrag, Antworten): dieselbe Zuordnung wie der Auftrag. `leck`: so geht er nicht hinaus. */
 export function getipptVerdecken(p: Pseudonymisierer, text: string, map: Record<string, string>, korr: Korrektur = { verdecken: [], bleibt: [] }): { text: string; map: Record<string, string>; leck: string | null } {
+  try { const l = langeBeiseite(map), r = getipptBreit(p, text, l.map, { ...korr, verdecken: kurzeWerte(korr.verdecken).kurz, bleibt: kurzeWerte(korr.bleibt).kurz }); return { ...r, map: l.zurueck(r.map) }; } catch { return { text: "", map, leck: MASKE_FEHLER }; }
+}
+function getipptBreit(p: Pseudonymisierer, text: string, map: Record<string, string>, korr: Korrektur = { verdecken: [], bleibt: [] }): { text: string; map: Record<string, string>; leck: string | null } {
   if (!text.trim()) return { text: "", map, leck: null };
   // zuerst glätten wie in den Dokumenten: `freiVerdecken` kennt weder besondere Leerzeichen noch den Schutz vor langen Bindestrich-Ketten
   text = ebnen(text); korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
@@ -540,6 +576,9 @@ export function getipptVerdecken(p: Pseudonymisierer, text: string, map: Record<
 export function eigenerAuftrag(p: Pseudonymisierer | null | undefined, text: string, map: Record<string, string>, korr: Korrektur): { frei: VerdeckterText | null; map: Record<string, string>; leck: string | null } {
   if (!text.trim()) return { frei: null, map, leck: null };
   if (!p) return { frei: null, map, leck: "Maske nicht geladen" };
+  try { const l = langeBeiseite(map), r = auftragFrei(p, text, l.map, { ...korr, verdecken: kurzeWerte(korr.verdecken).kurz, bleibt: kurzeWerte(korr.bleibt).kurz }); return { ...r, map: l.zurueck(r.map) }; } catch { return { frei: null, map, leck: MASKE_FEHLER }; }
+}
+function auftragFrei(p: Pseudonymisierer, text: string, map: Record<string, string>, korr: Korrektur): { frei: VerdeckterText | null; map: Record<string, string>; leck: string | null } {
   const g = getipptVerdecken(p, text, map, korr); if (g.leck) return { frei: null, map, leck: g.leck };
   // Zuordnungen, die ein freigegebenes Wort enthalten („Brink“ bei „Ole Brink darf bleiben“), behalten nur ihre Nummer – sonst würde es hier wieder ersetzt
   const frei = new Set(korr.bleibt.flatMap((x) => x.toLowerCase().split(/\s+/)).filter(Boolean));

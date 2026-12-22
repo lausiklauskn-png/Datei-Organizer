@@ -85,6 +85,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   öffnen den Abschnitt (`einstOeffnen`, `einstOeffnenUm`). **Neuer Abschnitt** = Eintrag in `EinstellungenSeite` (`src/seiten.tsx`), keine eigene Karte.
 - Proben: `tests/einstellungen-probe.mjs` (18, 360/1280), Gegenprobe gegen 0.4.50 9a79408 ROT. `knopfmass-probe` misst jetzt jeden Abschnitt einzeln aufgeklappt; übrige Proben öffnen ihren Abschnitt vorher.
 
+## 0.4.54 Telefon mit Landesvorwahl und Klammern, sehr lange Werte (HS5 22.12.2026, Fund HS-WPP, Zweig `claude/do-maske-telefon`, baut auf #225) – nicht veröffentlicht, Merge macht HS5
+
+- **Lücke (auch in 0.4.53):** „0049 (0) 171 …“, „+49 (4321) …“, „(+49) 4321 …“ und „04321 / 98 76 54“ ohne „Tel.“ davor blieben ganz oder teilweise lesbar. Jetzt in `nummernFunde`; nie mitten in einer längeren
+  Nummer beginnen (IBAN, Steuernummer), sonst bliebe deren Anfang stehen.
+- **Lange gespeicherte Werte (auch in 0.4.53):** ab rund 9000 Zeichen brach die Maske ab, und der Fehlertext konnte den Wert enthalten. Jetzt `kurzeWerte`/`langeBeiseite`; **Regel:** Fehler der Maske nur über
+  `ohneFehlertext` weitergeben, nie ihren Text anzeigen oder protokollieren.
+- Probe `scripts/run-maske-telefon-tests.mjs` (31, im Bau), Gegenprobe gegen a7eaa13 ROT (18). 7640 Prüftexte: 64 neue Treffer, darunter einige Sendungs- und Belegnummern (unschädlich).
+
 ## 0.4.54 Eigener Auftrag über `freiVerdecken` (HS5 22.12.2026, Zweig `claude/do-pseudo-pin`, baut auf #223) – nicht veröffentlicht, Merge macht HS5
 
 - **Pin `lib/pseudo/` @ PseudoDoc f4bcd84:** `auftragText` nimmt den freien Text nur noch als Objekt aus `freiVerdecken` an (Zeichenkette, Kopie oder Gespeichertes → Abbruch).
