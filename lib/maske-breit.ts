@@ -318,7 +318,9 @@ const STRASSENWORT = /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm
 const STRASSENENDE = /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete|markt|hof|brücke|tor|berg|park|kai|zeile|siedlung|kamp|hang|höhe|garten|passage|winkel|feld|wiese|grund|tal|blick)$/i;
 const HAUSNUMMER = /^(\d{1,4}[a-z]?(?:[-\/]\d{1,4}[a-z]?)?)([,.;:)!?"“]*)$/i, KEINE_HAUSNUMMER = /^(?:%|€|euro|eur|uhr|prozent|tage?n?|wochen?|monate?n?|jahre?n?|stück|mal|km|m|cm|kg|grad|minuten|stunden|sekunden|personen|punkte|plätze)(?!\p{L})/iu;
 const NAMENSTEIL = /^\p{Lu}[\p{L}.'’-]*$/u, KLEINTEIL = /^(?:von|van|vom|zu|zum|zur|de|der|den|dem|des|am|an|im|in|auf|bei|beim|nach|unter|und)$/i, TAGESZAHL = /^\d{1,2}\.$/;
-const VOR_KEIN_NAME = /^(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|kein|keine|keinen|auf|in|im|am|an|um|zu|zum|zur|von|vom|bei|beim|mit|für|und|oder|nach|dieser|diese|diesen|diesem|jeder|jede|jeden|ihr|ihre|ihren|unser|unsere|mein|meine|sein|seine|welche|welcher|erster|erste|zweiter|dritter|letzter|nächster|straße|strasse|anschrift|adresse|wohnhaft)$/i;
+const VOR_KEIN_NAME = /^(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|kein|keine|keinen|auf|in|im|am|an|um|zu|zum|zur|von|vom|bei|beim|mit|für|und|oder|nach|dieser|diese|diesen|diesem|jeder|jede|jeden|ihr|ihre|ihren|unser|unsere|mein|meine|sein|seine|welche|welcher|erster|erste|zweiter|dritter|letzter|nächster|straße|strasse|anschrift|adresse|wohnhaft|tabelle|spalte|zeile|seite|punkt|reihe|nummer|abschnitt)$/i;
+// angehängt, was die Maske nicht kennt: „Lerchenstieg 14“, „Rosenpfad 2“, „Lindenhof 3“ – nicht „Anstieg 5“, „Bahnhof 5“
+const ANGEHAENGT = /^\p{Lu}\p{L}{2,}(?:stieg|pfad|promenade|wall|graben|twiete|stiege|kamp|winkel|hof|markt)$/iu, KEINE_STRASSE = /(?:^(?:an|ab|auf|um|ein|aus|zu|über|wieder|kosten|preis|temperatur)stieg|bahnhof|friedhof|innenhof|hinterhof|schulhof|pausenhof|gerichtshof|bauhof|betriebshof|supermarkt|baumarkt|arbeitsmarkt|aktienmarkt|flohmarkt|wochenmarkt|weihnachtsmarkt|getränkemarkt|verbrauchermarkt|fachmarkt|elektromarkt|gartenmarkt|erdwall|schutzwall|lehrpfad|dateipfad|blickwinkel|neigungswinkel|kurswinkel)$/iu;
 export function strassenWerte(text: string): Array<{ art: string; wert: string }> {
   // Wörter mit ihrer Lage; „Straße5“ zählt wie „Straße 5“
   const w: Array<{ t: string; ab: number; bis: number; neueZeile: boolean }> = []; let vorher = 0;
@@ -340,6 +342,7 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
     }
     let j = i - 1, start = -1; const letztes = ohneKlammer(w[j].t);
     if (letztes.includes("-") && STRASSENENDE.test(letztes.slice(letztes.lastIndexOf("-") + 1)) && /\p{L}{2}/u.test(letztes.slice(0, letztes.lastIndexOf("-")))) start = j;
+    else if (ANGEHAENGT.test(letztes) && !KEINE_STRASSE.test(letztes)) start = j;
     else if (STRASSENWORT.test(letztes) && haengt(j - 1)) {
       // „Alte Straße“, „Karl von Ossietzky Straße“, „Karl-Marx-⏎Straße“: höchstens vier Wörter davor
       for (let k = j - 1; k >= 0 && k >= j - 4 && haengt(k); k--) { const t = ohneKlammer(w[k].t); if (NAMENSTEIL.test(t) && !VOR_KEIN_NAME.test(t) && !/[.]$/.test(t.replace(/^\p{Lu}[\p{L}]{0,3}\.$/u, ""))) start = k; else if (!KLEINTEIL.test(t) || start < 0) break; if (t !== w[k].t) break; }
