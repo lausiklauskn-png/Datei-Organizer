@@ -56,9 +56,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   `src/wpp/pro-pdf-rein.js` (byte-gleich aus WPP, eigener Pin `rein-herkunft.json`, nur `node tools/wpp-nachziehen.mjs <WPP> --commit <sha> --rein`), angeschlossen an EINER Stelle: `pdfLibLaden`
   (`src/stapel-anschluss.tsx`) umhüllt `save`. **Regel:** pdf-lib in der App nur über `pdfLibLaden`. Scheitert das Aufräumen, wird gespeichert und gewarnt (`src/pdf-warnung.tsx`, bleibt bis „Verstanden“).
   **Schon gespeicherte Briefe** bleiben, wie sie sind; hinaus geht eine saubere Kopie (`fuerDraussen` in `src/weitergeben.ts`: Übergabe an die Akten samt Tresor, Teilen, Öffnen im Browser; Kennung,
-  Prüfsumme und Größe im Übergabe-Index gelten für die Kopie, `bereinigtVon` = SHA-256 des gespeicherten Briefs – daran erkennt die Akte ihn wieder). Nur selbst geschriebene PDFs (`selbstGeschrieben`), fremde Originale gehen Byte für Byte hinaus. **Regel:** jeder neue Weg nach
+  Prüfsumme und Größe im Übergabe-Index gelten für die Kopie, `bereinigtVon` = SHA-256 des gespeicherten Briefs – daran erkennt die Akte ihn wieder). Nur eigene Einträge (`eigenerEintrag`) und PDFs, deren Ersteller mit Familienakte, Datei-Organizer, Workflow PDF, Private Akte oder Private Brain beginnt (`ERSTELLER`, dieselbe Liste wie in den Akten); fremde Originale gehen Byte für Byte hinaus. **Regel:** jeder neue Weg nach
   draußen über `fuerDraussen`. Grenze: „Sortierung speichern“ legt nur den Index in den Ordner – alte Briefe, die eine Akte selbst aus dem Ordner liest, bereinigt der Organizer nicht.
-  Probe `tests/pdf-rein-probe.mjs` (23, sechs Wege), Gegenprobe `--ohne-rein` alle sechs ROT.
+  Probe `tests/pdf-rein-probe.mjs` (24, sechs Wege), Gegenprobe `--ohne-rein` alle sechs ROT.
 - Probe `tests/dokument-probe.mjs` (32, `--fotos`), Gegenprobe gegen 0.4.50 9a79408 ROT, Selbst-Gegenprobe `--sabotage` ROT. Fotos `docs/vorschau/0.4.52/dokument-*`. **Grenzen:** am Gerät
   ungeprüft; endet ein Zug weit rechts neben der Zeile, markiert der Baustein nur das erste Wort (an HS-WPP gemeldet); Urheber der Anmerkung heißt „Workflow PDF Pro“ (steht fest im Baustein).
 

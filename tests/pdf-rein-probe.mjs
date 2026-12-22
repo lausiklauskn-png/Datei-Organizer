@@ -100,7 +100,9 @@ async function alterBrief() {
   const B1 = "Brief 1 von 3", vor = await bis(() => kopie(p, B1)); soll(W, "Ausgangslage: der alte Brief 1 trägt Reste von Brief 2", !!vor && reste(vor).includes(WORT));
   // dazu ein fremdes PDF mit einer ausgehängten Seite – das ist ein Original und bleibt, wie es ist
   const fd = await lib.PDFDocument.load(Q); fd.removePage(1); const FREMD = Buffer.from(await fd.save({ useObjectStreams: false }));
-  await p.waitForTimeout(900); await p.locator("[data-dateien-eingabe]").setInputFiles([{ name: "Fremd.pdf", mimeType: "application/pdf", buffer: FREMD }]); await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click(); await bis(() => kopie(p, "^Fremd")); await p.waitForTimeout(900);
+  // und eines, das eine Akte geschrieben hat (Ersteller in den gepackten Angaben) – das wird bereinigt, obwohl der Eintrag nichts davon weiß
+  fd.setProducer("Private Akte"); const AKTE = Buffer.from(await fd.save());
+  await p.waitForTimeout(900); await p.locator("[data-dateien-eingabe]").setInputFiles([["Fremd.pdf", FREMD], ["Von der Akte.pdf", AKTE]].map(([name, buffer]) => ({ name, mimeType: "application/pdf", buffer }))); await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click(); await bis(() => kopie(p, "^Von der Akte")); await p.waitForTimeout(900);
   if (!AUS) await p.addInitScript(() => { window.__reinAlt = {}; });
   await p.addInitScript(() => { const b64 = async (f) => { const b = new Uint8Array(await f.arrayBuffer()); let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); };
     window.DO_RAHMEN = { name: "Private Akte", uebergeben: async (pk) => { window.__paket = { index: pk.index, dateien: await Promise.all(pk.dateien.map(async (d) => ({ kennung: d.kennung, pfad: d.pfad, b: await b64(d.datei) }))) }; return { ok: true }; } };
@@ -113,6 +115,7 @@ async function alterBrief() {
   const alteSha = createHash("sha256").update(vor).digest("hex"), eintraege = JSON.parse(pk.index).dateien;
   soll(W, "bereinigtVon = SHA-256 des gespeicherten Briefs, nur bei bereinigten Kopien", e?.bereinigtVon === alteSha && !eintraege.find((x) => /^Fremd/.test(x.pfad))?.bereinigtVon && eintraege.every((x) => !x.bereinigtVon || x.bereinigtVon !== x.sha256), JSON.stringify(eintraege.map((x) => [x.pfad, x.bereinigtVon])));
   soll(W, "fremdes Original geht Byte für Byte hinaus", !!von(/^Fremd/) && Buffer.from(von(/^Fremd/).b, "base64").equals(FREMD));
+  const va = von(/^Von der Akte/); soll(W, "PDF mit Ersteller „Private Akte“ geht sauber hinaus, mit bereinigtVon", reste(AKTE).includes(WORT) && !!va && !reste(Buffer.from(va.b, "base64"), [WORT, FELD, BILD]).length && eintraege.find((x) => x.pfad === va.pfad)?.bereinigtVon === createHash("sha256").update(AKTE).digest("hex"));
   await p.evaluate(() => { location.hash = "finden"; }); await p.locator('[data-datei*="Brief 1 von 3"]').first().click(); const geteilt = async () => { await p.waitForFunction(() => window.__geteilt); const s = await p.evaluate(() => { const g = window.__geteilt; window.__geteilt = null; return g; }); return Buffer.from(s, "base64"); };
   await p.locator("[data-teilen]").first().click(); let g = await geteilt(); soll(W, "Teilen aus dem Steckbrief: sauber", !reste(g).length, reste(g).join(", "));
   await p.locator("[data-dokument-oeffnen]").first().click(); await p.waitForSelector("[data-dokument] [data-leser-seite] canvas.fertig"); await p.locator('[data-dok-knopf="teilen"], [data-dok-gruppe="teilen"], [data-dok-teilen]').first().click(); g = await geteilt(); soll(W, "Teilen aus dem Dokument: sauber", !reste(g).length, reste(g).join(", "));
