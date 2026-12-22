@@ -16,7 +16,18 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## 0.4.52 Unsichtbare Zeichen und besondere Leerzeichen (HS5 22.12.2026, PB-Fund, Datenschutz; Zweig `claude/do-maske-unsichtbar`, baut auf #226) – nicht veröffentlicht, Merge macht HS5
+## 0.4.52 Kein Neustart bei Umstellungen (HS5 22.12.2026, wie Workflow PDF Pro, Zweig `claude/do-configchanges`) – nicht veröffentlicht, Merge macht HS5
+
+- `configChanges` im Manifest vollständig (dieselbe Zeile wie WPP): bei geänderter Schriftgröße, fetter Schrift, Sprache/Schreibrichtung, Klappen, Farbmodus, Tastatur/Touch oder SIM startete
+  Android die App neu, und Getipptes war weg (dort am Emulator API 36 gemessen). Probe in `test-native` (+2 mit Gegenprobe, liest nur das Manifest). Falz, `adjustResize` und Lesestelle kommen später. **Grenze:** im Organizer weder am Gerät noch im Emulator geprüft.
+
+## 0.4.51 (Code 91, Vorrat v72; HS5 22.12.2026, Datenschutz vorab) – **veröffentlicht 22.12.** Android und Windows (Läufe 51046720073/51048896913, Release `v0.4.51`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.51.json`), nicht erneut ausgeben; nächste 0.4.52 (Code 92)
+
+- Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
+  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v72`. Inhalt gegenüber 0.4.50 (a556682): nur #222 und #224 (Datenschutz). `KERN_STAND` unverändert.
+  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) folgen als 0.4.52 (Code 92, Vorrat v73).
+
+## 0.4.52 Unsichtbare Zeichen und besondere Leerzeichen (HS5 22.12.2026, PB-Fund, Datenschutz; Zweig `claude/do-maske-unsichtbar`) – nicht veröffentlicht, Merge macht HS5
 
 - **Lücke (bis 0.4.51, veröffentlicht):** mit geschützten oder schmalen Leerzeichen (Word, PDF) blieben Telefonnummer und Nachname, mit U+034F, Variantenzeichen, breiten Ziffern, IBAN mit doppelten Leerzeichen, Telefon mit Tabulator und am Zeilenende getrennter Straße (PA-Fund und eigene Messung) weitere Angaben auf den Wegen „Mit großer KI sortieren“, Pseudonymisierer und getippter
   Text lesbar. Weiche Trennzeichen waren dort dicht (PseudoDoc nimmt sie weg), im Co-Pilot (für Nutzer noch nicht erreichbar) hebelten sie jede Angabe und die Prüfung auf KI-Anweisungen aus.
@@ -28,12 +39,6 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Bekannte Personen (Fund der PA):** „Mit großer KI sortieren“ gab der Maske keine Namen mit – „jörg müller zahlt“, „Müller war da“ blieben lesbar. Jetzt `bekanntePersonen` (`src/personen-bekannt.ts`): Personen der Akte
   (`DO_RAHMEN.haushalt`, `ich`; Haushalt nur über `haushaltMerken` setzen) und sichere volle Namen in „betrifft“ – für Auftrag, Übersicht, Antworten und Co-Pilot.
   Probe `scripts/run-maske-tabelle-tests.mjs` (52, im Bau), Gegenprobe gegen a7eaa13 ROT (30); `tests/ki-fremd-probe.mjs` +1 (Rahmen mit Personen, 8).
-
-## 0.4.51 (Code 91, Vorrat v72; HS5 22.12.2026, Datenschutz vorab) – **veröffentlicht 22.12.** Android und Windows (Läufe 51046720073/51048896913, Release `v0.4.51`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.51.json`), nicht erneut ausgeben; nächste 0.4.52 (Code 92)
-
-- Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
-  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v72`. Inhalt gegenüber 0.4.50 (a556682): nur #222 und #224 (Datenschutz). `KERN_STAND` unverändert.
-  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) folgen als 0.4.52 (Code 92, Vorrat v73).
 
 ## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
 
