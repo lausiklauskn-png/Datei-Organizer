@@ -24,14 +24,18 @@ async function vonUnserenApps(b: Uint8Array, lib: Laden): Promise<boolean> {
 
 /** Der Baustein (ab Fassung 5) konnte nicht alles entfernen, ohne Sichtbares zu gefährden: gemeinsame Ressourcen bzw. angehängte Änderungen. */
 const UNSICHER = ["gemeinsam", "angehaengt"];
-/** Bytes für draußen: dieselben, wenn nichts zu tun ist. Geht das Aufräumen nicht, geht die Datei trotzdem mit – und die Warnung erscheint. */
-export async function fuerDraussen(d: Eintrag, b: Blob): Promise<Blob> {
-  if (!/\.pdf$/i.test(d.name) && b.type !== "application/pdf") return b;
+/** Könnte beim Weitergeben eine bereinigte Kopie entstehen? Nur nach dem Eintrag, ohne die Datei zu lesen (Ersteller aus dem Prüfkern). */
+export const vielleichtBereinigt = (d: Datei): boolean => /\.pdf$/i.test(d.name) && (eigenerEintrag(d) || [d.innen?.programm, d.innen?.erzeuger].some((x) => ERSTELLER.some((n) => x?.startsWith(n))));
+/** Saubere Kopie (dieselbe Datei, wenn nichts zu tun ist); `unsicher`: es könnte noch etwas darin stecken. Warnt selbst nicht – auch der Abgleich mit der
+ *  Akte rechnet damit, ohne dass etwas hinausgeht. */
+export async function saubereKopie(d: Eintrag, b: Blob): Promise<{ blob: Blob; unsicher: boolean }> {
+  if (!/\.pdf$/i.test(d.name) && b.type !== "application/pdf") return { blob: b, unsicher: false };
   try {
     const lib = await pdfLibLaden(), rein = (window as unknown as { WFPPdfRein: { bytes: (b: Uint8Array, l: unknown, o: { gepackt: boolean }) => Promise<{ bytes: Uint8Array; geaendert: boolean; grund?: string }> } }).WFPPdfRein;
-    const roh = new Uint8Array(await b.arrayBuffer()); if (!eigenerEintrag(d) && !(await vonUnserenApps(roh, lib as unknown as Laden))) return b;
+    const roh = new Uint8Array(await b.arrayBuffer()); if (!eigenerEintrag(d) && !(await vonUnserenApps(roh, lib as unknown as Laden))) return { blob: b, unsicher: false };
     const r = await rein.bytes(roh, lib, { gepackt: true });
-    if (UNSICHER.includes(r.grund || "")) pdfWarnen();
-    return r.geaendert ? new Blob([r.bytes as BlobPart], { type: "application/pdf" }) : b;
-  } catch (e) { console.warn("PDF aufräumen", e); pdfWarnen(); return b; }
+    return { blob: r.geaendert ? new Blob([r.bytes as BlobPart], { type: "application/pdf" }) : b, unsicher: UNSICHER.includes(r.grund || "") };
+  } catch (e) { console.warn("PDF aufräumen", e); return { blob: b, unsicher: true }; }
 }
+/** Für draußen: die saubere Kopie. Geht das Aufräumen nicht, geht die Datei trotzdem mit – und die Warnung erscheint. */
+export async function fuerDraussen(d: Eintrag, b: Blob): Promise<Blob> { const r = await saubereKopie(d, b); if (r.unsicher) pdfWarnen(); return r.blob; }

@@ -1,5 +1,5 @@
 import { PdfWarnung } from "./pdf-warnung.tsx";
-import { fuerDraussen } from "./weitergeben.ts";
+import { fuerDraussen, saubereKopie, vielleichtBereinigt } from "./weitergeben.ts";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { neuAuswertenAnwenden, type NeuFeld } from "../lib/neu-auswerten.ts";
 import { drucken, druckZiel, druckZielHoeren } from "./drucken.ts";
@@ -79,6 +79,10 @@ const indexFuerAkte = (text: string) => { try { const o = JSON.parse(text) as { 
   if (!Array.isArray(o.dateien) || !o.dateien.some((e) => typeof e.pfad === "string" && e.pfad.includes(" › "))) return text;
   o.dateien = o.dateien.map((e) => ({ ...e, ...(typeof e.pfad === "string" ? { pfad: zuAkte(e.pfad) } : {}), ...(typeof e.doppeltVon === "string" ? { doppeltVon: zuAkte(e.doppeltVon) } : {}) }));
   return JSON.stringify(o, null, 1); } catch { return text; } };
+/** Gemerkte Prüfsummen bereinigter Kopien – nur für die Fassung des Bausteins, die sie geschrieben hat (eine andere schreibt andere Bytes). */
+const SAUBER_KEY = "do-bereinigt-v1", reinFassung = () => (window as unknown as { WFPPdfRein: { FASSUNG: number } }).WFPPdfRein.FASSUNG;
+const sauberLesen = (): Map<string, string> => { try { const o = JSON.parse(localStorage.getItem(SAUBER_KEY) || "null") as { fassung: number; m: Array<[string, string]> } | null; return new Map(o?.fassung === reinFassung() ? o.m : []); } catch { return new Map(); } };
+const sauberMerken = (m: Map<string, string>) => { try { localStorage.setItem(SAUBER_KEY, JSON.stringify({ fassung: reinFassung(), m: [...m].slice(-3000) })); } catch { /* wird beim nächsten Mal neu gerechnet */ } };
 /** Titel/Datum, die an der Trennlinie von Hand gesetzt wurden (Paket FA #384): Name = Titel (Endung bleibt), Datum „von dir“ und vor den Sieben geschützt. */
 function mitVorgabe(d0: Datei, v: { titel?: string; datum?: string; kopfzeile?: string }): Datei {
   // Paket 122: die große Überschrift der ersten Seite („Jährliche Mitteilung 2024“) wird der Vorgang (Index `vorgang`, Gruppe in „Fertig sortiert“)
@@ -166,7 +170,9 @@ function useOrganizer() {
   const [akte, setAkte] = useState<{ status: "kein" | "gesperrt" | "offen" | "fehler"; eintraege?: number; hinweis?: string }>({ status: "kein" });
   const akteBehalten = useRef<Set<string>>((() => { try { return new Set<string>(JSON.parse(localStorage.getItem(AKTE_BEHALTEN_SCHLUESSEL) || "[]")); } catch { return new Set<string>(); } })());
   /** Doppelte, Ähnliche und den Abgleich mit der Akte in einem Zug markieren. */
-  const markieren = useCallback((l: Datei[]) => akteAbgleichen(doppelteMarkieren(l, doppeltWahl.current), akteListe.current, akteBehalten.current), []);
+  /** Gespeicherter Brief → bereinigte Kopie (SHA-256), für den Abgleich mit der Akte; leer = nichts zu bereinigen. */
+  const sauberSha = useRef<Map<string, string>>(null!); sauberSha.current ??= sauberLesen();
+  const markieren = useCallback((l: Datei[]) => akteAbgleichen(doppelteMarkieren(l, doppeltWahl.current), akteListe.current, akteBehalten.current, sauberSha.current), []);
 
   // 0.4.52: Änderungen, die beim letzten Mal nicht mehr in den Arbeitsordner kamen, sind aus dem App-Speicher wieder da
   const eingespieltMelden = (e: { n: number; nicht: number }) => { if (e.n || e.nicht) setMeldung({ text: `${e.n ? `${e.n} ${e.n === 1 ? "Änderung" : "Änderungen"} vom letzten Mal wiederhergestellt.` : ""}${e.nicht ? ` ${e.nicht} nicht übernommen – im Arbeitsordner liegt inzwischen ein neuerer Stand von einem anderen Gerät.` : ""}`.trim(), art: e.nicht ? "halt" : undefined }); };
@@ -1314,22 +1320,33 @@ function useOrganizer() {
    * Ohne Tresor oder ohne Liste bleibt alles wie heute (alte Marken fallen weg).
    */
   const akteZahl = useRef(0);
+  /** 0.4.52: Die Liste der Akte trägt die Prüfsumme der bereinigten Kopie. Für Briefe, die beim Weitergeben bereinigt werden, wird sie hier einmal
+   *  ausgerechnet und gemerkt – sonst gälte ein schon abgelegter Brief als neu. Was gerade nicht erreichbar ist, kommt beim nächsten Abgleich dran. */
+  const sauberErgaenzen = useCallback(async () => {
+    const m = sauberSha.current, dort = new Set(akteListe.current?.eintraege.map((e) => e.sha256)); let neu = 0;
+    for (const d of dateienRef.current) {
+      const sha = d.sha256; if (!sha || d.auffaellig || m.has(sha) || dort.has(sha) || !vielleichtBereinigt(d)) continue;
+      const roh = await original(d.pfad).catch(() => null); if (!roh) continue;
+      const { blob: b, unsicher } = await saubereKopie(d, roh); if (unsicher) continue; m.set(sha, b === roh ? "" : await sha256Hex(new Uint8Array(await b.arrayBuffer()))); neu++; await luft();
+    }
+    if (neu) sauberMerken(m);
+  }, [original]);
   const akteAbgleich = useCallback(async (fragen: boolean) => {
     const r = await akteListeHolen(fragen);
     if (r.status === "kein") { if (akteListe.current) { akteListe.current = null; setDateien((l) => akteAbgleichen(l, null)); } setAkte({ status: "kein" }); return; }
     if (r.status === "gesperrt" || r.status === "fehler") { setAkte({ status: r.status, hinweis: r.status === "fehler" ? r.text : undefined }); if (fragen && r.status === "fehler") setMeldung({ text: `Abgleich mit der Familienakte nicht möglich: ${r.text}`, art: "fehler" }); return; }
     const gelesen = r.listen.map(listeLesen), gut = gelesen.flatMap((g) => (g.ok ? [g.liste] : [])), hinweis = gelesen.find((g) => !g.ok);
     const liste = hinweis ? null : listenZusammen(gut);
-    akteListe.current = liste;
+    akteListe.current = liste; if (liste?.eintraege.length) await sauberErgaenzen();
     let zahl = { gleich: 0, aehnlich: 0 };
     const vorher = akteZahl.current;
-    setDateien((l) => { const n = akteAbgleichen(l, liste, akteBehalten.current); zahl = { gleich: n.filter((d) => d.inAkte?.art === "gleich").length, aehnlich: n.filter((d) => d.inAkte?.art === "aehnlich").length }; return n; });
+    setDateien((l) => { const n = akteAbgleichen(l, liste, akteBehalten.current, sauberSha.current); zahl = { gleich: n.filter((d) => d.inAkte?.art === "gleich").length, aehnlich: n.filter((d) => d.inAkte?.art === "aehnlich").length }; return n; });
     setAkte({ status: "offen", eintraege: liste?.eintraege.length ?? 0, hinweis: hinweis && !hinweis.ok ? hinweis.hinweis : r.listen.length ? undefined : "Die Familienakte hat noch keine Liste in den Tresor gelegt." });
     await luft();
     akteZahl.current = zahl.gleich + zahl.aehnlich;
     if (hinweis && !hinweis.ok) setMeldung({ text: hinweis.hinweis, art: "halt" });
     else if (fragen || zahl.gleich + zahl.aehnlich > vorher) setMeldung({ text: liste ? `Mit der Familienakte abgeglichen (${liste.eintraege.length} Dateien dort): ${zahl.gleich} schon in der Akte, ${zahl.aehnlich} ähnlich wie dort.` : "Die Familienakte hat noch keine Liste in den Tresor gelegt – nichts abgeglichen.", art: zahl.gleich || zahl.aehnlich ? "halt" : undefined });
-  }, []);
+  }, [sauberErgaenzen]);
   // Beim Start und nach jedem Einlesen still nachsehen (nur, wenn der Tresor schon offen ist – kein Passwort-Dialog mitten im Einlesen).
   const anzahlAkte = dateien.length;
   useEffect(() => { if (geladen && anzahlAkte) void akteAbgleich(false); }, [geladen, anzahlAkte, ordnerName, akteAbgleich]);
@@ -1339,7 +1356,7 @@ function useOrganizer() {
     for (const d of dateien) if (weg.has(d.pfad)) akteBehalten.current.add(behaltenSchluessel(d));
     try { localStorage.setItem(AKTE_BEHALTEN_SCHLUESSEL, JSON.stringify([...akteBehalten.current].slice(-2000))); } catch { /* gilt bis zum Schließen */ }
     stapel.current.push(Object.assign([...dateien], { stufe }));
-    setDateien(akteAbgleichen(dateien, akteListe.current, akteBehalten.current));
+    setDateien(akteAbgleichen(dateien, akteListe.current, akteBehalten.current, sauberSha.current));
     setMeldung({ text: `${pfade.length === 1 ? "Beide behalten – die Datei geht" : `Bei ${pfade.length} Dateien beide behalten – sie gehen`} mit an die Akte.` });
   }, [dateien, stufe]);
 

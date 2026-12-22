@@ -123,7 +123,13 @@ async function alterBrief() {
   if (!AUS) { soll(W, "ohne Kennung keine Warnung", !(await p.locator("[data-pdf-warnung]").count()));
     for (const grund of ["gemeinsam", "angehaengt"]) { await p.evaluate((x) => { const w = window.WFPPdfRein; w.bytes = async (b) => ({ bytes: b, geaendert: false, grund: x }); }, grund); await p.locator('[data-dok-knopf="teilen"], [data-dok-gruppe="teilen"], [data-dok-teilen]').first().click(); await geteilt();
       const da = await bis(() => p.locator("[data-dokument] [data-pdf-warnung]").isVisible(), 5000); soll(W, `Kennung „${grund}“: rote Zeile`, da); if (da) await p.locator("[data-dokument] [data-pdf-warnung] button").click(); } }
-  soll("Original", "gespeichert bleibt der alte Brief Byte für Byte", (await kopie(p, B1)).equals(vor)); await k.close();
+  soll("Original", "gespeichert bleibt der alte Brief Byte für Byte", (await kopie(p, B1)).equals(vor));
+  // Neustart mit der Fingerabdruck-Liste der Akte: dort steht die Prüfsumme der bereinigten Kopie, hier liegt der alte Brief
+  await p.evaluate((x) => localStorage.setItem("probe-liste", x), JSON.stringify({ format: "fingerabdruecke", fassung: 1, app: "familienakte", stand: "2026-12-22T12:00:00Z", eintraege: [{ sha256: sha, pdfKennung: null, absender: null, datum: null, titel: "Abgelegter Brief", groesse: roh?.length || 1 }] }));
+  await p.addInitScript(() => { delete window.DO_RAHMEN; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { DoTresor: { zustand: async () => ({ status: "offen" }), fingerabdruecke: async () => ({ status: "offen", listen: [localStorage.getItem("probe-liste")] }), senden: async () => ({ entryId: "e" }) } } }; });
+  await p.goto(basis + "#sortieren"); await p.reload(); const marke = () => p.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onsuccess = () => { const g = r.result.transaction("kv").objectStore("kv").get("zustand"); g.onsuccess = () => { r.result.close(); ok((g.result?.dateien || []).filter((d) => d.inAkte).map((d) => `${d.name}: ${d.inAkte.art} – ${d.inAkte.grund}`)); }; }; }));
+  const m = await bis(async () => { const x = await marke(); return x.length && x; }, 10000); soll(W, "Abgleich: der abgelegte Brief gilt als „schon in der Akte“, nur er", m?.length === 1 && /Brief 1 von 3.*gleich.*bereinigte Kopie/.test(m[0]), JSON.stringify(m)); soll(W, "der Abgleich allein warnt nicht", !(await p.locator("[data-pdf-warnung]").count()));
+  await k.close();
 }
 soll("Probe", "sieht im Original alles (Kontrolle)", reste(Q).length === 4, reste(Q).join());
 for (const r of await Promise.allSettled([stapel(), trennen(), dokument(), alterBrief()])) if (r.status === "rejected") soll("Ablauf", String(r.reason?.message || r.reason).split("\n").slice(0, 3).join(" "), false);
