@@ -1,5 +1,5 @@
-// Probe 0.4.52 (HS5 22.12.2026): Dokumentansicht – lesen, markieren, Notizen, Seiten, zusammenführen; das Original bleibt Byte für Byte. Nur erfundene Daten.
-//   node tests/dokument-probe.mjs [--fotos]              → grün (Fotos nach docs/vorschau/0.4.52/)
+// Probe 0.4.54 (HS5 22.12.2026): Dokumentansicht – lesen, markieren, Notizen, Seiten, zusammenführen; das Original bleibt Byte für Byte. Nur erfundene Daten.
+//   node tests/dokument-probe.mjs [--fotos]              → grün (Fotos nach docs/vorschau/0.4.54/)
 //   node tests/dokument-probe.mjs --app <alter Stand>    → Gegenprobe: ROT (exit 1)
 //   node tests/dokument-probe.mjs --sabotage             → Selbst-Gegenprobe (Striche ohne Warteschlange, Rückgängig tot, Leck beim Schließen): ROT (exit 1)
 import { createServer } from "node:http";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const HIER = fileURLToPath(new URL("..", import.meta.url)), arg = (n) => process.argv.includes(n);
-const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.52");
+const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.54");
 if (FOTOS) await mkdir(FOTOS, { recursive: true });
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(APP, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html");
@@ -97,7 +97,11 @@ async function teilSeiten() {
   const a = await p.locator('[data-dok-seite="2"] .dok-mini').boundingBox(), z = await p.locator('[data-dok-seite="0"]').boundingBox(); await p.mouse.move(a.x + 20, a.y + 30); await p.mouse.down(); await p.mouse.move(z.x + 30, z.y + 40, { steps: 6 }); await p.mouse.move(z.x + 10, z.y + 40, { steps: 2 }); await foto("seite-ziehen"); await p.mouse.up();
   soll("Seite 3 nach vorn gezogen", await bis(async () => (await fa()).drehung.join() === "0,0,90"), (await fa()).drehung.join());
   await p.waitForFunction(() => !document.querySelector("[data-dok-status]")); await p.locator('[data-dok-seite-weg="2"]').click(); soll("Seite entfernt: 2 Seiten", await bis(async () => (await fa()).seiten === 2));
-  const klein = bytes(await lesen(p), FA).length; soll(`die entfernte Seite steckt nicht mehr in der Datei (${klein} Bytes, Original ${A.length})`, klein < A.length);
+  { // jedes Objekt der Datei ansehen, auch was auf keiner Seite steht: zwei Seitenobjekte, und der Text der entfernten Seite 2 in keinem Strom
+    const d = await lib.PDFDocument.load(bytes(await lesen(p), FA), { updateMetadata: false }), alle = d.context.enumerateIndirectObjects().map((x) => x[1]), blaetter = alle.filter((o) => o instanceof lib.PDFDict && String(o.lookup(lib.PDFName.of("Type"))) === "/Page").length;
+    const hex = Buffer.from("Abschlag Strom Seite 2").toString("hex").toUpperCase(), da = alle.some((o) => { try { return Buffer.from(lib.decodePDFRawStream(o).decode()).toString("latin1").toUpperCase().includes(hex); } catch { return false; } });
+    const kontrolle = (await lib.PDFDocument.load(A)).context.enumerateIndirectObjects().some(([, o]) => { try { return Buffer.from(lib.decodePDFRawStream(o).decode()).toString("latin1").toUpperCase().includes(hex); } catch { return false; } });
+    soll("die entfernte Seite steckt nicht mehr in der Datei (im Original ist ihr Text zu finden)", kontrolle && !da && blaetter === 2, `${blaetter} Seitenobjekte, Text ${da ? "noch da" : "weg"}, Kontrolle ${kontrolle}`); }
   await p.waitForFunction(() => !document.querySelector("[data-dok-status]")); await p.locator("[data-dok-seiten-rueck]").click(); soll("„Rückgängig“: wieder 3 Seiten in der Reihenfolge davor", await bis(async () => (await fa()).drehung.join() === "0,0,90")); soll("Raster zeigt 3 Seiten", await bis(async () => (await texte()) === 3));
   await p.locator('[data-dok-gruppe="zusammen"]').click(); await p.locator('[data-dok-seite-dazu="0"]').click(); await p.locator("[data-dok-pdf-waehlen]").click(); await p.locator('[data-dok-pdf="B.pdf"]').click();
   soll("Container: 1 eigene Seite + 2 aus B.pdf", await bis(async () => (await p.locator("[data-zf-container]").getAttribute("data-zf-container")) === "3")); await foto("zusammenfuehren");
