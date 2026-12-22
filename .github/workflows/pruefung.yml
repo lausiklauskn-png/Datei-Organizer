@@ -539,6 +539,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/alt-dok" && git archive 9a794080444bc8c789418b10c395d622c5c0cedc app testdaten | tar -x -C "$RUNNER_TEMP/alt-dok"
           if node tests/dokument-probe.mjs --app "$RUNNER_TEMP/alt-dok"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
           if node tests/dokument-probe.mjs --sabotage; then echo "Selbst-Gegenprobe NICHT rot"; exit 1; else echo "Selbst-Gegenprobe rot wie erwartet"; fi
+          if node tests/dokument-probe.mjs --ohne-notstand > "$RUNNER_TEMP/striche.txt"; then cat "$RUNNER_TEMP/striche.txt"; echo "Gegenprobe Striche NICHT rot"; exit 1; fi; cat "$RUNNER_TEMP/striche.txt"
+          grep -q "ROT: nach dem Neustart steht er in der Fassung" "$RUNNER_TEMP/striche.txt" || { echo "Gegenprobe Striche aus einem anderen Grund rot"; exit 1; }; echo "Gegenprobe rot wie erwartet"
       - name: 0.4.54 – Einstellungen als eine Liste mit Zustand (Gegenprobe 0.4.50 9a79408 muss ROT sein)
         run: |
           node tests/einstellungen-probe.mjs
