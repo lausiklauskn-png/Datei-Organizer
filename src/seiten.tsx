@@ -1424,6 +1424,8 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Spracheingabe: Ein Stopp gilt jetzt immer sofort – das Mikrofon bleibt nicht mehr an, wenn du tippst, bevor es richtig offen ist.</li>
+        <li>Datenschutz: Hinter einer Straße sind für die KI jetzt auch Postleitzahl und Ort ganz verdeckt, auch „Bad …“ oder „… am …“.</li>
         <li>PDFs groß lesen: im Steckbrief „Lesen und markieren“ – suchen, in fünf Farben markieren, unterstreichen, Notizen am Rand, Text kopieren, Seiten drehen, ziehen, entfernen und mit anderen PDFs zusammenführen. Dein Original bleibt unverändert, Änderungen liegen in „… – bearbeitet“.</li>
         <li>Einstellungen sind eine Liste: je Zeile siehst du gleich den Zustand, ein Tipp klappt auf.</li>
         <li>Gehaltsabrechnungen: Der Tabellenkopf („SV-Tage KV RV …“) wird nicht mehr zum Absender, und der Betrag ist die Auszahlung – oder bleibt offen, nie das Brutto.</li>
