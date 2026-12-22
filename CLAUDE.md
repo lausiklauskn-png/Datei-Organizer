@@ -25,6 +25,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Kein gemerkter Rand (Fund der PA):** der Organizer speichert die Höhe der Tasten nirgends (nur eine CSS-Variable im laufenden Fenster) – nach dem Update rückt nichts doppelt ein, nichts zu löschen.
 - **Maven 429 (Fund der FA):** dieselbe Lücke wie dort – `android/settings.gradle` stellt Googles Spiegel in jedem Projekt nach vorn, auch im eigenen `buildscript` von `:capacitor-android`.
 - Proben `tests/raender-probe.mjs` (75: hoch, quer mit Tasten rechts/links, Tablet, ohne Ränder), Gegenprobe gegen 0.4.52 ROT (50); `test-native` 117 mit Gegenproben. Fotos `docs/vorschau/0.4.54/raender-*`.
+- **Ältere WebViews (Fund des FB):** `cssTarget` in `vite.config.ts`, dazu bricht der Bau ab, wenn im gebauten CSS „@media (width<=900px)“ steht (`alteWebViews`; der DO war nicht betroffen). `100dvh` nur noch über
+  `--fensterhoehe` (sonst `100vh`) – die Paket-Dateien (`stapel-werkzeug/`) tragen es noch, das behebt die FA.
 - **Im Emulator gemessen (22.12., 0.4.52 gegen neu, hochkant, quer, freies Fenster):** Android 12 (Tablet): im freien Fenster lag der Kopf 58 px unter der Fensterleiste, jetzt frei; sonst frei. Android 15 (Handy): hochkant und
   freies Fenster frei (alt wie neu); quer fand das Messskript die Oberfläche nicht (alt wie neu) – auf den Bildern ist nichts verdeckt, nur angesehen. Bilder `docs/vorschau/0.4.54/emulator-*`. Am Gerät ungeprüft.
   **Grenzen:** am Gerät ungeprüft (Emulator siehe oben); die Dokumentansicht (#220) kommt dort dazu; Discovery fordert kein cover, dort hält der Browser den Rand.

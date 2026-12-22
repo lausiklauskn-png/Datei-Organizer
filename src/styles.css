@@ -839,6 +839,9 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
    (0.4.54: die Android-Hülle hält den Rand selbst frei, FensterRaender; bis dahin setzte MainActivity den Wert). Alles, was unten am Rand steht, steht mindestens 8 px darüber (`min(…, f) + f`: ohne Leiste
    unverändert). Der Griff der Seitenleiste und das ⓘ-Fenster rechnen sie in `src/griff.ts` bzw. `src/ui.tsx` mit. Probe `tests/unten-frei-probe.mjs`. */
 :root { --unten-frei: var(--sicher-unten); }
+/* 0.4.54: ältere WebViews (Android 12 ab Werk) kennen `dvh` nicht und übergehen die ganze Angabe – dann gilt `vh`. `100dvh` steht nur hier. */
+:root { --fensterhoehe: 100vh; }
+@supports (height: 100dvh) { :root { --fensterhoehe: 100dvh; } }
 /* Fenster: auch oben und seitlich frei (quer liegen die Handy-Tasten rechts) */
 .modal-backdrop:has(> .stapel-pruefen), .modal-backdrop.stapel-ansicht-hinten { --fenster-oben: 12px; --fenster-seite: 12px; }
 @media (max-width: 480px) { .modal-backdrop:has(> .stapel-pruefen) { --fenster-oben: 4px; --fenster-seite: 4px; } }
@@ -847,9 +850,9 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 :root .modal-backdrop { padding-bottom: calc(18px + var(--unten-frei)); }
 :root .frage-hinter { padding-bottom: calc(16px + var(--unten-frei)); }
 :root .modal-backdrop:has(> .stapel-pruefen) { padding-bottom: calc(12px + var(--unten-frei)); }
-:root .stapel-pruefen { max-height: calc(100dvh - 24px - var(--unten-frei) - var(--sicher-oben)); }
+:root .stapel-pruefen { max-height: calc(var(--fensterhoehe) - 24px - var(--unten-frei) - var(--sicher-oben)); }
 @media (max-width: 480px) {
   :root .modal-backdrop:has(> .stapel-pruefen) { padding-bottom: calc(4px + min(4px, var(--unten-frei)) + var(--unten-frei)); }
-  :root .stapel-pruefen { max-height: calc(100dvh - 8px - min(4px, var(--unten-frei)) - var(--unten-frei) - var(--sicher-oben)); }
-  :root .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 8px - min(4px, var(--unten-frei)) - var(--unten-frei) - var(--sicher-oben)); }
+  :root .stapel-pruefen { max-height: calc(var(--fensterhoehe) - 8px - min(4px, var(--unten-frei)) - var(--unten-frei) - var(--sicher-oben)); }
+  :root .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(var(--fensterhoehe) - 8px - min(4px, var(--unten-frei)) - var(--unten-frei) - var(--sicher-oben)); }
 }
