@@ -89,7 +89,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - **Regel:** Gegenproben in der CI nur über `node tools/ci/gegenprobe.mjs <Probe> [Optionen]`: grün nur, wenn die Probe bis zu ihrer Schlusszeile lief und mindestens eine Prüfung rot war; Absturz, fehlende Datei
   oder nur „abgebrochen“ beweisen nichts. Selbsttest (8) in der CI. Vorher galt jeder Fehler als „rot wie erwartet“.
-- Alle 92 Gegenproben am Protokoll von 0.4.53 nachgewertet: 90 echt rot, zwei waren (auch) Abstürze: „KI-Wege“ lief vor dem Auspacken des alten Stands (fand die Datei nicht; jetzt danach, 21 ROT),
+- Alle 92 Gegenproben am Protokoll von 0.4.53 nachgewertet: 89 echt rot, drei waren Abstürze oder Abbrüche: „Titel wandert mit“ (falscher Kern-Stand, mit 0.4.54 behoben), „KI-Wege“ lief vor dem Auspacken des alten Stands (fand die Datei nicht; jetzt danach, 21 ROT),
   „Bestätigen“ gegen a27d956 brach nach 8 roten Prüfungen ab (läuft jetzt durch, 16 ROT). Die Dokumentansicht (neu mit 0.4.54) war gegen 0.4.50 nur „abgebrochen“; die Probe prüft jetzt zuerst, ob es „Lesen und markieren“ gibt.
 ## 0.4.54 Zu viel verdeckt: „VIP-Platz 3“, „Parkplatz 20,00 EUR“ (HS5 22.12.2026, Fund der PA) – nicht veröffentlicht, Merge macht HS5
 

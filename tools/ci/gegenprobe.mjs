@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 /** Urteil über Ausgabe und Rückgabewert einer Probe. */
 export function urteil(aus, code) {
-  const zeilen = aus.split("\n"), rot = zeilen.filter((z) => /^\s*(?:🔴|✗)/u.test(z)), echt = rot.filter((z) => !/abgebrochen|abgestürzt/i.test(z));
+  const zeilen = aus.split("\n"), rot = zeilen.filter((z) => /^\s*(?:🔴|✗)/u.test(z)), echt = rot.filter((z) => !/abgebrochen|abgestürzt|Abbruch/i.test(z));
   if (code === null) return { ok: false, satz: "Gegenprobe abgebrochen (Signal)" };
   if (code === 0) return { ok: false, satz: "Gegenprobe NICHT rot" };
   if (/^Node\.js v\d/m.test(aus) || /^node:internal\//m.test(aus)) return { ok: false, satz: `Gegenprobe abgestürzt (exit ${code}) – das beweist nichts` };
