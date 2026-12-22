@@ -13,7 +13,7 @@ const server = createServer(async (req, res) => { try { let p = normalize(decode
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 let gruen = 0, rot = 0; const soll = (n, b, m = "") => { if (b) { gruen++; console.log(`  ✓ ${n}`); } else { rot++; console.log(`  ✗ ROT: ${n}${m ? ` – ${m}` : ""}`); } };
 const BRIEF = "Sehr geehrte Frau Mara Testfeld,\nbitte überweisen Sie auf IBAN DE02 1203 0000 0000 2020 51, Rückruf 0170 1234567.\nMit freundlichen Grüßen Ole Brink", GEHEIM = ["Testfeld", "DE02", "0170 1234567", "Ole Brink"];
-const DATEIEN = [["a.txt", `⟦NAME-1⟧ und ⟦NAME-2⟧ in ⟦ORT-3⟧\n${BRIEF}`], ["b.txt", `⟦PSEUDONYMISIERT v1⟧\n${BRIEF}`]].map(([name, t]) => ({ name, mimeType: "text/plain", buffer: Buffer.from(t) }));
+const DATEIEN = [["Vertrag Testfeld.txt", `⟦NAME-1⟧ und ⟦NAME-2⟧ in ⟦ORT-3⟧\n${BRIEF}`], ["b.txt", `⟦PSEUDONYMISIERT v1⟧\n${BRIEF}`]].map(([name, t]) => ({ name, mimeType: "text/plain", buffer: Buffer.from(t) }));
 const noch = (t) => GEHEIM.filter((g) => t.includes(g));
 const browser = await chromium.launch();
 async function seite(direkt) {
@@ -30,6 +30,15 @@ try {
     if (!direkt) { await p.waitForTimeout(1200); for (const s of ["[data-ki-claude]", "[data-ki-kopieren]", "[data-ki-ziel]"]) if (!(await p.evaluate(() => window.__raus.length)) && await p.locator(s).count()) { await p.locator(s).first().click(); await p.waitForTimeout(800); } }
     await p.waitForFunction(() => window.__raus.length > 0).catch(() => {}); const raus = (await p.evaluate(() => window.__raus)).join("\n");
     soll(`${name}: beide Briefe gehen hinaus (${raus.length} Zeichen)`, /=== D01 ===/.test(raus) && /=== D02 ===/.test(raus)); soll(`${name}: kein Name, keine IBAN, keine Nummer im Klartext`, raus.length > 0 && !noch(raus).length, noch(raus).join(", ")); await k.close();
+  }
+  { // Pseudonymisierer: der getippte „Eigene Auftrag“ geht mit hinaus (bis 0.4.50 im Klartext)
+    const k = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true }); await k.addInitScript(() => { window.__raus = []; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__raus.push(t); } } }); });
+    const p = await k.newPage(); p.setDefaultTimeout(8000); await p.goto(`http://127.0.0.1:${server.address().port}/app/pseudonymisierer.html`); await p.locator("[data-datei-eingabe]").setInputFiles([{ name: "Brief.txt", mimeType: "text/plain", buffer: Buffer.from(BRIEF) }]); await p.waitForSelector("[data-stueck=D01]");
+    await p.fill("[data-frei]", "Bitte Testfeld um Ratenzahlung, Rückruf 0170 1234567, Konto DE02 1203 0000 0000 2020 51"); await p.waitForTimeout(400); await p.locator("[data-kopieren]").click(); await p.waitForFunction(() => window.__raus.length > 0);
+    const t = (await p.evaluate(() => window.__raus)).join("\n"), zeile = t.split("\n").find((x) => x.includes("Ratenzahlung")) || "";
+    soll("Pseudonymisierer, eigener Auftrag: verdeckt wie die Dateien", /⟦[A-Z]+-\d+⟧ um Ratenzahlung/.test(zeile) && !noch(t).length, zeile);
+    soll("Pseudonymisierer, eigener Auftrag: derselbe Platzhalter wie im Brief", t.split("## D01").pop().includes(/(⟦[A-Z]+-\d+⟧) um Raten/.exec(zeile)?.[1] || "-"), zeile);
+    const [d] = await Promise.all([p.waitForEvent("download"), p.locator("[data-eine-datei]").click()]); soll("Pseudonymisierer: Datei für die KI ohne Klartext", !noch(await readFile(await d.path(), "utf8")).length); await k.close();
   }
 } catch (e) { soll(`abgebrochen: ${String(e.message || e).split("\n")[0]}`, false); }
 await browser.close(); server.close(); console.log(`Fremde Platzhalter in der App: ${gruen} grün · ${rot} ROT`); process.exit(rot ? 1 : 0);

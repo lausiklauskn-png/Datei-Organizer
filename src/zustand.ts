@@ -26,7 +26,7 @@ async function mit<T>(modus: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRe
   return new Promise((ok, nein) => { const t = db.transaction(STORE, modus); const r = f(t.objectStore(STORE)); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); });
 }
 export async function laden(): Promise<Gespeichert | null> { try { return (await mit("readonly", (s) => s.get("zustand"))) as Gespeichert || null; } catch { return null; } }
-/** false = nicht gespeichert (Speicher voll oder gesperrt) – die App sagt es dann, statt still zu verlieren (0.4.51). */
+/** false = nicht gespeichert (Speicher voll oder gesperrt) – die App sagt es dann, statt still zu verlieren (0.4.52). */
 export async function speichern(z: Gespeichert): Promise<boolean> { try { await mit("readwrite", (s) => s.put(z, "zustand")); return true; } catch { return false; } }
 export async function loeschen() { try { await mit("readwrite", (s) => s.delete("zustand")); await mit("readwrite", (s) => s.delete("ordner")); await mit("readwrite", (s) => s.delete(IDBKeyRange.bound(ordnerNamen, ordnerNamen + "\uffff"))); } catch { /* egal */ } await laufLoeschen(); }
 // 0.4.50: in der Liste können Dateien aus mehreren Ordnern stehen – je Ordnername ein Handle („ordner:<Name>“), „ordner“ bleibt der zuletzt gewählte.

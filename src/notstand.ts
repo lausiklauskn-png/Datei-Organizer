@@ -1,5 +1,5 @@
 /**
- * Notstand des Arbeitsordners (0.4.51, HS5 22.12.2026; Verhalten wie `vault-notstand.js` in Workflow PDF Pro @ bfded5a, für die Liste des Organizers neu gebaut).
+ * Notstand des Arbeitsordners (0.4.52, HS5 22.12.2026; Verhalten wie `vault-notstand.js` in Workflow PDF Pro @ bfded5a, für die Liste des Organizers neu gebaut).
  * Mit Arbeitsordner wird die Liste erst nach kurzer Ruhe auf die Karte geschrieben. Endet die App vorher (beendet, abgestürzt, Karte gezogen), war das
  * Letzte weg. Darum liegt jede Änderung sofort zusätzlich hier im App-Speicher – je Datei ein Eintrag, nur was sich vom Arbeitsordner unterscheidet. Sie
  * verschwindet, sobald sie dort bestätigt steht, und wird beim nächsten Öffnen DESSELBEN Arbeitsordners eingespielt – auf den Stand, auf dem sie beruht.
