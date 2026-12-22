@@ -16,6 +16,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.54 Tabellenkopf der Sozialversicherung, Auszahlung, Scan-Tag (HS5/Klaus' Bildschirm 22.12.2026, Zweig `claude/do-gehalt-kopf`) – nicht veröffentlicht, Merge macht HS5
+
+- **Absender:** „SV-Tage KV RV AV PV St-Tage SV-AG Anteil“ war seit 0.4.48 gesperrt, andere Schreibweisen („SV-AG-Anteil“, „SV - Tage“, „SV-Tg.“, „AV PV“) nicht; auch Gelerntes, Vorbilder und früher Bestätigtes
+  gaben ihn weiter. Jetzt `istTabellenkopf` für alle, nie gelernt, nie Vorbild, Lernregeln darauf fallen weg, Neu-Einordnen ersetzt ihn (`KERN_STAND` 2.28.138, läuft einmal nach dem Update).
+- **Betrag (Fehler auch in 0.4.51–0.4.53):** Netto-Abzüge-Block da, aber „Auszahlung“ nicht lesbar → das Gesamt-Brutto galt als SICHER. Jetzt der Betrag darunter, der genau Netto ∓ Abzüge ist, sonst „bitte prüfen“.
+- **Scan-Tag als Datum:** ein bestätigtes (nicht von Hand gesetztes) Datum, dessen Jahr nirgends im Text steht, fällt beim Neu-Einordnen weg.
+- Probe `scripts/run-lohn-kopf-tests.mjs` (44, im Bau), Gegenprobe gegen a7eaa13 ROT (16). 7549 Prüftexte: kein Wert geändert. **Kern – die FA zieht nach**; das Paket `stapel-werkzeug/kern/benennen.ts` nimmt den
+  Tabellenkopf noch als Gegenpartei (an die FA gemeldet).
+
 ## 0.4.54 (Code 94, Vorrat v75) Handy-Ränder: ein Weg für alle Pro-Apps (HS5 22.12.2026, gemessen von Workflow PDF Pro, Zweig `claude/do-raender`) – nicht veröffentlicht, Merge macht HS5
 
 - **Android:** `FensterRaender.java` (+ JVM-Probe) byte-gleich aus WPP (`tools/wpp-nachziehen.mjs`, Pin @ 69f31f3, von HS5 freigegeben 22.12.), eine Zeile nach
