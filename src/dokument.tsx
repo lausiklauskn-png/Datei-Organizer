@@ -14,6 +14,7 @@ import { PdfLeser, type LeserSeite, type LeserSteuerung } from "../stapel-werkze
 import { ZusammenContainer, type ZfZug } from "../stapel-werkzeug/zusammen-container";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfVerschieben, type ZfEintrag } from "../stapel-werkzeug/kern/zusammen.ts";
 import "./wpp/pro-ziehen.js";
+import { stricheNotstand, stricheOffen } from "./dokument-notstand.ts";
 import "./wpp/pro-markieren.js";
 import "./wpp/pro-markieren.css";
 import "./dokument.css";
@@ -32,7 +33,11 @@ type Marker = {
   modus: (m: Modus) => void; farbe: (f?: string) => string; unterstreichen: (j?: boolean) => boolean; neu: () => Promise<void>; zeichnen: () => void; ruhe: () => Promise<void>;
   rueckgaengig: () => Promise<unknown>; filter: (k: string, an: boolean) => void; verborgen: () => string[]; zaehlen: () => Record<string, number>; springen: (k: string, r: number) => unknown;
   farbeLoeschen: (k: string) => Promise<unknown>; alleLoeschen: () => Promise<unknown>; KATEGORIEN: string[]; readonly marken: unknown[];
+  nachtragen: () => Promise<Nachgetragen>; nochmal: (nr: number[]) => Promise<Nachgetragen>; verwerfen: (nr: number[]) => Promise<unknown>; sichern: () => Promise<void>;
 };
+/** Ein Schritt, der sich nicht speichern ließ (bleibt im App-Speicher vorgemerkt, bis er gespeichert oder verworfen ist). */
+type Geblieben = { nr: number; k: string; seiten: number[]; grund: string; passt: boolean };
+type Nachgetragen = { eingetragen: number; abgelehnt: Geblieben[] };
 type Zieher = { anfangen: (e: PointerEvent, schild: string, ende: (ziel: HTMLElement | null, unter: HTMLElement | null, x: number, y: number) => void, o?: { quer?: boolean }) => void; ziehtGerade: () => boolean; zielVor: (u: HTMLElement | null, y: number, x?: number, quer?: boolean) => string | null };
 const bausteine = window as unknown as { WFPMarkieren: { FARBEN: Array<{ name: string; css: string }>; binden: (o: Record<string, unknown>) => Marker }; WFPZiehen: Zieher };
 
@@ -43,14 +48,73 @@ const abo = (f: () => void) => { hoerer.add(f); return () => { hoerer.delete(f);
 export function dokumentOeffnen(pfad: string) { offen = pfad; hoerer.forEach((h) => h()); }
 export function DokumentHuelle({ z }: { z: AppZustand }) {
   const p = useSyncExternalStore(abo, () => offen);
-  return p ? createPortal(<DokumentAnsicht key={p} z={z} pfad={p}/>, document.body) : null;
+  wirt = z;
+  // Nach dem Start, sobald die Liste da ist: Markierungen, die beim letzten Mal nicht mehr gespeichert wurden (0.4.54)
+  const bereit = z.geladen && !z.arbeitFehlt;
+  useEffect(() => { if (bereit) void nachtragen(); }, [bereit]);
+  useEffect(() => { const h = () => { if (document.visibilityState === "hidden") void marker?.sichern().catch(() => {}); }, w = () => void marker?.sichern().catch(() => {});
+    document.addEventListener("visibilitychange", h); window.addEventListener("pagehide", w); return () => { document.removeEventListener("visibilitychange", h); window.removeEventListener("pagehide", w); }; }, []);
+  return <>{p ? createPortal(<DokumentAnsicht key={p} z={z} pfad={p}/>, document.body) : null}<GebliebenKasten/></>;
 }
 
 // ---------- Eine Sitzung = ein geöffnetes Dokument samt seinem Stand ----------
-type Sitzung = { k: string; von: string; /** Eintrag der Fassung; null = noch keine Änderung */ ziel: string | null; bytes: Uint8Array; seiten: SeitenInfo[]; text: Array<SeitenText | null>; kette: Promise<unknown>; ablegen: (von: string, ziel: string | null, b: Uint8Array, text?: string) => Promise<string>; neu?: (b: Uint8Array) => Promise<void> };
+type Sitzung = { /** nur beim Nachtragen ohne geöffnete Ansicht */ pdf?: PdfDok; k: string; von: string; /** Eintrag der Fassung; null = noch keine Änderung */ ziel: string | null; bytes: Uint8Array; seiten: SeitenInfo[]; text: Array<SeitenText | null>; kette: Promise<unknown>; ablegen: (von: string, ziel: string | null, b: Uint8Array, text?: string) => Promise<string>; neu?: (b: Uint8Array) => Promise<void> };
 /** Auch nach dem Schließen: ein Strich, der noch gerechnet wird, kommt in SEINE Fassung (Baustein: `geschlossen`). */
 const sitzungen = new Map<string, Sitzung>();
 let zaehler = 0;
+/** Zustand der App (für das Nachtragen ohne geöffnetes Dokument) */
+let wirt: AppZustand | null = null;
+const NACH = "nach:";
+/** Welches Dokument eine Kennung meint – auch wenn seine Ansicht schon zu ist (sonst hielte der Baustein es für gelöscht und verwürfe den Schritt). */
+const gehoert = new Map<string, { von: string; ziel: string | null }>();
+const dokumentZu = (k: string): { von: string; ziel: string | null } | null => { const s = sitzungen.get(k); return s ? { von: s.von, ziel: s.ziel } : k.startsWith(NACH) ? JSON.parse(k.slice(NACH.length)) : gehoert.get(k) || null; };
+/** Dokument zum Nachtragen öffnen, ohne es zu zeigen. null = steht nicht mehr in der Liste (der Schritt entfällt); nicht lesbar = Fehler (der Schritt bleibt). */
+async function nachSitzung(k: string): Promise<Sitzung | null> {
+  const da = sitzungen.get(k); if (da) return da;
+  const z = wirt; if (!z || z.arbeitFehlt) throw new Error("Die Liste ist noch nicht da.");
+  const d = dokumentZu(k); if (!d) return null; const { von, ziel } = d;
+  const fassungen = z.dateien.filter((d) => d.fassungVon === von), zeige = (ziel && z.dateien.some((d) => d.pfad === ziel) ? ziel : "") || fassungen[fassungen.length - 1]?.pfad || von;
+  if (!z.dateien.some((d) => d.pfad === zeige)) return null;
+  if (aktuell && (aktuell.s.ziel || aktuell.s.von) === zeige) { await aktuell.s.kette; return aktuell.s; } // gerade offen: derselbe Stand, nie ein zweiter daneben
+  const b = await z.original(zeige); if (!b) throw new Error(z.warumNicht(zeige));
+  const bytes = new Uint8Array(await b.arrayBuffer()), o = await pdfOeffnen(bytes);
+  const s: Sitzung = { k, von, ziel: zeige === von ? null : zeige, bytes, seiten: o.seiten, text: o.seiten.map(() => null), kette: Promise.resolve(), pdf: o.pdf, ablegen: (...a) => wirt!.fassungAblegen(...a) };
+  sitzungen.set(k, s); return s;
+}
+let nachtrag: Promise<void> | null = null;
+/** Einmal je Start. Ein Dokument öffnet erst danach (sonst schrieben zwei Stände in dieselbe Fassung). */
+function nachtragen(): Promise<void> {
+  return nachtrag ??= (async () => {
+    if (!(await stricheOffen().catch(() => [])).length) return;
+    nachgetragen(await (await markerHolen()).nachtragen());
+  })().catch((e) => console.warn("Markierungen nachtragen", e)).finally(nachAufraeumen);
+}
+function nachAufraeumen() { for (const [k, s] of sitzungen) if (s.pdf) { sitzungen.delete(k); void s.pdf.destroy().catch(() => {}); } }
+function nachgetragen(r: Nachgetragen) {
+  if (r.eingetragen) wirt?.setMeldung({ text: "Noch nicht gespeicherte Markierungen wurden nachgetragen." });
+  if (r.abgelehnt.length) gebliebenZeigen(r.abgelehnt);
+}
+// Nie still verloren: was sich nicht speichern ließ, steht mit Dokument und Seite da, bis es gespeichert oder verworfen ist
+let geblieben: Array<Geblieben & { name: string }> = []; const gebliebenHoerer = new Set<() => void>();
+const gebliebenSetzen = (l: typeof geblieben) => { geblieben = l; gebliebenHoerer.forEach((h) => h()); };
+function gebliebenZeigen(liste: Geblieben[]) {
+  const name = (k: string) => { const von = dokumentZu(k)?.von; return wirt?.dateien.find((d) => d.pfad === von)?.name || von || "Dokument"; };
+  gebliebenSetzen([...geblieben.filter((x) => !liste.some((y) => y.nr === x.nr)), ...liste.map((x) => ({ ...x, name: name(x.k) }))]);
+}
+function GebliebenKasten() {
+  const l = useSyncExternalStore((f) => { gebliebenHoerer.add(f); return () => { gebliebenHoerer.delete(f); }; }, () => geblieben);
+  if (!l.length) return null;
+  const nr = l.map((x) => x.nr), zeilen = new Map<string, { titel: string; grund: string; n: number }>();
+  for (const x of l) { const titel = `„${x.name}“${x.seiten.length ? ` · Seite ${[...new Set(x.seiten.map((i) => i + 1))].join(", ")}` : ""}`, k = titel + x.grund, da = zeilen.get(k); zeilen.set(k, { titel, grund: x.grund, n: (da?.n || 0) + 1 }); }
+  return createPortal(<div className="dok-geblieben" role="alertdialog" aria-label="Nicht gespeicherte Markierungen" data-dok-geblieben>
+    <b>Nicht gespeicherte Markierungen</b>
+    <ul>{[...zeilen.values()].map((x) => <li key={x.titel + x.grund}><strong>{x.titel}{x.n > 1 ? ` (${x.n})` : ""}</strong> <span>{x.grund}</span></li>)}</ul>
+    <p>Sie bleiben vorgemerkt, bis du sie verwirfst.</p>
+    <div><button type="button" className="button klein haupt" onClick={() => { gebliebenSetzen([]); void marker?.nochmal(nr).then(nachgetragen).catch((e) => console.warn("Markierungen nachtragen", e)).finally(nachAufraeumen); }} data-dok-geblieben-nochmal>Noch einmal versuchen</button>
+      <button type="button" className="button klein" onClick={() => { gebliebenSetzen([]); void marker?.verwerfen(nr).catch(() => {}); }} data-dok-geblieben-weg>Verwerfen</button>
+      <button type="button" className="button klein" onClick={() => gebliebenSetzen([])} data-dok-geblieben-spaeter>Später</button></div>
+  </div>, document.body);
+}
 /** Ablegen der Reihe nach; `quelle` = Bytes, auf denen die Änderung beruht – passt sie nicht mehr, wird nichts geschrieben. */
 function ablegen(s: Sitzung, bytes: Uint8Array, quelle: Uint8Array, text?: string): Promise<void> {
   const lauf = s.kette.then(async () => {
@@ -69,9 +133,12 @@ async function markerHolen(): Promise<Marker> {
   await pdfLibLaden();
   return marker ??= bausteine.WFPMarkieren.binden({
     seitenElemente: elemente, seitenWurzel: "[data-dokument] .pl-band", kennung: () => aktuell?.s.k ?? null, seitenInfo: () => aktuell!.s.seiten, bytes: () => aktuell!.s.bytes,
-    stuecke: (i: number) => aktuell ? aktuell.stuecke(i) : [], meldung: (t: string, r?: () => void) => aktuell?.meldung(t, r), neuZeichnen: () => aktuell?.neuZeichnen(), zuSeite: (i: number, y?: number) => aktuell?.zuSeite(i, y),
+    // Lesen muss bei einem Fehler werfen: der Baustein versucht es dann noch einmal, statt „kein Text“ zu melden
+    stuecke: async (i: number, k?: string) => { if (aktuell && (!k || k === aktuell.s.k)) return aktuell.stuecke(i); const s = k ? sitzungen.get(k) : undefined; if (!s?.pdf) throw new Error("Das Dokument ist nicht mehr offen."); const st = await textDerSeite(s.pdf, i); return st.length ? st : seiteErkennen(s.pdf, i); },
+    notstand: stricheNotstand(dokumentZu, (e) => NACH + JSON.stringify({ von: e.von, ziel: e.ziel })), geblieben: gebliebenZeigen,
+    meldung: (t: string, r?: () => void) => aktuell?.meldung(t, r), neuZeichnen: () => aktuell?.neuZeichnen(), zuSeite: (i: number, y?: number) => aktuell?.zuSeite(i, y),
     speichern: (b: Uint8Array, _was: string, quelle: Uint8Array) => aktuell ? ablegen(aktuell.s, b, quelle) : Promise.reject(new Error("Kein Dokument offen.")),
-    geschlossen: { lesen: async (k: string) => { const s = sitzungen.get(k); await s?.kette; return s ? { bytes: s.bytes, seiten: s.seiten } : null; }, schreiben: async (k: string, b: Uint8Array) => { const s = sitzungen.get(k); if (s) await ablegen(s, b, s.bytes); } },
+    geschlossen: { lesen: async (k: string) => { const s = sitzungen.get(k) || await nachSitzung(k); await s?.kette; return s ? { bytes: s.bytes, seiten: s.seiten } : null; }, schreiben: async (k: string, b: Uint8Array) => { const s = sitzungen.get(k) || await nachSitzung(k); if (s) await ablegen(s, b, s.bytes); } },
   });
 }
 
@@ -114,6 +181,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
     let weg = false; let pdf: PdfDok | null = null; const k = `dok-${++zaehler}`;
     setStand(null); setFehler(""); setText([]); setGruppe(null); setZf([]); setZfName(null); setSchritt(null); setGesehen(false);
     void (async () => {
+      await nachtrag; if (weg) return;
       const b = await z.original(zeige); if (weg) return;
       if (!b) throw new Error(z.warumNicht(zeige));
       const bytes = new Uint8Array(await b.arrayBuffer()), o = await pdfOeffnen(bytes); pdf = o.pdf; if (weg) { void o.pdf.destroy(); return; }
@@ -134,7 +202,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
       const s = sitzungen.get(k); if (s) s.neu = undefined;
       if (aktuell?.s.k === k) aktuell = null;
       setModusStand(null); document.documentElement.removeAttribute("data-pm-modus");
-      void (marker?.ruhe() || Promise.resolve()).then(() => s?.kette).then(() => { sitzungen.delete(k); return pdf?.destroy(); }).catch(() => {});
+      void (marker?.ruhe() || Promise.resolve()).then(() => s?.kette).then(() => { if (s) gehoert.set(k, { von: s.von, ziel: s.ziel }); sitzungen.delete(k); return pdf?.destroy(); }).catch(() => {});
     };
   }, [zeige]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -154,7 +222,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
     if (s.text[i]) return s.text[i]!.stuecke;
     const key = `${s.k}#${i}`; const da = holend.current.get(key); if (da) return da;
     const lauf = (async () => {
-      let st = await textDerSeite(pdf, i).catch(() => [] as Stueck[]), ocr = false;
+      let st = await textDerSeite(pdf, i), ocr = false;
       if (!st.length && mitErkennung) { setLiest((l) => l || { seite: i + 1, n: 0 }); try { st = await seiteErkennen(pdf, i); ocr = true; } finally { setLiest((l) => (l && l.n === 0 ? null : l)); } }
       if (st.length || ocr) { s.text = s.text.map((t, j) => (j === i ? { stuecke: st, ocr } : t)); setText(s.text); }
       return st;
@@ -163,7 +231,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
   };
   const standRef = useRef(stand); standRef.current = stand;
   const stueckeRef = useRef<(i: number) => Promise<Stueck[]>>(async () => []);
-  stueckeRef.current = async (i) => { const x = standRef.current; if (!x) return []; try { return await seitenText(x.s, x.pdf, i); } catch (e) { melden(`Text der Seite ${i + 1} ließ sich nicht erkennen: ${(e as Error).message}`); return []; } };
+  stueckeRef.current = async (i) => { const x = standRef.current; if (!x) throw new Error("Das Dokument wird gerade geladen."); return seitenText(x.s, x.pdf, i); };
   const ohneText = !gesehen ? 0 : text.filter((t) => !t).length, halt = useRef(false);
   const allesErkennen = async () => {
     const x = standRef.current; if (!x || liest) return; halt.current = false; const s = x.s, n = s.seiten.length;
@@ -182,7 +250,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
 
   // ---------- Markieren ----------
   const setModus = async (m: Modus) => { const x = await markerHolen(); x.modus(m); setModusStand(m); if (m === "radieren") melden("Markierung antippen – sie wird entfernt."); neuMalen();
-    if (m && standRef.current && m !== "radieren") void stueckeRef.current(jetzt.current); }; // Text der sichtbaren Seite schon einmal holen
+    if (m && standRef.current && m !== "radieren") void stueckeRef.current(jetzt.current).catch(() => {}); }; // Text der sichtbaren Seite schon einmal holen
   const jetzt = useRef(0);
   const gruppeWaehlen = (g: Gruppe) => { const neu = gruppe === g ? null : g; setGruppe(neu); setFilterAuf(false); setHinweis(null); if (neu === "markieren") void setModus("markieren"); else if (modus) void setModus(null); };
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key !== "Escape" || document.querySelector(".pm-blatt")) return; e.preventDefault(); if (filterAuf) setFilterAuf(false); else if (gruppe) gruppeWaehlen(null); else zu(); }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); });
