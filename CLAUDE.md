@@ -16,11 +16,21 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.53 (Code 93, Vorrat v74; HS5 22.12.2026): Straßen mit eigenem Straßenwort – nicht veröffentlicht, Merge und Ausgabe macht HS5
+
+- Fassung 0.4.53 in allen Versionsdateien, Vorrat `datei-organizer-v74`. Inhalt gegenüber 0.4.52 (#231): nur dieser Schutz. `KERN_STAND` unverändert.
+- **Lücke (auch in 0.4.51/0.4.52, Fund der PA, hier größer gemessen):** die gepinnte Maske kennt nur Straßen mit klein angehängtem Straßenwort („Fliederweg 17“). „Karl-Marx-Straße 5“, „Alte Straße 12“,
+  „Berliner Allee 10“, „Platz der Einheit 2“, „Straße des 17. Juni 5“ blieben im Satz lesbar, ohne Leck – auch mit „, 24103 Kiel“ dahinter; dicht waren sie meist nur im Anschriftblock oder hinter „Anschrift:“.
+- **Jetzt:** `strassenWerte` (`lib/maske-breit.ts`) liest Wort für Wort von der Hausnummer nach vorn (kein Muster über mehrere Wörter, keine Hänger) → ⟦ADRESSE-n⟧ in Auftrag, Getipptem und Co-Pilot; der
+  Straßenname gilt danach auch ohne Nummer. Marken ⟦Tn⟧ sind je Auftrag eindeutig, und die Zuordnung enthält nie eine Marke (`markenAufloesen`, sonst käme der Rückweg falsch zurück).
+- Probe `scripts/run-maske-strassen-tests.mjs` (68, im Bau), Gegenprobe gegen a7eaa13 ROT. 7640 Prüftexte: 105 verschiedene Treffer; einer erkennbar keine Anschrift („Busbahnhof Steig 6“).
+  **Grenze:** ohne Straßenwort („Hinter dem Hof 8“) bleibt sie im Satz lesbar; bei „24103 Kiel“ ohne Komma bleibt der Ort stehen. Behebt die FA die Quelle, nachziehen und prüfen, ob das hier entfallen kann.
+
 ## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
 
 - Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v73`. Inhalt gegenüber 0.4.51 (a7eaa13): #219 Schutz vor Verlust, #226 und #230 Datenschutz, #228 kein Neustart.
-  `KERN_STAND` unverändert. Dokumentansicht, Einstellungen-Liste und `fassungVon` (#220, #221, #223, #225, #229) folgen als 0.4.53 (Code 93, Vorrat v74).
+  `KERN_STAND` unverändert. Dokumentansicht, Einstellungen-Liste und `fassungVon` (#220, #221, #223, #225, #229) folgen als 0.4.54 (Code 94, Vorrat v75).
 
 ## 0.4.52 Pins @ FA e86aa65: Kürzen vor der Maske, Bildfix beim Trennen (HS5 22.12.2026, #231) – nicht veröffentlicht, Merge macht HS5
 
@@ -46,7 +56,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v72`. Inhalt gegenüber 0.4.50 (a556682): nur #222 und #224 (Datenschutz). `KERN_STAND` unverändert.
-  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) kommen später: #219 mit 0.4.52, der Rest mit 0.4.53.
+  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) kommen später: #219 mit 0.4.52, der Rest mit 0.4.54.
 
 ## 0.4.52 Unsichtbare Zeichen und besondere Leerzeichen (HS5 22.12.2026, PB-Fund, Datenschutz; Zweig `claude/do-maske-unsichtbar`) – nicht veröffentlicht, Merge macht HS5
 
