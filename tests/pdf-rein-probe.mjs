@@ -61,7 +61,7 @@ async function seite(ohne = false) {
   await p.goto(basis + "#ordner"); await p.waitForSelector("[data-ablage]"); await p.locator("[data-dateien-eingabe]").setInputFiles([{ name: "Q.pdf", mimeType: "application/pdf", buffer: Q }]); return { k, p };
 }
 /** Baustein aus (nur Probe): einer mit höherer Fassung steht schon da und tut nichts, der echte hängt sich dann nicht ein. */
-const OHNE = () => { if (localStorage.getItem("probe-rein-an")) return; window.WFPPdfRein = { FASSUNG: 99, speichernUmhuellen: (l) => { if (window.__ohneLoeschen) l.PDFContext.prototype.delete = () => false; return true; }, einhaengen() {}, bytes: async (b) => ({ bytes: b, geaendert: false, grund: "", verdacht: false }) }; };
+const OHNE = () => { if (localStorage.getItem("probe-rein-an")) return; window.__fremdeSeitenAlt = true; /* seit Paket @ a13bfed räumt auch das Trennen selbst auf */ window.WFPPdfRein = { FASSUNG: 99, speichernUmhuellen: (l) => { if (window.__ohneLoeschen) l.PDFContext.prototype.delete = () => false; return true; }, einhaengen() {}, bytes: async (b) => ({ bytes: b, geaendert: false, grund: "", verdacht: false }) }; };
 const seiten = async (b) => (await lib.PDFDocument.load(b)).getPageCount();
 async function stapel() {
   const { k, p } = await seite(); await p.locator("[data-stapel-weiter]").click(); await p.waitForSelector("[data-stapel-briefe]");

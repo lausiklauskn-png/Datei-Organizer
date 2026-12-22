@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.55 Stapel-Paket @ FA a13bfed: ein Brief trägt nur seine eigenen Seiten (HS5/FA 22.12.2026, Zweig `claude/do-stapel-paket`, baut auf #237) – nicht veröffentlicht, Merge macht HS5
+
+- `stapel-werkzeug/` byte-gleich nachgezogen (31 Dateien): `kern/eigene-seiten.ts` nimmt beim Trennen und Zusammenführen Verweise auf fremde Seiten samt deren Inhalt weg – auch ohne den Baustein
+  `pro-pdf-rein.js`, der in 0.4.54 dasselbe beim Speichern tut (beide vertragen sich). Dazu: Spaltenkopf der Sozialversicherung im Paket nie Titel/Absender, Fensterhöhe mit Rückfall für alte WebViews.
+- Probe `scripts/run-stapel-seiten-tests.mjs` (6, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (4). `pdf-rein-probe --ohne-rein` schaltet jetzt beides aus (`__fremdeSeitenAlt`).
+
 ## 0.4.54 Sehr lange Bindestrich-Wörter halten die Maske nicht an (HS5 22.12.2026, eigener Fund, Zweig `claude/do-ketten`) – nicht veröffentlicht, Merge macht HS5
 
 - **Fehler (auch in 0.4.51 und 0.4.52, kein Leck):** im Straßenmuster der gepinnten Maske (`maskeFunde`) verdoppelt jeder groß beginnende Teil von „Ab-Ab-Ab-…“ die Rechenzeit: 24 Teile 4 s, 50 Teile
