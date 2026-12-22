@@ -1,5 +1,5 @@
 /**
- * Dokumentansicht (0.4.52, HS5 22.12.2026 – Bedienung aus Workflow PDF Pro @ bfded5a, Aussehen des Organizers): ein PDF groß lesen, durchsuchen, markieren,
+ * Dokumentansicht (0.4.54, HS5 22.12.2026 – Bedienung aus Workflow PDF Pro @ bfded5a, Aussehen des Organizers): ein PDF groß lesen, durchsuchen, markieren,
  * Notizen setzen, Seiten drehen, ordnen, entfernen und mit Seiten anderer PDFs zusammenführen.
  *  · Leser: der gemeinsame `PdfLeser` (stapel-werkzeug/, byte-gleich aus der Familienakte) – hier wird nur darübergelegt, nichts daran geändert.
  *  · Markieren, Radieren, Kopieren, Notizen, Filter: Baustein src/wpp/pro-markieren.js (byte-gleich aus Workflow PDF Pro) – echte PDF-Anmerkungen.
@@ -20,6 +20,8 @@ import "./dokument.css";
 import type { AppZustand } from "./app.tsx";
 import { drucken } from "./drucken.ts";
 import { Info } from "./ui.tsx";
+import { PdfWarnung } from "./pdf-warnung.tsx";
+import { fuerDraussen } from "./weitergeben.ts";
 import { pdfLibLaden } from "./stapel-anschluss.tsx";
 import { STAPEL_PROGRAMM } from "./stapel-namen.ts";
 import { pdfOeffnen, seiteErkennen, seiteZeichnen, seitenOrdnen, textAus, textDerSeite, textOrdnen, zeilenAus, type PdfDok, type SeitenInfo, type SeitenPlan, type SeitenText, type Stueck } from "./dokument-pdf.ts";
@@ -244,7 +246,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
   };
 
   const teilen = async (f?: File) => {
-    await marker?.ruhe(); const x = f || (stand && new File([stand.s.bytes as BlobPart], /\.pdf$/i.test(name) ? name : `${name}.pdf`, { type: "application/pdf" })); if (!x) return;
+    await marker?.ruhe(); const x = f || (stand && new File([datei ? await fuerDraussen(datei, new Blob([stand.s.bytes as BlobPart])) : stand.s.bytes as BlobPart], /\.pdf$/i.test(name) ? name : `${name}.pdf`, { type: "application/pdf" })); if (!x) return;
     const nav = navigator as Navigator & { canShare?: (o: { files: File[] }) => boolean };
     try { if (nav.canShare?.({ files: [x] })) { await nav.share({ files: [x], title: x.name }); return; } } catch (e) { if ((e as Error).name === "AbortError") return; }
     const u = URL.createObjectURL(x), a = document.createElement("a"); a.href = u; a.download = x.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -274,6 +276,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
       {istFassung && z.dateien.some((d) => d.pfad === von) && <button type="button" className="text-link" onClick={() => setZeige(von)} data-dok-original>Original zeigen</button>}
       <Info titel="Dokument" punkte={["Dein Original bleibt immer, wie es ist. Mit der ersten Änderung entsteht „… – bearbeitet“ als eigene Datei in der Liste; alles Weitere kommt dort hinein.", "Die Fassung liegt in der App, bis du sie übergibst oder teilst. In die Akte geht sie erst, wenn du sie in der Liste bestätigst.", "Markieren: Farbe wählen und mit Finger oder Maus über die Wörter ziehen. Eine Markierung antippen ändert Farbe, Notiz oder entfernt sie.", "Die Werkzeugleiste lässt sich am Griff nach links, rechts oder unten ziehen."]}/>
     </header>
+    <PdfWarnung/>
     {fehler ? <p className="dok-fehler" role="alert" data-dok-fehler>{fehler}</p> : !stand ? <p className="dok-fehler leise" role="status" data-dok-laedt>Dokument wird geöffnet …</p> :
     <div className="dok-koerper" data-leiste={lage.seite} data-zusammen={gruppe === "zusammen" || undefined}>
       <div className="dok-mitte">

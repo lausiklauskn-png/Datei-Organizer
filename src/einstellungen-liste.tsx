@@ -1,5 +1,5 @@
 /**
- * Einstellungen als EINE Liste (0.4.52, HS5 22.12.2026 – Bedienung aus Workflow PDF Pro @ bfded5a `native-einstellungen.js`, Aussehen des Organizers):
+ * Einstellungen als EINE Liste (0.4.54, HS5 22.12.2026 – Bedienung aus Workflow PDF Pro @ bfded5a `native-einstellungen.js`, Aussehen des Organizers):
  * je Abschnitt eine Zeile (36 px) mit Symbol, Name und kurzem Zustand rechts – rot „…?“ = offen, grün ✓ = erledigt, grau = Wahl/Angabe. Ein Tipp klappt
  * auf, es ist immer nur einer offen (gemerkt). Zugeklappte Abschnitte bleiben aufgebaut: halb Getipptes (z. B. ein Passwort) geht nicht verloren.
  */
