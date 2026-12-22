@@ -1,4 +1,4 @@
-/* Dokumentansicht (src/dokument.tsx, 0.4.51). Farben und Maße des Organizers; Knöpfe --knopf-hoehe (28 px), alles in rem. */
+/* Dokumentansicht (src/dokument.tsx, 0.4.52). Farben und Maße des Organizers; Knöpfe --knopf-hoehe (28 px), alles in rem. */
 .dok { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--canvas); color: var(--ink); padding-bottom: var(--unten-frei, 0px); }
 body.dok-offen { overflow: hidden; }
 .dok .icon-button { border: 0; background: none; color: inherit; padding: 0; border-radius: 8px; width: var(--knopf-hoehe); height: var(--knopf-hoehe); display: grid; place-items: center; flex: none; }

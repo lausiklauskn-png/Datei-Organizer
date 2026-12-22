@@ -1,4 +1,4 @@
-/** Rechnen für die Dokumentansicht (src/dokument.tsx, 0.4.51): PDF öffnen, Lage und Text der Seiten, Seiten drehen/ordnen/entfernen. Ohne Oberfläche. */
+/** Rechnen für die Dokumentansicht (src/dokument.tsx, 0.4.52): PDF öffnen, Lage und Text der Seiten, Seiten drehen/ordnen/entfernen. Ohne Oberfläche. */
 import type { PdfLib } from "../stapel-werkzeug/kern/index.ts";
 import { seitenZusammenfuegen } from "../stapel-werkzeug/kern/zusammen.ts";
 import { gedreht, type LeserZeile } from "../stapel-werkzeug/pdf-leser";

@@ -2,7 +2,7 @@
 //  · de.familyprojekt.hintergrund (ProHintergrundPlugin, ProHintergrundDienst): Vordergrund-Dienst mit Mitteilung, damit „Stapel prüfen“
 //    bei ausgeschaltetem Bildschirm weiterläuft (gemeinsamer Baustein aller Pro-Apps, Quelle dort Private Brain Pro).
 //  · tools/ci/gradle-mit-wiederholung.sh: Gradle nur bei HTTP 429 von Maven Central bis zu dreimal (WPP PR #100).
-//  · src/wpp/ (0.4.51): pro-markieren.js/.css (Markieren, Radieren, Filter, Notizen als echte PDF-Anmerkungen) und pro-ziehen.js – eigener Pin
+//  · src/wpp/ (0.4.52): pro-markieren.js/.css (Markieren, Radieren, Filter, Notizen als echte PDF-Anmerkungen) und pro-ziehen.js – eigener Pin
 //    src/wpp/HERKUNFT.json, nachziehen mit „--dokument“, damit der Pin der Android-Bausteine stehen bleibt.
 // Nie von Hand ändern. Aufruf: node tools/wpp-nachziehen.mjs [../Workflow-PDF-Pro] [--commit <sha>] [--dokument] | --pruefen
 import { execFileSync } from "node:child_process";

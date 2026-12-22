@@ -129,7 +129,7 @@ export async function arbeitUmziehen(alt: Arbeitsordner): Promise<{ a: Arbeitsor
   return { a: neu, dateien: namen.length };
 }
 /**
- * 0.4.51: bis 0.4.50 schrieb die App nach „In den Tresor umziehen“ auf derselben Karte bis zum Neustart weiter in den ALTEN Ordner. Liegt dort ein Stand,
+ * 0.4.52: bis 0.4.50 schrieb die App nach „In den Tresor umziehen“ auf derselben Karte bis zum Neustart weiter in den ALTEN Ordner. Liegt dort ein Stand,
  * wird er hier gelesen (nur gelesen). null = es gibt keinen anderen Ordner auf dieser Karte.
  */
 export async function alterOrdnerLesen(a: Arbeitsordner): Promise<{ a: Arbeitsordner; st: ArbeitStand & { dateien: Datei[] } } | null> {

@@ -67,7 +67,7 @@ import { gleicheGruppe, titelAusMuster, titelMusterLernen, type TitelDaten, type
 const VORBILD_KEY = "do-vorbilder-v1";
 import { briefDatum, namensVorschlag } from "./namens-vorschlag.ts";
 
-export const FASSUNG = "0.4.51";
+export const FASSUNG = "0.4.52";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben" | "neu"; fertig: number; gesamt: number; name?: string; haelt?: boolean };
 // Mail-Anhänge für die Familienakte: „Mail.eml › Anhang.pdf“ ↔ „Mail.eml/Anhang.pdf“ (die Akte liest den Namen nach dem letzten „/“).
@@ -148,7 +148,7 @@ function useOrganizer() {
   const [arbeitFehlt, setArbeitFehlt] = useState(""), [speicherVoll, setSpeicherVoll] = useState(false);
   const arbeitFehltRef = useRef(""); arbeitFehltRef.current = arbeitFehlt;
   const arbeitRef = useRef<ArbeitSpeicher | null>(null);
-  // 0.4.51: auch der Platz auf der Karte zählt – nach „In den Tresor umziehen“ auf derselben Karte schrieb die App sonst weiter in den alten Ordner
+  // 0.4.52: auch der Platz auf der Karte zählt – nach „In den Tresor umziehen“ auf derselben Karte schrieb die App sonst weiter in den alten Ordner
   if (arbeit && (!arbeitRef.current || arbeitKennung(arbeitRef.current.a) !== arbeitKennung(arbeit))) arbeitRef.current = new ArbeitSpeicher(arbeit);
   if (!arbeit) arbeitRef.current = null;
   const langeTexte = useRef<Record<string, string>>({});
@@ -167,7 +167,7 @@ function useOrganizer() {
   /** Doppelte, Ähnliche und den Abgleich mit der Akte in einem Zug markieren. */
   const markieren = useCallback((l: Datei[]) => akteAbgleichen(doppelteMarkieren(l, doppeltWahl.current), akteListe.current, akteBehalten.current), []);
 
-  // 0.4.51: Änderungen, die beim letzten Mal nicht mehr in den Arbeitsordner kamen, sind aus dem App-Speicher wieder da
+  // 0.4.52: Änderungen, die beim letzten Mal nicht mehr in den Arbeitsordner kamen, sind aus dem App-Speicher wieder da
   const eingespieltMelden = (e: { n: number; nicht: number }) => { if (e.n || e.nicht) setMeldung({ text: `${e.n ? `${e.n} ${e.n === 1 ? "Änderung" : "Änderungen"} vom letzten Mal wiederhergestellt.` : ""}${e.nicht ? ` ${e.nicht} nicht übernommen – im Arbeitsordner liegt inzwischen ein neuerer Stand von einem anderen Gerät.` : ""}`.trim(), art: e.nicht ? "halt" : undefined }); };
   // gemerkten Stand holen
   // 0.4.45 (HS4 17.12.): Haushalt der Hülle (Profil der Akte) – Person aus dem Haushalt statt „unbekannt“
@@ -295,7 +295,7 @@ function useOrganizer() {
   useEffect(() => {
     if (!geladen || arbeitFehlt) return;
     const zeit = new Date().toISOString(), ar = arbeitRef.current;
-    // 0.4.51: kommen Änderungen ohne Pause (automatischer Lauf), wird trotzdem spätestens nach 10 s bzw. 5 s geschrieben
+    // 0.4.52: kommen Änderungen ohne Pause (automatischer Lauf), wird trotzdem spätestens nach 10 s bzw. 5 s geschrieben
     const seit = (wartetSeit.current ||= Date.now()), frist = (ruhe: number, hoechstens: number) => Math.max(0, Math.min(ruhe, seit + hoechstens - Date.now()));
     if (ar) {
       // Im Arbeitsordner: nur geänderte Teile schreiben; der App-Speicher behält nur einen leeren Stand (schlank, übersteht nichts Wichtiges).
@@ -684,7 +684,7 @@ function useOrganizer() {
       setMeldung({ text: `Umgezogen: ${r.dateien} Dateien kopiert und geprüft. Arbeitsplatz ist jetzt ${arbeitAnzeige(r.a)}. Der alte Ordner ${arbeitAnzeige(alt)} bleibt liegen, bis du ihn selbst löschst.` });
     } catch (e) { setMeldung({ text: arbeitFehler(e), art: "fehler" }); }
   }, [arbeit, ordnerName, quelleArt, stufe, dateien, verlauf, regeln]);
-  // 0.4.51 (HS5 22.12.): einmal nachsehen, ob im alten Arbeitsordner derselben Karte Dateien stehen, die hier fehlen (Fehler bis 0.4.50, siehe
+  // 0.4.52 (HS5 22.12.): einmal nachsehen, ob im alten Arbeitsordner derselben Karte Dateien stehen, die hier fehlen (Fehler bis 0.4.50, siehe
   // alterOrdnerLesen). Von selbst kommt nichts dazu: dort steht auch, was du inzwischen übergeben oder entfernt hast – du entscheidest.
   const [alterOrdner, setAlterOrdner] = useState<{ a: Arbeitsordner; merk: string; neu: Datei[]; st: NonNullable<Awaited<ReturnType<typeof alterOrdnerLesen>>>["st"] } | null>(null);
   useEffect(() => { if (!geladen || !arbeit || arbeitFehlt) { setAlterOrdner(null); return; } let weg = false;
@@ -1043,7 +1043,7 @@ function useOrganizer() {
     const a = teile.find((t) => t.pfad === pfad);
     return a ? new Blob([a.daten as BlobPart]) : null;
   }, [quelleArt, ordnerName, quelle]);
-  /** 0.4.51 Dokumentansicht: bearbeitetes PDF ablegen. Das Original (`von`) bleibt unberührt; ohne `ziel` entsteht „Name – bearbeitet.pdf“ daneben
+  /** 0.4.52 Dokumentansicht: bearbeitetes PDF ablegen. Das Original (`von`) bleibt unberührt; ohne `ziel` entsteht „Name – bearbeitet.pdf“ daneben
    *  in der Liste (verknüpft über `fassungVon`, Angaben übernommen, noch nicht bestätigt), sonst wird diese Fassung ersetzt. Gibt ihren Pfad zurück. */
   const fassungAblegen = useCallback(async (von: string, ziel: string | null, bytes: Uint8Array, text?: string): Promise<string> => {
     if (arbeitFehltRef.current) throw new Error("Der Arbeitsordner mit deiner Liste ist gerade nicht erreichbar.");
