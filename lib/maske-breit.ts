@@ -12,6 +12,35 @@ import { istStopp } from "./maske/namensmuster.ts";
 import type { Pseudonymisierer } from "./maske/ki-auftrag.ts";
 import { auftragMaskieren, freiVerdecken, type VerdeckterText, type Korrektur, type Stueck } from "./pseudo/auftrag.ts";
 
+// 0.4.52 (HS5 22.12.2026, Datenschutz): die Maske erkennt nur gewöhnliche Zeichen. Geschützte und schmale Leerzeichen (Word und PDF setzen sie gern in Namen und
+// Nummern) ließen Telefonnummer und Nachnamen lesbar, andere unsichtbare Zeichen und breite Ziffern jede Angabe. Darum wird jeder Text zuerst eingeebnet.
+const ZIFFERN = [0x660, 0x6f0, 0x7c0, 0x966]; // Ziffernreihen anderer Schriften
+/** Zahlengruppen einer IBAN oder Telefonnummer mit mehreren Leerzeichen, Tabulator oder (IBAN) Zeilenende dazwischen (Texterkennung, Tabellen) – nur dort, Spalten bleiben Spalten. */
+const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}[A-Z0-9]{4}){3,7}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}\d{1,3}(?![\p{L}\p{N}]))?(?![\p{L}\p{N}])|(?<![\p{L}\p{N}.,])(?:\+\d{2}[ \t]{1,4}\d{2,5}|0\d{2,4})(?:[ \t]{1,4}\d{2,8}){1,4}(?![\p{L}\p{N}]|[.,]\d)/gu;
+/** Eine Kette unsichtbarer Zeichen wird genau einmal angesehen (auch tausende: ein Muster mit Blick zurück hielt die App bei U+034F minutenlang an). */
+const UNSICHTBARE_KETTE = /[\p{Default_Ignorable_Code_Point}\p{Cf}]+/gu;
+function unsichtbarTrennt(kette: string, ab: number, text: string): string {
+  const vor = text.slice(Math.max(0, ab - 2), ab), nach = text.slice(ab + kette.length, ab + kette.length + 120);
+  const grenze = /[\p{Ll}\p{M}]$/u.test(vor) ? /^(?:\p{Lu}\p{M}*[\p{Ll}.]|\p{Nd}{2})/u.test(nach) : /\p{Nd}$/u.test(vor) && /^\p{Lu}\p{M}*\p{Ll}/u.test(nach);
+  return grenze && !/^[^\s@]*@/.test(nach) ? " " : kette; // was hier bleibt, fällt gleich danach weg
+}
+export function ebnen(roh: string): string {
+  return roh.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")
+    // Unsichtbares zwischen zwei Wörtern trennt sie („Mara<U+200B>Testfeld“, auch vor einer Nummer) – sonst kleben sie zusammen und keine Maske greift.
+    // Innerhalb eines Worts fällt es weg („Winter<U+00AD>reifen“), in einer Mail-Adresse auch.
+    .replace(UNSICHTBARE_KETTE, unsichtbarTrennt)
+    // Trennung am Zeilenende: „Flieder-⏎weg“ → „Fliederweg“; „Haupt-⏎und Nebenkosten“ bleibt
+    .replace(/\u00AD[ \t]*\n(?![ \t]*\p{Lu}\p{Ll})[ \t]*/gu, "").replace(/(?<=\p{L})[-\u2010\u2011][ \t]*\n[ \t]*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|bis|noch)(?!\p{L}))/gu, "")
+    .replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").normalize("NFC")
+    .replace(/[\uFF01-\uFF5E\u{1D400}-\u{1D7FF}]/gu, (c) => c.normalize("NFKC"))
+    .replace(/\p{Nd}/gu, (c) => { const n = c.codePointAt(0)!, ab = ZIFFERN.find((z) => n >= z && n < z + 10); return ab === undefined ? c : String(n - ab); })
+    .replace(/[\p{Zs}]/gu, " ").replace(/[\u2010-\u2012\u2212\uFE63]/g, "-").replace(/(?<=\d)\u2013(?=\d)/g, "-") // der Gedankenstrich im Satz bleibt
+    .replace(GRUPPEN, (m) => m.replace(/\s+/g, " "))
+    // 0.4.54: „Ab-Ab-Ab-…“ – im Straßenmuster der gepinnten Maske verdoppelt jeder Teil die Rechenzeit (24 Teile 4 s, 50 Teile hängt; an die FA gemeldet). Nach zwölf
+    // Teilen kommt darum ein Zeilenwechsel; so lange Namen, Straßen oder Kennungen gibt es nicht.
+    .replace(/(?:\p{Lu}[\p{L}.]*(?:-+(?!\p{Lu})[\p{L}.]+)*-+){12}(?=\p{Lu})/gu, "$&\n");
+}
+
 // 0.4.51 (HS5 22.12.2026, Datenschutz): `maskieren` gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile
 // ⟦PSEUDONYMISIERT…⟧ oder mindestens drei ⟦WORT-n⟧). Steht so etwas in einem fremden Dokument oder in einer getippten Antwort, gingen Namen und IBAN im
 // Klartext an die KI. Darum werden die Klammern vor der Maske entschärft: aus ⟦NAME-1⟧ wird [NAME-1]. Nur ⟦F3⟧ (firmenSchuetzen, reine Nummer) bleibt.
@@ -19,7 +48,7 @@ import { auftragMaskieren, freiVerdecken, type VerdeckterText, type Korrektur, t
 export const SCHON_PSEUDO = "Text sieht schon pseudonymisiert aus";
 export function fremdeEntschaerfen(text: string, bekannt: Record<string, string> = {}): { text: string; zurueck: (t: string) => string } {
   const eigene: string[] = [];
-  const aus = text.replace(/⟦([^⟦⟧]*)⟧|[⟦⟧]/g, (m, innen?: string) => {
+  const aus = ebnen(text).replace(/⟦([^⟦⟧]*)⟧|[⟦⟧]/g, (m, innen?: string) => {
     if (innen === undefined) return m === "⟦" ? "[" : "]";
     if (/^F\d+$/.test(innen)) return m;
     if (Object.hasOwn(bekannt, m)) { let i = eigene.indexOf(m); if (i < 0) i = eigene.push(m) - 1; return `⟦P${i + 1}⟧`; }
@@ -28,12 +57,18 @@ export function fremdeEntschaerfen(text: string, bekannt: Record<string, string>
   return { text: aus, zurueck: (t) => (eigene.length ? t.replace(/⟦P(\d+)⟧/g, (m, n) => eigene[+n - 1] ?? m) : t) };
 }
 
+// Seit Maske @ FA e86aa65 (2.28.136) entschärft die Maske fremde Platzhalter selbst und behält nur, was in der mitgegebenen Zuordnung steht. Unsere Marken im Text
+// (⟦Fn⟧ Firmen, ⟦Pn⟧ eigene Platzhalter, ⟦Tn⟧ Tabellenwerte) stehen darum für die Dauer der Maske mit einem Wert darin, der in keinem Text vorkommt.
+const MARKE_RE = /^⟦[FPT]\d+⟧$/;
+export const mitMarken = (text: string, map: Record<string, string>): Record<string, string> => ({ ...map, ...Object.fromEntries([...new Set(text.match(/⟦[FPT]\d+⟧/g) || [])].map((k) => [k, `\uE000${k.slice(1, -1)}\uE001`])) });
+export const ohneMarken = (map: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(map).filter(([k]) => !MARKE_RE.test(k)));
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 0.4.45 (Klaus 17.12.2026, Lohnsteuerbescheinigung): Formular- und Fachwörter sind keine Namen. „Einbehaltene Lohnsteuer“, „Steuerklasse Faktor“,
 // „Arbeitgeberanteil zur Rentenversicherung“ wurden als Wortpaar ⟦NAME-n⟧ verdeckt – die KI sah dann nicht, was für ein Schriftstück es ist.
 // Ein „möglicher Name“ bleibt lesbar, wenn eines seiner Wörter ein Fachwort ist (Endung oder Anfang wie unten) oder ein kleingeschriebenes
 // Füllwort enthält („zur“, „des“) – echte Personennamen haben beides nicht.
-const FACH_ENDE = /(steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
+const FACH_ENDE = /(bereich|steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
 const FACH_ANFANG = /^(einbehalten|gesamt|brutto|netto|steuer|lohn|kinder|kirchen|solidarit|sozial|renten|kranken|pflege|arbeitslos|arbeitgeber|arbeitnehmer|finanz|einkommen|umsatz|mehrwert)/i;
 const ORTSTEIL = /^(mitte|nord|süd|ost|west|innenstadt|altstadt|neustadt|zentrum)$/i;
 // Prüf-Sitzung 17.12. (Punkt 10): statt nur einer Wortliste auch Hauptwort-Endungen (-ung, -heit, -keit, -schaft, -tion …) und
@@ -54,7 +89,7 @@ const ROLLE = /^(beruf|tätigkeit|bevollmächtigte|bevollmächtigter|kontoinhabe
 const EINRICHTUNG = /^(krankenkasse|pflegekasse|kasse|sparkasse|kreissparkasse|bank|volksbank|raiffeisenbank|versicherung|stadtwerke|werke|verlag|verein|klinik|klinikum|schule|gemeinde|stadt|amtsgericht|landgericht|finanzamt|jobcenter|agentur)$/i;
 const istFachWort = (x: string) => BERUF_ENDE.test(x) || ROLLE.test(x) || /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x) || GESUND_WORT.test(x) || TITEL.test(x) || KOPF_ENDE.test(x);
 /** Gebeugtes Eigenschaftswort („Allgemeine“, „Private“, „Maßgebendes“, „Erster“, „Neuer“) – nur vor einem Fachwort ausgewertet. */
-const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll)(e|er|es|en|em)$/i.test(x)
+const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll|dies|jen|jed|welch|solch)(e|er|es|en|em)$/i.test(x)
   || (x.length >= 6 && /(t|st|ch|at|ell|end|er|ig|al|iv|ein|isch|lich|ar)(e|er|es|en|em)$/i.test(x));
 /** Ist das ein Fach-/Formularwort-Paar statt eines Namens? (mindestens ein Fachwort) */
 export function fachwortPaar(v: string): boolean {
@@ -219,20 +254,143 @@ export function aktenzeichenVerdecken(text: string, map: Record<string, string>)
   return { text: aus + text.slice(pos), map: ganz, neu };
 }
 
+const ibanStimmt = (v: string): boolean => { const z = v.replace(/\s/g, ""); return BigInt((z.slice(4) + z.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55))) % 97n === 1n; };
 /** Nummern, die die Maske der Familienakte nicht (ganz) erkennt: Telefon mit Vorwahl in Klammern ohne „Tel.“ davor, IBAN mit Lesefehler (Prüfziffer stimmt nicht –
  *  davon blieben Land, Prüfziffer und erster Block stehen). Sie gehen als „immer verdecken“ mit. */
 export function nummernFunde(text: string): string[] {
-  const iban = (text.match(/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ ]?\d{4}){3,7}(?:[ ]?\d{1,3})?(?![\p{L}\p{N}])/gu) || []);
+  const iban = (text.match(/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ ]?\d{4}){3,7}(?:[ ]?\d{1,3})?(?![\p{L}\p{N}])/gu) || []).filter((v) => !ibanStimmt(v)); // richtige IBANs verdeckt die Maske selbst als ⟦IBAN-n⟧
   const telefon = (text.match(/(?<![\p{L}\p{N}])(?:\+\d{2}[ ]?)?\(0\d{0,5}\)[ /-]?\d(?:[ /-]?\d){4,}(?![\p{L}\p{N}]|[.,]\d)/gu) || []);
   return [...new Set([...iban, ...telefon])].sort((a, b) => b.length - a.length);
 }
 
+// 0.4.52 (HS5 22.12.2026, Datenschutz): Tabellen mit Kopfzeile („Name | Vorname | Geburtsdatum“) – die Maske liest nur „Feldwort: Wert“, die Zeilen darunter blieben
+// ganz lesbar (Tabulator, Leerzeichen, „;“, „|“, Komma).
+const SPALTE: Array<[string, RegExp]> = [
+  ["NAME", /^(?:name|namen|vor-? ?und (?:nach|zu)name|vorname|vornamen|nachname|zuname|rufname|familienname|geburtsname|mieter(?:in)?|mitarbeiter(?:in)?|mitglied|teilnehmer(?:in)?|patient(?:in)?|versicherte[r]?|kunde|kundin|person|ansprechpartner(?:in)?)$/],
+  ["GEBURTSDATUM", /^(?:geburtsdatum|geburtstag|geb\.?|geb\.?-? ?(?:datum|dat\.?)|geboren(?: am)?)$/],
+  ["TELEFON", /^(?:telefon|telefonnummer|telefon-?nr\.?|tel\.?(?:-?nr\.?)?|mobil|mobilnummer|handy|handynummer|rufnummer|fax)$/],
+  ["ADRESSE", /^(?:anschrift|adresse|stra(?:ß|ss)e|str\.|stra(?:ß|ss)e (?:und |\/ ?)?(?:hausnummer|nr\.?)|wohnanschrift)$/],
+  ["NUMMER", /^(?:personal-?(?:nr\.?|nummer)|pers\.-?nr\.?|versicherten-?(?:nr\.?|nummer)|versicherungs-?(?:nr\.?|nummer)|sv-?nummer|kunden-?(?:nr\.?|nummer)|mitglieds-?(?:nr\.?|nummer)|konto(?:-?(?:nr\.?|nummer))?|kto\.?(?:-?nr\.?)?)$/],
+  ["", /^(?:nr\.?|lfd\.? ?nr\.?|pos\.?|plz|ort|wohnort|geburtsort|geschlecht|anrede|titel|alter|e-?mail|iban|eintritt|austritt|abteilung|klasse|bemerkung|status|datum)$/],
+];
+const spalte = (z: string): string | null => { const k = z.trim().replace(/^["']|["':]+$/g, "").trim().toLowerCase(); return SPALTE.find(([, re]) => re.test(k))?.[0] ?? null; };
+const TRENNER = [/\t/, /\|/, /;/, / {2,}/, /,/, / /];
+const DATUM_TAB = /(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})(?!\d)/g;
+const NAMENSZELLE = /^\p{Lu}[\p{L}'’.-]*(?:,? \p{L}[\p{L}'’.-]*){0,4}$/u, FIRMEN_ZELLE = new RegExp(`(?<![\\p{L}])${"(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\\.\\s?V|eG|KGaA|VVaG|GbR)"}(?![\\p{L}])`, "u");
+/** Persönliche Angaben aus Tabellen mit Kopfzeile: `namen` gelten danach überall („immer verdecken“), `werte` bekommen einen Platzhalter ihrer Art. */
+export function tabellenWerte(text: string): { namen: string[]; werte: Array<{ art: string; wert: string }> } {
+  const namen = new Set<string>(), werte = new Map<string, string>(), zeilen = text.split("\n");
+  const zellen = (z: string, t: RegExp) => { const x = (t.source === " {2,}" || t.source === " " ? z.trim() : z.replace(/^\s*\|/, "").replace(/\|\s*$/, "")).split(t).map((c) => c.trim().replace(/^["']|["']$/g, "").trim()); return x; };
+  const nameDazu = (c: string) => { if (c.length >= 2 && NAMENSZELLE.test(c) && !/⟦/.test(c) && !FIRMEN_ZELLE.test(c) && spalte(c) === null) { if (!c.includes(",")) namen.add(c); if (/[, ]/.test(c)) for (const w of c.split(/[, ]+/)) if (namensWort(w) && /^\p{Lu}/u.test(w)) namen.add(w); } };
+  for (let i = 0; i < zeilen.length; i++) {
+    if (zeilen[i].length > 400 || !/name|mieter|mitarbeiter|mitglied|teilnehmer|patient|versicherte|kund|person|ansprech/i.test(zeilen[i])) continue;
+    let art: string[] = [], t: RegExp | undefined;
+    for (const x of TRENNER) {
+      if (!x.test(zeilen[i])) continue;
+      const k = zellen(zeilen[i], x), a = k.map(spalte), da = a.filter((y) => y !== null).length;
+      // Kopfzeile: mindestens zwei bekannte Spalten, darunter ein Name; ohne klaren Trenner muss jedes Wort eine Spalte sein
+      if (a.includes("NAME") && da >= 2 && (x.source === " " || x.source === "," ? da === k.length : da * 2 >= k.length)) { art = a.map((y) => y ?? ""); t = x; break; }
+    }
+    if (!t) continue;
+    const passt = (x: string[]) => x.length === art.length && x.every((y, n) => !y || /⟦/.test(y) || (art[n] === "NAME" ? NAMENSZELLE.test(y) || !/\d/.test(y) : art[n] === "GEBURTSDATUM" ? new RegExp(DATUM_TAB.source).test(y) || !/\d/.test(y) : true));
+    for (let j = i + 1, leer = 0, zahl = 0; j < zeilen.length; j++) {
+      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1) break; continue; }
+      if (z.length > 400) break;
+      // Kopf und Zeilen sind nicht immer gleich getrennt (Texterkennung): zuerst wie der Kopf, sonst nach dem, was die Zeile hergibt
+      const c = [t, ...TRENNER].filter((x) => x.test(z)).map((x) => zellen(z, x)).find(passt);
+      if (!c && leer && zahl) break; // nach einer Leerzeile geht die Tabelle nur mit einer passenden Zeile weiter
+      if (c) { if (!c.some((x, n) => art[n] && x && (art[n] === "NAME" ? NAMENSZELLE.test(x) : /\d/.test(x)))) break;
+        c.forEach((x, n) => { if (!x || /⟦/.test(x)) return; if (art[n] === "NAME") nameDazu(x); else if (art[n] && /\d/.test(x) && x.length >= 4) werte.set(x, art[n]); }); }
+      else { // andere Spaltenzahl (leere Zelle, zweiter Vorname): jedes Namenswort und jedes Datum dieser Zeile
+        const w = z.match(/\p{L}[\p{L}'’-]*/gu) || []; if (w.length > art.length + 4 || (!/\d/.test(z) && !t.test(z)) || /[.!?]\s*$/.test(z) || w.filter((x) => /^\p{Ll}/u.test(x)).length > 1) break;
+        if (!FIRMEN_ZELLE.test(z)) for (const x of w) if (/^\p{Lu}/u.test(x) && namensWort(x)) namen.add(x);
+        if (art.includes("GEBURTSDATUM")) for (const m of z.matchAll(DATUM_TAB)) werte.set(m[0], "GEBURTSDATUM"); }
+      i = j; zahl++; leer = 0;
+    }
+  }
+  // „Ole Brinkholm“ im Text: der Vorname neben einem Namen aus der Tabelle gehört dazu
+  for (const n of [...namen]) if (!/\s/.test(n)) for (const m of text.matchAll(new RegExp(`(?<![\\p{L}])(?:(\\p{Lu}[\\p{Ll}-]+)[ ]${esc(n)}|${esc(n)}[ ](\\p{Lu}[\\p{Ll}-]+))(?![\\p{L}])`, "gu"))) if (namensWort(m[1] || m[2]) && spalte(m[1] || m[2]) === null) namen.add(m[0]);
+  return { namen: [...namen], werte: [...werte].map(([wert, art]) => ({ art, wert })) };
+}
+/** Ganze Mail-Adressen: kennt die Maske die Person, machte sie aus „mara@example.test“ nur „⟦NAME-1⟧@example.test“. */
+export const mailWerte = (text: string): Array<{ art: string; wert: string }> => [...new Set(text.match(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){0,4}\.\p{L}{2,}(?![\p{L}\p{N}])/gu) || [])].map((wert) => ({ art: "MAIL", wert }));
+// 0.4.53 (HS5 22.12.2026, Datenschutz, PA-Fund): die gepinnte Maske kennt nur Straßen, deren Straßenwort klein angehängt ist („Fliederweg 17“). „Karl-Marx-Straße 5“, „Alte Straße 12“,
+// „Berliner Allee 10 a“, „Platz der Einheit 2“ und „Straße des 17. Juni 5“ blieben lesbar, ohne Leck. Wort für Wort von der Hausnummer nach vorn gelesen (kein Muster über mehrere
+// Wörter: das hielte bei langen Ketten an).
+const STRASSENWORT = /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete)$/i;
+const STRASSENENDE = /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete|markt|hof|brücke|tor|berg|park|kai|zeile|siedlung|kamp|hang|höhe|garten|passage|winkel|feld|wiese|grund|tal|blick)$/i;
+const HAUSNUMMER = /^(\d{1,4}[a-z]?(?:[-\/]\d{1,4}[a-z]?)?)([,.;:)!?"“]*)$/i, KEINE_HAUSNUMMER = /^(?:%|€|euro|eur|uhr|prozent|tage?n?|wochen?|monate?n?|jahre?n?|stück|mal|km|m|cm|kg|grad|minuten|stunden|sekunden|personen|punkte|plätze)(?!\p{L})/iu;
+const NAMENSTEIL = /^\p{Lu}[\p{L}.'’-]*$/u, KLEINTEIL = /^(?:von|van|vom|zu|zum|zur|de|der|den|dem|des|am|an|im|in|auf|bei|beim|nach|unter|und)$/i, TAGESZAHL = /^\d{1,2}\.$/;
+const VOR_KEIN_NAME = /^(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|kein|keine|keinen|auf|in|im|am|an|um|zu|zum|zur|von|vom|bei|beim|mit|für|und|oder|nach|dieser|diese|diesen|diesem|jeder|jede|jeden|ihr|ihre|ihren|unser|unsere|mein|meine|sein|seine|welche|welcher|erster|erste|zweiter|dritter|letzter|nächster|straße|strasse|anschrift|adresse|wohnhaft|tabelle|spalte|zeile|seite|punkt|reihe|nummer|abschnitt)$/i;
+// angehängt, was die Maske nicht kennt: „Lerchenstieg 14“, „Rosenpfad 2“, „Lindenhof 3“ – nicht „Anstieg 5“, „Bahnhof 5“
+const ANGEHAENGT = /^\p{Lu}\p{L}{2,}(?:stieg|pfad|promenade|wall|graben|twiete|stiege|kamp|winkel|hof|markt)$/iu, KEINE_STRASSE = /(?:^(?:an|ab|auf|um|ein|aus|zu|über|wieder|kosten|preis|temperatur)stieg|bahnhof|friedhof|innenhof|hinterhof|schulhof|pausenhof|gerichtshof|bauhof|betriebshof|supermarkt|baumarkt|arbeitsmarkt|aktienmarkt|flohmarkt|wochenmarkt|weihnachtsmarkt|getränkemarkt|verbrauchermarkt|fachmarkt|elektromarkt|gartenmarkt|erdwall|schutzwall|lehrpfad|dateipfad|blickwinkel|neigungswinkel|kurswinkel)$/iu;
+export function strassenWerte(text: string): Array<{ art: string; wert: string }> {
+  // Wörter mit ihrer Lage; „Straße5“ zählt wie „Straße 5“
+  const w: Array<{ t: string; ab: number; bis: number; neueZeile: boolean }> = []; let vorher = 0;
+  for (const m of text.matchAll(/\S+/g)) {
+    const ab = m.index!, neueZeile = /\n/.test(text.slice(vorher, ab)), geklebt = /^(\D{3,80}?)(\d{1,4}[a-z]?[,.;:)!?"“]*)$/i.exec(m[0]); vorher = ab + m[0].length;
+    if (geklebt && /(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer)$/i.test(geklebt[1])) { const mitte = ab + geklebt[1].length; w.push({ t: geklebt[1], ab, bis: mitte, neueZeile }, { t: geklebt[2], ab: mitte, bis: vorher, neueZeile: false }); }
+    else w.push({ t: m[0], ab, bis: vorher, neueZeile });
+  }
+  const aus = new Set<string>(), ohneKlammer = (t: string) => t.replace(/^[("„'“]+/, "");
+  /** Gehört Wort i ohne Unterbrechung zu Wort i + 1? (gleiche Zeile und Spalte oder Trennstrich am Zeilenende) */
+  const haengt = (i: number) => i >= 0 && !/^[(\[]/.test(w[i + 1].t) && (w[i + 1].neueZeile ? w[i].t.endsWith("-") : w[i + 1].ab - w[i].bis < 3);
+  for (let i = 1; i < w.length; i++) {
+    const nr = HAUSNUMMER.exec(w[i].t); if (!nr || w[i].neueZeile) continue;
+    let bis = w[i].ab + nr[1].length;
+    if (!nr[2] && w[i + 1] && !w[i + 1].neueZeile) {
+      if (KEINE_HAUSNUMMER.test(w[i + 1].t)) continue;
+      const zusatz = /^([a-z])[,.;:)]*$/i.exec(w[i + 1].t); if (zusatz) bis = w[i + 1].ab + 1;
+      else if (/^[-\/]$/.test(w[i + 1].t) && w[i + 2] && !w[i + 2].neueZeile && /^\d{1,4}[a-z]?[,.;:)]*$/i.test(w[i + 2].t)) bis = w[i + 2].ab + /^\d+[a-z]?/i.exec(w[i + 2].t)![0].length;
+    }
+    let j = i - 1, start = -1; const letztes = ohneKlammer(w[j].t);
+    if (letztes.includes("-") && STRASSENENDE.test(letztes.slice(letztes.lastIndexOf("-") + 1)) && /\p{L}{2}/u.test(letztes.slice(0, letztes.lastIndexOf("-")))) { if (!/^[\p{L}]+(?:ungs|eits|ions|täts|dienst|schul|rechts)-\p{L}+$/iu.test(letztes)) start = j; } // nicht „Zahlungs-Weg 3“
+    else if (ANGEHAENGT.test(letztes) && !KEINE_STRASSE.test(letztes)) start = j;
+    else if (STRASSENWORT.test(letztes) && haengt(j - 1)) {
+      // „Alte Straße“, „Karl von Ossietzky Straße“, „Karl-Marx-⏎Straße“: höchstens vier Wörter davor
+      for (let k = j - 1; k >= 0 && k >= j - 4 && haengt(k); k--) { const t = ohneKlammer(w[k].t); if (NAMENSTEIL.test(t) && !VOR_KEIN_NAME.test(t) && !/[.]$/.test(t.replace(/^\p{Lu}[\p{L}]{0,3}\.$/u, ""))) start = k; else if (!KLEINTEIL.test(t) || start < 0) break; if (t !== w[k].t) break; }
+    }
+    if (start < 0 && nr[1].replace(/\D.*$/, "").length <= 3 && (NAMENSTEIL.test(letztes) || /^\p{L}+$/u.test(letztes))) {
+      // „Straße des 17. Juni“, „Platz der Einheit“, „Allee am Alten Hafen“: vom Straßenwort bis zur Nummer nur Namensteile
+      for (let k = j; k >= 0 && k >= j - 6 && haengt(k); k--) { const t = ohneKlammer(w[k].t); if (k < j - 1 && STRASSENWORT.test(t)) { if (KLEINTEIL.test(w[k + 1].t)) start = k; break; } if (!NAMENSTEIL.test(t) && !KLEINTEIL.test(t) && !TAGESZAHL.test(t)) break; }
+    }
+    if (start < 0) continue;
+    const ab = w[start].ab + (w[start].t.length - ohneKlammer(w[start].t).length), name = text.slice(ab, w[j].bis);
+    // „Anschrift: …, 24103 Kiel“ ersetzt die Maske selbst; eine Marke davor nähme ihr den Halt, und die ganze Zeile verschwände samt Frist und Betrag
+    if (/^\p{Lu}[\p{L}-]*(?: \p{Lu}[\p{L}-]*)*$/u.test(name) && /(?:anschrift|adresse)\s*:[ ]*$/i.test(text.slice(Math.max(0, ab - 20), ab)) && /^,[ ]?\d{5}[ ]\p{Lu}/u.test(text.slice(bis, bis + 12)) && text.indexOf(name) === text.lastIndexOf(name)) continue;
+    aus.add(text.slice(ab, bis)); aus.add(name); // der Straßenname einer erkannten Anschrift gilt auch ohne Nummer
+  }
+  return [...aus].sort((a, b) => b.length - a.length).map((wert) => ({ art: "ADRESSE", wert }));
+}
+/** Werte durch ⟦ART-n⟧ ersetzen (ganzes Wort, nie in einem Platzhalter; gleicher Wert = gleicher Platzhalter). Bis `zurueck` steht im Text nur die Marke ⟦Tn⟧ –
+ *  mit drei fertigen Platzhaltern hielte die Maske den Text für schon pseudonymisiert und täte nichts.
+ *  `marken` gemeinsam für alle Stücke eines Auftrags: jede Marke ist eindeutig, und eine Angabe der Maske, die eine Marke umschließt („⟦T1⟧, 24103 Kiel“), findet zurück (`markenAufloesen`). */
+export function typVerdecken(text: string, werte: Array<{ art: string; wert: string }>, map: Record<string, string>, marken: string[] = []): { text: string; map: Record<string, string>; zurueck: (t: string) => string } {
+  const ganz = { ...map };
+  for (const { art, wert } of [...werte].sort((a, b) => b.wert.length - a.wert.length)) {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"); if (!re.test(text)) continue; re.lastIndex = 0;
+    let tok = Object.keys(ganz).find((k) => ganz[k] === wert);
+    if (!tok) { tok = `⟦${art}-${Math.max(0, ...Object.keys(ganz).map((k) => Number(new RegExp(`^⟦${art}-(\\d+)⟧$`).exec(k)?.[1] || 0))) + 1}⟧`; ganz[tok] = wert; }
+    const m = `⟦T${marken.push(tok)}⟧`; text = text.replace(re, () => m);
+  }
+  return { text, map: ganz, zurueck: (t) => (marken.length ? t.replace(/⟦T(\d+)⟧/g, (m, n) => marken[+n - 1] ?? m) : t) };
+}
+
+/** Werte der Zuordnung, in denen noch eine Marke ⟦Tn⟧ steht, auf den echten Text bringen (sonst käme beim Zurückführen „⟦T1⟧, 24103 Kiel“ heraus). */
+export const markenAufloesen = (map: Record<string, string>, marken: readonly string[]): Record<string, string> => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, typeof v === "string" && v.includes("⟦T") ? v.replace(/⟦T(\d+)⟧/g, (m, n) => map[marken[+n - 1]] ?? m) : v]));
+
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
+  korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
-  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i].text })), nummern.length ? { ...korr, verdecken: [...korr.verdecken, ...nummern] } : korr, vorher);
+  const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set(tab.flatMap((x) => x.namen))].filter((x) => !bleibt.has(x.toLowerCase()));
+  // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
+  let vor = vorher; const marken: string[] = [], werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => [...mailWerte(k.text), ...strassenWerte(k.text)])].filter((x) => { const v = x.wert.toLowerCase(); return ![...bleibt].some((b) => v === b || (/\s/.test(b) && v.endsWith(` ${b}`))); }), typ = klar.map((k) => { const v = typVerdecken(k.text, werte, vor, marken); vor = v.map; return v; });
+  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, mitMarken(typ.map((v) => v.text).join("\n"), vor));
+  const teile = doppelnamenTeile(m.map, klar.map((k) => k.text), korr.verdecken);
+  if (teile.length) m.stuecke = m.stuecke.map((s) => { if (!s.fassung) return s; const iv = immerVerdecken(s.fassung, teile, korr.bleibt, m.map); m.map = iv.map; return iv.neu ? { ...s, fassung: iv.text, funde: s.funde + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; });
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
-  return { map: m.map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(s.fassung), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
+  return { map: markenAufloesen(ohneMarken(m.map), marken), stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
 }
 /** Maske der Familienakte und breite Ergänzung für Texte ohne fremde Platzhalter. */
 function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string>): { stuecke: Stueck[]; map: Record<string, string> } {
@@ -277,6 +435,21 @@ function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur,
   return { stuecke: fertig, map };
 }
 
+/** Die Maske @ FA e86aa65 nimmt einen Doppelnamen als Ganzes; ein Teil davon, der allein steht („Lüdtke auch“ nach „Mara Müller-Lüdtke“), blieb danach lesbar.
+ *  Jeder Teil eines verdeckten Doppelnamens gilt darum auch einzeln. Nicht bei Gebieten und Einrichtungen (Hinweis PB): „Verkehrsverbund Rhein-Main“,
+ *  „Bezirk Tempelhof-Schöneberg“ – sonst wäre „Main“ überall verdeckt. Nach einer Anrede oder im Profil zählt der Name immer. */
+const GEBIET = /(?:verbund|bahn|bezirk|kreis|region|raum|gebiet|gemeinde|stadt|ortsteil|stadtteil|klinik|klinikum|krankenhaus|verein|verband|werke?|gruppe|flughafen|messe|linie|strecke|straße|netz|metropolregion|kammer|gericht|amt|landkreis|bundesland|hochschule|universität|schule|bank|kasse)$/iu;
+export function doppelnamenTeile(map: Record<string, string>, texte: readonly string[], profil: readonly string[] = []): string[] {
+  const bekannt = new Set(profil.flatMap((n) => n.toLowerCase().split(/\s+/)).filter((w) => w.includes("-"))), alles = texte.join("\n");
+  const gebiet = (v: string) => {
+    if (v.toLowerCase().split(/\s+/).some((w) => bekannt.has(w))) return false;
+    const vorn = [...alles.matchAll(new RegExp(`(?:([\\p{L}.-]+)[ \\t]+)?(?<![\\p{L}\\p{N}-])${esc(v).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "gu"))].map((m) => m[1] || "");
+    if (vorn.some((w) => ANREDE_WORT.test(w.replace(/\.$/, "")))) return false;
+    return v.split(/\s+/).some((w) => !w.includes("-") && GEBIET.test(w)) || (vorn.length > 0 && vorn.every((w) => GEBIET.test(w)));
+  };
+  return [...new Set(Object.entries(map).filter(([k, v]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(k) && typeof v === "string" && v.includes("-") && !/[\d@]/.test(v) && !gebiet(v))
+    .flatMap(([, v]) => v.split(/[\s,]+/).filter((w) => w.includes("-")).flatMap((w) => w.split("-"))).filter((w) => /^\p{Lu}\p{L}{2,}$/u.test(w) && namensWort(w)))];
+}
 /** Dasselbe Netz für ein Tor (Co-Pilot): Text entschärfen, verdecken lassen, eigene Platzhalter zurücksetzen. */
 export function torSichern<E extends { text: string; map: Record<string, string>; leck: string | null }>(verdecken: (text: string, map: Record<string, string>) => E): (text: string, map: Record<string, string>) => E {
   return (text, map) => { const k = fremdeEntschaerfen(text, map), r = verdecken(k.text, map); return { ...r, text: k.zurueck(r.text), leck: istPseudonymisiert(k.text) ? SCHON_PSEUDO : r.leck }; };
@@ -291,12 +464,14 @@ const imWort = (w: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${es
 
 /** Welche Wörter aus `text` (Frage, Dateiname) in `quellen` (Dokumenttexte) als Name stehen: die Namen, so wie das Dokument sie nennt. */
 export function verrateneNamen(text: string, quellen: Iterable<string>, verdecken: (text: string, map: Record<string, string>) => { map: Record<string, string> }): string[] {
+  text = ebnen(text);
   const offen = new Set([...new Set((text.replace(/⟦[^⟧]*⟧/g, " ").match(WORT) || []).flatMap((w) => [w, ...w.split("-")]))].filter(namensWort).map((w) => w.replace(/['’]s?$/, "").toLowerCase()));
   // Genitiv in der Frage („Finkenstedts Miete“)
   for (const w of [...offen]) if (w.length >= 5 && w.endsWith("s")) offen.add(w.slice(0, -1));
   const versuche = new Map<string, number>(), aus = new Set<string>();
-  for (const q of quellen) {
+  for (const roh of quellen) {
     if (!offen.size) break;
+    const q = ebnen(roh);
     const klein = q.toLowerCase();
     for (const w of [...offen]) {
       if (!klein.includes(w)) continue;
@@ -313,13 +488,13 @@ export function verrateneNamen(text: string, quellen: Iterable<string>, verdecke
 }
 
 /** Kleingeschriebene Namen in einer Frage („und gerlinde?“) so schreiben, wie das Dokument sie nennt – die Maske liest kleine Wörter nicht als Namen. */
-export const namenGross = (text: string, namen: readonly string[]): string => namen.reduce((t, n) => (n.length < 4 || KLEIN_WORT.has(n.toLowerCase()) || !namensWort(n) || /\s/.test(n) ? t : t.replace(imWort(n, "giu"), (m) => (/^\p{Ll}/u.test(m) ? n : m))), text);
+export const namenGross = (text: string, namen: readonly string[]): string => namen.map(ebnen).reduce((t, n) => (n.length < 4 || KLEIN_WORT.has(n.toLowerCase()) || !namensWort(n) || /\s/.test(n) ? t : t.replace(imWort(n, "giu"), (m) => (/^\p{Ll}/u.test(m) ? n : m))), ebnen(text));
 
 /** Setzt in `text` die Namen ein, die `map` schon kennt – auch einzeln („Finkenstedt“ für „Gerlinde Finkenstedt“), damit die KI denselben Platzhalter
  *  sieht. `rest`: Namensteile, die nicht eindeutig sind oder zu jemand anderem gehören („Ole Finkenstedt“) – sie bekommen einen eigenen Platzhalter. */
 export function bekannteNamen(text: string, map: Record<string, string>): { text: string; rest: string[] } {
   const namen = Object.entries(map).filter(([k, v]) => NAMENS_TOKEN.test(k) && typeof v === "string" && v.trim().length >= 3).sort((a, b) => b[1].length - a[1].length);
-  let t = text; const teile = new Map<string, Set<string>>(), rest = new Set<string>();
+  let t = ebnen(text); const teile = new Map<string, Set<string>>(), rest = new Set<string>();
   const gross = (m: string, w: string) => /^\p{Lu}/u.test(m) || kleinErlaubt(w);
   /** Steht direkt daneben ein weiteres Namenswort („Ole Finkenstedt“)? Dann ist es ein anderer oder längerer Name. */
   const paar = (m: string, a: number, ganz: string): string | null => {
@@ -339,19 +514,24 @@ export function bekannteNamen(text: string, map: Record<string, string>): { text
   return { text: t, rest: [...rest].sort((a, b) => b.length - a.length) };
 }
 
+/** Nummern in Getipptem (dieselben Muster wie PseudoDoc `freiFunde`): IBAN klein geschrieben oder mit Tippfehler, Telefon ab sieben Ziffern auch ohne Lücke. Richtige IBANs verdeckt die Maske selbst. */
+const getippteNummern = (text: string): string[] => [...new Set([...(text.match(/(?<![\p{L}\p{N}])[a-z]{2}\d{2}(?:[ -]?\d{2,4}){3,8}(?!\d)/giu) || []).filter((v) => !/^[A-Z]{2}\d/.test(v) || !ibanStimmt(v.replace(/-/g, ""))),
+  ...(text.match(/(?<![\d.,\p{L}-])(?:\+|\(0|0)[\d ()/-]{5,24}\d(?!\d|[.,]\d)/gu) || []).filter((v) => v.replace(/\D/g, "").length >= 7)])].map((x) => x.trim());
 /** Getippter Text an die KI (eigener Auftrag, Antworten): dieselbe Zuordnung wie der Auftrag. `leck`: so geht er nicht hinaus. */
 export function getipptVerdecken(p: Pseudonymisierer, text: string, map: Record<string, string>, korr: Korrektur = { verdecken: [], bleibt: [] }): { text: string; map: Record<string, string>; leck: string | null } {
   if (!text.trim()) return { text: "", map, leck: null };
+  // zuerst glätten wie in den Dokumenten: `freiVerdecken` kennt weder besondere Leerzeichen noch den Schutz vor langen Bindestrich-Ketten
+  text = ebnen(text); korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
   // „darf bleiben“ gilt auch hier: solche Wörter liegen während der Masken beiseite (als eigener Platzhalter) und kommen danach unverändert wieder
   const liegt: string[] = [], marke = (i: number) => `⟦BLEIBT-${i}⟧`;
   const roh = korr.bleibt.map((x) => x.trim()).filter((x) => x.length >= 2).sort((x, y) => y.length - x.length)
     .reduce((t, x) => t.split(/(⟦[^⟧]*⟧)/).map((stueck, i) => (i % 2 ? stueck : stueck.replace(imWort(x, "giu"), (m) => marke(liegt.push(m))))).join(""), text.replace(/⟦BLEIBT-(\d+)⟧/g, "[BLEIBT-$1]"));
   const vorher = { ...map, ...Object.fromEntries(liegt.map((_, i) => [marke(i + 1), `\u0001bleibt${i + 1}`])) };
   const b = bekannteNamen(roh, vorher), k = { ...korr, verdecken: [...korr.verdecken, ...b.rest] };
-  // zuerst die großzügige Nummern-Erkennung für Getipptes (IBAN mit Tippfehler, Telefon mit Klammern) – die breite Maske danach zerteilte sie sonst
-  const f = freiVerdecken(p, b.text, k, vorher); if (f.leck || !f.frei) return { text: "", map, leck: f.leck || "Der Text" };
-  const m = auftragMaskierenBreit(p, [{ kennung: "A01", pfad: "getippt", art: "text", text: f.frei.text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], k, f.map, { eigene: true });
-  const s = m.stuecke[0], ganz: Record<string, string> = { ...map, ...f.map, ...m.map }; for (const t of Object.keys(ganz)) if (/^⟦BLEIBT-/.test(t)) delete ganz[t];
+  // Nummern in Getipptem großzügiger als in Dokumenten (Handynummer ohne Lücke, IBAN klein oder mit Tippfehler) – gleich als „immer verdecken“ mitgegeben. `freiVerdecken` als
+  // eigener Durchgang davor oder danach zerlegte Straßen und nahm hinter „Anschrift:“ die ganze Zeile
+  const m = auftragMaskierenBreit(p, [{ kennung: "A01", pfad: "getippt", art: "text", text: b.text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { ...k, verdecken: [...k.verdecken, ...getippteNummern(b.text)] }, vorher, { eigene: true });
+  const s = m.stuecke[0], ganz: Record<string, string> = { ...map, ...m.map }; for (const t of Object.keys(ganz)) if (/^⟦BLEIBT-/.test(t)) delete ganz[t];
   return { text: (s?.fassung || "").replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "").replace(/⟦BLEIBT-(\d+)⟧/g, (_, n) => liegt[+n - 1] ?? ""), map: ganz, leck: s?.fassung ? s.leck : "Der Text" };
 }
 

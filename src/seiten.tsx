@@ -21,6 +21,7 @@ import { testordnerDa, ausAuswahl, nativGemerkt, nativPlattform, nativVergessen,
 import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type SeitenId } from "./app.tsx";
 import { SammelBearbeiten, SammelErgebnis } from "./sammel.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
+import { fuerDraussen } from "./weitergeben.ts";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, TRESOR_ZIEL_LISTE, mitArtikel, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { kiKnopfText, KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx";
@@ -959,7 +960,7 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
     if (anzeigen && d.art === "pdf") setPdf("laedt");
     const b = await z.original(d.pfad);
     if (!b) { if (pdf === "laedt" || anzeigen) setPdf(null); throw new Error(z.warumNicht(d.pfad)); } // 2.28.124: Grund in der Karte, nie still
-    const url = URL.createObjectURL(d.art === "bild" ? new Blob([b], { type: "image/jpeg" }) : d.art === "pdf" ? new Blob([b], { type: "application/pdf" }) : b);
+    const url = URL.createObjectURL(d.art === "bild" ? new Blob([b], { type: "image/jpeg" }) : d.art === "pdf" ? new Blob([anzeigen ? b : await fuerDraussen(d, b)], { type: "application/pdf" }) : b);
     if (anzeigen && d.art === "bild") { setBild(url); return; }
     if (anzeigen && d.art === "pdf") {
       // Vorschau des Originals in der App (Klaus 16.11.) – ein neues Fenster geht am Handy oft nicht auf.
@@ -973,7 +974,7 @@ export function Steckbrief({ z, d, bearbeiten }: { z: AppZustand; d: Datei; bear
   const teilen = async () => {
     const b = await z.original(d.pfad);
     if (!b) { z.setMeldung({ text: z.warumNicht(d.pfad), art: "halt" }); return; }
-    const datei = new globalThis.File([b], d.name);
+    const datei = new globalThis.File([await fuerDraussen(d, b)], d.name);
     const nav = navigator as Navigator & { canShare?: (x: { files: File[] }) => boolean };
     try { if (nav.canShare?.({ files: [datei] })) { await nav.share({ files: [datei], title: d.name }); return; } } catch (e) { if ((e as Error).name === "AbortError") return; }
     const url = URL.createObjectURL(datei), a = document.createElement("a"); a.href = url; a.download = d.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -1424,8 +1425,14 @@ export function HilfeSeite({ gehe }: P) {
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>PDFs groß lesen: im Steckbrief „Lesen und markieren“ – suchen, in fünf Farben markieren, unterstreichen, Notizen am Rand, Text kopieren, Seiten drehen, ziehen, entfernen und mit anderen PDFs zusammenführen. Dein Original bleibt unverändert, Änderungen liegen in „… – bearbeitet“.</li>
-        <li>Nichts geht verloren, wenn die App mitten im Speichern endet: deine letzten Änderungen kommen beim nächsten Start von selbst zurück. Auch angefangene Eingaben bleiben stehen, wenn du die Seite wechselst.</li>
         <li>Einstellungen sind eine Liste: je Zeile siehst du gleich den Zustand, ein Tipp klappt auf.</li>
+        <li>Gehaltsabrechnungen: Der Tabellenkopf („SV-Tage KV RV …“) wird nicht mehr zum Absender, und der Betrag ist die Auszahlung – oder bleibt offen, nie das Brutto.</li>
+        <li>Android: Kopf, Knöpfe und Fenster liegen auch quer und im freien Fenster nicht mehr unter den Leisten des Geräts.</li>
+        <li>Datenschutz: Straßen wie „Karl-Marx-Straße 5“, „Alte Straße 12“ oder „Platz der Einheit 2“ sind für die KI jetzt auch mitten im Satz verdeckt.</li>
+        <li>Datenschutz: Namen, Telefonnummern und IBAN sind für die KI auch dann verdeckt, wenn sie besondere Leerzeichen oder Striche enthalten (Word, PDF), in einer Tabelle stehen oder wenn die Akte die Person kennt.</li>
+        <li>Änderungen im Arbeitsordner gehen auch dann nicht verloren, wenn die App mitten im Speichern beendet wird; beim nächsten Öffnen sind sie wieder da. Angefangene Eingaben bleiben beim Seitenwechsel stehen.</li>
+        <li>Getrennte Briefe: Bilder und Stempel, die manche Programme in PDFs verschachteln, gehen beim Trennen nicht mehr verloren.</li>
+        <li>Android: Änderst du Schriftgröße, Sprache oder klappst das Gerät auf, startet die App nicht mehr neu.</li>
         <li>Datenschutz: Was an eine KI geht, ist jetzt auch dann verdeckt, wenn ein Dokument schon fremde Platzhalter enthält – und auch dein eigener Auftragstext im Pseudonymisierer.</li>
         <li>Neue Dateien kommen immer zu dem dazu, was schon in der Liste steht – über jeden Weg, auch ein anderer Ordner. Eine Datei mit gleichem Namen überschreibt nichts mehr. Neu anfangen geht nur über „Neu beginnen“.</li>
         <li>Drittes Ziel „Private Brain Pro“: in der Android-App gehen Dateien und Sortierung über den Pro-Tresor auch an Private Brain Pro.</li>

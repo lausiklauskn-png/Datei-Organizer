@@ -1,4 +1,4 @@
-// Probe 0.4.52 (HS5 22.12.2026): Einstellungen als eine Liste mit Zustand. Nur erfundene Daten.
+// Probe 0.4.54 (HS5 22.12.2026): Einstellungen als eine Liste mit Zustand. Nur erfundene Daten.
 //   node tests/einstellungen-probe.mjs [--fotos] → grün · --app <alter Stand> → Gegenprobe ROT (exit 1)
 import { createServer } from "node:http";
 import { readFile, stat, mkdir } from "node:fs/promises";
@@ -6,7 +6,7 @@ import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const HIER = fileURLToPath(new URL("..", import.meta.url)), arg = (n) => process.argv.includes(n), APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.52");
+const HIER = fileURLToPath(new URL("..", import.meta.url)), arg = (n) => process.argv.includes(n), APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.54");
 if (FOTOS) await mkdir(FOTOS, { recursive: true });
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(APP, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end("leer"); } });
