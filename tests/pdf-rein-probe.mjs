@@ -72,6 +72,7 @@ async function stapel() {
 async function trennen() {
   const { k, p } = await seite(); await p.locator("[data-stapel-weiter]").click(); await p.waitForSelector("[data-stapel-briefe]"); await p.locator("[data-stapel-weiter]").click(); await p.locator("[data-stapel-fertig]").click(); await p.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
   const b1 = await bis(() => kopie(p, "Brief 1 von 3")), b2 = await bis(() => kopie(p, "Brief 2 von 3")); soll("Briefe trennen", "drei Briefe, Brief 1 hat eine Seite", !!b1 && !!b2 && (await seiten(b1)) === 1);
+  { const kern = await p.evaluate(() => typeof window.PDFLib?.PDFDocument.prototype.copyPages.__kern === "function"); soll("Briefe trennen", "der Aufräumer hängt an genau der pdf-lib, mit der getrennt wird (copyPages.__kern)", kern); }
   if (b1) soll("Briefe trennen", "nichts aus Brief 2 in Brief 1", !reste(b1).length, reste(b1).join(", ")); for (const [i, b] of [b1, b2, await bis(() => kopie(p, "Brief 3 von 3"))].entries()) { const n = b ? await seitenObjekte(b) : 0; soll("Briefe trennen", `Brief ${i + 1}: genau 1 Seitenobjekt in der Datei (${n})`, n === 1); } if (b2) soll("Briefe trennen", "Brief 2 trägt seinen eigenen Text weiter", reste(b2).includes(WORT)); await k.close();
 }
 async function dokument() {
