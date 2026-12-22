@@ -314,10 +314,59 @@ export function tabellenWerte(text: string): { namen: string[]; werte: Array<{ a
 }
 /** Ganze Mail-Adressen: kennt die Maske die Person, machte sie aus „mara@example.test“ nur „⟦NAME-1⟧@example.test“. */
 export const mailWerte = (text: string): Array<{ art: string; wert: string }> => [...new Set(text.match(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){0,4}\.\p{L}{2,}(?![\p{L}\p{N}])/gu) || [])].map((wert) => ({ art: "MAIL", wert }));
+// 0.4.53 (HS5 22.12.2026, Datenschutz, PA-Fund): die gepinnte Maske kennt nur Straßen, deren Straßenwort klein angehängt ist („Fliederweg 17“). „Karl-Marx-Straße 5“, „Alte Straße 12“,
+// „Berliner Allee 10 a“, „Platz der Einheit 2“ und „Straße des 17. Juni 5“ blieben lesbar, ohne Leck. Wort für Wort von der Hausnummer nach vorn gelesen (kein Muster über mehrere
+// Wörter: das hielte bei langen Ketten an).
+const STRASSENWORT = /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete)$/i;
+const STRASSENENDE = /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete|markt|hof|brücke|tor|berg|park|kai|zeile|siedlung|kamp|hang|höhe|garten|passage|winkel|feld|wiese|grund|tal|blick)$/i;
+const HAUSNUMMER = /^(\d{1,4}[a-z]?(?:[-\/]\d{1,4}[a-z]?)?)([,.;:)!?"“]*)$/i, KEINE_HAUSNUMMER = /^(?:%|€|euro|eur|uhr|prozent|tage?n?|wochen?|monate?n?|jahre?n?|stück|mal|km|m|cm|kg|grad|minuten|stunden|sekunden|personen|punkte|plätze)(?!\p{L})/iu;
+const NAMENSTEIL = /^\p{Lu}[\p{L}.'’-]*$/u, KLEINTEIL = /^(?:von|van|vom|zu|zum|zur|de|der|den|dem|des|am|an|im|in|auf|bei|beim|nach|unter|und)$/i, TAGESZAHL = /^\d{1,2}\.$/;
+const VOR_KEIN_NAME = /^(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|kein|keine|keinen|auf|in|im|am|an|um|zu|zum|zur|von|vom|bei|beim|mit|für|und|oder|nach|dieser|diese|diesen|diesem|jeder|jede|jeden|ihr|ihre|ihren|unser|unsere|mein|meine|sein|seine|welche|welcher|erster|erste|zweiter|dritter|letzter|nächster|straße|strasse|anschrift|adresse|wohnhaft|tabelle|spalte|zeile|seite|punkt|reihe|nummer|abschnitt)$/i;
+// angehängt, was die Maske nicht kennt: „Lerchenstieg 14“, „Rosenpfad 2“, „Lindenhof 3“ – nicht „Anstieg 5“, „Bahnhof 5“
+const ANGEHAENGT = /^\p{Lu}\p{L}{2,}(?:stieg|pfad|promenade|wall|graben|twiete|stiege|kamp|winkel|hof|markt)$/iu, KEINE_STRASSE = /(?:^(?:an|ab|auf|um|ein|aus|zu|über|wieder|kosten|preis|temperatur)stieg|bahnhof|friedhof|innenhof|hinterhof|schulhof|pausenhof|gerichtshof|bauhof|betriebshof|supermarkt|baumarkt|arbeitsmarkt|aktienmarkt|flohmarkt|wochenmarkt|weihnachtsmarkt|getränkemarkt|verbrauchermarkt|fachmarkt|elektromarkt|gartenmarkt|erdwall|schutzwall|lehrpfad|dateipfad|blickwinkel|neigungswinkel|kurswinkel)$/iu;
+export function strassenWerte(text: string): Array<{ art: string; wert: string }> {
+  // Wörter mit ihrer Lage; „Straße5“ zählt wie „Straße 5“
+  const w: Array<{ t: string; ab: number; bis: number; neueZeile: boolean }> = []; let vorher = 0;
+  for (const m of text.matchAll(/\S+/g)) {
+    const ab = m.index!, neueZeile = /\n/.test(text.slice(vorher, ab)), geklebt = /^(\D{3,80}?)(\d{1,4}[a-z]?[,.;:)!?"“]*)$/i.exec(m[0]); vorher = ab + m[0].length;
+    if (geklebt && /(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer)$/i.test(geklebt[1])) { const mitte = ab + geklebt[1].length; w.push({ t: geklebt[1], ab, bis: mitte, neueZeile }, { t: geklebt[2], ab: mitte, bis: vorher, neueZeile: false }); }
+    else w.push({ t: m[0], ab, bis: vorher, neueZeile });
+  }
+  const aus = new Set<string>(), ohneKlammer = (t: string) => t.replace(/^[("„'“]+/, "");
+  /** Gehört Wort i ohne Unterbrechung zu Wort i + 1? (gleiche Zeile und Spalte oder Trennstrich am Zeilenende) */
+  const haengt = (i: number) => i >= 0 && !/^[(\[]/.test(w[i + 1].t) && (w[i + 1].neueZeile ? w[i].t.endsWith("-") : w[i + 1].ab - w[i].bis < 3);
+  for (let i = 1; i < w.length; i++) {
+    const nr = HAUSNUMMER.exec(w[i].t); if (!nr || w[i].neueZeile) continue;
+    let bis = w[i].ab + nr[1].length;
+    if (!nr[2] && w[i + 1] && !w[i + 1].neueZeile) {
+      if (KEINE_HAUSNUMMER.test(w[i + 1].t)) continue;
+      const zusatz = /^([a-z])[,.;:)]*$/i.exec(w[i + 1].t); if (zusatz) bis = w[i + 1].ab + 1;
+      else if (/^[-\/]$/.test(w[i + 1].t) && w[i + 2] && !w[i + 2].neueZeile && /^\d{1,4}[a-z]?[,.;:)]*$/i.test(w[i + 2].t)) bis = w[i + 2].ab + /^\d+[a-z]?/i.exec(w[i + 2].t)![0].length;
+    }
+    let j = i - 1, start = -1; const letztes = ohneKlammer(w[j].t);
+    if (letztes.includes("-") && STRASSENENDE.test(letztes.slice(letztes.lastIndexOf("-") + 1)) && /\p{L}{2}/u.test(letztes.slice(0, letztes.lastIndexOf("-")))) { if (!/^[\p{L}]+(?:ungs|eits|ions|täts|dienst|schul|rechts)-\p{L}+$/iu.test(letztes)) start = j; } // nicht „Zahlungs-Weg 3“
+    else if (ANGEHAENGT.test(letztes) && !KEINE_STRASSE.test(letztes)) start = j;
+    else if (STRASSENWORT.test(letztes) && haengt(j - 1)) {
+      // „Alte Straße“, „Karl von Ossietzky Straße“, „Karl-Marx-⏎Straße“: höchstens vier Wörter davor
+      for (let k = j - 1; k >= 0 && k >= j - 4 && haengt(k); k--) { const t = ohneKlammer(w[k].t); if (NAMENSTEIL.test(t) && !VOR_KEIN_NAME.test(t) && !/[.]$/.test(t.replace(/^\p{Lu}[\p{L}]{0,3}\.$/u, ""))) start = k; else if (!KLEINTEIL.test(t) || start < 0) break; if (t !== w[k].t) break; }
+    }
+    if (start < 0 && nr[1].replace(/\D.*$/, "").length <= 3 && (NAMENSTEIL.test(letztes) || /^\p{L}+$/u.test(letztes))) {
+      // „Straße des 17. Juni“, „Platz der Einheit“, „Allee am Alten Hafen“: vom Straßenwort bis zur Nummer nur Namensteile
+      for (let k = j; k >= 0 && k >= j - 6 && haengt(k); k--) { const t = ohneKlammer(w[k].t); if (k < j - 1 && STRASSENWORT.test(t)) { if (KLEINTEIL.test(w[k + 1].t)) start = k; break; } if (!NAMENSTEIL.test(t) && !KLEINTEIL.test(t) && !TAGESZAHL.test(t)) break; }
+    }
+    if (start < 0) continue;
+    const ab = w[start].ab + (w[start].t.length - ohneKlammer(w[start].t).length), name = text.slice(ab, w[j].bis);
+    // „Anschrift: …, 24103 Kiel“ ersetzt die Maske selbst; eine Marke davor nähme ihr den Halt, und die ganze Zeile verschwände samt Frist und Betrag
+    if (/^\p{Lu}[\p{L}-]*(?: \p{Lu}[\p{L}-]*)*$/u.test(name) && /(?:anschrift|adresse)\s*:[ ]*$/i.test(text.slice(Math.max(0, ab - 20), ab)) && /^,[ ]?\d{5}[ ]\p{Lu}/u.test(text.slice(bis, bis + 12)) && text.indexOf(name) === text.lastIndexOf(name)) continue;
+    aus.add(text.slice(ab, bis)); aus.add(name); // der Straßenname einer erkannten Anschrift gilt auch ohne Nummer
+  }
+  return [...aus].sort((a, b) => b.length - a.length).map((wert) => ({ art: "ADRESSE", wert }));
+}
 /** Werte durch ⟦ART-n⟧ ersetzen (ganzes Wort, nie in einem Platzhalter; gleicher Wert = gleicher Platzhalter). Bis `zurueck` steht im Text nur die Marke ⟦Tn⟧ –
- *  mit drei fertigen Platzhaltern hielte die Maske den Text für schon pseudonymisiert und täte nichts. */
-export function typVerdecken(text: string, werte: Array<{ art: string; wert: string }>, map: Record<string, string>): { text: string; map: Record<string, string>; zurueck: (t: string) => string } {
-  const ganz = { ...map }, marken: string[] = [];
+ *  mit drei fertigen Platzhaltern hielte die Maske den Text für schon pseudonymisiert und täte nichts.
+ *  `marken` gemeinsam für alle Stücke eines Auftrags: jede Marke ist eindeutig, und eine Angabe der Maske, die eine Marke umschließt („⟦T1⟧, 24103 Kiel“), findet zurück (`markenAufloesen`). */
+export function typVerdecken(text: string, werte: Array<{ art: string; wert: string }>, map: Record<string, string>, marken: string[] = []): { text: string; map: Record<string, string>; zurueck: (t: string) => string } {
+  const ganz = { ...map };
   for (const { art, wert } of [...werte].sort((a, b) => b.wert.length - a.wert.length)) {
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"); if (!re.test(text)) continue; re.lastIndex = 0;
     let tok = Object.keys(ganz).find((k) => ganz[k] === wert);
@@ -327,18 +376,21 @@ export function typVerdecken(text: string, werte: Array<{ art: string; wert: str
   return { text, map: ganz, zurueck: (t) => (marken.length ? t.replace(/⟦T(\d+)⟧/g, (m, n) => marken[+n - 1] ?? m) : t) };
 }
 
+/** Werte der Zuordnung, in denen noch eine Marke ⟦Tn⟧ steht, auf den echten Text bringen (sonst käme beim Zurückführen „⟦T1⟧, 24103 Kiel“ heraus). */
+export const markenAufloesen = (map: Record<string, string>, marken: readonly string[]): Record<string, string> => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, typeof v === "string" && v.includes("⟦T") ? v.replace(/⟦T(\d+)⟧/g, (m, n) => map[marken[+n - 1]] ?? m) : v]));
+
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
   korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
   const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set(tab.flatMap((x) => x.namen))].filter((x) => !bleibt.has(x.toLowerCase()));
   // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
-  let vor = vorher; const werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => mailWerte(k.text))].filter((x) => !bleibt.has(x.wert.toLowerCase())), typ = klar.map((k) => { const v = typVerdecken(k.text, werte, vor); vor = v.map; return v; });
+  let vor = vorher; const marken: string[] = [], werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => [...mailWerte(k.text), ...strassenWerte(k.text)])].filter((x) => { const v = x.wert.toLowerCase(); return ![...bleibt].some((b) => v === b || (/\s/.test(b) && v.endsWith(` ${b}`))); }), typ = klar.map((k) => { const v = typVerdecken(k.text, werte, vor, marken); vor = v.map; return v; });
   const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, mitMarken(typ.map((v) => v.text).join("\n"), vor));
   const teile = doppelnamenTeile(m.map, klar.map((k) => k.text), korr.verdecken);
   if (teile.length) m.stuecke = m.stuecke.map((s) => { if (!s.fassung) return s; const iv = immerVerdecken(s.fassung, teile, korr.bleibt, m.map); m.map = iv.map; return iv.neu ? { ...s, fassung: iv.text, funde: s.funde + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; });
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
-  return { map: ohneMarken(m.map), stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
+  return { map: markenAufloesen(ohneMarken(m.map), marken), stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
 }
 /** Maske der Familienakte und breite Ergänzung für Texte ohne fremde Platzhalter. */
 function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string>): { stuecke: Stueck[]; map: Record<string, string> } {

@@ -22,6 +22,17 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   hängen die App auf. `ebnen` setzt darum nach zwölf Teilen einen Zeilenwechsel; gewöhnliche Namen bleiben. Die Ursache gehört in die Maske der FA (gemeldet), dann fällt der Schutz hier weg.
 - U+3164, U+115F, U+1160, U+FFA0 (unsichtbar und Buchstabe, PA-Fund): im Organizer nicht betroffen, jetzt in der Probe.
 
+## 0.4.53 (Code 93, Vorrat v74; HS5 22.12.2026): Straßen mit eigenem Straßenwort – nicht veröffentlicht, Merge und Ausgabe macht HS5
+
+- Fassung 0.4.53 in allen Versionsdateien, Vorrat `datei-organizer-v74`. Inhalt gegenüber 0.4.52 (#231): nur dieser Schutz. `KERN_STAND` unverändert.
+- **Lücke (auch in 0.4.51/0.4.52, Fund der PA, hier größer gemessen):** die gepinnte Maske kennt nur Straßen mit klein angehängtem Straßenwort („Fliederweg 17“). „Karl-Marx-Straße 5“, „Alte Straße 12“,
+  „Berliner Allee 10“, „Platz der Einheit 2“, „Straße des 17. Juni 5“, „Lerchenstieg 14“, „Lindenhof 3“, „Kornmarkt 7“ blieben im Satz lesbar, ohne Leck – auch mit „, 24103 Kiel“ dahinter; dicht waren sie meist nur im Anschriftblock oder hinter „Anschrift:“.
+- **Jetzt:** `strassenWerte` (`lib/maske-breit.ts`) liest Wort für Wort von der Hausnummer nach vorn (kein Muster über mehrere Wörter, keine Hänger) → ⟦ADRESSE-n⟧ in Auftrag, Getipptem und Co-Pilot; der
+  Straßenname gilt danach auch ohne Nummer. Marken ⟦Tn⟧ sind je Auftrag eindeutig, und die Zuordnung enthält nie eine Marke (`markenAufloesen`, sonst käme der Rückweg falsch zurück).
+- Probe `scripts/run-maske-strassen-tests.mjs` (128, im Bau, mit den Beispielen von PA und FA), Gegenprobe gegen a7eaa13 ROT. 7640 Prüftexte: 214 verschiedene Treffer; einer erkennbar keine Anschrift („Busbahnhof Steig 6“).
+  Angehängt auch -stieg, -pfad, -hof, -markt, -graben, -wall, -kamp … (`ANGEHAENGT`, Ausnahmen „Anstieg“, „Bahnhof“ … in `KEINE_STRASSE`).
+  **Grenze:** ohne Straßenwort („Hinter dem Hof 8“, „Lerchenfeld 3“) bleibt sie im Satz lesbar; bei „24103 Kiel“ ohne Komma bleibt der Ort stehen. Behebt die FA die Quelle, nachziehen und prüfen, ob das hier entfallen kann.
+
 ## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
 
 - Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
