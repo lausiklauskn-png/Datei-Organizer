@@ -16,6 +16,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.53 Handy-Ränder: ein Weg für alle Pro-Apps (HS5 22.12.2026, gemessen von Workflow PDF Pro, Zweig `claude/do-raender`) – vorbereitet, endgültig mit WPP-main 1.0.32
+
+- **Android:** `FensterRaender.java` (+ JVM-Probe) byte-gleich aus WPP (`tools/wpp-nachziehen.mjs`, Pin @ 69f31f3, **vorläufig** – nach WPP 1.0.32 vom main-Stand neu ziehen), eine Zeile nach
+  `super.onCreate`, `"SystemBars": { "insetsHandling": "disable" }`; im Paket keine Seite mit `viewport-fit=cover` (`ohneCover` in `tools/native/prepare-web.mjs`, einzige Abweichung von `app/`).
+  Der eigene Weg aus 0.4.49 (`--unten-frei` aus `MainActivity`) ist weg. Anlass: freie Fenster unter Android 12 – die Fensterleiste verdeckte den App-Kopf um bis zu 78 px.
+- **Browser und Rahmen:** `--sicher-oben/-unten/-links/-rechts`, NUR in `:root` (`src/styles.css`) festgelegt; `--unten-frei` = `--sicher-unten`. **Regel für Neues:** was fest am Rand steht, rechnet sie ein.
+- Proben `tests/raender-probe.mjs` (75: hoch, quer mit Tasten rechts/links, Tablet, ohne Ränder), Gegenprobe gegen 0.4.52 ROT (50); `test-native` 116 mit Gegenproben. Fotos `docs/vorschau/0.4.53/raender-*`.
+  **Grenzen:** am Gerät und im Emulator ungeprüft; die Dokumentansicht (#220) kommt dort dazu; Discovery fordert kein cover, dort hält der Browser den Rand.
+
 ## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
 
 - Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
