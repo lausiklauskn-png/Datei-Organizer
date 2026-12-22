@@ -42,6 +42,11 @@ for (const [n, w, h, ins] of FAELLE) { const k = await br.newContext({ viewport:
   await p.waitForTimeout(900); soll(`${n}: kein Fenster mehr offen, die Seiten sind zu sehen`, (await p.locator(".stapel-pruefen").count()) === 0);
   for (const s of ["ordner", "sortieren", "finden", "verlauf", "familienakte", "hilfe", "einstellungen", "landkarte"]) { await p.evaluate((s) => { location.hash = s; }, s); await p.waitForTimeout(300); await pruefe(s); }
   await p.evaluate(() => scrollTo(0, 1e6)); await p.waitForTimeout(200); await pruefe("Seitenende");
+  if (!G) { // Dokumentansicht (#220) deckt die ganze Fläche: Kopf und Werkzeuge frei
+    await p.locator("[data-dateien-eingabe]").first().setInputFiles([]).catch(() => {}); await p.evaluate(() => { location.hash = "ordner"; }); await p.locator("[data-dateien-eingabe]").setInputFiles([{ name: "q.pdf", mimeType: "application/pdf", buffer: pdf }]); await p.waitForSelector(".stapel-pruefen");
+    await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click(); await p.waitForSelector(".stapel-pruefen", { state: "detached" }); await p.waitForTimeout(500); await p.evaluate(() => { location.hash = "finden"; });
+    await p.locator('[data-datei*="q.pdf"]').first().click(); await p.locator("[data-dokument-oeffnen]").first().click(); await p.waitForSelector("[data-dokument] [data-leser-seite] canvas"); await p.waitForTimeout(600); await pruefe("Dokumentansicht");
+    if (n !== "ohne Ränder") await p.screenshot({ path: `${FOTO}raender-dokument-${w}x${h}${n.includes("links") ? "-links" : ""}.png` }); await p.locator("[data-dok-zu]").click(); await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(300); }
   const g = p.locator("[data-leiste-griff]"); if (await g.count() && await g.isVisible()) { await g.click(); await p.waitForTimeout(300); await pruefe("Seitenleiste offen"); }
   await p.goto(B + "pseudonymisierer.html"); await p.waitForTimeout(800); await pruefe("Pseudonymisierer");
 } catch (e) { soll(`${n}: abgebrochen – ${String(e.message || e).split("\n")[0]}`, false); } await k.close(); }
