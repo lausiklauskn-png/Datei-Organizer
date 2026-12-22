@@ -119,6 +119,10 @@ async function alterBrief() {
   await p.evaluate(() => { location.hash = "finden"; }); await p.locator('[data-datei*="Brief 1 von 3"]').first().click(); const geteilt = async () => { await p.waitForFunction(() => window.__geteilt); const s = await p.evaluate(() => { const g = window.__geteilt; window.__geteilt = null; return g; }); return Buffer.from(s, "base64"); };
   await p.locator("[data-teilen]").first().click(); let g = await geteilt(); soll(W, "Teilen aus dem Steckbrief: sauber", !reste(g).length, reste(g).join(", "));
   await p.locator("[data-dokument-oeffnen]").first().click(); await p.waitForSelector("[data-dokument] [data-leser-seite] canvas.fertig"); await p.locator('[data-dok-knopf="teilen"], [data-dok-gruppe="teilen"], [data-dok-teilen]').first().click(); g = await geteilt(); soll(W, "Teilen aus dem Dokument: sauber", !reste(g).length, reste(g).join(", "));
+  // Meldet der Baustein „gemeinsam“ oder „angehaengt“ (ab Fassung 5), steht die rote Zeile auch beim Teilen da; ohne Kennung nicht
+  if (!AUS) { soll(W, "ohne Kennung keine Warnung", !(await p.locator("[data-pdf-warnung]").count()));
+    for (const grund of ["gemeinsam", "angehaengt"]) { await p.evaluate((x) => { const w = window.WFPPdfRein; w.bytes = async (b) => ({ bytes: b, geaendert: false, grund: x }); }, grund); await p.locator('[data-dok-knopf="teilen"], [data-dok-gruppe="teilen"], [data-dok-teilen]').first().click(); await geteilt();
+      const da = await bis(() => p.locator("[data-dokument] [data-pdf-warnung]").isVisible(), 5000); soll(W, `Kennung „${grund}“: rote Zeile`, da); if (da) await p.locator("[data-dokument] [data-pdf-warnung] button").click(); } }
   soll("Original", "gespeichert bleibt der alte Brief Byte für Byte", (await kopie(p, B1)).equals(vor)); await k.close();
 }
 soll("Probe", "sieht im Original alles (Kontrolle)", reste(Q).length === 4, reste(Q).join());

@@ -22,13 +22,16 @@ async function vonUnserenApps(b: Uint8Array, lib: Laden): Promise<boolean> {
   try { const d = await lib.PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false }); return [d.getProducer(), d.getCreator()].some((x) => ERSTELLER.some((n) => x?.startsWith(n))); } catch { return false; }
 }
 
+/** Der Baustein (ab Fassung 5) konnte nicht alles entfernen, ohne Sichtbares zu gefährden: gemeinsame Ressourcen bzw. angehängte Änderungen. */
+const UNSICHER = ["gemeinsam", "angehaengt"];
 /** Bytes für draußen: dieselben, wenn nichts zu tun ist. Geht das Aufräumen nicht, geht die Datei trotzdem mit – und die Warnung erscheint. */
 export async function fuerDraussen(d: Eintrag, b: Blob): Promise<Blob> {
   if (!/\.pdf$/i.test(d.name) && b.type !== "application/pdf") return b;
   try {
-    const lib = await pdfLibLaden(), rein = (window as unknown as { WFPPdfRein: { bytes: (b: Uint8Array, l: unknown, o: { gepackt: boolean }) => Promise<{ bytes: Uint8Array; geaendert: boolean }> } }).WFPPdfRein;
+    const lib = await pdfLibLaden(), rein = (window as unknown as { WFPPdfRein: { bytes: (b: Uint8Array, l: unknown, o: { gepackt: boolean }) => Promise<{ bytes: Uint8Array; geaendert: boolean; grund?: string }> } }).WFPPdfRein;
     const roh = new Uint8Array(await b.arrayBuffer()); if (!eigenerEintrag(d) && !(await vonUnserenApps(roh, lib as unknown as Laden))) return b;
     const r = await rein.bytes(roh, lib, { gepackt: true });
+    if (UNSICHER.includes(r.grund || "")) pdfWarnen();
     return r.geaendert ? new Blob([r.bytes as BlobPart], { type: "application/pdf" }) : b;
   } catch (e) { console.warn("PDF aufräumen", e); pdfWarnen(); return b; }
 }
