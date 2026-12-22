@@ -94,9 +94,10 @@ async function teilC() {
 }
 async function teilD() {
   const soll = melder("D App-Speicher voll"), { k, auf } = await umgebung(null, soll), p = await auf("#ordner"); await p.waitForSelector("[data-ablage]");
-  await p.evaluate(() => { const alt = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (w, s) { if (s === "zustand") throw new DOMException("voll", "QuotaExceededError"); return alt.apply(this, arguments); }; });
+  await p.evaluate(() => { const alt = window.__put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (w, s) { if (s === "zustand") throw new DOMException("voll", "QuotaExceededError"); return alt.apply(this, arguments); }; });
   await dazu(p, "eins"); await warte(1200);
-  const m = (await p.locator("[data-meldung]").allInnerTexts()).join(" "); soll(`Meldung statt Stille („${m.slice(0, 60)}…“)`, /nicht speichern/.test(m));
+  const m = (await p.locator("[data-speicher-voll]").allInnerTexts()).join(" "); soll(`bleibende Zeile statt Stille („${m.slice(0, 60)}…“)`, /nicht speichern/.test(m));
+  await p.evaluate(() => { IDBObjectStore.prototype.put = window.__put; }); await dazu(p, "zwei"); await warte(1200); soll("geht das Speichern wieder, verschwindet sie", (await p.locator("[data-speicher-voll]").count()) === 0 && m !== "");
   await k.close();
 }
 async function teilE() {
