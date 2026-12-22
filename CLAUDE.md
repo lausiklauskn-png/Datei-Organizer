@@ -40,7 +40,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (4, abgefangene Anfrage, Direkt und Kopieren), Gegenproben gegen 0.4.50 9a79408 ROT.
 ## 0.4.52 (Code 92, Vorrat v73) Einstellungen als eine Liste (HS5 22.12.2026, Zweig `claude/do-einstellungen-liste`, baut auf der Dokumentansicht) – nicht veröffentlicht, Merge macht HS5
 
-- Fassung 0.4.52 in allen Versionsdateien, Vorrat `datei-organizer-v73`; Inhalt gegenüber 0.4.52: Verlustschutz, Dokumentansicht, Einstellungsliste. „Was ist neu“ um drei Zeilen ergänzt.
+- Fassung 0.4.52 in allen Versionsdateien, Vorrat `datei-organizer-v73`; Inhalt gegenüber 0.4.51: Verlustschutz, Dokumentansicht, Einstellungsliste. „Was ist neu“ um drei Zeilen ergänzt.
 - **Eine Liste statt vieler Karten** (`src/einstellungen-liste.tsx`, `EinstListe`): je Abschnitt eine Zeile 36 px mit Symbol, Name und Zustand rechts (rot „…?“ = offen, grün ✓, grau = Wahl). Ein Tipp
   klappt auf, nur einer offen (`do-einst-offen-v1`; beim ersten Mal, was fehlt). Zugeklapptes bleibt aufgebaut, halb Getipptes geht nicht verloren. Sprünge („Erste Schritte“, „Arbeitsordner wählen ›“)
   öffnen den Abschnitt (`einstOeffnen`, `einstOeffnenUm`). **Neuer Abschnitt** = Eintrag in `EinstellungenSeite` (`src/seiten.tsx`), keine eigene Karte.
