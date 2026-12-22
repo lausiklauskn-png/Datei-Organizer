@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.53 Sehr lange Bindestrich-Wörter halten die Maske nicht an (HS5 22.12.2026, eigener Fund, Zweig `claude/do-ketten`) – nicht veröffentlicht, Merge macht HS5
+
+- **Fehler (auch in 0.4.51 und 0.4.52, kein Leck):** im Straßenmuster der gepinnten Maske (`maskeFunde`) verdoppelt jeder groß beginnende Teil von „Ab-Ab-Ab-…“ die Rechenzeit: 24 Teile 4 s, 50 Teile
+  hängen die App auf. `ebnen` setzt darum nach zwölf Teilen einen Zeilenwechsel; gewöhnliche Namen bleiben. Die Ursache gehört in die Maske der FA (gemeldet), dann fällt der Schutz hier weg.
+- U+3164, U+115F, U+1160, U+FFA0 (unsichtbar und Buchstabe, PA-Fund): im Organizer nicht betroffen, jetzt in der Probe.
+
 ## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
 
 - Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
@@ -53,7 +59,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Lücke (bis 0.4.51, veröffentlicht):** mit geschützten oder schmalen Leerzeichen (Word, PDF) blieben Telefonnummer und Nachname, mit U+034F, Variantenzeichen, breiten Ziffern, IBAN mit doppelten Leerzeichen, Telefon mit Tabulator und am Zeilenende getrennter Straße (PA-Fund und eigene Messung) weitere Angaben auf den Wegen „Mit großer KI sortieren“, Pseudonymisierer und getippter
   Text lesbar. Weiche Trennzeichen waren dort dicht (PseudoDoc nimmt sie weg), im Co-Pilot (für Nutzer noch nicht erreichbar) hebelten sie jede Angabe und die Prüfung auf KI-Anweisungen aus.
 - **Jetzt:** `ebnen` (`lib/maske-breit.ts`) macht jeden Text zuerst glatt (Unsichtbares weg, breite Zeichen und fremde Ziffern gewöhnlich, jeder Strich „-“ außer dem Gedankenstrich im Satz, IBAN über das Zeilenende zusammen, Trennung am Zeilenende zusammen, mehrere Leerzeichen nur in IBAN/Telefon; Spalten bleiben) – in `fremdeEntschaerfen` (alle drei Wege), `bekannteNamen`, `verrateneNamen`, `namenGross`; `anweisungStreng` (`src/ki-organizer.ts`)
-  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (77, im Bau), Gegenprobe gegen a7eaa13 ROT (57). **Grenze:** Name oder Telefonnummer über einen gewöhnlichen Zeilenumbruch hinweg („Frau Mara⏎Testfeld“) verdeckt die Maske nur zum Teil (an die FA gemeldet).
+  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (80, im Bau), Gegenprobe gegen a7eaa13 ROT (57). **Grenze:** Name oder Telefonnummer über einen gewöhnlichen Zeilenumbruch hinweg („Frau Mara⏎Testfeld“) verdeckt die Maske nur zum Teil (an die FA gemeldet).
 - **Tabellen mit Kopfzeile (HS5 M3):** „Name | Vorname | Geburtsdatum“ mit Tabulator, Leerzeichen, „;“, „|“ oder Komma blieb bis 0.4.51 ganz lesbar (Beschriftung links war dicht). `tabellenWerte` liest Kopf und Zeilen,
   Namen gelten danach im ganzen Auftrag, Datum/Telefon/Anschrift/Nummer bekommen ⟦ART-n⟧ (`typVerdecken`; bis nach der Maske nur Marken ⟦Tn⟧, sonst hielte sie den Text für schon pseudonymisiert). Ganze Mail-Adressen ebenso
   (vorher „⟦NAME-1⟧@example.test“). Von 7633 Prüftexten trifft es einen (richtig). **Grenze:** Tabellen, deren Zellen die Texterkennung einzeln untereinander setzt.
