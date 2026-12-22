@@ -1,15 +1,15 @@
 {
  "quelle": "lausiklauskn-png/Meine-Familienakte (lib/claudekern/, lib/claude-tor.ts)",
- "commit": "e64dba18c646fc38f78f9d1b7c5851d2497c78c9",
- "gezogen": "2026-12-03",
+ "commit": "ca42808fd18917cc01a1b6dea02e7cabe4df54dd",
+ "gezogen": "2026-12-22",
  "werkzeug": "tools/claudekern-nachziehen.mjs",
  "hinweis": "Nie von Hand ändern. In der Familienakte pflegen, dann hier nachziehen.",
  "dateien": {
   "lib/claudekern/kosten.ts": "f793f1aa89e791b20d9564fc16f839ae06ad063e44435c0f486ea3fa683f8e25",
   "lib/claudekern/werkzeuge.ts": "3fc2435a05b12bf7975252a599864e391497ec1b866b43b240749c36db970a2d",
-  "lib/claudekern/lauf.ts": "4ecd4be30305503509a11a46e048ecd15a404dec91a5fd46ef1fd0d5e5ed671c",
+  "lib/claudekern/lauf.ts": "34b7340d653d745ade6c70488113d640468bb9c023da196c2a8aa73d86937795",
   "lib/claudekern/schluessel.ts": "93125b8a96de9b4d6f52bd639ace5fe28c937902ea293f59247a0afd97da371f",
-  "lib/claudetor/claude-tor.ts": "27e0c5651296deb7c50cd99bef432b484d18da717109b1c33268aeba19745306"
+  "lib/claudetor/claude-tor.ts": "152e58d4cad21122a964149568111cfa1aa8580d7f1e370fd3500b7c954a422f"
  },
  "weichen": {
   "lib/claudetor/maske.ts": "../maske/maske.ts",

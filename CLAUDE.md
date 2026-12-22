@@ -16,6 +16,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.53 Maske und Co-Pilot-Kern @ FA ca42808 (HS5 22.12.2026, FA #462, Zweig `claude/do-maske-pin`, baut auf #226) – nicht veröffentlicht, Merge macht HS5
+
+- `lib/maske/`, `lib/claudekern/` (`lauf.ts`) und `lib/claudetor/claude-tor.ts` byte-gleich nachgezogen: verdeckt jeden Text ganz, behält nur Platzhalter aus der mitgegebenen Zuordnung, kennt mehr
+  Schreibweisen (Versichertennummer in Gruppen, Karten, Straße im Satz, Handy am Stück, Formular in einer Zeile). **Anschluss (`lib/maske-breit.ts`):** eigene Platzhalter bleiben jetzt direkt über die
+  Zuordnung, die Merker ⟦F1⟧ aus `firmenSchuetzen` stehen für die Dauer der Maske mit darin (`firmenMerker`); „Diesen Bereich“ ist kein Name (der Kern verdeckt jetzt auch seine Rückmeldungen).
+- **Offen, kommt mit FA 2.28.137 (beide Funde hier nachgestellt):** (1) die KI-Karte kürzt den Text VOR der Maske hart (`slice(0, je)`), eine angeschnittene IBAN, Steuernummer oder Mail blieb lesbar →
+  `sicherKuerzen` aus `stapel-werkzeug/kern/kuerzen.ts`; (2) weiche Trennzeichen in einer KI-Anweisung gehen an `anweisungPruefer` vorbei (nur Co-Pilot, für Nutzer noch nicht erreichbar).
+
 ## 0.4.51 (Code 91, Vorrat v72; HS5 22.12.2026, Datenschutz vorab) – noch nicht veröffentlicht (macht HS5 nach dem Merge von #224)
 
 - Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,

@@ -7,7 +7,7 @@
 // Darum verdeckt der Organizer nach der Maske alles „Mögliche“ – so wie die Maske bis 0.4.40: das ganze Wortpaar wird ein Platzhalter
 // ⟦NAME-n⟧ (kein Namensteil einzeln, kein Nachname allein – sonst würde „Beispielstadt“ verdeckt, nur weil „Lea Beispiel“ vorkommt).
 // Was irgendwo mit Rechtsform steht („Stadtwerke Nordheim“ neben „Stadtwerke Nordheim GmbH“) und was bleiben soll, bleibt lesbar.
-import { istPseudonymisiert, maskieren, type MaskeProfil } from "./maske/maske.ts";
+import { maskieren, type MaskeProfil } from "./maske/maske.ts";
 import { istStopp } from "./maske/namensmuster.ts";
 import type { Pseudonymisierer } from "./maske/ki-auftrag.ts";
 import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.ts";
@@ -15,25 +15,26 @@ import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.
 // 0.4.51 (HS5 22.12.2026, Datenschutz): `maskieren` gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile
 // ⟦PSEUDONYMISIERT…⟧ oder mindestens drei ⟦WORT-n⟧). Steht so etwas in einem fremden Dokument oder in einer getippten Antwort, gingen Namen und IBAN im
 // Klartext an die KI. Darum werden die Klammern vor der Maske entschärft: aus ⟦NAME-1⟧ wird [NAME-1]. Nur ⟦F3⟧ (firmenSchuetzen, reine Nummer) bleibt.
-// `bekannt`: Platzhalter unserer eigenen Zuordnung (Antworten an die KI, Co-Pilot) – sie kommen danach wieder, der übrige Text wird normal verdeckt.
+// `bekannt`: Platzhalter unserer eigenen Zuordnung (Antworten an die KI, Co-Pilot) bleiben, der übrige Text wird normal verdeckt.
+// Seit Maske @ FA ca42808 (2.28.136) entschärft die Maske selbst und behält nur, was in der mitgegebenen Zuordnung steht. Hier bleibt der eigene Schritt
+// davor, weil die breite Ergänzung denselben Text liest; ⟦F3⟧ steht darum für die Dauer der Maske mit in der Zuordnung (`firmenMerker`).
 export const SCHON_PSEUDO = "Text sieht schon pseudonymisiert aus";
-export function fremdeEntschaerfen(text: string, bekannt: Record<string, string> = {}): { text: string; zurueck: (t: string) => string } {
-  const eigene: string[] = [];
-  const aus = text.replace(/⟦([^⟦⟧]*)⟧|[⟦⟧]/g, (m, innen?: string) => {
+export function fremdeEntschaerfen(text: string, bekannt: Record<string, string> = {}): string {
+  return text.replace(/⟦([^⟦⟧]*)⟧|[⟦⟧]/g, (m, innen?: string) => {
     if (innen === undefined) return m === "⟦" ? "[" : "]";
-    if (/^F\d+$/.test(innen)) return m;
-    if (Object.hasOwn(bekannt, m)) { let i = eigene.indexOf(m); if (i < 0) i = eigene.push(m) - 1; return `⟦P${i + 1}⟧`; }
-    return `[${innen}]`;
+    return FIRMA.test(m) || Object.hasOwn(bekannt, m) ? m : `[${innen}]`;
   });
-  return { text: aus, zurueck: (t) => (eigene.length ? t.replace(/⟦P(\d+)⟧/g, (m, n) => eigene[+n - 1] ?? m) : t) };
 }
+const FIRMA = /^⟦F\d+⟧$/;
+/** Die Merker aus `firmenSchuetzen` als Einträge der Zuordnung – mit einem Wert, der in keinem Text vorkommt. */
+const firmenMerker = (texte: string[]): Record<string, string> => Object.fromEntries([...new Set(texte.flatMap((t) => t.match(/⟦F\d+⟧/g) || []))].map((k) => [k, `\uE000${k.slice(1, -1)}\uE001`]));
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 0.4.45 (Klaus 17.12.2026, Lohnsteuerbescheinigung): Formular- und Fachwörter sind keine Namen. „Einbehaltene Lohnsteuer“, „Steuerklasse Faktor“,
 // „Arbeitgeberanteil zur Rentenversicherung“ wurden als Wortpaar ⟦NAME-n⟧ verdeckt – die KI sah dann nicht, was für ein Schriftstück es ist.
 // Ein „möglicher Name“ bleibt lesbar, wenn eines seiner Wörter ein Fachwort ist (Endung oder Anfang wie unten) oder ein kleingeschriebenes
 // Füllwort enthält („zur“, „des“) – echte Personennamen haben beides nicht.
-const FACH_ENDE = /(steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
+const FACH_ENDE = /(bereich|steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
 const FACH_ANFANG = /^(einbehalten|gesamt|brutto|netto|steuer|lohn|kinder|kirchen|solidarit|sozial|renten|kranken|pflege|arbeitslos|arbeitgeber|arbeitnehmer|finanz|einkommen|umsatz|mehrwert)/i;
 const ORTSTEIL = /^(mitte|nord|süd|ost|west|innenstadt|altstadt|neustadt|zentrum)$/i;
 // Prüf-Sitzung 17.12. (Punkt 10): statt nur einer Wortliste auch Hauptwort-Endungen (-ung, -heit, -keit, -schaft, -tion …) und
@@ -54,7 +55,7 @@ const ROLLE = /^(beruf|tätigkeit|bevollmächtigte|bevollmächtigter|kontoinhabe
 const EINRICHTUNG = /^(krankenkasse|pflegekasse|kasse|sparkasse|kreissparkasse|bank|volksbank|raiffeisenbank|versicherung|stadtwerke|werke|verlag|verein|klinik|klinikum|schule|gemeinde|stadt|amtsgericht|landgericht|finanzamt|jobcenter|agentur)$/i;
 const istFachWort = (x: string) => BERUF_ENDE.test(x) || ROLLE.test(x) || /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x) || GESUND_WORT.test(x) || TITEL.test(x) || KOPF_ENDE.test(x);
 /** Gebeugtes Eigenschaftswort („Allgemeine“, „Private“, „Maßgebendes“, „Erster“, „Neuer“) – nur vor einem Fachwort ausgewertet. */
-const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll)(e|er|es|en|em)$/i.test(x)
+const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll|dies|jen|jed|welch|solch)(e|er|es|en|em)$/i.test(x)
   || (x.length >= 6 && /(t|st|ch|at|ell|end|er|ig|al|iv|ein|isch|lich|ar)(e|er|es|en|em)$/i.test(x));
 /** Ist das ein Fach-/Formularwort-Paar statt eines Namens? (mindestens ein Fachwort) */
 export function fachwortPaar(v: string): boolean {
@@ -230,10 +231,10 @@ export function nummernFunde(text: string): string[] {
 
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
-  const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
-  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i].text })), nummern.length ? { ...korr, verdecken: [...korr.verdecken, ...nummern] } : korr, vorher);
+  const nummern = [...new Set(klar.flatMap(nummernFunde))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
+  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i] })), nummern.length ? { ...korr, verdecken: [...korr.verdecken, ...nummern] } : korr, { ...vorher, ...firmenMerker(klar) });
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
-  return { map: m.map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(s.fassung), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
+  return { map: Object.fromEntries(Object.entries(m.map).filter(([k]) => !FIRMA.test(k))), stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, leck: s.schon ? SCHON_PSEUDO : s.leck })) };
 }
 /** Maske der Familienakte und breite Ergänzung für Texte ohne fremde Platzhalter. */
 function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string>): { stuecke: Stueck[]; map: Record<string, string> } {
@@ -278,9 +279,9 @@ function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur,
   return { stuecke: fertig, map };
 }
 
-/** Dasselbe Netz für ein Tor (Co-Pilot): Text entschärfen, verdecken lassen, eigene Platzhalter zurücksetzen. */
+/** Dasselbe für ein Tor (Co-Pilot): fremde Platzhalter entschärfen, dann verdecken. Hält die Maske den Text für schon verdeckt, meldet das Tor selbst ein Leck. */
 export function torSichern<E extends { text: string; map: Record<string, string>; leck: string | null }>(verdecken: (text: string, map: Record<string, string>) => E): (text: string, map: Record<string, string>) => E {
-  return (text, map) => { const k = fremdeEntschaerfen(text, map), r = verdecken(k.text, map); return { ...r, text: k.zurueck(r.text), leck: istPseudonymisiert(k.text) ? SCHON_PSEUDO : r.leck }; };
+  return (text, map) => verdecken(fremdeEntschaerfen(text, map), map);
 }
 
 // 0.4.51 (HS5 22.12.2026, Datenschutz): ein Name ohne Anrede („Zahlt Finkenstedt mehr?“, „Vertrag Finkenstedt.pdf“) sieht für die Maske wie ein gewöhnliches
