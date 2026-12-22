@@ -545,6 +545,8 @@ jobs:
           if [ "$rc" != 1 ] || ! grep -q "ROT$" "$RUNNER_TEMP/strassen.txt"; then echo "Gegenprobe Straßen NICHT rot ($rc)"; exit 1; else echo "Gegenprobe Straßen rot wie erwartet"; fi
           rc=0; node scripts/run-lohn-kopf-tests.mjs --wurzel "$RUNNER_TEMP/alt-unsichtbar" > "$RUNNER_TEMP/lohnkopf.txt" || rc=$?; cat "$RUNNER_TEMP/lohnkopf.txt"
           if [ "$rc" != 1 ] || ! grep -q "ROT$" "$RUNNER_TEMP/lohnkopf.txt"; then echo "Gegenprobe Lohn-Tabellenkopf NICHT rot ($rc)"; exit 1; else echo "Gegenprobe Lohn-Tabellenkopf rot wie erwartet"; fi
+          rc=0; node scripts/run-maske-tempo-tests.mjs --wurzel "$RUNNER_TEMP/alt-unsichtbar" > "$RUNNER_TEMP/tempo.txt" || rc=$?; cat "$RUNNER_TEMP/tempo.txt"
+          if [ "$rc" != 1 ] || ! grep -q "ROT$" "$RUNNER_TEMP/tempo.txt"; then echo "Gegenprobe Zeitprobe NICHT rot ($rc)"; exit 1; else echo "Gegenprobe Zeitprobe rot wie erwartet"; fi
       - name: 0.4.51 – Datenschutz, fremde Platzhalter in Dokumenten (abgefangene Anfrage; Gegenprobe 0.4.50 9a79408 muss ROT sein)
         run: |
           node tests/ki-fremd-probe.mjs
