@@ -36,6 +36,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   gaben ihn weiter. Jetzt `istTabellenkopf` für alle, nie gelernt, nie Vorbild, Lernregeln darauf fallen weg, Neu-Einordnen ersetzt ihn (`KERN_STAND` 2.28.138, läuft einmal nach dem Update).
 - **Betrag (Fehler auch in 0.4.51–0.4.53):** Netto-Abzüge-Block da, aber „Auszahlung“ nicht lesbar → das Gesamt-Brutto galt als SICHER. Jetzt der Betrag darunter, der genau Netto ∓ Abzüge ist, sonst „bitte prüfen“.
 - **Scan-Tag als Datum:** ein bestätigtes (nicht von Hand gesetztes) Datum, dessen Jahr nirgends im Text steht, fällt beim Neu-Einordnen weg.
+- **Proben mit fertiger Liste:** den Kern-Stand nur über `kernStand(WURZEL)` (`tests/_kern-stand.mjs`) vormerken – ein fest eingetragener ließ die App nach der Erhöhung neu einordnen (CI rot, `titel-sammel`, `neu-auswerten`).
 - Probe `scripts/run-lohn-kopf-tests.mjs` (44, im Bau), Gegenprobe gegen a7eaa13 ROT (16). 7549 Prüftexte: kein Wert geändert. **Kern – die FA zieht nach**; das Paket `stapel-werkzeug/kern/benennen.ts` nimmt den
   Tabellenkopf noch als Gegenpartei (an die FA gemeldet).
 
