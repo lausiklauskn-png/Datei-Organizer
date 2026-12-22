@@ -20,7 +20,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - **Fehler (seit 0.4.32, nur „Auf dem Gerät“/Whisper):** ein Stopp, bevor das Mikrofon offen war, ging verloren – das Mikrofon blieb an, die Aufnahme wurde nie fertig. Schutz in der Hülle (`src/aufnahme-sicher.ts`),
   der gepinnte Sprachkern bleibt unverändert; fällt weg, sobald Mein Rezeptbuch die Quelle behoben hat. **Regel:** aufnehmen nur über `aufnehmenSicher`.
-- Probe `tests/sr-probe.mjs` (35, Mikrofon öffnet 1,5 s verspätet), gegen den Bau davor ROT (4). Am Gerät ungeprüft.
+- **Drei weitere Fälle (Fund von Private Brain):** (1) scheitert der Kern NACH dem Öffnen, schließt die Hülle das Mikrofon; (2) „Android“ und Whisper mit gewähltem Mikrofon: ein Stopp,
+  während das Plugin noch startet oder umleitet, beendet sofort, was danach noch aufgeht, wird beendet (`androidWeg`, `whisperWeg` in `src/diktat.ts`; `lib/sprache/` unverändert);
+  (3) Browser mit fest gewähltem Mikrofon: war schon durch `aufnehmenSicher` abgedeckt, jetzt mit eigener Probe.
+- Probe `tests/sr-probe.mjs` (42), Gegenprobe gegen den Stand vor den drei Fällen ROT (6), gegen den Stand ohne Schutz (#240) auch Fall 3 ROT. Am Gerät ungeprüft.
 
 ## 0.4.55 Maske @ FA dba6a8cd: Straßen in der Maske selbst (HS5 22.12.2026, Zweig `claude/do-maske-138`, baut auf #240) – nicht veröffentlicht, Merge macht HS5
 
