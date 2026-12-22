@@ -1365,7 +1365,7 @@ export function EinstellungenSeite({ z, gehe }: P) {
   const [tz, setTz] = useState<TresorZustand | null>(null);
   useEffect(() => { if (!tresor) return; let weg = false; const h = () => void tresorStand().then((x) => { if (!weg) setTz(x); }); h(); const t = setInterval(h, 3000); return () => { weg = true; clearInterval(t); }; }, [tresor]);
   const los = async (f: () => Promise<unknown>) => { setLaeuft(true); try { await f(); } catch (e) { z.setMeldung({ text: (e as Error).message, art: "fehler" }); } finally { setLaeuft(false); } };
-  // 0.4.51: EINE Liste mit Zustand je Zeile statt vieler Karten untereinander (src/einstellungen-liste.tsx)
+  // 0.4.52: EINE Liste mit Zustand je Zeile statt vieler Karten untereinander (src/einstellungen-liste.tsx)
   const liste: Abschnitt[] = [
     ...(arbeitMoeglich() ? [{ id: "arbeit", titel: "Arbeitsplatz", symbol: <FolderTree/>, inhalt: <div data-einst-arbeit><ArbeitKarte z={z} laeuft={laeuft} los={los}/></div>,
       stand: (): EinstStand => z.arbeitFehlt ? { text: "nicht erreichbar?", art: "offen" } : !z.arbeit ? { text: "App-Speicher" } : !amArbeitsplatz(z.arbeit) ? { text: "umziehen?", art: "offen" } : { text: `${z.arbeit.name} ✓`, art: "gut" } }] : []),
@@ -1423,10 +1423,10 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
-        <li>Datenschutz bei der KI: Dokumente, in denen schon Platzhalter wie in einem verdeckten Text stehen, werden jetzt ebenso vollständig verdeckt.</li>
         <li>PDFs groß lesen: im Steckbrief „Lesen und markieren“ – suchen, in fünf Farben markieren, unterstreichen, Notizen am Rand, Text kopieren, Seiten drehen, ziehen, entfernen und mit anderen PDFs zusammenführen. Dein Original bleibt unverändert, Änderungen liegen in „… – bearbeitet“.</li>
         <li>Nichts geht verloren, wenn die App mitten im Speichern endet: deine letzten Änderungen kommen beim nächsten Start von selbst zurück. Auch angefangene Eingaben bleiben stehen, wenn du die Seite wechselst.</li>
         <li>Einstellungen sind eine Liste: je Zeile siehst du gleich den Zustand, ein Tipp klappt auf.</li>
+        <li>Datenschutz: Was an eine KI geht, ist jetzt auch dann verdeckt, wenn ein Dokument schon fremde Platzhalter enthält – und auch dein eigener Auftragstext im Pseudonymisierer.</li>
         <li>Neue Dateien kommen immer zu dem dazu, was schon in der Liste steht – über jeden Weg, auch ein anderer Ordner. Eine Datei mit gleichem Namen überschreibt nichts mehr. Neu anfangen geht nur über „Neu beginnen“.</li>
         <li>Drittes Ziel „Private Brain Pro“: in der Android-App gehen Dateien und Sortierung über den Pro-Tresor auch an Private Brain Pro.</li>
         <li>Am Tablet und Handy mit eingeblendeter Navigationsleiste liegen Knöpfe, Fenster und Leisten unten nicht mehr darunter.</li>

@@ -33,7 +33,7 @@ export type Steckbrief = {
   zeitraum?: { von: string; bis: string };
   /** 0.4.48: getrennter Brief – Quelldatei, deren Größe und Seiten (1-basiert); die Akte erkennt daran eine erneute Übergabe. */
   herkunft?: { datei: string; groesse?: number; seiten: number[] };
-  /** 0.4.51: bearbeitete Fassung (Markierungen, Notizen, Seiten) – SHA-256 des unveränderten Originals. */
+  /** 0.4.52: bearbeitete Fassung (Markierungen, Notizen, Seiten) – SHA-256 des unveränderten Originals. */
   fassungVon?: string;
   nummern: Array<{ art: string; wert: string }>;
   sicherheit: Record<string, "sicher" | "bitte prüfen" | "von dir" | "gelernt">;

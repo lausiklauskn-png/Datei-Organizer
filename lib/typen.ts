@@ -55,7 +55,7 @@ export type Datei = {
   /** 0.4.50 (HS5 21.12.): Ordner, aus dem die Datei kam, und ihr Pfad darin – in der Liste können mehrere Ordner stehen, und eine geänderte Datei heißt
    *  dort „Name (2)“. Nur zum Wieder-Öffnen des Originals, geht nicht in den Index. */
   quelle?: { art: string; name: string; merkId?: string; pfad: string };
-  /** 0.4.51 (HS5 22.12.): von dir bearbeitete Fassung (Markierungen, Notizen, Seiten) – Pfad des unveränderten Originals in derselben Liste.
+  /** 0.4.52 (HS5 22.12.): von dir bearbeitete Fassung (Markierungen, Notizen, Seiten) – Pfad des unveränderten Originals in derselben Liste.
    *  Nur Oberfläche; in den Index geht `fassungVonSha`. */
   fassungVon?: string;
   /** SHA-256 dieses Originals, beim Anlegen der Fassung gemerkt (gilt auch, wenn das Original die Liste schon verlassen hat). Index-Feld `fassungVon`:

@@ -38,7 +38,7 @@ const messen = (p) => p.evaluate(() => {
 });
 const zuGross = (l, MASS, TOL) => l.filter((k) => k.h > (MASS[k.art] ?? 999) + TOL);
 const SEITEN = ["ordner", "sortieren", "finden", "verlauf", "akte", "einstellungen"];
-/** 0.4.51: Einstellungen sind eine Liste – jeden Abschnitt aufklappen und einzeln messen, damit nichts Zugeklapptes ungemessen bleibt. */
+/** 0.4.52: Einstellungen sind eine Liste – jeden Abschnitt aufklappen und einzeln messen, damit nichts Zugeklapptes ungemessen bleibt. */
 const jeAbschnitt = async (p, s, f) => { const ids = s === "einstellungen" ? await p.locator("[data-einst-knopf]").evaluateAll((l) => l.map((x) => x.dataset.einstKnopf)) : []; if (!ids.length) return f();
   const aus = []; for (const id of ids) { const k = p.locator(`[data-einst-knopf="${id}"]`); if ((await k.getAttribute("aria-expanded")) !== "true") await k.click(); await p.waitForTimeout(120); aus.push(...await f()); } return aus; };
 const browser = await chromium.launch();

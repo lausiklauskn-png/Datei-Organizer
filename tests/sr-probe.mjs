@@ -52,7 +52,7 @@ try {
   await ctx.grantPermissions(["microphone"]);
   await ctx.route(/cdn\.jsdelivr\.net|huggingface\.co/, (r) => r.abort());   /* kein Modell aus dem Netz */
   await ctx.addInitScript(ERKENNUNG);
-  await ctx.addInitScript(() => { try { if (localStorage.getItem("do-einst-offen-v1") === null) localStorage.setItem("do-einst-offen-v1", "sprache"); } catch { /* */ } }); // 0.4.51: Abschnitt der Einstellungsliste offen
+  await ctx.addInitScript(() => { try { if (localStorage.getItem("do-einst-offen-v1") === null) localStorage.setItem("do-einst-offen-v1", "sprache"); } catch { /* */ } }); // 0.4.52: Abschnitt der Einstellungsliste offen
   const page = await ctx.newPage(); const fehler = []; page.on("pageerror", (e) => fehler.push(String(e)));
   await page.goto(basis + "#finden");
 
@@ -146,7 +146,7 @@ try {
     };
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { AndroidDiktat: P } };
   });
-  await actx.addInitScript(() => { try { if (localStorage.getItem("do-einst-offen-v1") === null) localStorage.setItem("do-einst-offen-v1", "sprache"); } catch { /* */ } }); // 0.4.51: Abschnitt der Einstellungsliste offen
+  await actx.addInitScript(() => { try { if (localStorage.getItem("do-einst-offen-v1") === null) localStorage.setItem("do-einst-offen-v1", "sprache"); } catch { /* */ } }); // 0.4.52: Abschnitt der Einstellungsliste offen
   const ap = await actx.newPage(); const afehler = []; ap.on("pageerror", (e) => afehler.push(String(e)));
   await ap.goto(basis + "#einstellungen"); await ap.waitForSelector("[data-spracherkennung]", { timeout: 15000 });
   await ap.waitForFunction(() => document.querySelectorAll("[data-sr-mikrofon] option").length > 1, null, { timeout: 5000 }).catch(() => {});
