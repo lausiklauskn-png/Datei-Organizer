@@ -44,12 +44,18 @@ export function fremdeEntschaerfen(text: string, bekannt: Record<string, string>
   return { text: aus, zurueck: (t) => (eigene.length ? t.replace(/⟦P(\d+)⟧/g, (m, n) => eigene[+n - 1] ?? m) : t) };
 }
 
+// Seit Maske @ FA e86aa65 (2.28.136) entschärft die Maske fremde Platzhalter selbst und behält nur, was in der mitgegebenen Zuordnung steht. Unsere Marken im Text
+// (⟦Fn⟧ Firmen, ⟦Pn⟧ eigene Platzhalter, ⟦Tn⟧ Tabellenwerte) stehen darum für die Dauer der Maske mit einem Wert darin, der in keinem Text vorkommt.
+const MARKE_RE = /^⟦[FPT]\d+⟧$/;
+export const mitMarken = (text: string, map: Record<string, string>): Record<string, string> => ({ ...map, ...Object.fromEntries([...new Set(text.match(/⟦[FPT]\d+⟧/g) || [])].map((k) => [k, `\uE000${k.slice(1, -1)}\uE001`])) });
+export const ohneMarken = (map: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(map).filter(([k]) => !MARKE_RE.test(k)));
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 0.4.45 (Klaus 17.12.2026, Lohnsteuerbescheinigung): Formular- und Fachwörter sind keine Namen. „Einbehaltene Lohnsteuer“, „Steuerklasse Faktor“,
 // „Arbeitgeberanteil zur Rentenversicherung“ wurden als Wortpaar ⟦NAME-n⟧ verdeckt – die KI sah dann nicht, was für ein Schriftstück es ist.
 // Ein „möglicher Name“ bleibt lesbar, wenn eines seiner Wörter ein Fachwort ist (Endung oder Anfang wie unten) oder ein kleingeschriebenes
 // Füllwort enthält („zur“, „des“) – echte Personennamen haben beides nicht.
-const FACH_ENDE = /(steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
+const FACH_ENDE = /(bereich|steuer|steuern|lohn|löhne|gehalt|zuschlag|freibetrag|freibeträge|klasse|faktor|versicherung|anteil|beitrag|beiträge|betrag|beträge|bescheinigung|merkmal|merkmale|nummer|summe|zeitraum|verhältnis|verhältnisses|abzug|abzüge|bezüge|rente|kasse|amt|geld|kosten|gebühr|gebühren|miete|zins|zinsen|prämie|leistung|leistungen|forderung|zahlung|einkommen|einkünfte|arbeitnehmer|arbeitnehmers|arbeitgeber|arbeitgebers|vertrag|bescheid|rechnung|abrechnung|mitteilung|nachweis|erklärung|zulage|pauschale|entgelt|vergütung|bonus|urlaub|stunden|monat|jahr|datum|tage)$/i;
 const FACH_ANFANG = /^(einbehalten|gesamt|brutto|netto|steuer|lohn|kinder|kirchen|solidarit|sozial|renten|kranken|pflege|arbeitslos|arbeitgeber|arbeitnehmer|finanz|einkommen|umsatz|mehrwert)/i;
 const ORTSTEIL = /^(mitte|nord|süd|ost|west|innenstadt|altstadt|neustadt|zentrum)$/i;
 // Prüf-Sitzung 17.12. (Punkt 10): statt nur einer Wortliste auch Hauptwort-Endungen (-ung, -heit, -keit, -schaft, -tion …) und
@@ -70,7 +76,7 @@ const ROLLE = /^(beruf|tätigkeit|bevollmächtigte|bevollmächtigter|kontoinhabe
 const EINRICHTUNG = /^(krankenkasse|pflegekasse|kasse|sparkasse|kreissparkasse|bank|volksbank|raiffeisenbank|versicherung|stadtwerke|werke|verlag|verein|klinik|klinikum|schule|gemeinde|stadt|amtsgericht|landgericht|finanzamt|jobcenter|agentur)$/i;
 const istFachWort = (x: string) => BERUF_ENDE.test(x) || ROLLE.test(x) || /^\p{Ll}/u.test(x) || FACH_ENDE.test(x) || FACH_ANFANG.test(x) || ORTSTEIL.test(x) || NOMEN_ENDE.test(x) || STELLE.test(x) || GESUND_WORT.test(x) || TITEL.test(x) || KOPF_ENDE.test(x);
 /** Gebeugtes Eigenschaftswort („Allgemeine“, „Private“, „Maßgebendes“, „Erster“, „Neuer“) – nur vor einem Fachwort ausgewertet. */
-const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll)(e|er|es|en|em)$/i.test(x)
+const istEigenschaft = (x: string) => EIGENSCHAFT.test(x) || /^(neu|alt|erst|zweit|dritt|letzt|nächst|groß|klein|hoch|voll|dies|jen|jed|welch|solch)(e|er|es|en|em)$/i.test(x)
   || (x.length >= 6 && /(t|st|ch|at|ell|end|er|ig|al|iv|ein|isch|lich|ar)(e|er|es|en|em)$/i.test(x));
 /** Ist das ein Fach-/Formularwort-Paar statt eines Namens? (mindestens ein Fachwort) */
 export function fachwortPaar(v: string): boolean {
@@ -315,9 +321,11 @@ export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], ko
   const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set(tab.flatMap((x) => x.namen))].filter((x) => !bleibt.has(x.toLowerCase()));
   // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
   let vor = vorher; const werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => mailWerte(k.text))].filter((x) => !bleibt.has(x.wert.toLowerCase())), typ = klar.map((k) => { const v = typVerdecken(k.text, werte, vor); vor = v.map; return v; });
-  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, vor);
+  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, mitMarken(typ.map((v) => v.text).join("\n"), vor));
+  const teile = doppelnamenTeile(m.map);
+  if (teile.length) m.stuecke = m.stuecke.map((s) => { if (!s.fassung) return s; const iv = immerVerdecken(s.fassung, teile, korr.bleibt, m.map); m.map = iv.map; return iv.neu ? { ...s, fassung: iv.text, funde: s.funde + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; });
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
-  return { map: m.map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
+  return { map: ohneMarken(m.map), stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
 }
 /** Maske der Familienakte und breite Ergänzung für Texte ohne fremde Platzhalter. */
 function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string>): { stuecke: Stueck[]; map: Record<string, string> } {
@@ -362,6 +370,11 @@ function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur,
   return { stuecke: fertig, map };
 }
 
+/** Die Maske @ FA e86aa65 nimmt einen Doppelnamen als Ganzes; ein Teil davon, der allein steht („Lüdtke auch“ nach „Mara Müller-Lüdtke“), blieb danach lesbar.
+ *  Jeder Teil eines verdeckten Doppelnamens gilt darum auch einzeln. */
+export function doppelnamenTeile(map: Record<string, string>): string[] {
+  return [...new Set(Object.entries(map).filter(([k, v]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(k) && typeof v === "string" && !/[\d@]/.test(v)).flatMap(([, v]) => v.split(/[\s,]+/).filter((w) => w.includes("-")).flatMap((w) => w.split("-"))).filter((w) => /^\p{Lu}\p{L}{2,}$/u.test(w) && namensWort(w)))];
+}
 /** Dasselbe Netz für ein Tor (Co-Pilot): Text entschärfen, verdecken lassen, eigene Platzhalter zurücksetzen. */
 export function torSichern<E extends { text: string; map: Record<string, string>; leck: string | null }>(verdecken: (text: string, map: Record<string, string>) => E): (text: string, map: Record<string, string>) => E {
   return (text, map) => { const k = fremdeEntschaerfen(text, map), r = verdecken(k.text, map); return { ...r, text: k.zurueck(r.text), leck: istPseudonymisiert(k.text) ? SCHON_PSEUDO : r.leck }; };

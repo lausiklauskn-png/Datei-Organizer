@@ -22,6 +22,17 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v73`. Inhalt gegenüber 0.4.51 (a7eaa13): #219 Schutz vor Verlust, #226 und #230 Datenschutz, #228 kein Neustart.
   `KERN_STAND` unverändert. Dokumentansicht, Einstellungen-Liste und `fassungVon` (#220, #221, #223, #225, #229) folgen als 0.4.53 (Code 93, Vorrat v74).
 
+## 0.4.52 Pins @ FA e86aa65: Kürzen vor der Maske, Bildfix beim Trennen (HS5 22.12.2026, #231) – nicht veröffentlicht, Merge macht HS5
+
+- **Nachgezogen aus der Familienakte @ `e86aa65` (FA 2.28.136):** `stapel-werkzeug/`, `lib/maske/`, `lib/claudekern/`, `lib/claudetor/claude-tor.ts`.
+- **Bild beim Trennen:** bis 0.4.51 konnte im getrennten Brief ein sichtbares Bild fehlen (Formular-Objekt, Anmerkung, weiche Maske zeichnet es). Jetzt wird eine Seite nur
+  verschlankt, wenn sicher ist, was sie zeichnet; das Original war nie betroffen. Probe `scripts/run-stapel-bild-tests.mjs` (15, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (10).
+- **Kürzen vor der Maske:** lange Texte wurden hart geschnitten (3000/1200 Zeichen je Brief, Co-Pilot 20.000) – am Schnitt blieb ein lesbarer Rest von IBAN, Steuernummer, Mail,
+  Telefon oder Straße. Jetzt `fuerKiKuerzen` (`src/ki-kuerzen.ts`, Kern `kern/kuerzen.ts`), auch für Texte, die die App selbst schon auf 1500/20.000 gekürzt hat.
+  **Regel:** was an eine KI geht, nie mit `slice` kürzen. Probe `scripts/run-ki-kuerzen-tests.mjs` (22, im Bau), Gegenprobe gegen a7eaa13 ROT (14); `ki-fremd-probe` jetzt 10.
+- **Doppelname als Ganzes (Fund, an die FA gemeldet):** die Maske @ e86aa65 verdeckt „Frau Mara Müller-Lüdtke“, lässt danach „Lüdtke zahlt morgen“ aber lesbar, ohne Leck.
+  Im Organizer gelten die Teile einzeln (`doppelnamenTeile` in `lib/maske-breit.ts`). Der Lecktest hat dafür Brief 6; `--ohne-breit` ist nur noch daran ROT (2).
+
 ## 0.4.52 Kein Neustart bei Umstellungen (HS5 22.12.2026, wie Workflow PDF Pro, Zweig `claude/do-configchanges`) – nicht veröffentlicht, Merge macht HS5
 
 - `configChanges` im Manifest vollständig (dieselbe Zeile wie WPP): bei geänderter Schriftgröße, fetter Schrift, Sprache/Schreibrichtung, Klappen, Farbmodus, Tastatur/Touch oder SIM startete
@@ -47,7 +58,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   gibt vor dem Laden null). Teile von Doppelnamen („Lüdtke“ aus „Müller-Lüdtke“) und Nachnamen ab 6 Buchstaben gelten auch allein, gewöhnliche Wörter („Winter“) nicht.
   **Akte noch nie geladen** (HS5: anhalten): „Die Akte lädt noch – bitte gleich noch einmal.“ (`personenBereit`); null heißt aber auch „keine Person mit Vor- und Nachnamen“ – darum
   fragt er nach 10 s beim nächsten Versuch, ein Ja gilt für die Sitzung. Ohne Rahmen kein Anhalten.
-  Probe `scripts/run-maske-tabelle-tests.mjs` (63, im Bau), Gegenprobe gegen a7eaa13 ROT (38); `tests/ki-fremd-probe.mjs` +2 (Rahmen mit Personen, 9).
+  Probe `scripts/run-maske-tabelle-tests.mjs` (66, im Bau), Gegenprobe gegen a7eaa13 ROT (41); `tests/ki-fremd-probe.mjs` +2 (Rahmen mit Personen).
 
 ## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
 

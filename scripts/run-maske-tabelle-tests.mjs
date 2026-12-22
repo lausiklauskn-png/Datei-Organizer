@@ -30,6 +30,7 @@ for (const [weg, f] of Object.entries(WEGE)) {
   { const t = "Name\tMenge\tPreis\nSchrauben\t12\t4,80 €\nWinkel\t3\t9,10 €\n\nStadtwerke Beispielhausen GmbH, Name und Vorname bitte angeben.\nIm Winter gilt Tarif B."; const r = f(t); soll(`${weg}, Warentabelle und gewöhnlicher Satz bleiben lesbar`, r.text.includes(t), r.text); }
   { const r = f("jörg müller zahlt. Müller war da, Jörg auch.", ["Jörg Müller"]); soll(`${weg}, bekannte Person ohne Anrede: nichts lesbar`, !/müller|jörg/i.test(r.text), r.text); }
   { const r = f("Mara Müller-Lüdtke kommt. Mara ruft an, Lüdtke auch.", ["Mara Müller-Lüdtke"]); soll(`${weg}, bekannter Doppelname: kein Teil lesbar`, !/Mara|Müller|Lüdtke/.test(r.text), r.text); }
+  { const r = f("Sehr geehrte Frau Mara Müller-Lüdtke,\nLüdtke zahlt morgen, Müller auch."); soll(`${weg}, Doppelname aus dem Brief selbst, danach nur ein Teil: verdeckt`, !/Mara|Müller|Lüdtke/.test(r.text) && !r.leck, r.text); }
   { const r = f("Mara Müller-Lüdtke kommt."); soll(`${weg}, Doppelname ohne Profil: kein Teil lesbar`, !/Mara|Müller|Lüdtke/.test(r.text), r.text); }
   { const r = f("Sehr geehrte Frau Mara Testfeld, IBAN DE89 3704 0044 0532 0130 00\na@b.test c@d.test e@f.test g@h.test"); soll(`${weg}, vier Mail-Adressen im Brief: Name und IBAN trotzdem verdeckt`, !/Testfeld|DE89|@/.test(r.text) && !r.leck, r.text); }
   { const r = f("Bitte an mara@example.test schreiben.", ["Mara Testfeld"]); soll(`${weg}, Mail-Adresse einer bekannten Person: ganz verdeckt`, /an ⟦MAIL-1⟧ schreiben/.test(r.text), r.text); }
