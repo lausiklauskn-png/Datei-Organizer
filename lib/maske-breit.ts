@@ -36,7 +36,7 @@ export function ebnen(roh: string): string {
     .replace(/\p{Nd}/gu, (c) => { const n = c.codePointAt(0)!, ab = ZIFFERN.find((z) => n >= z && n < z + 10); return ab === undefined ? c : String(n - ab); })
     .replace(/[\p{Zs}]/gu, " ").replace(/[\u2010-\u2012\u2212\uFE63]/g, "-").replace(/(?<=\d)\u2013(?=\d)/g, "-") // der Gedankenstrich im Satz bleibt
     .replace(GRUPPEN, (m) => m.replace(/\s+/g, " "))
-    // 0.4.53: „Ab-Ab-Ab-…“ – im Straßenmuster der gepinnten Maske verdoppelt jeder Teil die Rechenzeit (24 Teile 4 s, 50 Teile hängt; an die FA gemeldet). Nach zwölf
+    // 0.4.54: „Ab-Ab-Ab-…“ – im Straßenmuster der gepinnten Maske verdoppelt jeder Teil die Rechenzeit (24 Teile 4 s, 50 Teile hängt; an die FA gemeldet). Nach zwölf
     // Teilen kommt darum ein Zeilenwechsel; so lange Namen, Straßen oder Kennungen gibt es nicht.
     .replace(/(?:\p{Lu}[\p{L}.]*(?:-+(?!\p{Lu})[\p{L}.]+)*-+){12}(?=\p{Lu})/gu, "$&\n");
 }
