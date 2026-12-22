@@ -23,8 +23,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Jetzt (`lib/maske-breit.ts`, DO-eigen):** `fremdeEntschaerfen` macht aus jeder fremden ⟦…⟧ vor der Maske [ … ]; eigene Platzhalter bleiben nur, wo der Text von uns kommt (`{ eigene: true }` bei den
   Antworten, Co-Pilot über `torSichern`). Netz: hält die Maske den Text trotzdem für pseudonymisiert, ist er ein Leck (`SCHON_PSEUDO`) und geht nicht hinaus. **Regel:** Text an eine KI nur über
   `auftragMaskierenBreit` oder `organizerTor`, nie `maskieren`/`auftragMaskieren`/`claudeTor` direkt. Folge: der Pseudonymisierer zeigt „war schon pseudonymisiert“ nicht mehr, er verdeckt neu.
+- **Vier weitere Wege (HS5, Fund in Workflow PDF Pro) und einer dazu, im DO-Anschluss behoben (`src/ki-organizer.ts`, `lib/maske-breit.ts`), der gepinnte Kern bleibt unverändert:**
+  (1) Co-Pilot: Name im Dateinamen („Vertrag Finkenstedt.pdf“) stand in Trefferliste/Überblick lesbar – jetzt prüft das Tor gegen den Text der Datei (`verrateneNamen`); die Lage nennt keine Datei.
+  (2) abgelehnter Vorschlag war dicht; nur die Fehlermeldung eines Werkzeugs konnte echte Angaben tragen → fester Satz. (3) Wechsel „offen“ → „Maske“: der offene Verlauf geht nicht noch einmal mit
+  (`verlaufWarOffen`, das Gespräch beginnt neu, Hinweis). (4) Name ohne Anrede in der Frage: verdeckt, wenn ein Dokument ihn verrät, mit demselben Platzhalter (`bekannteNamen`).
+  (5) **Pseudonymisierer: der getippte „Eigene Auftrag“ ging im Klartext hinaus** → `getipptVerdecken` (auch „Antworten kopieren“, auch der Dateiname „… – fuer die KI“). Das Fenster des Co-Piloten ist noch nicht gebaut (1–4 waren für Nutzer nicht erreichbar), (5) schon.
+  **Regel:** was die Person tippt und an eine KI geht, immer über `getipptVerdecken`. Probe `scripts/run-ki-wege-tests.mjs` (20, im Bau), Gegenprobe gegen 9a79408 ROT.
 - Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
-- Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (4, abgefangene Anfrage, Direkt und Kopieren), Gegenproben gegen 0.4.50 9a79408 ROT.
+- Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (7, abgefangene Anfrage, Direkt, Kopieren, Pseudonymisierer), Gegenproben gegen 0.4.50 9a79408 ROT.
 
 ## 0.4.50 Drittes Ziel „Private Brain Pro“ (HS5 21.12.2026, Zweig `claude/do-private-brain`; Fassung 0.4.50, Code 90, Vorrat v71) – **veröffentlicht 22.12.** Android und Windows (Läufe 50939897708/50941121555, Release `v0.4.50`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.50.json`), nicht erneut ausgeben; nächste 0.4.51 (Code 91)
 
