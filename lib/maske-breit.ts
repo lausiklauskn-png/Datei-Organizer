@@ -7,10 +7,26 @@
 // Darum verdeckt der Organizer nach der Maske alles „Mögliche“ – so wie die Maske bis 0.4.40: das ganze Wortpaar wird ein Platzhalter
 // ⟦NAME-n⟧ (kein Namensteil einzeln, kein Nachname allein – sonst würde „Beispielstadt“ verdeckt, nur weil „Lea Beispiel“ vorkommt).
 // Was irgendwo mit Rechtsform steht („Stadtwerke Nordheim“ neben „Stadtwerke Nordheim GmbH“) und was bleiben soll, bleibt lesbar.
-import { maskieren, type MaskeProfil } from "./maske/maske.ts";
+import { istPseudonymisiert, maskieren, type MaskeProfil } from "./maske/maske.ts";
 import { istStopp } from "./maske/namensmuster.ts";
 import type { Pseudonymisierer } from "./maske/ki-auftrag.ts";
 import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.ts";
+
+// 0.4.51 (HS5 22.12.2026, Datenschutz): `maskieren` gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile
+// ⟦PSEUDONYMISIERT…⟧ oder mindestens drei ⟦WORT-n⟧). Steht so etwas in einem fremden Dokument oder in einer getippten Antwort, gingen Namen und IBAN im
+// Klartext an die KI. Darum werden die Klammern vor der Maske entschärft: aus ⟦NAME-1⟧ wird [NAME-1]. Nur ⟦F3⟧ (firmenSchuetzen, reine Nummer) bleibt.
+// `bekannt`: Platzhalter unserer eigenen Zuordnung (Antworten an die KI, Co-Pilot) – sie kommen danach wieder, der übrige Text wird normal verdeckt.
+export const SCHON_PSEUDO = "Text sieht schon pseudonymisiert aus";
+export function fremdeEntschaerfen(text: string, bekannt: Record<string, string> = {}): { text: string; zurueck: (t: string) => string } {
+  const eigene: string[] = [];
+  const aus = text.replace(/⟦([^⟦⟧]*)⟧|[⟦⟧]/g, (m, innen?: string) => {
+    if (innen === undefined) return m === "⟦" ? "[" : "]";
+    if (/^F\d+$/.test(innen)) return m;
+    if (Object.hasOwn(bekannt, m)) { let i = eigene.indexOf(m); if (i < 0) i = eigene.push(m) - 1; return `⟦P${i + 1}⟧`; }
+    return `[${innen}]`;
+  });
+  return { text: aus, zurueck: (t) => (eigene.length ? t.replace(/⟦P(\d+)⟧/g, (m, n) => eigene[+n - 1] ?? m) : t) };
+}
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 0.4.45 (Klaus 17.12.2026, Lohnsteuerbescheinigung): Formular- und Fachwörter sind keine Namen. „Einbehaltene Lohnsteuer“, „Steuerklasse Faktor“,
@@ -203,7 +219,14 @@ export function aktenzeichenVerdecken(text: string, map: Record<string, string>)
   return { text: aus + text.slice(pos), map: ganz, neu };
 }
 
-export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}): { stuecke: Stueck[]; map: Record<string, string> } {
+export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
+  const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
+  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i].text })), korr, vorher);
+  // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
+  return { map: m.map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(s.fassung), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
+}
+/** Maske der Familienakte und breite Ergänzung für Texte ohne fremde Platzhalter. */
+function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string>): { stuecke: Stueck[]; map: Record<string, string> } {
   const r0 = auftragMaskieren(p, stuecke, korr, vorher);
   let m0 = r0.map;
   const r = { map: m0, stuecke: r0.stuecke.map((s) => { if (!s.fassung) return s; const v = steuerIdVerdecken(s.fassung, m0); m0 = v.map; const az = aktenzeichenVerdecken(v.text, m0); m0 = az.map; const iv = immerVerdecken(az.text, korr.verdecken, korr.bleibt, m0); m0 = iv.map; return v.neu || az.neu || iv.neu ? { ...s, fassung: iv.text, funde: s.funde + v.neu + az.neu + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; }) };
@@ -243,4 +266,9 @@ export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], ko
     return { ...s, fassung: text, funde: s.funde + neu };
   });
   return { stuecke: fertig, map };
+}
+
+/** Dasselbe Netz für ein Tor (Co-Pilot): Text entschärfen, verdecken lassen, eigene Platzhalter zurücksetzen. */
+export function torSichern<E extends { text: string; map: Record<string, string>; leck: string | null }>(verdecken: (text: string, map: Record<string, string>) => E): (text: string, map: Record<string, string>) => E {
+  return (text, map) => { const k = fremdeEntschaerfen(text, map), r = verdecken(k.text, map); return { ...r, text: k.zurueck(r.text), leck: istPseudonymisiert(k.text) ? SCHON_PSEUDO : r.leck }; };
 }
