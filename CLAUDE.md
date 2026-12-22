@@ -85,6 +85,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   öffnen den Abschnitt (`einstOeffnen`, `einstOeffnenUm`). **Neuer Abschnitt** = Eintrag in `EinstellungenSeite` (`src/seiten.tsx`), keine eigene Karte.
 - Proben: `tests/einstellungen-probe.mjs` (18, 360/1280), Gegenprobe gegen 0.4.50 9a79408 ROT. `knopfmass-probe` misst jetzt jeden Abschnitt einzeln aufgeklappt; übrige Proben öffnen ihren Abschnitt vorher.
 
+## 0.4.54 Zu viel verdeckt: „VIP-Platz 3“, „Parkplatz 20,00 EUR“ (HS5 22.12.2026, Fund der PA) – nicht veröffentlicht, Merge macht HS5
+
+- **Kein Leck, aber der Betrag fehlte der KI** (0.4.53 und älter). Jetzt: ein einziger Teil vor dem Strich, der keine Straße benennt („Zahlungs-“, „Arbeits-“, „Schul-“, „VIP-“ vor -Platz/-Hof/-Weg), bleibt lesbar
+  (`keinStrassenname`, wie FA @ 90a31940); „ABC-Straße 5“ und „Schul-Hof 3, 24103 Kiel“ bleiben verdeckt. Beträge hinter „…platz“, „…weg“ liegen während der Maske als Marke beiseite (`betraegeHalten`), weil die
+  gepinnte Maske sie mitnimmt; „immer verdecken“ geht vor. Entfällt, sobald die Maske der FA nachgezogen ist.
+- Probe `run-maske-strassen-tests` 138, Gegenprobe gegen 0.4.53 b547ab3 ROT (3). 7549 Prüftexte: 2 geändert, beide Beträge jetzt lesbar. **Grenze:** „Parkplatz 3“ ohne Betrag bleibt verdeckt (gepinnte Maske);
+  Postleitzahl und Ort hinter einer Straße mit eigenem Straßenwort können lesbar bleiben („⟦ADRESSE-1⟧, 24103 Kiel seit Mai“).
+
 ## 0.4.54 Prüfkern direkt vom Meister (HS5 22.12.2026) – nicht veröffentlicht, Merge macht HS5
 
 - `pruefkern/pruefer-anhang.js` byte-gleich aus Auslieferung-Pruefer @ 1c48d1c (kein Fehlalarm bei senkrechter Randnummer); nachziehen jetzt mit `node scripts/vendor-nachziehen.mjs --pruefkern <Klon> --commit <sha>`.
@@ -113,7 +121,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   „Berliner Allee 10“, „Platz der Einheit 2“, „Straße des 17. Juni 5“, „Lerchenstieg 14“, „Lindenhof 3“, „Kornmarkt 7“ blieben im Satz lesbar, ohne Leck – auch mit „, 24103 Kiel“ dahinter; dicht waren sie meist nur im Anschriftblock oder hinter „Anschrift:“.
 - **Jetzt:** `strassenWerte` (`lib/maske-breit.ts`) liest Wort für Wort von der Hausnummer nach vorn (kein Muster über mehrere Wörter, keine Hänger) → ⟦ADRESSE-n⟧ in Auftrag, Getipptem und Co-Pilot; der
   Straßenname gilt danach auch ohne Nummer. Marken ⟦Tn⟧ sind je Auftrag eindeutig, und die Zuordnung enthält nie eine Marke (`markenAufloesen`, sonst käme der Rückweg falsch zurück).
-- Probe `scripts/run-maske-strassen-tests.mjs` (128, im Bau, mit den Beispielen von PA und FA), Gegenprobe gegen a7eaa13 ROT. 7640 Prüftexte: 214 verschiedene Treffer; einer erkennbar keine Anschrift („Busbahnhof Steig 6“).
+- Probe `scripts/run-maske-strassen-tests.mjs` (128, seit 0.4.54 138, im Bau, mit den Beispielen von PA und FA), Gegenprobe gegen a7eaa13 ROT. 7640 Prüftexte: 214 verschiedene Treffer; einer erkennbar keine Anschrift („Busbahnhof Steig 6“).
   Angehängt auch -stieg, -pfad, -hof, -markt, -graben, -wall, -kamp … (`ANGEHAENGT`, Ausnahmen „Anstieg“, „Bahnhof“ … in `KEINE_STRASSE`).
   **Grenze:** ohne Straßenwort („Hinter dem Hof 8“, „Lerchenfeld 3“) bleibt sie im Satz lesbar; bei „24103 Kiel“ ohne Komma bleibt der Ort stehen. Behebt die FA die Quelle, nachziehen und prüfen, ob das hier entfallen kann.
 
