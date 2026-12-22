@@ -16,6 +16,21 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.54 (Code 94, Vorrat v75) Handy-Ränder: ein Weg für alle Pro-Apps (HS5 22.12.2026, gemessen von Workflow PDF Pro, Zweig `claude/do-raender`) – nicht veröffentlicht, Merge macht HS5
+
+- **Android:** `FensterRaender.java` (+ JVM-Probe) byte-gleich aus WPP (`tools/wpp-nachziehen.mjs`, Pin @ 69f31f3, von HS5 freigegeben 22.12.), eine Zeile nach
+  `super.onCreate`, `"SystemBars": { "insetsHandling": "disable" }`; im Paket keine Seite mit `viewport-fit=cover` (`ohneCover` in `tools/native/prepare-web.mjs`, einzige Abweichung von `app/`).
+  Der eigene Weg aus 0.4.49 (`--unten-frei` aus `MainActivity`) ist weg. Anlass: freie Fenster unter Android 12 – die Fensterleiste verdeckte den App-Kopf um bis zu 78 px.
+- **Browser und Rahmen:** `--sicher-oben/-unten/-links/-rechts`, NUR in `:root` (`src/styles.css`) festgelegt; `--unten-frei` = `--sicher-unten`. **Regel für Neues:** was fest am Rand steht, rechnet sie ein.
+- **Kein gemerkter Rand (Fund der PA):** der Organizer speichert die Höhe der Tasten nirgends (nur eine CSS-Variable im laufenden Fenster) – nach dem Update rückt nichts doppelt ein, nichts zu löschen.
+- **Maven 429 (Fund der FA):** dieselbe Lücke wie dort – `android/settings.gradle` stellt Googles Spiegel in jedem Projekt nach vorn, auch im eigenen `buildscript` von `:capacitor-android`.
+- Proben `tests/raender-probe.mjs` (75: hoch, quer mit Tasten rechts/links, Tablet, ohne Ränder), Gegenprobe gegen 0.4.52 ROT (50); `test-native` 117 mit Gegenproben. Fotos `docs/vorschau/0.4.54/raender-*`.
+- **Ältere WebViews (Fund des FB):** `cssTarget` in `vite.config.ts`, dazu bricht der Bau ab, wenn im gebauten CSS „@media (width<=900px)“ steht (`alteWebViews`; der DO war nicht betroffen). `100dvh` nur noch über
+  `--fensterhoehe` (sonst `100vh`) – die Paket-Dateien (`stapel-werkzeug/`) tragen es noch, das behebt die FA.
+- **Im Emulator gemessen (22.12., 0.4.52 gegen neu, hochkant, quer, freies Fenster):** Android 12 (Tablet): im freien Fenster lag der Kopf 58 px unter der Fensterleiste, jetzt frei; sonst frei. Android 15 (Handy): hochkant und
+  freies Fenster frei (alt wie neu); quer fand das Messskript die Oberfläche nicht (alt wie neu) – auf den Bildern ist nichts verdeckt, nur angesehen. Bilder `docs/vorschau/0.4.54/emulator-*`. Am Gerät ungeprüft.
+  **Grenzen:** am Gerät ungeprüft (Emulator siehe oben); die Dokumentansicht (#220) kommt dort dazu; Discovery fordert kein cover, dort hält der Browser den Rand.
+
 ## 0.4.53 (Code 93, Vorrat v74; HS5 22.12.2026): Straßen mit eigenem Straßenwort – **veröffentlicht 22.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.53.json`), nicht erneut ausgeben
 
 - Fassung 0.4.53 in allen Versionsdateien, Vorrat `datei-organizer-v74`. Inhalt gegenüber 0.4.52 (#231): nur dieser Schutz. `KERN_STAND` unverändert.
