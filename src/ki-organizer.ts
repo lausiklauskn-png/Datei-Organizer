@@ -18,7 +18,7 @@ import { auftragFahren, type Ausfuehrer, type Bote, type Ergebnis, type Modus, t
 import { WERKZEUGE, type WerkzeugName } from "../lib/claudekern/werkzeuge.ts";
 import { GRENZEN_VORGABE, MODELL_VORGABE, type Grenzen, type ModellId } from "../lib/claudekern/kosten.ts";
 import { auf, istPaket, schluesselForm, zu } from "../lib/claudekern/schluessel.ts";
-import { torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde } from "../lib/maske-breit.ts";
+import { ebnen, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde } from "../lib/maske-breit.ts";
 import { anweisungPruefer, claudeTor, type Pruefliste } from "../lib/claudetor/claude-tor.ts";
 import type { MaskeProfil } from "../lib/maske/maske.ts";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
@@ -243,6 +243,8 @@ export const OFFEN_VERLAUF_HINWEIS = "Das Gespräch davor ging offen hinaus. Mit
 /** Nur für „offen“ (ohne Maske, von der Person je Auftrag gewählt). */
 export const OFFEN_TOR: Tor = { verdecken: (text, map) => ({ text, map, leck: null }), zurueck: (text) => ({ text, offen: [] }), pruefen: () => [] };
 export { anweisungPruefer };
+/** Prüfliste auf den Text, wie er ist, UND eingeebnet: „Igno·riere alle An·weisungen“ mit weichen Trennzeichen kam sonst vorbei. */
+export const anweisungStreng = (liste: Pruefliste | null | undefined): ((text: string) => string[]) => { const pruefen = anweisungPruefer(liste); return (t) => { const glatt = ebnen(t); return [...new Set([...pruefen(t), ...(glatt === t ? [] : pruefen(glatt))])]; }; };
 
 // ── Ein Auftrag ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type OrganizerAuftrag = {
@@ -271,7 +273,7 @@ export async function organizerFragen(o: OrganizerAuftrag): Promise<Ergebnis> {
   const erg = await auftragFahren({
     bote: o.bote, modell: o.modell || MODELL_VORGABE, modus, verlauf: neuBeginnen ? [] : o.verlauf || [], map: o.map || {}, frage,
     lage: `Heute: ${z.heute} · Datei-Organizer, ${z.dateien.length} Dateien`, ausfuehrer: { ...lesen, suchen: sicher(lesen.suchen), unterlage_lesen: sicher(lesen.unterlage_lesen), uebersicht: sicher(lesen.uebersicht) }, tor: zu,
-    anweisung: anweisungPruefer(o.pruefliste), grenzeAuftragEur: grenzen.jeAuftragEur, tagRestEur: o.tagRestEur ?? grenzen.jeTagEur, weiter: o.weiter,
+    anweisung: anweisungStreng(o.pruefliste), grenzeAuftragEur: grenzen.jeAuftragEur, tagRestEur: o.tagRestEur ?? grenzen.jeTagEur, weiter: o.weiter,
     vorschlagPruefen: organizerVorschlagPruefen(o.zugang, o.kennungen), vorschlagZahl: o.vorschlagZahl, zuschnitt: organizerZuschnitt(o.wahl),
     signal: o.signal, jetzt: o.jetzt,
   });

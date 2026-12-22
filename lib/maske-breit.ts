@@ -11,6 +11,12 @@ import { istPseudonymisiert, maskieren, type MaskeProfil } from "./maske/maske.t
 import { istStopp } from "./maske/namensmuster.ts";
 import type { Pseudonymisierer } from "./maske/ki-auftrag.ts";
 import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.ts";
+import { sauber } from "./pseudo/zeichen.ts";
+
+// 0.4.52 (HS5 22.12.2026, Datenschutz): die Maske erkennt nur gewöhnliche Zeichen. Geschützte und schmale Leerzeichen (Word und PDF setzen sie gern in Namen und
+// Nummern) ließen Telefonnummer und Nachnamen lesbar, weiche Trennzeichen im Co-Pilot sogar jede Angabe. Darum wird jeder Text zuerst eingeebnet: unsichtbare
+// Zeichen weg, Buchstabe + Umlautpunkte zusammengezogen, jedes Leerzeichen gewöhnlich, geschützter Bindestrich gewöhnlich.
+export const ebnen = (t: string): string => sauber(t).replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ").replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n").replace(/[\u2010\u2011]/g, "-");
 
 // 0.4.51 (HS5 22.12.2026, Datenschutz): `maskieren` gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile
 // ⟦PSEUDONYMISIERT…⟧ oder mindestens drei ⟦WORT-n⟧). Steht so etwas in einem fremden Dokument oder in einer getippten Antwort, gingen Namen und IBAN im
@@ -19,7 +25,7 @@ import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.
 export const SCHON_PSEUDO = "Text sieht schon pseudonymisiert aus";
 export function fremdeEntschaerfen(text: string, bekannt: Record<string, string> = {}): { text: string; zurueck: (t: string) => string } {
   const eigene: string[] = [];
-  const aus = text.replace(/⟦([^⟦⟧]*)⟧|[⟦⟧]/g, (m, innen?: string) => {
+  const aus = ebnen(text).replace(/⟦([^⟦⟧]*)⟧|[⟦⟧]/g, (m, innen?: string) => {
     if (innen === undefined) return m === "⟦" ? "[" : "]";
     if (/^F\d+$/.test(innen)) return m;
     if (Object.hasOwn(bekannt, m)) { let i = eigene.indexOf(m); if (i < 0) i = eigene.push(m) - 1; return `⟦P${i + 1}⟧`; }
@@ -229,6 +235,7 @@ export function nummernFunde(text: string): string[] {
 }
 
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
+  korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
   const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i].text })), nummern.length ? { ...korr, verdecken: [...korr.verdecken, ...nummern] } : korr, vorher);
@@ -292,12 +299,14 @@ const imWort = (w: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${es
 
 /** Welche Wörter aus `text` (Frage, Dateiname) in `quellen` (Dokumenttexte) als Name stehen: die Namen, so wie das Dokument sie nennt. */
 export function verrateneNamen(text: string, quellen: Iterable<string>, verdecken: (text: string, map: Record<string, string>) => { map: Record<string, string> }): string[] {
+  text = ebnen(text);
   const offen = new Set([...new Set((text.replace(/⟦[^⟧]*⟧/g, " ").match(WORT) || []).flatMap((w) => [w, ...w.split("-")]))].filter(namensWort).map((w) => w.replace(/['’]s?$/, "").toLowerCase()));
   // Genitiv in der Frage („Finkenstedts Miete“)
   for (const w of [...offen]) if (w.length >= 5 && w.endsWith("s")) offen.add(w.slice(0, -1));
   const versuche = new Map<string, number>(), aus = new Set<string>();
-  for (const q of quellen) {
+  for (const roh of quellen) {
     if (!offen.size) break;
+    const q = ebnen(roh);
     const klein = q.toLowerCase();
     for (const w of [...offen]) {
       if (!klein.includes(w)) continue;
@@ -314,13 +323,13 @@ export function verrateneNamen(text: string, quellen: Iterable<string>, verdecke
 }
 
 /** Kleingeschriebene Namen in einer Frage („und gerlinde?“) so schreiben, wie das Dokument sie nennt – die Maske liest kleine Wörter nicht als Namen. */
-export const namenGross = (text: string, namen: readonly string[]): string => namen.reduce((t, n) => (n.length < 4 || KLEIN_WORT.has(n.toLowerCase()) || !namensWort(n) || /\s/.test(n) ? t : t.replace(imWort(n, "giu"), (m) => (/^\p{Ll}/u.test(m) ? n : m))), text);
+export const namenGross = (text: string, namen: readonly string[]): string => namen.map(ebnen).reduce((t, n) => (n.length < 4 || KLEIN_WORT.has(n.toLowerCase()) || !namensWort(n) || /\s/.test(n) ? t : t.replace(imWort(n, "giu"), (m) => (/^\p{Ll}/u.test(m) ? n : m))), ebnen(text));
 
 /** Setzt in `text` die Namen ein, die `map` schon kennt – auch einzeln („Finkenstedt“ für „Gerlinde Finkenstedt“), damit die KI denselben Platzhalter
  *  sieht. `rest`: Namensteile, die nicht eindeutig sind oder zu jemand anderem gehören („Ole Finkenstedt“) – sie bekommen einen eigenen Platzhalter. */
 export function bekannteNamen(text: string, map: Record<string, string>): { text: string; rest: string[] } {
   const namen = Object.entries(map).filter(([k, v]) => NAMENS_TOKEN.test(k) && typeof v === "string" && v.trim().length >= 3).sort((a, b) => b[1].length - a[1].length);
-  let t = text; const teile = new Map<string, Set<string>>(), rest = new Set<string>();
+  let t = ebnen(text); const teile = new Map<string, Set<string>>(), rest = new Set<string>();
   const gross = (m: string, w: string) => /^\p{Lu}/u.test(m) || kleinErlaubt(w);
   /** Steht direkt daneben ein weiteres Namenswort („Ole Finkenstedt“)? Dann ist es ein anderer oder längerer Name. */
   const paar = (m: string, a: number, ganz: string): string | null => {

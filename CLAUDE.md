@@ -16,6 +16,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.52 Unsichtbare Zeichen und besondere Leerzeichen (HS5 22.12.2026, PB-Fund, Datenschutz; Zweig `claude/do-maske-unsichtbar`, baut auf #226) – nicht veröffentlicht, Merge macht HS5
+
+- **Lücke (bis 0.4.51, veröffentlicht):** mit geschützten oder schmalen Leerzeichen (Word, PDF) blieben Telefonnummer und Nachname auf den Wegen „Mit großer KI sortieren“, Pseudonymisierer und getippter
+  Text lesbar. Weiche Trennzeichen waren dort dicht (PseudoDoc nimmt sie weg), im Co-Pilot (für Nutzer noch nicht erreichbar) hebelten sie jede Angabe und die Prüfung auf KI-Anweisungen aus.
+- **Jetzt:** `ebnen` (`lib/maske-breit.ts`) macht jeden Text zuerst glatt – in `fremdeEntschaerfen` (alle drei Wege), `bekannteNamen`, `verrateneNamen`, `namenGross`; `anweisungStreng` (`src/ki-organizer.ts`)
+  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (37, im Bau), Gegenprobe gegen a7eaa13 ROT.
+
 ## 0.4.51 (Code 91, Vorrat v72; HS5 22.12.2026, Datenschutz vorab) – noch nicht veröffentlicht (macht HS5 nach dem Merge von #224)
 
 - Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
