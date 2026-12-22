@@ -38,7 +38,6 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (7, abgefangene Anfrage, Direkt, Kopieren, Pseudonymisierer), Gegenproben gegen 0.4.50 9a79408 ROT.
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (4, abgefangene Anfrage, Direkt und Kopieren), Gegenproben gegen 0.4.50 9a79408 ROT.
-## 0.4.52 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
 ## 0.4.52 Dokumentansicht (HS5 22.12.2026, Bedienung aus Workflow PDF Pro bfded5a, Zweig `claude/do-dokumentansicht`, baut auf dem Verlustschutz) – nicht veröffentlicht, Merge macht HS5
 
 - **Öffnen:** Steckbrief einer PDF → „Lesen und markieren“ (`[data-dokument-oeffnen]`) oder „Ganze PDF öffnen“; ganze Fläche (`src/dokument.tsx`, `.css`, Rechnen in `src/dokument-pdf.ts`),
