@@ -761,7 +761,7 @@ function Rueckfragen({ z, auftrag, fragen, setFragen, melden }: { z: AppZustand;
     const roh = eintraege.filter((e) => (antworten[e.id] || "").trim()).map((e) => `${e.kennungen.join(", ") || "Allgemein"}: ${antworten[e.id].trim()}`).join("\n");
     if (!roh) return;
     // Antworten können echte Namen enthalten: dieselbe Maske wie der Auftrag, mit denselben Platzhaltern
-    const m = auftragMaskierenBreit(auftrag.p, [{ kennung: "A01", pfad: "antwort", art: "text", text: roh, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { verdecken: [], bleibt: [] }, auftrag.map);
+    const m = auftragMaskierenBreit(auftrag.p, [{ kennung: "A01", pfad: "antwort", art: "text", text: roh, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { verdecken: [], bleibt: [] }, auftrag.map, { eigene: true });
     const st = m.stuecke[0];
     if (!st?.fassung || st.leck) { melden(`Antworten nicht kopiert: darin steht noch eine echte Angabe${st?.leck ? ` („${st.leck}“)` : ""} – bitte umformulieren.`, true); return; }
     const t = st.fassung.replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "");

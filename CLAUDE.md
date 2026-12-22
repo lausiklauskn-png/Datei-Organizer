@@ -16,6 +16,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
+
+- **Lücke (bis 0.4.50):** `maskieren` (Maske der FA) gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile ⟦PSEUDONYMISIERT…⟧ oder ≥ 3 ⟦WORT-n⟧).
+  Stand das in einem Dokument, gingen Name, IBAN, Telefon im Klartext an die KI; bei „Antworten kopieren“ und im Co-Pilot genügten drei eigene Platzhalter.
+- **Jetzt (`lib/maske-breit.ts`, DO-eigen):** `fremdeEntschaerfen` macht aus jeder fremden ⟦…⟧ vor der Maske [ … ]; eigene Platzhalter bleiben nur, wo der Text von uns kommt (`{ eigene: true }` bei den
+  Antworten, Co-Pilot über `torSichern`). Netz: hält die Maske den Text trotzdem für pseudonymisiert, ist er ein Leck (`SCHON_PSEUDO`) und geht nicht hinaus. **Regel:** Text an eine KI nur über
+  `auftragMaskierenBreit` oder `organizerTor`, nie `maskieren`/`auftragMaskieren`/`claudeTor` direkt. Folge: der Pseudonymisierer zeigt „war schon pseudonymisiert“ nicht mehr, er verdeckt neu.
+- Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
+- Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (4, abgefangene Anfrage, Direkt und Kopieren), Gegenproben gegen 0.4.50 9a79408 ROT.
 ## 0.4.51 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
 
 - **Arbeitsordner – Notstand (`src/notstand.ts`, Verhalten wie `vault-notstand.js` in WPP):** jede Änderung liegt sofort im App-Speicher (IndexedDB `DateiOrganizerNotstand1`, je Datei
