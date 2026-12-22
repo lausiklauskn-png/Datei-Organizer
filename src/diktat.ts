@@ -14,6 +14,7 @@
  * Sie ersetzt dann Weg 2 (auch als Rückfall für Whisper). Kein stiller Rückfall auf das Sprachfenster: fehlt der Dienst, steht es da.
  */
 import { geraetErkennung, freigeben, stufenName } from "../lib/sprachkern/spracherkennung.mjs";
+import { aufnehmenSicher } from "./aufnahme-sicher.ts";
 import { mikroErlaubnis } from "../lib/sprachkern/modellablage.mjs";
 import { denkt, srAndroidAktiv, srGeraetStufe, srHier, srIrgendeine, WEITER_SCHLUESSEL } from "./sr-zustand.ts";
 import { androidDiktat, androidHoeren, androidMoeglich } from "../lib/sprache/android-diktat.ts";
@@ -108,7 +109,8 @@ export function whisperWeg(stufe: Parameters<typeof stufenName>[0], anker: strin
       mikrofonVorschalten(window);   /* gewähltes Mikrofon (Browser-Kennung) vor getUserMedia; der Sprachkern bleibt unverändert */
       const P = androidDiktat(window), mik = androidMikrofon();
       if (P?.mikrofonSetzen && mik > 0) { try { await P.mikrofonSetzen({ id: mik }); geleitet = true; } catch { /* dann das des Geräts */ } }
-      const K = geraetErkennung({ stufe, beiPhase: (p) => denkt(anker, p === "laedt" ? "Modell lädt …" : p === "erkennt" ? "Modell erkennt …" : "") });
+      if (abbruch) { ende(); return; }   /* zweiter Tipp, während das Mikrofon gewählt wurde */
+      const K = geraetErkennung({ stufe, aufnahme: aufnehmenSicher, beiPhase: (p) => denkt(anker, p === "laedt" ? "Modell lädt …" : p === "erkennt" ? "Modell erkennt …" : "") });
       let r: InstanceType<typeof K>;
       try { r = new K(); } catch { ende(); return; }
       let gescheitert = false;

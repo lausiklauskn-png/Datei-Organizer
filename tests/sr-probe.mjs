@@ -121,6 +121,26 @@ try {
   soll("Laden scheitert → Rückfall: Google schreibt ins Suchfeld", (await page.locator("[data-suche]").inputValue()) === "Rechnung", await page.locator("[data-suche]").inputValue());
   await page.waitForFunction(() => !document.querySelector(".denkt"), null, { timeout: 5000 }).catch(() => {});
   soll("„Modell …“-Zeile ist danach weg, der Rückfall wurde angesagt", (await page.locator(".denkt").count()) === 0 && denkZeilen.some((t) => /Google hört zu/.test(t)));
+
+  // 0.4.55 (Fund von Workflow PDF Pro): Stopp, bevor das Mikrofon offen ist – es blieb an und die Aufnahme wurde nie fertig
+  console.log("Stopp vor dem Öffnen des Mikrofons");
+  const spaet = () => page.evaluate(() => { window.__spuren = []; const m = navigator.mediaDevices, echt = (window.__gum ||= m.getUserMedia.bind(m));
+    m.getUserMedia = async (c) => { await new Promise((ok) => setTimeout(ok, 1500)); const s = await echt(c); window.__spuren.push(...s.getTracks()); return s; }; });
+  const zu = () => page.evaluate(() => ({ n: window.__spuren.length, an: window.__spuren.filter((t) => t.readyState === "live").length }));
+  await spaet();
+  await page.locator("[data-diktat]").click(); await page.waitForTimeout(400);
+  await page.locator("[data-diktat]").click(); await page.waitForTimeout(600);
+  soll("Diktat: früher Stopp beendet das Zuhören sofort", (await page.locator('[data-diktat][aria-pressed="true"]').count()) === 0);
+  await page.waitForTimeout(2500); const d1 = await zu();
+  soll("Diktat: das spät geöffnete Mikrofon ist wieder zu", d1.an === 0, JSON.stringify(d1));
+  await page.evaluate(() => { location.hash = "einstellungen"; }); await page.waitForSelector("[data-spracherkennung]"); 
+  if (!(await page.locator('[data-sr-los-weg="geraet"]').count())) await page.locator("[data-sr-test-knopf]").click();
+  await spaet();
+  await page.locator('[data-sr-los-weg="geraet"]').click(); await page.waitForSelector("[data-sr-fertig]"); await page.waitForTimeout(400);
+  await page.locator("[data-sr-fertig]").click(); await page.waitForTimeout(600);
+  soll("Testfeld: „Fertig“ vor dem Öffnen beendet die Aufnahme", (await page.locator("[data-sr-fertig]").count()) === 0);
+  await page.waitForTimeout(2500); const d2 = await zu();
+  soll("Testfeld: das spät geöffnete Mikrofon ist wieder zu", d2.n > 0 && d2.an === 0, JSON.stringify(d2));
   soll("keine Fehler in der Seite", !fehler.length, fehler.slice(0, 2).join(" | "));
 
   console.log("Im Rahmen einer anderen App: keine Gruppe");

@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.55 Mikrofon blieb nach frühem Stopp an (HS5 22.12.2026, Fund von Workflow PDF Pro, Zweig `claude/do-maske-138`) – nicht veröffentlicht, Merge macht HS5
+
+- **Fehler (seit 0.4.32, nur „Auf dem Gerät“/Whisper):** ein Stopp, bevor das Mikrofon offen war, ging verloren – das Mikrofon blieb an, die Aufnahme wurde nie fertig. Schutz in der Hülle (`src/aufnahme-sicher.ts`),
+  der gepinnte Sprachkern bleibt unverändert; fällt weg, sobald Mein Rezeptbuch die Quelle behoben hat. **Regel:** aufnehmen nur über `aufnehmenSicher`.
+- Probe `tests/sr-probe.mjs` (35, Mikrofon öffnet 1,5 s verspätet), gegen den Bau davor ROT (4). Am Gerät ungeprüft.
+
 ## 0.4.55 Maske @ FA dba6a8cd: Straßen in der Maske selbst (HS5 22.12.2026, Zweig `claude/do-maske-138`, baut auf #240) – nicht veröffentlicht, Merge macht HS5
 
 - `lib/maske/` nachgezogen (FA #471). Der DO-Schutz `strassenWerte` bleibt: „Rathaus-Platz 5“, „Karl von Ossietzky Straße 5“, „Fliederweg 12,14“ sind in der Maske der FA noch lesbar (gemeldet).
