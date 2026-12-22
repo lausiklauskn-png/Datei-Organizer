@@ -16,6 +16,15 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
+
+- **Lücke (bis 0.4.50):** `maskieren` (Maske der FA) gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile ⟦PSEUDONYMISIERT…⟧ oder ≥ 3 ⟦WORT-n⟧).
+  Stand das in einem Dokument, gingen Name, IBAN, Telefon im Klartext an die KI; bei „Antworten kopieren“ und im Co-Pilot genügten drei eigene Platzhalter.
+- **Jetzt (`lib/maske-breit.ts`, DO-eigen):** `fremdeEntschaerfen` macht aus jeder fremden ⟦…⟧ vor der Maske [ … ]; eigene Platzhalter bleiben nur, wo der Text von uns kommt (`{ eigene: true }` bei den
+  Antworten, Co-Pilot über `torSichern`). Netz: hält die Maske den Text trotzdem für pseudonymisiert, ist er ein Leck (`SCHON_PSEUDO`) und geht nicht hinaus. **Regel:** Text an eine KI nur über
+  `auftragMaskierenBreit` oder `organizerTor`, nie `maskieren`/`auftragMaskieren`/`claudeTor` direkt. Folge: der Pseudonymisierer zeigt „war schon pseudonymisiert“ nicht mehr, er verdeckt neu.
+- Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
+- Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (4, abgefangene Anfrage, Direkt und Kopieren), Gegenproben gegen 0.4.50 9a79408 ROT.
 ## 0.4.51 Dokumentansicht (HS5 22.12.2026, Bedienung aus Workflow PDF Pro bfded5a, Zweig `claude/do-dokumentansicht`, baut auf dem Verlustschutz) – nicht veröffentlicht, Merge macht HS5
 
 - **Öffnen:** Steckbrief einer PDF → „Lesen und markieren“ (`[data-dokument-oeffnen]`) oder „Ganze PDF öffnen“; ganze Fläche (`src/dokument.tsx`, `.css`, Rechnen in `src/dokument-pdf.ts`),
@@ -41,11 +50,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Reihenfolge:** `ArbeitSpeicher.speichern` schreibt nacheinander, der neueste Stand zuletzt (vorher konnten sich zwei Läufe überholen, der ältere blieb liegen). Spätestens nach 10 s
   (App-Speicher 5 s) wird geschrieben, auch wenn ständig etwas kommt.
 - **„In den Tresor umziehen“ auf derselben Karte (Fehler seit 0.4.37):** die App schrieb bis zum Neustart weiter in den ALTEN Ordner und las danach den neuen – was dazwischen kam, fehlte.
-  Jetzt zählt Karte + Platz (`arbeitKennung`). Früher so Verlorenes liegt noch im alten Ordner; ein automatisches Zurückholen gibt es nicht.
+  Jetzt zählt Karte + Platz (`arbeitKennung`). Früher so Verlorenes liegt noch im alten Ordner: steht dort etwas, das hier fehlt, bietet eine Zeile „Dazulegen“ an (`[data-alter-ordner]`, `alterOrdnerLesen`, einmal je Stand, `do-alter-ordner-v1`). Bewusst nicht von selbst – dort steht auch, was inzwischen übergeben oder entfernt wurde.
 - **Speicher voll:** scheitert das Speichern im App-Speicher, steht es als bleibende Zeile über der Seite (`[data-speicher-voll]`), bis es wieder geht (vorher still).
 - **Tipp-Brücke:** angefangene Eingaben (Stift-Formular, „Text bearbeiten“) bleiben bis Übernehmen/Abbrechen (`entwurfMerken` in `src/formular.ts`, nur im Speicher der Sitzung), auch wenn die
   Zeile die Liste wechselt oder du die Seite wechselst.
-- Pro-Tresor-Sammeln (`vault-db.js`) trifft hier nicht zu: der Organizer schreibt nur Übergaben in den Tresor. Probe `tests/verlust-probe.mjs` (18), Gegenprobe gegen 0.4.50 9a79408 ROT in
+- Pro-Tresor-Sammeln (`vault-db.js`) trifft hier nicht zu: der Organizer schreibt nur Übergaben in den Tresor. Probe `tests/verlust-probe.mjs` (24), Gegenprobe gegen 0.4.50 9a79408 ROT in
   jedem Teil. **Grenze:** am Gerät ungeprüft (Karte in Node nachgestellt).
 
 ## 0.4.50 Drittes Ziel „Private Brain Pro“ (HS5 21.12.2026, Zweig `claude/do-private-brain`; Fassung 0.4.50, Code 90, Vorrat v71) – **veröffentlicht 22.12.** Android und Windows (Läufe 50939897708/50941121555, Release `v0.4.50`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.50.json`), nicht erneut ausgeben; nächste 0.4.51 (Code 91)
