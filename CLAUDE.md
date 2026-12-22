@@ -16,7 +16,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – **veröffentlicht 22.12.** Android und Windows (Läufe 51116101853/51119379261, Release `v0.4.52`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.52.json`), nicht erneut ausgeben; nächste 0.4.53 (Code 93)
+## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
 
 - Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v73`. Inhalt gegenüber 0.4.51 (a7eaa13): #219 Schutz vor Verlust, #226 und #230 Datenschutz, #228 kein Neustart.
