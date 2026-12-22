@@ -341,7 +341,7 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
       else if (/^[-\/]$/.test(w[i + 1].t) && w[i + 2] && !w[i + 2].neueZeile && /^\d{1,4}[a-z]?[,.;:)]*$/i.test(w[i + 2].t)) bis = w[i + 2].ab + /^\d+[a-z]?/i.exec(w[i + 2].t)![0].length;
     }
     let j = i - 1, start = -1; const letztes = ohneKlammer(w[j].t);
-    if (letztes.includes("-") && STRASSENENDE.test(letztes.slice(letztes.lastIndexOf("-") + 1)) && /\p{L}{2}/u.test(letztes.slice(0, letztes.lastIndexOf("-")))) start = j;
+    if (letztes.includes("-") && STRASSENENDE.test(letztes.slice(letztes.lastIndexOf("-") + 1)) && /\p{L}{2}/u.test(letztes.slice(0, letztes.lastIndexOf("-")))) { if (!/^[\p{L}]+(?:ungs|eits|ions|täts|dienst|schul|rechts)-\p{L}+$/iu.test(letztes)) start = j; } // nicht „Zahlungs-Weg 3“
     else if (ANGEHAENGT.test(letztes) && !KEINE_STRASSE.test(letztes)) start = j;
     else if (STRASSENWORT.test(letztes) && haengt(j - 1)) {
       // „Alte Straße“, „Karl von Ossietzky Straße“, „Karl-Marx-⏎Straße“: höchstens vier Wörter davor
