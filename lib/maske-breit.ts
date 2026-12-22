@@ -17,11 +17,18 @@ import { auftragMaskieren, type Korrektur, type Stueck } from "./pseudo/auftrag.
 const ZIFFERN = [0x660, 0x6f0, 0x7c0, 0x966]; // Ziffernreihen anderer Schriften
 /** Zahlengruppen einer IBAN oder Telefonnummer mit mehreren Leerzeichen, Tabulator oder (IBAN) Zeilenende dazwischen (Texterkennung, Tabellen) – nur dort, Spalten bleiben Spalten. */
 const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}[A-Z0-9]{4}){3,7}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}\d{1,3}(?![\p{L}\p{N}]))?(?![\p{L}\p{N}])|(?<![\p{L}\p{N}.,])(?:\+\d{2}[ \t]{1,4}\d{2,5}|0\d{2,4})(?:[ \t]{1,4}\d{2,8}){1,4}(?![\p{L}\p{N}]|[.,]\d)/gu;
+/** Eine Kette unsichtbarer Zeichen wird genau einmal angesehen (auch tausende: ein Muster mit Blick zurück hielt die App bei U+034F minutenlang an). */
+const UNSICHTBARE_KETTE = /[\p{Default_Ignorable_Code_Point}\p{Cf}]+/gu;
+function unsichtbarTrennt(kette: string, ab: number, text: string): string {
+  const vor = text.slice(Math.max(0, ab - 2), ab), nach = text.slice(ab + kette.length, ab + kette.length + 120);
+  const grenze = /[\p{Ll}\p{M}]$/u.test(vor) ? /^(?:\p{Lu}\p{M}*[\p{Ll}.]|\p{Nd}{2})/u.test(nach) : /\p{Nd}$/u.test(vor) && /^\p{Lu}\p{M}*\p{Ll}/u.test(nach);
+  return grenze && !/^[^\s@]*@/.test(nach) ? " " : kette; // was hier bleibt, fällt gleich danach weg
+}
 export function ebnen(roh: string): string {
   return roh.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")
     // Unsichtbares zwischen zwei Wörtern trennt sie („Mara<U+200B>Testfeld“, auch vor einer Nummer) – sonst kleben sie zusammen und keine Maske greift.
     // Innerhalb eines Worts fällt es weg („Winter<U+00AD>reifen“), in einer Mail-Adresse auch.
-    .replace(/(?:(?<=[\p{Ll}\p{M}])[\p{Default_Ignorable_Code_Point}\p{Cf}]+(?=\p{Lu}\p{M}*[\p{Ll}.]|\p{Nd}{2})|(?<=\p{Nd})[\p{Default_Ignorable_Code_Point}\p{Cf}]+(?=\p{Lu}\p{M}*\p{Ll}))(?![^\s@]*@)/gu, " ")
+    .replace(UNSICHTBARE_KETTE, unsichtbarTrennt)
     // Trennung am Zeilenende: „Flieder-⏎weg“ → „Fliederweg“; „Haupt-⏎und Nebenkosten“ bleibt
     .replace(/\u00AD[ \t]*\n(?![ \t]*\p{Lu}\p{Ll})[ \t]*/gu, "").replace(/(?<=\p{L})[-\u2010\u2011][ \t]*\n[ \t]*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|bis|noch)(?!\p{L}))/gu, "")
     .replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").normalize("NFC")
