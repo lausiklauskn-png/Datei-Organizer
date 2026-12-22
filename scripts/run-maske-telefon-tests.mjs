@@ -16,12 +16,16 @@ const WEGE = {
   Getippt: (t, werte = [], map = {}) => B.getipptVerdecken(p, t, map, { verdecken: werte, bleibt: [] }),
   "Co-Pilot": (t, werte = [], map = {}) => O.organizerTor(p, [], werte).verdecken(t, map),
 };
-const NUMMERN = ["+49 (0) 4321 987654", "+49(0)4321987654", "(04321) 987654", "(04321)987654", "0049 (0) 171 9876543", "0049 (0)171 9876543", "(0171) 987 65 43", "04321/987654", "04321 / 98 76 54", "0049 4321 987654", "+49 (4321) 987654", "(+49) 4321 987654", "(04321) 98 76-54", "+43 (0) 1 9876543"];
+const NUMMERN = ["+49 (0) 4321 987654", "+49(0)4321987654", "(04321) 987654", "(04321)987654", "0049 (0) 171 9876543", "0049 (0)171 9876543", "(0171) 987 65 43", "04321/987654", "04321 / 98 76 54", "0049 4321 987654", "+49 (4321) 987654", "(+49) 4321 987654", "(04321) 98 76-54", "+43 (0) 1 9876543", "(0 43 21) 98 76 54", "(0 43 21) 987654", "0 43 21 / 98 76 54", "04321.987654", "0171.987.65.43", "+49.4321.987654"];
+const STRASSEN = ["Alte Straße 5", "Karl-Marx-Straße 5a", "Platz der Einheit 2", "Straße des 17. Juni 5", "Lerchenstieg 14"];
+// Sonder-Leerzeichen, Unsichtbares, breite Ziffern (Fund der PA)
+const ZEICHEN = { "U+202F": (v) => v.replace(/ /g, "\u202F"), "U+00A0": (v) => v.replace(/ /g, "\u00A0"), "U+2009": (v) => v.replace(/ /g, "\u2009"), "U+200B neben dem Leerzeichen": (v) => v.replace(/ /g, " \u200B"), "weiches Trennzeichen": (v) => v.replace(/(\p{L}{3})(?=\p{L}{2})/gu, "$1\u00AD"), "breite Ziffern": (v) => v.replace(/\d/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xFEE0)), "doppelte Leerzeichen": (v) => v.replace(/ /g, "  ") };
 const ziffern = (t) => t.replace(/⟦[^⟧]*⟧/g, "").match(/\d+/g) || [];
 for (const [name, weg] of Object.entries(WEGE)) {
   { const da = NUMMERN.filter((n) => ziffern(weg(`Rückruf unter ${n} erbeten.`).text).length); soll(`${name}, ${NUMMERN.length} Schreibweisen ohne „Tel.“ davor: ganz verdeckt`, !da.length, da.join(" | ")); }
   { const da = NUMMERN.filter((n) => ziffern(weg(`Rückruf unter ${n} erbeten.`, [n]).text).length); soll(`${name}, dieselben als gespeicherte Angabe: ganz verdeckt`, !da.length, da.join(" | ")); }
-  { const da = ["Betrag (05) 12 Stück, Absatz 4 (0) 1234.", "Wir zahlen 1.203,00 € am 03.12.2026.", "Rechnung 2026-0012 über 12/2026.", "Das kostet 0,5 % von 12000."].filter((t) => weg(t).text !== t); soll(`${name}, Beträge, Daten und Mengen bleiben lesbar`, !da.length, da.map((t) => weg(t).text).join(" | ")); }
+  { const da = ["Betrag (05) 12 Stück, Absatz 4 (0) 1234.", "Wir zahlen 1.203,00 € am 03.12.2026.", "Rechnung 2026-0012 über 12/2026.", "Das kostet 0,5 % von 12000.", "Vom 01.02.2026 bis 03.04.2026.", "Fassung 1.0.32, Version 0.4.54."].filter((t) => weg(t).text !== t); soll(`${name}, Beträge, Daten und Mengen bleiben lesbar`, !da.length, da.map((t) => weg(t).text).join(" | ")); }
+  for (const [z, f] of Object.entries(ZEICHEN)) { const da = [...NUMMERN, ...STRASSEN].filter((x) => { const e = weg(`Zu finden: ${f(x)} bis morgen.`).text.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/⟦[^⟧]*⟧/g, ""); return /\d/.test(e) || x.split(/[ -]/).some((q) => /^\p{L}{4,}$/u.test(q) && e.includes(q)); }); soll(`${name}, Rufnummern und Straßen mit ${z}: ganz verdeckt`, !da.length, da.join(" | ")); }
   // sehr lange gespeicherte Werte
   const faelle = { "ein Wort mit 20.000 Zeichen": "Geheimwort".repeat(2000), "3000 Wörter": "Mara Testfeld wohnt hier ".repeat(750) };
   for (const [was, wert] of Object.entries(faelle)) for (const [wo, args] of [["gespeichert", [[wert], {}]], ["in der Zuordnung", [[], { "⟦NAME-1⟧": wert }]]]) {

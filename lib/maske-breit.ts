@@ -261,11 +261,13 @@ export function nummernFunde(text: string): string[] {
   const iban = (text.match(/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ ]?\d{4}){3,7}(?:[ ]?\d{1,3})?(?![\p{L}\p{N}])/gu) || []).filter((v) => !ibanStimmt(v)); // richtige IBANs verdeckt die Maske selbst als ⟦IBAN-n⟧
   // 0.4.54 (Fund HS-WPP): mit Landesvorwahl in jeder Schreibweise („0049 (0) 171 …“, „+49 (4321) …“, „(+49) 4321 …“), Vorwahl in Klammern, „04321 / 98 76 54“
   // Nie mitten in einer längeren Nummer beginnen (IBAN „… 0000 0041 5520 18“, Steuernummer „00/000/00057“): sonst bliebe deren Anfang lesbar
-  const LUECKE = "[ /-]{0,3}", ENDE = "(?![\\p{L}\\p{N}]|[.,/]\\d)", REST = `(?:${LUECKE}\\d){4,11}${ENDE}`;
-  const NUMMER = [`(?:\\((?:\\+|00)\\d{1,3}\\)|(?:\\+|00)[1-9]\\d{0,2})${LUECKE}(?:\\(\\d{1,5}\\)${LUECKE})?\\d${REST}`, `\\(0\\d{0,5}\\)${LUECKE}\\d${REST}`, `0[1-9]\\d{1,4} ?/ ?\\d(?:[ -]{0,2}\\d){4,9}${ENDE}`];
+  const LUECKE = "[ /-]{0,5}", ENDE = "(?![\\p{L}\\p{N}]|[.,/]\\d)", REST = `(?:${LUECKE}\\d){4,11}${ENDE}`;
+  const NUMMER = [`(?:\\((?:\\+|00)\\d{1,3}\\)|(?:\\+|00)[1-9]\\d{0,2})${LUECKE}(?:\\(\\d{1,5}\\)${LUECKE})?\\d${REST}`, `\\(0(?: {0,2}\\d){0,5}\\)${LUECKE}\\d${REST}`, `0 {0,2}[1-9](?: {0,2}\\d){1,4} {0,2}/ {0,2}\\d(?:[ -]{0,2}\\d){4,9}${ENDE}`,
+    // mit Punkten: „04321.987654“, „+49.4321.987654“ – ein Datum hat vorn nie drei Ziffern mit 0
+    `(?:(?:\\+|00)[1-9]\\d{0,2}\\.(?:\\(0\\)\\.?)?[1-9]\\d{1,4}|0[1-9]\\d{1,4})(?:\\.\\d{2,8}){1,4}${ENDE}`];
   const ziffern = (v: string) => v.replace(/\D/g, "").length;
   const telefon = (text.match(new RegExp(`(?<![\\p{L}\\p{N}.,]|\\d[ /-]|\\p{L}[/-])(?:${NUMMER.join("|")})`, "gu")) || [])
-    .filter((v) => ziffern(v) >= (v.startsWith("00") ? 10 : 7) && (!/^\(0\d?\)/.test(v) || ziffern(v.slice(v.indexOf(")"))) >= 7)); // „(05) 12 Stück“ ist keine Nummer
+    .filter((v) => ziffern(v) >= (v.startsWith("00") ? 10 : 7) && (!/^\(0\d?\)/.test(v) || ziffern(v.slice(v.indexOf(")"))) >= 7 || /^\(0 {1,2}\d/.test(v))); // „(05) 12 Stück“ ist keine Nummer
   return [...new Set([...iban, ...telefon])].sort((a, b) => b.length - a.length);
 }
 

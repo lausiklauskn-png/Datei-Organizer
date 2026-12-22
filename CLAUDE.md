@@ -87,11 +87,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## 0.4.54 Telefon mit Landesvorwahl und Klammern, sehr lange Werte (HS5 22.12.2026, Fund HS-WPP, Zweig `claude/do-maske-telefon`, baut auf #225) – nicht veröffentlicht, Merge macht HS5
 
-- **Lücke (auch in 0.4.53):** „0049 (0) 171 …“, „+49 (4321) …“, „(+49) 4321 …“ und „04321 / 98 76 54“ ohne „Tel.“ davor blieben ganz oder teilweise lesbar. Jetzt in `nummernFunde`; nie mitten in einer längeren
+- **Lücke (auch in 0.4.53):** „0049 (0) 171 …“, „+49 (4321) …“, „(+49) 4321 …“ und „04321 / 98 76 54“, „(0 43 21) …“ und „04321.987654“ ohne „Tel.“ davor blieben ganz oder teilweise lesbar. Jetzt in `nummernFunde`; nie mitten in einer längeren
   Nummer beginnen (IBAN, Steuernummer), sonst bliebe deren Anfang stehen.
 - **Lange gespeicherte Werte (auch in 0.4.53):** ab rund 9000 Zeichen brach die Maske ab, und der Fehlertext konnte den Wert enthalten. Jetzt `kurzeWerte`/`langeBeiseite`; **Regel:** Fehler der Maske nur über
   `ohneFehlertext` weitergeben, nie ihren Text anzeigen oder protokollieren.
-- Probe `scripts/run-maske-telefon-tests.mjs` (31, im Bau), Gegenprobe gegen a7eaa13 ROT (18). 7640 Prüftexte: 64 neue Treffer, darunter einige Sendungs- und Belegnummern (unschädlich).
+- Probe `scripts/run-maske-telefon-tests.mjs` (52, im Bau, auch mit Sonder-Leerzeichen, unsichtbaren Zeichen, breiten Ziffern), Gegenprobe gegen a7eaa13 ROT (39). 7640 Prüftexte: 69 neue Treffer, darunter einige Sendungs- und Belegnummern (unschädlich). **Grenze:** Tabulatoren innerhalb einer Nummer.
 
 ## 0.4.54 Eigener Auftrag über `freiVerdecken` (HS5 22.12.2026, Zweig `claude/do-pseudo-pin`, baut auf #223) – nicht veröffentlicht, Merge macht HS5
 

@@ -154,6 +154,7 @@ async function teilNotstand() {
   await werkzeug(p); await p.evaluate(() => { window.PDFLib.PDFDocument.prototype.save = () => new Promise(() => {}); }); // Speichern kommt nie an – wie beendet
   await strich(p, 0, LAGE.abschlag); const v = await bis(async () => { const x = await vermerkt(p); return x.length && x; }, 4000) || [];
   soll("der Strich liegt sofort im App-Speicher", v.length === 1); soll("ohne Text aus dem Dokument", !/Abschlag|Strom|Stadtwerke|Probe/.test(JSON.stringify(v)), JSON.stringify(v).slice(0, 200));
+  { const namen = await p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)); soll("eigene Datenbank, keine von Workflow PDF Pro (gleicher Ursprung github.io)", namen.includes("DateiOrganizerStriche1") && namen.every((n) => n.startsWith("DateiOrganizer")), namen.join(", ")); }
   soll("Ausgangslage: noch keine Fassung gespeichert", (await lesen(p)).dateien.length === 1);
   await p.close(); const q = await k.newPage(); q.setDefaultTimeout(FRIST); q.on("dialog", (d) => void d.accept()); q.on("pageerror", (e) => soll(`Fehler in der Seite: ${String(e).slice(0, 160)}`, false));
   await q.goto(basis + "#ordner"); const da = await bis(async () => { const s = await lesen(q), b = bytes(s, FA); return b.length && (await inhalt(b)).marken; }, 8000) || [];
