@@ -85,6 +85,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   öffnen den Abschnitt (`einstOeffnen`, `einstOeffnenUm`). **Neuer Abschnitt** = Eintrag in `EinstellungenSeite` (`src/seiten.tsx`), keine eigene Karte.
 - Proben: `tests/einstellungen-probe.mjs` (18, 360/1280), Gegenprobe gegen 0.4.50 9a79408 ROT. `knopfmass-probe` misst jetzt jeden Abschnitt einzeln aufgeklappt; übrige Proben öffnen ihren Abschnitt vorher.
 
+## 0.4.54 Prüfkern direkt vom Meister (HS5 22.12.2026) – nicht veröffentlicht, Merge macht HS5
+
+- `pruefkern/pruefer-anhang.js` byte-gleich aus Auslieferung-Pruefer @ 1c48d1c (kein Fehlalarm bei senkrechter Randnummer); nachziehen jetzt mit `node scripts/vendor-nachziehen.mjs --pruefkern <Klon> --commit <sha>`.
+  Im Organizer liest dieser Teil nur Office-Dateien; PDFs prüft `pruefer-formate.js` (unverändert) – der behobene Fehlalarm trat hier nicht auf.
+
 ## 0.4.54 Telefon mit Landesvorwahl und Klammern, sehr lange Werte (HS5 22.12.2026, Fund HS-WPP, Zweig `claude/do-maske-telefon`, baut auf #225) – nicht veröffentlicht, Merge macht HS5
 
 - **Lücke (auch in 0.4.53):** „0049 (0) 171 …“, „+49 (4321) …“, „(+49) 4321 …“ und „04321 / 98 76 54“, „(0 43 21) …“ und „04321.987654“ ohne „Tel.“ davor blieben ganz oder teilweise lesbar. Jetzt in `nummernFunde`; nie mitten in einer längeren
