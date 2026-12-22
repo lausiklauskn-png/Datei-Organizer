@@ -16,6 +16,27 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
+
+- Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
+  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v73`. Inhalt gegenüber 0.4.51 (a7eaa13): #219 Schutz vor Verlust, #226 und #230 Datenschutz, #228 kein Neustart.
+  `KERN_STAND` unverändert. Dokumentansicht, Einstellungen-Liste und `fassungVon` (#220, #221, #223, #225, #229) folgen als 0.4.53 (Code 93, Vorrat v74).
+
+## 0.4.52 Pins @ FA e86aa65: Kürzen vor der Maske, Bildfix beim Trennen (HS5 22.12.2026, #231) – nicht veröffentlicht, Merge macht HS5
+
+- **Nachgezogen aus der Familienakte @ `e86aa65` (FA 2.28.136):** `stapel-werkzeug/`, `lib/maske/`, `lib/claudekern/`, `lib/claudetor/claude-tor.ts`.
+- **Bild beim Trennen:** bis 0.4.51 konnte im getrennten Brief ein sichtbares Bild fehlen (Formular-Objekt, Anmerkung, weiche Maske zeichnet es). Jetzt wird eine Seite nur
+  verschlankt, wenn sicher ist, was sie zeichnet; das Original war nie betroffen. Probe `scripts/run-stapel-bild-tests.mjs` (15, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (10).
+- **Kürzen vor der Maske:** lange Texte wurden hart geschnitten (3000/1200 Zeichen je Brief, Co-Pilot 20.000) – am Schnitt blieb ein lesbarer Rest von IBAN, Steuernummer, Mail,
+  Telefon oder Straße. Jetzt `fuerKiKuerzen` (`src/ki-kuerzen.ts`, Kern `kern/kuerzen.ts`), auch für Texte, die die App selbst schon auf 1500/20.000 gekürzt hat.
+  **Regel:** was an eine KI geht, nie mit `slice` kürzen. Probe `scripts/run-ki-kuerzen-tests.mjs` (22, im Bau), Gegenprobe gegen a7eaa13 ROT (14); `ki-fremd-probe` jetzt 10.
+- **Unsichtbares zwischen zwei Wörtern (HS5):** „Testfeld<U+00AD>Probewald“, „Mara<U+200B>Testfeld“ klebten nach `ebnen` zusammen und blieben lesbar, ohne Leck (auch in 0.4.51).
+  Jetzt wird daraus ein Leerzeichen, wenn danach ein großes Wort oder eine Nummer beginnt; „Winter<U+00AD>reifen“ und Mail-Adressen bleiben ganz. **Grenze:** zwei GROSS geschriebene
+  Wörter („MARA<U+200B>TESTFELD“) sind von einer Silbentrennung nicht zu unterscheiden und kleben weiter; bekannte Personen sind auch dort verdeckt.
+- **Doppelname als Ganzes (Fund, an die FA gemeldet):** die Maske @ e86aa65 verdeckt „Frau Mara Müller-Lüdtke“, lässt danach „Lüdtke zahlt morgen“ aber lesbar, ohne Leck.
+  Im Organizer gelten die Teile einzeln (`doppelnamenTeile` in `lib/maske-breit.ts`). Nicht bei Gebieten und Einrichtungen (Hinweis PB:
+  „Verkehrsverbund Rhein-Main“ – „Main“ bleibt lesbar, `GEBIET`), außer nach einer Anrede oder im Profil. Der Lecktest hat dafür Brief 6; `--ohne-breit` ist nur noch daran ROT (2).
+
 ## 0.4.52 Kein Neustart bei Umstellungen (HS5 22.12.2026, wie Workflow PDF Pro, Zweig `claude/do-configchanges`) – nicht veröffentlicht, Merge macht HS5
 
 - `configChanges` im Manifest vollständig (dieselbe Zeile wie WPP): bei geänderter Schriftgröße, fetter Schrift, Sprache/Schreibrichtung, Klappen, Farbmodus, Tastatur/Touch oder SIM startete
@@ -25,14 +46,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v72`. Inhalt gegenüber 0.4.50 (a556682): nur #222 und #224 (Datenschutz). `KERN_STAND` unverändert.
-  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) folgen als 0.4.52 (Code 92, Vorrat v73).
+  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) kommen später: #219 mit 0.4.52, der Rest mit 0.4.53.
 
 ## 0.4.52 Unsichtbare Zeichen und besondere Leerzeichen (HS5 22.12.2026, PB-Fund, Datenschutz; Zweig `claude/do-maske-unsichtbar`) – nicht veröffentlicht, Merge macht HS5
 
 - **Lücke (bis 0.4.51, veröffentlicht):** mit geschützten oder schmalen Leerzeichen (Word, PDF) blieben Telefonnummer und Nachname, mit U+034F, Variantenzeichen, breiten Ziffern, IBAN mit doppelten Leerzeichen, Telefon mit Tabulator und am Zeilenende getrennter Straße (PA-Fund und eigene Messung) weitere Angaben auf den Wegen „Mit großer KI sortieren“, Pseudonymisierer und getippter
   Text lesbar. Weiche Trennzeichen waren dort dicht (PseudoDoc nimmt sie weg), im Co-Pilot (für Nutzer noch nicht erreichbar) hebelten sie jede Angabe und die Prüfung auf KI-Anweisungen aus.
 - **Jetzt:** `ebnen` (`lib/maske-breit.ts`) macht jeden Text zuerst glatt (Unsichtbares weg, breite Zeichen und fremde Ziffern gewöhnlich, jeder Strich „-“ außer dem Gedankenstrich im Satz, IBAN über das Zeilenende zusammen, Trennung am Zeilenende zusammen, mehrere Leerzeichen nur in IBAN/Telefon; Spalten bleiben) – in `fremdeEntschaerfen` (alle drei Wege), `bekannteNamen`, `verrateneNamen`, `namenGross`; `anweisungStreng` (`src/ki-organizer.ts`)
-  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (69, im Bau), Gegenprobe gegen a7eaa13 ROT (53). **Grenze:** Name oder Telefonnummer über einen gewöhnlichen Zeilenumbruch hinweg („Frau Mara⏎Testfeld“) verdeckt die Maske nur zum Teil (an die FA gemeldet).
+  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (77, im Bau), Gegenprobe gegen a7eaa13 ROT (57). **Grenze:** Name oder Telefonnummer über einen gewöhnlichen Zeilenumbruch hinweg („Frau Mara⏎Testfeld“) verdeckt die Maske nur zum Teil (an die FA gemeldet).
 - **Tabellen mit Kopfzeile (HS5 M3):** „Name | Vorname | Geburtsdatum“ mit Tabulator, Leerzeichen, „;“, „|“ oder Komma blieb bis 0.4.51 ganz lesbar (Beschriftung links war dicht). `tabellenWerte` liest Kopf und Zeilen,
   Namen gelten danach im ganzen Auftrag, Datum/Telefon/Anschrift/Nummer bekommen ⟦ART-n⟧ (`typVerdecken`; bis nach der Maske nur Marken ⟦Tn⟧, sonst hielte sie den Text für schon pseudonymisiert). Ganze Mail-Adressen ebenso
   (vorher „⟦NAME-1⟧@example.test“). Von 7633 Prüftexten trifft es einen (richtig). **Grenze:** Tabellen, deren Zellen die Texterkennung einzeln untereinander setzt.
@@ -41,7 +62,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   gibt vor dem Laden null). Teile von Doppelnamen („Lüdtke“ aus „Müller-Lüdtke“) und Nachnamen ab 6 Buchstaben gelten auch allein, gewöhnliche Wörter („Winter“) nicht.
   **Akte noch nie geladen** (HS5: anhalten): „Die Akte lädt noch – bitte gleich noch einmal.“ (`personenBereit`); null heißt aber auch „keine Person mit Vor- und Nachnamen“ – darum
   fragt er nach 10 s beim nächsten Versuch, ein Ja gilt für die Sitzung. Ohne Rahmen kein Anhalten.
-  Probe `scripts/run-maske-tabelle-tests.mjs` (63, im Bau), Gegenprobe gegen a7eaa13 ROT (38); `tests/ki-fremd-probe.mjs` +2 (Rahmen mit Personen, 9).
+  Probe `scripts/run-maske-tabelle-tests.mjs` (75, im Bau), Gegenprobe gegen a7eaa13 ROT (44); `tests/ki-fremd-probe.mjs` +2 (Rahmen mit Personen).
 
 ## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
 
