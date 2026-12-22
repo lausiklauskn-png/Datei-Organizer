@@ -1,3 +1,4 @@
+import { PdfWarnung } from "./pdf-warnung.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { neuAuswertenAnwenden, type NeuFeld } from "../lib/neu-auswerten.ts";
 import { drucken, druckZiel, druckZielHoeren } from "./drucken.ts";
@@ -1528,6 +1529,7 @@ export function App() {
     <main className="site-main" id="inhalt">
       {z.alterOrdner && <p className="meldung alter-ordner" role="status" data-alter-ordner>Im alten Arbeitsordner „{arbeitAnzeige(z.alterOrdner.a)}“ {z.alterOrdner.neu.length === 1 ? "steht 1 Datei, die" : `stehen ${z.alterOrdner.neu.length} Dateien, die`} hier {z.alterOrdner.neu.length === 1 ? "fehlt" : "fehlen"}. <button type="button" className="button klein" onClick={() => void z.alterOrdnerFertig(true)} data-alter-ordner-ja>Dazulegen</button> <button type="button" className="text-link" onClick={() => void z.alterOrdnerFertig(false)} data-alter-ordner-nein>Nicht nötig</button>{" "}
         <Info titel="Alter Arbeitsordner" punkte={["Nach „In den Tresor umziehen“ schrieb die App bis 0.4.50 manchmal noch in den alten Ordner. Was dort steht und hier fehlt, kannst du jetzt dazulegen.", "Darunter kann auch sein, was du inzwischen übergeben oder selbst entfernt hast.", "Nichts wird überschrieben oder gelöscht. Das Original liest du bei Bedarf über seinen Ordner neu ein."]}/></p>}
+      <PdfWarnung/>
       {z.speicherVoll && <p className="meldung fehler" role="alert" data-speicher-voll>Die Liste ließ sich nicht speichern (Speicher voll?). Nicht schließen: unter „Ordner“ Speicher freigeben oder ein Backup machen – sonst fehlt danach das Letzte.</p>}
       {z.arbeitFehlt && seite !== "einstellungen" && <p className="meldung fehler arbeit-fehlt" role="alert" data-arbeit-fehlt-leiste>{z.arbeitFehlt} <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>Arbeitsordner wählen ›</button></p>}
       {/* Erste Schritte (0.4.36, wie Familienakte und Private Akte): oben auf der Startseite, nur ohne Rahmen. */}

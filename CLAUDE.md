@@ -51,6 +51,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Seiten:** Raster, halten und ziehen ordnet, drehen, entfernen (die Seite ist dann auch aus der Datei weg), Rückgängig. **Zusammenführen:** Container des Pakets, Seiten ziehen oder ＋,
   „＋ PDF“ aus der Liste → neues PDF in der Liste. **Scan ohne Text:** die Seite wird beim Markieren gelesen; „Text erkennen“ liest alle.
 - **Werkzeugleiste:** am Griff nach links/rechts/unten ziehen, einklappen, Lage `do-dokument-leiste-v1` je Breite; angeheftet nimmt sie Platz, verdeckt nichts. Handy unten, nur Symbole.
+- **PDFs ohne Reste (Datenschutz, HS5 22.12.):** verwies eine behaltene Seite auf eine weggelassene (Link, Feld), blieben deren Text und Bild in der neuen Datei – beim Briefe-Trennen (auch im
+  automatischen Lauf) und Zusammenführen im Stapel-Fenster schon in veröffentlichten Fassungen, ebenso bei „Seite entfernen“, Zusammenführen und radierten Notizen im Dokument. Jetzt Baustein
+  `src/wpp/pro-pdf-rein.js` (byte-gleich aus WPP, eigener Pin `rein-herkunft.json`, nur `node tools/wpp-nachziehen.mjs <WPP> --commit <sha> --rein`), angeschlossen an EINER Stelle: `pdfLibLaden`
+  (`src/stapel-anschluss.tsx`) umhüllt `save`. **Regel:** pdf-lib in der App nur über `pdfLibLaden`. Scheitert das Aufräumen, wird gespeichert und gewarnt (`src/pdf-warnung.tsx`, bleibt bis „Verstanden“).
+  Schon gespeicherte Briefe werden nicht nachträglich bereinigt (klärt HS5). Probe `tests/pdf-rein-probe.mjs` (15, fünf Wege), Gegenprobe `--ohne-rein` alle fünf ROT.
 - Probe `tests/dokument-probe.mjs` (32, `--fotos`), Gegenprobe gegen 0.4.50 9a79408 ROT, Selbst-Gegenprobe `--sabotage` ROT. Fotos `docs/vorschau/0.4.52/dokument-*`. **Grenzen:** am Gerät
   ungeprüft; endet ein Zug weit rechts neben der Zeile, markiert der Baustein nur das erste Wort (an HS-WPP gemeldet); Urheber der Anmerkung heißt „Workflow PDF Pro“ (steht fest im Baustein).
 

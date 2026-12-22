@@ -4,7 +4,8 @@
 //  · tools/ci/gradle-mit-wiederholung.sh: Gradle nur bei HTTP 429 von Maven Central bis zu dreimal (WPP PR #100).
 //  · src/wpp/ (0.4.52): pro-markieren.js/.css (Markieren, Radieren, Filter, Notizen als echte PDF-Anmerkungen) und pro-ziehen.js – eigener Pin
 //    src/wpp/HERKUNFT.json, nachziehen mit „--dokument“, damit der Pin der Android-Bausteine stehen bleibt.
-// Nie von Hand ändern. Aufruf: node tools/wpp-nachziehen.mjs [../Workflow-PDF-Pro] [--commit <sha>] [--dokument] | --pruefen
+//  · src/wpp/pro-pdf-rein.js (0.4.52): PDFs ohne Reste speichern – eigener Pin src/wpp/rein-herkunft.json, nachziehen mit „--rein“.
+// Nie von Hand ändern. Aufruf: node tools/wpp-nachziehen.mjs [../Workflow-PDF-Pro] [--commit <sha>] [--dokument | --rein] | --pruefen
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -21,6 +22,7 @@ const HUELLE = [
 const GRUPPEN = {
   huelle: { pin: "tools/wpp-herkunft.json", dateien: Object.fromEntries(HUELLE.map((p) => [p, p])) },
   dokument: { pin: "src/wpp/HERKUNFT.json", dateien: { "src/wpp/pro-markieren.js": "native/pro-markieren.js", "src/wpp/pro-markieren.css": "native/pro-markieren.css", "src/wpp/pro-ziehen.js": "native/pro-ziehen.js" } },
+  rein: { pin: "src/wpp/rein-herkunft.json", dateien: { "src/wpp/pro-pdf-rein.js": "native/pro-pdf-rein.js" } },
 };
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 if (args.includes("--pruefen")) {
@@ -33,7 +35,7 @@ if (args.includes("--pruefen")) {
   if (fehler) process.exit(1);
   console.log(`🟢 Workflow-PDF-Pro-Bausteine byte-gleich: ${aus.join(", ")}`); process.exit(0);
 }
-const gruppe = GRUPPEN[args.includes("--dokument") ? "dokument" : "huelle"];
+const gruppe = GRUPPEN[args.includes("--dokument") ? "dokument" : args.includes("--rein") ? "rein" : "huelle"];
 const quelle = path.resolve(args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--commit") || path.join(root, "../Workflow-PDF-Pro"));
 const commit = execFileSync("git", ["-C", quelle, "rev-parse", args.includes("--commit") ? args[args.indexOf("--commit") + 1] : "HEAD"], { encoding: "utf8" }).trim();
 const pin = { _: "Byte-gleich aus lausiklauskn-png/Workflow-PDF-Pro; nur über tools/wpp-nachziehen.mjs, geprüft im Bau (--pruefen).", quelle: "lausiklauskn-png/Workflow-PDF-Pro", commit, dateien: {} };

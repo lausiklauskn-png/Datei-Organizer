@@ -20,6 +20,7 @@ import "./dokument.css";
 import type { AppZustand } from "./app.tsx";
 import { drucken } from "./drucken.ts";
 import { Info } from "./ui.tsx";
+import { PdfWarnung } from "./pdf-warnung.tsx";
 import { pdfLibLaden } from "./stapel-anschluss.tsx";
 import { STAPEL_PROGRAMM } from "./stapel-namen.ts";
 import { pdfOeffnen, seiteErkennen, seiteZeichnen, seitenOrdnen, textAus, textDerSeite, textOrdnen, zeilenAus, type PdfDok, type SeitenInfo, type SeitenPlan, type SeitenText, type Stueck } from "./dokument-pdf.ts";
@@ -274,6 +275,7 @@ function DokumentAnsicht({ z, pfad }: { z: AppZustand; pfad: string }) {
       {istFassung && z.dateien.some((d) => d.pfad === von) && <button type="button" className="text-link" onClick={() => setZeige(von)} data-dok-original>Original zeigen</button>}
       <Info titel="Dokument" punkte={["Dein Original bleibt immer, wie es ist. Mit der ersten Änderung entsteht „… – bearbeitet“ als eigene Datei in der Liste; alles Weitere kommt dort hinein.", "Die Fassung liegt in der App, bis du sie übergibst oder teilst. In die Akte geht sie erst, wenn du sie in der Liste bestätigst.", "Markieren: Farbe wählen und mit Finger oder Maus über die Wörter ziehen. Eine Markierung antippen ändert Farbe, Notiz oder entfernt sie.", "Die Werkzeugleiste lässt sich am Griff nach links, rechts oder unten ziehen."]}/>
     </header>
+    <PdfWarnung/>
     {fehler ? <p className="dok-fehler" role="alert" data-dok-fehler>{fehler}</p> : !stand ? <p className="dok-fehler leise" role="status" data-dok-laedt>Dokument wird geöffnet …</p> :
     <div className="dok-koerper" data-leiste={lage.seite} data-zusammen={gruppe === "zusammen" || undefined}>
       <div className="dok-mitte">
