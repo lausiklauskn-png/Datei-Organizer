@@ -26,10 +26,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (App-Speicher 5 s) wird geschrieben, auch wenn ständig etwas kommt.
 - **„In den Tresor umziehen“ auf derselben Karte (Fehler seit 0.4.37):** die App schrieb bis zum Neustart weiter in den ALTEN Ordner und las danach den neuen – was dazwischen kam, fehlte.
   Jetzt zählt Karte + Platz (`arbeitKennung`). Früher so Verlorenes liegt noch im alten Ordner; ein automatisches Zurückholen gibt es nicht.
-- **Speicher voll:** scheitert das Speichern im App-Speicher, sagt es eine Meldung (vorher still).
+- **Speicher voll:** scheitert das Speichern im App-Speicher, steht es als bleibende Zeile über der Seite (`[data-speicher-voll]`), bis es wieder geht (vorher still).
 - **Tipp-Brücke:** angefangene Eingaben (Stift-Formular, „Text bearbeiten“) bleiben bis Übernehmen/Abbrechen (`entwurfMerken` in `src/formular.ts`, nur im Speicher der Sitzung), auch wenn die
   Zeile die Liste wechselt oder du die Seite wechselst.
-- Pro-Tresor-Sammeln (`vault-db.js`) trifft hier nicht zu: der Organizer schreibt nur Übergaben in den Tresor. Probe `tests/verlust-probe.mjs` (17), Gegenprobe gegen 0.4.50 9a79408 ROT in
+- Pro-Tresor-Sammeln (`vault-db.js`) trifft hier nicht zu: der Organizer schreibt nur Übergaben in den Tresor. Probe `tests/verlust-probe.mjs` (18), Gegenprobe gegen 0.4.50 9a79408 ROT in
   jedem Teil. **Grenze:** am Gerät ungeprüft (Karte in Node nachgestellt).
 
 ## 0.4.50 Drittes Ziel „Private Brain Pro“ (HS5 21.12.2026, Zweig `claude/do-private-brain`; Fassung 0.4.50, Code 90, Vorrat v71) – **veröffentlicht 22.12.** Android und Windows (Läufe 50939897708/50941121555, Release `v0.4.50`, Nachweis `docs/VEROEFFENTLICHUNG-0.4.50.json`), nicht erneut ausgeben; nächste 0.4.51 (Code 91)

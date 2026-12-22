@@ -141,7 +141,7 @@ function useOrganizer() {
   // Große Ordner (0.4.3): Leistung des Geräts, Arbeitsordner (nur App), lange Texte dort.
   const [leistung] = useState<Leistung>(() => leistungMessen());
   const [arbeit, setArbeit] = useState<Arbeitsordner | null>(() => (arbeitMoeglich() ? arbeitGemerkt() : null));
-  const [arbeitFehlt, setArbeitFehlt] = useState("");
+  const [arbeitFehlt, setArbeitFehlt] = useState(""), [speicherVoll, setSpeicherVoll] = useState(false);
   const arbeitFehltRef = useRef(""); arbeitFehltRef.current = arbeitFehlt;
   const arbeitRef = useRef<ArbeitSpeicher | null>(null);
   // 0.4.51: auch der Platz auf der Karte zählt – nach „In den Tresor umziehen“ auf derselben Karte schrieb die App sonst weiter in den alten Ordner
@@ -285,7 +285,7 @@ function useOrganizer() {
     return n;
   }, [neuEinordnenLauf]);
   // Backup (0.4.36): „seit dem Backup geändert“ – jede Änderung nach dem Laden zählt, das Laden selbst nicht.
-  const wartetSeit = useRef(0), speichernGing = useRef(true);
+  const wartetSeit = useRef(0);
   const ersterStand = useRef(true);
   useEffect(() => { if (!geladen) return; if (ersterStand.current) { ersterStand.current = false; return; } geaendertMerken(); }, [geladen, dateien, stufe, verlauf, regeln, ordnerName]);
   useEffect(() => {
@@ -305,9 +305,7 @@ function useOrganizer() {
       return () => clearTimeout(t);
     }
     const jetzt = () => { wartetSeit.current = 0; void speichern({ fassung: 1, ordnerName, quelle: quelleArt, stufe, dateien, verlauf, regeln, zeit }).then((ja) => {
-      if (ja) { speichernGing.current = true; return; }
-      if (speichernGing.current) setMeldung({ text: "Die Liste ließ sich nicht speichern (Speicher voll?). Bitte offen lassen, unter „Ordner“ Speicher freigeben oder ein Backup machen – sonst fehlt nach dem Schließen das Letzte.", art: "fehler" });
-      speichernGing.current = false; }); };
+      setSpeicherVoll(!ja); }); }; // bleibende Zeile über der Seite – eine Meldung wäre mit der nächsten schon wieder weg
     const t = setTimeout(jetzt, frist(400, 5000));
     // 0.4.42: wird die Seite vorher verlassen (im Rahmen: „‹ Akte“ und zurück lädt neu), sofort sichern – sonst fehlte die letzte Änderung.
     const weg = () => { clearTimeout(t); jetzt(); };
@@ -1301,7 +1299,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { speicherVoll, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
@@ -1475,6 +1473,7 @@ export function App() {
     </header>
     {upd.hinweis && <div className="update-meldung" role="status" data-update-meldung>{upd.hinweis}</div>}
     <main className="site-main" id="inhalt">
+      {z.speicherVoll && <p className="meldung fehler" role="alert" data-speicher-voll>Die Liste ließ sich nicht speichern (Speicher voll?). Nicht schließen: unter „Ordner“ Speicher freigeben oder ein Backup machen – sonst fehlt danach das Letzte.</p>}
       {z.arbeitFehlt && seite !== "einstellungen" && <p className="meldung fehler arbeit-fehlt" role="alert" data-arbeit-fehlt-leiste>{z.arbeitFehlt} <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>Arbeitsordner wählen ›</button></p>}
       {/* Erste Schritte (0.4.36, wie Familienakte und Private Akte): oben auf der Startseite, nur ohne Rahmen. */}
       {seite === "ordner" && sicherungDa() && z.geladen && <EinrichtenLeiste z={z} gehe={gehe}/>}
