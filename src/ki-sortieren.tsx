@@ -23,7 +23,7 @@ import { listenName } from "./namens-vorschlag.ts";
 import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import type { AppZustand } from "./app.tsx";
 import { formularSetzen, useFormularId } from "./formular.ts";
-import { bekanntePersonen } from "./personen-bekannt.ts";
+import { bekanntePersonen, personenHolen } from "./personen-bekannt.ts";
 import { rahmen, rahmenLeck, rahmenLeckGenau } from "./rahmen.ts";
 import { offenFuerKi } from "./ziel.tsx";
 import { istGesundheit } from "./gesundheit.ts";
@@ -240,7 +240,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     // HS4 17.12. (Nachtrag c): nichts mehr offen → kein Auftrag, der Stand wird verworfen (nie „0 Aufträge“)
     if (!teil.length) { if (o.ohnePfade?.size) { setInfo({ text: "Alles hat schon einen Vorschlag – prüfen und „Alles übernehmen“." }); return null; } verwerfen(); setInfo({ text: "Nichts mehr offen – kein Auftrag nötig." }); return null; }
     setLaeuft(true); setInfo(null); if (!o.ohnePfade?.size) { setZeilen([]); setMeldungen([]); }
-    const p = await modul25();
+    const p = await modul25(); await personenHolen();
     if (!p) { setLaeuft(false); setInfo({ text: "Das Pseudonymisieren ließ sich nicht laden – es geht nichts hinaus.", halt: true }); return null; }
     const alle: Auftrag[] = [], allesZurueck: Array<{ name: string; wert: string; pfad?: string }> = []; let gingen = 0;
     const g0 = teilGroesse(teil.length), g = o.anzahl ? { je: g0.je, anzahl: Math.min(g0.anzahl, o.anzahl) } : g0, n = Math.max(1, Math.ceil(teil.length / g.anzahl));
@@ -359,7 +359,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   }
   /** Einen Teil neu bauen (Grundregel: nie aufbewahren) – aus den jetzt offenen Dateien, ohne `ohne`, mit der Tabelle aller Teile. */
   async function teilNeu(ziel: Auftrag, liste: Auftrag[], ohne: Set<string>, fragen = rueckfragen): Promise<Auftrag | null> {
-    const p = await modul25(); if (!p) return null;
+    const p = await modul25(); if (!p) return null; await personenHolen();
     const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
     const kn = offenIn(ziel, nach, ohne);
     if (!kn.length) return null;
@@ -761,7 +761,7 @@ function Rueckfragen({ z, auftrag, fragen, setFragen, melden }: { z: AppZustand;
   }
   const senden = async () => {
     const roh = eintraege.filter((e) => (antworten[e.id] || "").trim()).map((e) => `${e.kennungen.join(", ") || "Allgemein"}: ${antworten[e.id].trim()}`).join("\n");
-    if (!roh) return;
+    if (!roh) return; await personenHolen();
     // Antworten können echte Namen enthalten: dieselbe Maske wie der Auftrag, mit denselben Platzhaltern
     const { text: t, leck } = getipptVerdecken(auftrag.p, roh, auftrag.map, { verdecken: bekanntePersonen(z.dateien), bleibt: [] });
     if (!t || leck) { melden(`Antworten nicht kopiert: darin steht noch eine echte Angabe${leck ? ` („${leck}“)` : ""} – bitte umformulieren.`, true); return; }

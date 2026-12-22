@@ -18,10 +18,10 @@ import { auftragFahren, type Ausfuehrer, type Bote, type Ergebnis, type Modus, t
 import { WERKZEUGE, type WerkzeugName } from "../lib/claudekern/werkzeuge.ts";
 import { GRENZEN_VORGABE, MODELL_VORGABE, type Grenzen, type ModellId } from "../lib/claudekern/kosten.ts";
 import { auf, istPaket, schluesselForm, zu } from "../lib/claudekern/schluessel.ts";
-import { ebnen, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde, tabellenWerte, typVerdecken, mailWerte } from "../lib/maske-breit.ts";
+import { ebnen, immerVerdecken, leckNoch, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde, tabellenWerte, typVerdecken, mailWerte } from "../lib/maske-breit.ts";
 import { anweisungPruefer, claudeTor, type Pruefliste } from "../lib/claudetor/claude-tor.ts";
 import type { MaskeProfil } from "../lib/maske/maske.ts";
-import { bekanntePersonen } from "./personen-bekannt.ts";
+import { bekanntePersonen, personenHolen } from "./personen-bekannt.ts";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { firmenBleiben } from "../lib/ki-sortieren.ts";
 import { SICHTEN, baum, suche } from "../lib/sichten.ts";
@@ -222,7 +222,8 @@ export const organizerTor = (p: Pseudonymisierer, dateien: Datei[], personen: re
     const tab = tabellenWerte(text), extra = [...nummernFunde(text), ...tab.namen], v = typVerdecken(text, [...tab.werte, ...mailWerte(text)], map);
     const r = (extra.length ? claudeTor(p, { ...profil, personen: [...extra, ...profil.personen] }) : basis).verdecken(v.text, v.map);
     const b = breitVerdecken(r.text, moeglicheNamen(p, [text], { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...profil.stellen] }), r.map);
-    return { ...r, text: v.zurueck(b.text), map: b.map };
+    const iv = immerVerdecken(b.text, [...personen, ...bekanntePersonen(dateien)], profil.stellen, b.map); // auch klein geschrieben („lüdtke zahlt“)
+    return { ...r, text: v.zurueck(iv.text), map: iv.map, leck: leckNoch(iv.text, r.leck) };
   }) };
 };
 /** 0.4.51 (HS5 22.12.2026): Namen, die erst ein Dokument verrät („Frau Finkenstedt“ im Text), gelten auch in der Frage („Zahlt Finkenstedt?“) und im Dateinamen
@@ -258,6 +259,7 @@ export type OrganizerAuftrag = {
 };
 /** Fährt eine Frage über den Kern. Vorschläge im Ergebnis sind nur Karten – ausgeführt wird nichts. */
 export async function organizerFragen(o: OrganizerAuftrag): Promise<Ergebnis> {
+  await personenHolen();
   const modus = o.modus || "maske", grenzen = o.grenzen || GRENZEN_VORGABE, z = o.zugang();
   const dok = modus === "maske" && o.p ? torMitDokumenten(o.p, z.dateien) : null, tor = modus === "offen" ? OFFEN_TOR : dok?.tor || null;
   const frage = dok ? dok.frage(o.frage) : o.frage;

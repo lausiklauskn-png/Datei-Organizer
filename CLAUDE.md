@@ -37,8 +37,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Namen gelten danach im ganzen Auftrag, Datum/Telefon/Anschrift/Nummer bekommen ⟦ART-n⟧ (`typVerdecken`; bis nach der Maske nur Marken ⟦Tn⟧, sonst hielte sie den Text für schon pseudonymisiert). Ganze Mail-Adressen ebenso
   (vorher „⟦NAME-1⟧@example.test“). Von 7633 Prüftexten trifft es einen (richtig). **Grenze:** Tabellen, deren Zellen die Texterkennung einzeln untereinander setzt.
 - **Bekannte Personen (Fund der PA):** „Mit großer KI sortieren“ gab der Maske keine Namen mit – „jörg müller zahlt“, „Müller war da“ blieben lesbar. Jetzt `bekanntePersonen` (`src/personen-bekannt.ts`): Personen der Akte
-  (`DO_RAHMEN.haushalt`, `ich`; Haushalt nur über `haushaltMerken` setzen) und sichere volle Namen in „betrifft“ – für Auftrag, Übersicht, Antworten und Co-Pilot.
-  Probe `scripts/run-maske-tabelle-tests.mjs` (52, im Bau), Gegenprobe gegen a7eaa13 ROT (30); `tests/ki-fremd-probe.mjs` +1 (Rahmen mit Personen, 8).
+  (`DO_RAHMEN.haushalt`, `ich`; Haushalt nur über `haushaltMerken` setzen) und sichere volle Namen in „betrifft“ – für Auftrag, Übersicht, Antworten und Co-Pilot. Vor jedem Auftrag frisch (`personenHolen`; die Akte
+  gibt vor dem Laden null). Teile von Doppelnamen („Lüdtke“ aus „Müller-Lüdtke“) und Nachnamen ab 6 Buchstaben gelten auch allein, gewöhnliche Wörter („Winter“) nicht.
+  Probe `scripts/run-maske-tabelle-tests.mjs` (59, im Bau), Gegenprobe gegen a7eaa13 ROT (34); `tests/ki-fremd-probe.mjs` +1 (Rahmen mit Personen, 8).
 
 ## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
 
