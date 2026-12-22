@@ -14,7 +14,7 @@ const DATEIEN = [
   "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java",
   "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java",
   "tools/ci/gradle-mit-wiederholung.sh",
-  "android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java", // 0.4.53: Leisten, Handy-Tasten, Fensterleiste, Tastatur – ein Weg für alle Pro-Apps
+  "android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java", // 0.4.54: Leisten, Handy-Tasten, Fensterleiste, Tastatur – ein Weg für alle Pro-Apps
   "android/app/src/test/java/de/familyprojekt/fenster/FensterRaenderTest.java",
 ];
 const sha = (b) => createHash("sha256").update(b).digest("hex");

@@ -1,4 +1,4 @@
-// Probe 0.4.53 Handy-Ränder im Browser (HS5 22.12.2026, --sicher-* wie Workflow PDF Pro): Statusleiste, Aussparung und Handy-Tasten an allen vier Seiten,
+// Probe 0.4.54 Handy-Ränder im Browser (HS5 22.12.2026, --sicher-* wie Workflow PDF Pro): Statusleiste, Aussparung und Handy-Tasten an allen vier Seiten,
 // gestellt über den Browser selbst (CDP setSafeAreaInsetsOverride, env() liefert die Werte). Geprüft: kein Bedienelement liegt darunter.
 // In der Android-App hält die Hülle die Ränder (FensterRaender, tools/native/test-native.mjs); das prüft nur ein Gerät oder Emulator.
 //   node tests/raender-probe.mjs                        → grün
@@ -13,7 +13,7 @@ const G = process.argv.includes("--wurzel"), W = G ? process.argv[process.argv.i
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm" };
 const srv = createServer(async (q, r) => { try { const p = normalize(decodeURIComponent(new URL(q.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(W, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); r.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); r.end(await readFile(f)); } catch { r.writeHead(404); r.end(); } });
 await new Promise((ok) => srv.listen(0, "127.0.0.1", ok)); const B = `http://127.0.0.1:${srv.address().port}/app/`;
-const FOTO = fileURLToPath(new URL("../docs/vorschau/0.4.53/", import.meta.url)); if (!G) await mkdir(FOTO, { recursive: true });
+const FOTO = fileURLToPath(new URL("../docs/vorschau/0.4.54/", import.meta.url)); if (!G) await mkdir(FOTO, { recursive: true });
 let gruen = 0, rot = 0; const soll = (n, b, m = "") => { if (b) { gruen++; console.log(`  ✓ ${n}`); } else { rot++; console.log(`  ✗ ROT: ${n}${m ? ` – ${m}` : ""}`); } };
 const br = await chromium.launch(); const pp = await br.newPage(); await pp.setContent("<h1>Rechnung Probe</h1><p style='break-before:page'>Seite 2</p>"); const pdf = await pp.pdf(); await pp.close();
 const FAELLE = [["hoch, drei Tasten", 360, 740, { top: 24, bottom: 48, left: 0, right: 0 }], ["quer, Tasten rechts", 740, 360, { top: 24, bottom: 0, left: 24, right: 48 }], ["quer, Tasten links", 740, 360, { top: 24, bottom: 0, left: 48, right: 24 }], ["Tablet quer", 1280, 800, { top: 24, bottom: 48, left: 0, right: 0 }], ["ohne Ränder", 360, 740, { top: 0, bottom: 0, left: 0, right: 0 }]];

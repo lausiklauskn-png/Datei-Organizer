@@ -5,7 +5,7 @@
   --teal: #087f7a; --teal-soft: #e8f6f5; --blue-soft: #edf5fb; --green: #167249; --green-soft: #eaf7f0;
   --amber: #8a5b08; --amber-soft: #fff4dc; --red: #8f252b; --red-soft: #f8e5e6; --shadow: 0 9px 30px rgba(16, 52, 83, .08);
   --baum: #8fb3c4; color-scheme: light;
-  /* 0.4.53 Handy-Ränder (wie Workflow PDF Pro): NUR hier festgelegt, überall sonst nur diese vier. In der Android-App hält die Hülle (FensterRaender) den Inhalt
+  /* 0.4.54 Handy-Ränder (wie Workflow PDF Pro): NUR hier festgelegt, überall sonst nur diese vier. In der Android-App hält die Hülle (FensterRaender) den Inhalt
      frei, dort sind sie 0; sie schützen Browser (installierte Web-App) und Rahmen. */
   --sicher-oben: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)); --sicher-unten: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   --sicher-links: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px)); --sicher-rechts: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
@@ -836,7 +836,7 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 
 /* 0.4.49 Unten frei (HS5 21.12.2026, wie Familienakte 2.28.133 #451 – Gerätefund Klaus: Tablet quer, Android-Navigationsleiste eingeblendet, Leisten
    unten lagen darunter). `--unten-frei` = Höhe der Systemleiste, die gerade ÜBER der Seite liegt = `--sicher-unten`
-   (0.4.53: die Android-Hülle hält den Rand selbst frei, FensterRaender; bis dahin setzte MainActivity den Wert). Alles, was unten am Rand steht, steht mindestens 8 px darüber (`min(…, f) + f`: ohne Leiste
+   (0.4.54: die Android-Hülle hält den Rand selbst frei, FensterRaender; bis dahin setzte MainActivity den Wert). Alles, was unten am Rand steht, steht mindestens 8 px darüber (`min(…, f) + f`: ohne Leiste
    unverändert). Der Griff der Seitenleiste und das ⓘ-Fenster rechnen sie in `src/griff.ts` bzw. `src/ui.tsx` mit. Probe `tests/unten-frei-probe.mjs`. */
 :root { --unten-frei: var(--sicher-unten); }
 /* Fenster: auch oben und seitlich frei (quer liegen die Handy-Tasten rechts) */

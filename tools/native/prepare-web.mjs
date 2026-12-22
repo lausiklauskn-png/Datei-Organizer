@@ -25,7 +25,7 @@ export function absolutePfade(html) {
   return [...html.matchAll(/\s(?:src|href)="(\/[^"]*)"/g)].map((m) => m[1]);
 }
 
-/** 0.4.53 Handy-Ränder: im Paket verlangt keine Seite `viewport-fit=cover` – die Hülle (FensterRaender) hält den Inhalt frei, die Seite rückt nicht ein zweites Mal ein. */
+/** 0.4.54 Handy-Ränder: im Paket verlangt keine Seite `viewport-fit=cover` – die Hülle (FensterRaender) hält den Inhalt frei, die Seite rückt nicht ein zweites Mal ein. */
 export function ohneCover(html) { return html.replace(/(<meta\s+name="viewport"\s+content="[^"]*?)\s*,\s*viewport-fit=cover(?=[",])/g, '$1'); }
 
 async function alleDateien(ordner, basis = ordner) {

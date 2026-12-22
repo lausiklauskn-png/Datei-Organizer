@@ -81,13 +81,13 @@ for (const m of ['gemerkt', 'wiederOeffnen', 'vergessen'])
   soll('Ordner-Plugin merkt dauerhaft: ' + m + ' (Aufruf in src/quellen.ts)', ordner.includes('public void ' + m + '(PluginCall call)') && new RegExp('\\.' + m + '\\??\\.?\\(').test(await lies('src/quellen.ts')));
 soll('dauerhafte Ordnerfreigabe (takePersistableUriPermission, höchstens 5)', ordner.includes('takePersistableUriPermission') && ordner.includes('FLAG_GRANT_PERSISTABLE_URI_PERMISSION') && ordner.includes('releasePersistableUriPermission'));
 const eing = await lies(JAVA + 'DoEingangPlugin.java'), dat = await lies(JAVA + 'DoDateienPlugin.java');
-// 0.4.53 Maven-Spiegel: :capacitor-android hat ein eigenes buildscript mit mavenCentral() – der Spiegel muss vor jedem Projekt an erster Stelle stehen (HTTP 429 in der CI)
+// 0.4.54 Maven-Spiegel: :capacitor-android hat ein eigenes buildscript mit mavenCentral() – der Spiegel muss vor jedem Projekt an erster Stelle stehen (HTTP 429 in der CI)
 {
   const settings = await lies('android/settings.gradle'), eigen = await lies('node_modules/@capacitor/android/capacitor/build.gradle');
   const vorn = (q) => /gradle\.beforeProject \{ projekt ->[\s\S]*projekt\.buildscript\.repositories, projekt\.repositories[\s\S]*quellen\.addFirst\(spiegel\)/.test(q) && q.includes('https://maven-central.storage-download.googleapis.com/maven2/');
   soll('Maven: Googles Spiegel steht in jedem Projekt vorn, auch im eigenen buildscript von :capacitor-android (mit Gegenprobe)', /buildscript\s*\{[\s\S]*?mavenCentral\(\)/.test(eigen) && vorn(settings) && !vorn(settings.replace('projekt.buildscript.repositories, ', '')));
 }
-// 0.4.53 Handy-Ränder (HS5 22.12.2026, von Workflow PDF Pro gemessen): EIN Weg hält die Ränder – FensterRaender am Inhalt (byte-gleich gepinnt). Capacitors eigener
+// 0.4.54 Handy-Ränder (HS5 22.12.2026, von Workflow PDF Pro gemessen): EIN Weg hält die Ränder – FensterRaender am Inhalt (byte-gleich gepinnt). Capacitors eigener
 // Abstand ist aus, im Paket verlangt keine Seite cover, der eigene ältere Weg (--unten-frei aus der Hülle) ist weg. Die Lage selbst prüft nur ein Gerät oder Emulator.
 {
   const raender = await lies('android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java');
