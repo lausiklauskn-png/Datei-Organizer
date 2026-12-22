@@ -1,6 +1,5 @@
-/** Rechnen für die Dokumentansicht (src/dokument.tsx, 0.4.52): PDF öffnen, Lage und Text der Seiten, Seiten drehen/ordnen/entfernen. Ohne Oberfläche. */
+/** Rechnen für die Dokumentansicht (src/dokument.tsx, 0.4.54): PDF öffnen, Lage und Text der Seiten, Seiten drehen/ordnen/entfernen. Ohne Oberfläche. */
 import type { PdfLib } from "../stapel-werkzeug/kern/index.ts";
-import { seitenZusammenfuegen } from "../stapel-werkzeug/kern/zusammen.ts";
 import { gedreht, type LeserZeile } from "../stapel-werkzeug/pdf-leser";
 import { pdfJsLaden } from "./pdf.ts";
 import { pdfLibLaden } from "./stapel-anschluss.tsx";
@@ -71,12 +70,13 @@ export async function seitenOrdnen(bytes: Uint8Array, plan: SeitenPlan): Promise
   const lib = await pdfLibLaden() as PdfLib & { PDFName: { of: (s: string) => unknown }; degrees: (n: number) => unknown };
   const doc = await (lib.PDFDocument as unknown as { load: (b: Uint8Array, o: unknown) => Promise<Dok> }).load(bytes, { ignoreEncryption: true, updateMetadata: false });
   const alle = doc.getPages();
-  // Entfernte Seiten sollen wirklich weg sein (nicht nur aus dem Verzeichnis): dann entsteht das PDF neu aus den bleibenden Seiten
-  if (plan.length < alle.length) return seitenZusammenfuegen({ q: bytes }, plan.map((p, i) => ({ id: String(i), qKey: "q", seite: p.quelle, name: "", drehung: p.dreh })), lib, STAPEL_PROGRAMM);
   // Größe, Drehung, Schriften können am Elternknoten hängen – vor dem Umhängen an die Seite selbst schreiben
   for (const s of alle) for (const n of ["Resources", "MediaBox", "CropBox", "Rotate"]) { const k = lib.PDFName.of(n), w = s.node.getInheritableAttribute(k); if (w && !s.node.get(k)) s.node.set(k, w); }
   for (const p of plan) if (p.dreh) { const s = alle[p.quelle]; s.setRotation(lib.degrees((((s.getRotation().angle + p.dreh) % 360) + 360) % 360)); }
-  if (plan.some((p, i) => p.quelle !== i)) { for (let i = alle.length - 1; i >= 0; i--) doc.removePage(i); for (const p of plan) doc.addPage(alle[p.quelle]); }
+  // Entfernte Seiten stecken danach nicht mehr in der Datei: `save` räumt auf (pro-pdf-rein, src/stapel-anschluss.tsx). Nicht neu aus Kopien bauen – dabei
+  // verlöre die Datei Links, Lesezeichen und Felder, die zwischen bleibenden Seiten gelten.
+  const bleibt = new Set(plan.map((p) => p.quelle)); for (let i = alle.length - 1; i >= 0; i--) if (!bleibt.has(i)) doc.removePage(i);
+  if (plan.some((p, i) => i > 0 && p.quelle < plan[i - 1].quelle)) { for (let i = plan.length - 1; i >= 0; i--) doc.removePage(i); for (const p of plan) doc.addPage(alle[p.quelle]); }
   return doc.save({ useObjectStreams: false });
 }
 /** Gelesener Text zieht mit den Seiten um. */

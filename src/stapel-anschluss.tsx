@@ -29,8 +29,8 @@ let pdfLib: Promise<PdfLib> | null = null;
  *  die noch über Links, Lesezeichen oder Felder erreichbar waren, stecken nicht mehr in der Datei (Baustein src/wpp/pro-pdf-rein.js aus Workflow PDF Pro).
  *  Scheitert das Aufräumen, wird trotzdem gespeichert – dann sagt es die App (src/pdf-warnung.tsx). */
 function ohneReste(l: PdfLib): PdfLib {
-  const rein = (window as unknown as { WFPPdfRein: { beiFehler: ((e: unknown) => void) | null; speichernUmhuellen: (l: unknown) => boolean } }).WFPPdfRein;
-  rein.beiFehler = (e) => { console.warn("PDF aufräumen", e); pdfWarnen(); };
+  const rein = (window as unknown as { WFPPdfRein: { melden: ((grund: string, info: unknown) => void) | null; speichernUmhuellen: (l: unknown) => boolean } }).WFPPdfRein;
+  rein.melden = (grund, info) => { console.warn("PDF aufräumen", grund, (info as { fehler?: unknown } | undefined)?.fehler); pdfWarnen(); };
   if (!rein.speichernUmhuellen(l)) throw new Error("pdf-lib nicht geladen");
   return l;
 }

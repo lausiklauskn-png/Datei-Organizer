@@ -2,9 +2,9 @@
 //  · de.familyprojekt.hintergrund (ProHintergrundPlugin, ProHintergrundDienst): Vordergrund-Dienst mit Mitteilung, damit „Stapel prüfen“
 //    bei ausgeschaltetem Bildschirm weiterläuft (gemeinsamer Baustein aller Pro-Apps, Quelle dort Private Brain Pro).
 //  · tools/ci/gradle-mit-wiederholung.sh: Gradle nur bei HTTP 429 von Maven Central bis zu dreimal (WPP PR #100).
-//  · src/wpp/ (0.4.52): pro-markieren.js/.css (Markieren, Radieren, Filter, Notizen als echte PDF-Anmerkungen) und pro-ziehen.js – eigener Pin
+//  · src/wpp/ (0.4.54): pro-markieren.js/.css (Markieren, Radieren, Filter, Notizen als echte PDF-Anmerkungen) und pro-ziehen.js – eigener Pin
 //    src/wpp/HERKUNFT.json, nachziehen mit „--dokument“, damit der Pin der Android-Bausteine stehen bleibt.
-//  · src/wpp/pro-pdf-rein.js (0.4.52): PDFs ohne Reste speichern – eigener Pin src/wpp/rein-herkunft.json, nachziehen mit „--rein“.
+//  · src/wpp/pro-pdf-rein.js (0.4.54): PDFs ohne Reste speichern – eigener Pin src/wpp/rein-herkunft.json, nachziehen mit „--rein“.
 // Nie von Hand ändern. Aufruf: node tools/wpp-nachziehen.mjs [../Workflow-PDF-Pro] [--commit <sha>] [--dokument | --rein] | --pruefen
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -17,6 +17,8 @@ const HUELLE = [
   "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java",
   "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java",
   "tools/ci/gradle-mit-wiederholung.sh",
+  "android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java", // 0.4.54: Leisten, Handy-Tasten, Fensterleiste, Tastatur – ein Weg für alle Pro-Apps
+  "android/app/src/test/java/de/familyprojekt/fenster/FensterRaenderTest.java",
 ];
 // Ziel im Organizer → Pfad in Workflow PDF Pro
 const GRUPPEN = {

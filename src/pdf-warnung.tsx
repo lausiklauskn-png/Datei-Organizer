@@ -1,4 +1,4 @@
-/** 0.4.52 (Datenschutz): Ein PDF ließ sich beim Speichern nicht aufräumen (src/stapel-anschluss.tsx, Baustein src/wpp/pro-pdf-rein.js). Gespeichert ist es,
+/** 0.4.54 (Datenschutz): Ein PDF ließ sich beim Speichern nicht aufräumen (src/stapel-anschluss.tsx, Baustein src/wpp/pro-pdf-rein.js). Gespeichert ist es,
  *  aber Weggelassenes könnte noch darin stecken. Die Zeile bleibt, bis sie jemand gelesen hat – auf jeder Seite und im geöffneten Dokument. */
 import { useEffect, useState } from "react";
 

@@ -1,8 +1,8 @@
 {
   "_": "Byte-gleich aus lausiklauskn-png/Workflow-PDF-Pro; nur über tools/wpp-nachziehen.mjs, geprüft im Bau (--pruefen).",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
-  "commit": "562b1663494d946640e089a873c72547bd9901ea",
+  "commit": "3596e9a2dd11df4b44f3021fe9b6191a0c90f00d",
   "dateien": {
-    "src/wpp/pro-pdf-rein.js": "b1038c3e159abb3f27b17c2abd2dbeae4b6523c53281c6b130ce71431731507f"
+    "src/wpp/pro-pdf-rein.js": "e0e5edb6ad901759e575774cf828536c64844cb422e80cbc98b3ae779856fb59"
   }
 }

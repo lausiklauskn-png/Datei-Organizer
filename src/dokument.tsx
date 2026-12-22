@@ -1,5 +1,5 @@
 /**
- * Dokumentansicht (0.4.52, HS5 22.12.2026 – Bedienung aus Workflow PDF Pro @ bfded5a, Aussehen des Organizers): ein PDF groß lesen, durchsuchen, markieren,
+ * Dokumentansicht (0.4.54, HS5 22.12.2026 – Bedienung aus Workflow PDF Pro @ bfded5a, Aussehen des Organizers): ein PDF groß lesen, durchsuchen, markieren,
  * Notizen setzen, Seiten drehen, ordnen, entfernen und mit Seiten anderer PDFs zusammenführen.
  *  · Leser: der gemeinsame `PdfLeser` (stapel-werkzeug/, byte-gleich aus der Familienakte) – hier wird nur darübergelegt, nichts daran geändert.
  *  · Markieren, Radieren, Kopieren, Notizen, Filter: Baustein src/wpp/pro-markieren.js (byte-gleich aus Workflow PDF Pro) – echte PDF-Anmerkungen.

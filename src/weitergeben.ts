@@ -1,4 +1,4 @@
-/** 0.4.52 (Datenschutz, HS5 22.12.2026): PDFs, die der Organizer oder eine unserer Apps früher geschrieben hat (getrennte Briefe, Zusammengeführtes …), können noch
+/** 0.4.54 (Datenschutz, HS5 22.12.2026): PDFs, die der Organizer oder eine unserer Apps früher geschrieben hat (getrennte Briefe, Zusammengeführtes …), können noch
  *  Weggelassenes tragen. Gespeichert bleiben sie, wie sie sind; auf dem Weg nach draußen (Übergabe an die Akten, Teilen, Öffnen im Browser) geht eine saubere
  *  Kopie. Fremde Originale gehen immer Byte für Byte hinaus. */
 import type { Datei } from "../lib/typen.ts";
@@ -22,8 +22,7 @@ async function vonUnserenApps(b: Uint8Array, lib: Laden): Promise<boolean> {
   try { const d = await lib.PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false }); return [d.getProducer(), d.getCreator()].some((x) => ERSTELLER.some((n) => x?.startsWith(n))); } catch { return false; }
 }
 
-/** Der Baustein (ab Fassung 5) konnte nicht alles entfernen, ohne Sichtbares zu gefährden: gemeinsame Ressourcen bzw. angehängte Änderungen. */
-const UNSICHER = ["gemeinsam", "angehaengt"];
+type Rein = { bytes: (b: Uint8Array, l: unknown, o: { geaendert?: boolean; herausgenommen?: boolean; unberuehrt?: boolean }) => Promise<{ bytes: Uint8Array; geaendert: boolean; grund: string; verdacht: boolean }> };
 /** Könnte beim Weitergeben eine bereinigte Kopie entstehen? Nur nach dem Eintrag, ohne die Datei zu lesen (Ersteller aus dem Prüfkern). */
 export const vielleichtBereinigt = (d: Datei): boolean => /\.pdf$/i.test(d.name) && (eigenerEintrag(d) || [d.innen?.programm, d.innen?.erzeuger].some((x) => ERSTELLER.some((n) => x?.startsWith(n))));
 /** Saubere Kopie (dieselbe Datei, wenn nichts zu tun ist); `unsicher`: es könnte noch etwas darin stecken. Warnt selbst nicht – auch der Abgleich mit der
@@ -31,10 +30,12 @@ export const vielleichtBereinigt = (d: Datei): boolean => /\.pdf$/i.test(d.name)
 export async function saubereKopie(d: Eintrag, b: Blob): Promise<{ blob: Blob; unsicher: boolean }> {
   if (!/\.pdf$/i.test(d.name) && b.type !== "application/pdf") return { blob: b, unsicher: false };
   try {
-    const lib = await pdfLibLaden(), rein = (window as unknown as { WFPPdfRein: { bytes: (b: Uint8Array, l: unknown, o: { gepackt: boolean }) => Promise<{ bytes: Uint8Array; geaendert: boolean; grund?: string }> } }).WFPPdfRein;
-    const roh = new Uint8Array(await b.arrayBuffer()); if (!eigenerEintrag(d) && !(await vonUnserenApps(roh, lib as unknown as Laden))) return { blob: b, unsicher: false };
-    const r = await rein.bytes(roh, lib, { gepackt: true });
-    return { blob: r.geaendert ? new Blob([r.bytes as BlobPart], { type: "application/pdf" }) : b, unsicher: UNSICHER.includes(r.grund || "") };
+    const lib = await pdfLibLaden(), rein = (window as unknown as { WFPPdfRein: Rein }).WFPPdfRein, eigen = eigenerEintrag(d);
+    const roh = new Uint8Array(await b.arrayBuffer()); if (!eigen && !(await vonUnserenApps(roh, lib as unknown as Laden))) return { blob: b, unsicher: false };
+    // Fassung 7: was hier nie geändert wurde (von einer unserer Apps geschrieben, nur eingelesen), bleibt Byte für Byte, solange nichts Weggelassenes darin steckt
+    const r = await rein.bytes(roh, lib, eigen ? { geaendert: !!d.fassungVon, herausgenommen: !!d.herkunft } : { unberuehrt: true });
+    // „verdacht“ mit Grund: der Baustein konnte nicht alles entfernen, ohne Sichtbares zu gefährden (gemeinsame Ressourcen, Unterschrift, angehängte Änderungen …)
+    return { blob: r.geaendert ? new Blob([r.bytes as BlobPart], { type: "application/pdf" }) : b, unsicher: r.verdacht && !!r.grund };
   } catch (e) { console.warn("PDF aufräumen", e); return { blob: b, unsicher: true }; }
 }
 /** Für draußen: die saubere Kopie. Geht das Aufräumen nicht, geht die Datei trotzdem mit – und die Warnung erscheint. */

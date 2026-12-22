@@ -6,7 +6,7 @@ import { namensStamm } from "./aehnlich.ts";
  * Die Familienakte legt `fingerabdruecke-familienakte.json` in ihr eigenes Fach `familienakte` im Pro-Tresor: je abgelegter Datei nur
  * Prüfsumme, PDF-Kennung, Absender, Datum, Titel, Größe – kein Text, kein Pfad, keine Person. Der Organizer liest nur diese Datei.
  *   gleich   – gleiche Prüfsumme: „schon in der Akte“, geht nicht mit (wie eine eigene Kopie).
- *              0.4.52: ebenso, wenn dort die bereinigte Kopie dieses Briefs liegt (`sauber` bzw. `bereinigtVon`).
+ *              0.4.54: ebenso, wenn dort die bereinigte Kopie dieses Briefs liegt (`sauber` bzw. `bereinigtVon`).
  *   aehnlich – gleiche PDF-Kennung bei anderer Prüfsumme, sonst gleicher Absender + Datum + ähnlicher Titel: „ähnlich wie … in der Akte“,
  *              geht erst mit, wenn „Beide behalten“ gewählt ist (wie die eigenen Doppelten); „Weglassen“ nimmt sie aus dem Organizer.
  * Unbekannte Felder werden übergangen; `fassung` > 1 → Liste nicht benutzen (Hinweis). Rein, ohne Browser.
@@ -15,7 +15,7 @@ export const LISTE_NAME = "fingerabdruecke-familienakte.json";
 export const LISTE_FACH = "familienakte";
 
 export type AkteEintrag = { sha256: string; pdfKennung: string | null; absender: string | null; datum: string | null; titel: string | null; groesse: number | null;
-  /** 0.4.52: Prüfsumme des Briefs, wie er im Organizer liegt, wenn die Akte dessen bereinigte Kopie bekam (Index `bereinigtVon`). Fehlt meist. */
+  /** 0.4.54: Prüfsumme des Briefs, wie er im Organizer liegt, wenn die Akte dessen bereinigte Kopie bekam (Index `bereinigtVon`). Fehlt meist. */
   bereinigtVon?: string };
 export type AkteListe = { app: string; stand: string; eintraege: AkteEintrag[] };
 export type ListeErgebnis = { ok: true; liste: AkteListe } | { ok: false; hinweis: string };
