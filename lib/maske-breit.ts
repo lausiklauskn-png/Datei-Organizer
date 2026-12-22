@@ -19,8 +19,11 @@ const ZIFFERN = [0x660, 0x6f0, 0x7c0, 0x966]; // Ziffernreihen anderer Schriften
 const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}[A-Z0-9]{4}){3,7}(?:[ \t]{0,4}[ \t\n][ \t]{0,4}\d{1,3}(?![\p{L}\p{N}]))?(?![\p{L}\p{N}])|(?<![\p{L}\p{N}.,])(?:\+\d{2}[ \t]{1,4}\d{2,5}|0\d{2,4})(?:[ \t]{1,4}\d{2,8}){1,4}(?![\p{L}\p{N}]|[.,]\d)/gu;
 export function ebnen(roh: string): string {
   return roh.replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")
+    // Unsichtbares zwischen zwei Wörtern trennt sie („Mara<U+200B>Testfeld“, auch vor einer Nummer) – sonst kleben sie zusammen und keine Maske greift.
+    // Innerhalb eines Worts fällt es weg („Winter<U+00AD>reifen“), in einer Mail-Adresse auch.
+    .replace(/(?:(?<=[\p{Ll}\p{M}])[\p{Default_Ignorable_Code_Point}\p{Cf}]+(?=\p{Lu}\p{M}*[\p{Ll}.]|\p{Nd}{2})|(?<=\p{Nd})[\p{Default_Ignorable_Code_Point}\p{Cf}]+(?=\p{Lu}\p{M}*\p{Ll}))(?![^\s@]*@)/gu, " ")
     // Trennung am Zeilenende: „Flieder-⏎weg“ → „Fliederweg“; „Haupt-⏎und Nebenkosten“ bleibt
-    .replace(/\u00AD[ \t]*\n[ \t]*/g, "").replace(/(?<=\p{L})[-\u2010\u2011][ \t]*\n[ \t]*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|bis|noch)(?!\p{L}))/gu, "")
+    .replace(/\u00AD[ \t]*\n(?![ \t]*\p{Lu}\p{Ll})[ \t]*/gu, "").replace(/(?<=\p{L})[-\u2010\u2011][ \t]*\n[ \t]*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|bis|noch)(?!\p{L}))/gu, "")
     .replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").normalize("NFC")
     .replace(/[\uFF01-\uFF5E\u{1D400}-\u{1D7FF}]/gu, (c) => c.normalize("NFKC"))
     .replace(/\p{Nd}/gu, (c) => { const n = c.codePointAt(0)!, ab = ZIFFERN.find((z) => n >= z && n < z + 10); return ab === undefined ? c : String(n - ab); })
