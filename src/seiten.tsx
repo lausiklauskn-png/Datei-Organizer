@@ -1423,6 +1423,7 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Datenschutz bei der KI: Dokumente, in denen schon Platzhalter wie in einem verdeckten Text stehen, werden jetzt ebenso vollständig verdeckt.</li>
         <li>PDFs groß lesen: im Steckbrief „Lesen und markieren“ – suchen, in fünf Farben markieren, unterstreichen, Notizen am Rand, Text kopieren, Seiten drehen, ziehen, entfernen und mit anderen PDFs zusammenführen. Dein Original bleibt unverändert, Änderungen liegen in „… – bearbeitet“.</li>
         <li>Nichts geht verloren, wenn die App mitten im Speichern endet: deine letzten Änderungen kommen beim nächsten Start von selbst zurück. Auch angefangene Eingaben bleiben stehen, wenn du die Seite wechselst.</li>
         <li>Einstellungen sind eine Liste: je Zeile siehst du gleich den Zustand, ein Tipp klappt auf.</li>
