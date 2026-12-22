@@ -21,6 +21,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Fehler (auch in 0.4.51 und 0.4.52, kein Leck):** im Straßenmuster der gepinnten Maske (`maskeFunde`) verdoppelt jeder groß beginnende Teil von „Ab-Ab-Ab-…“ die Rechenzeit: 24 Teile 4 s, 50 Teile
   hängen die App auf. `ebnen` setzt darum nach zwölf Teilen einen Zeilenwechsel; gewöhnliche Namen bleiben. Die Ursache gehört in die Maske der FA (gemeldet), dann fällt der Schutz hier weg.
 - U+3164, U+115F, U+1160, U+FFA0 (unsichtbar und Buchstabe, PA-Fund): im Organizer nicht betroffen, jetzt in der Probe.
+- **Zeitprobe** `scripts/run-maske-tempo-tests.mjs` (48, im Bau): Striche, Bindestrich-Wörter, Punkte, Unterstriche mit 25 bis 1000 Teilen auf Auftrag, Getipptem, Co-Pilot und Kürzen je unter 3 s; ein Hänger wird
+  abgebrochen und ist ROT. Gegenprobe gegen a7eaa13 ROT (9). Gewöhnliche Strichzeilen („-----“, Fund der PB) hielten den Organizer nie an.
 
 ## 0.4.54 Tabellenkopf der Sozialversicherung, Auszahlung, Scan-Tag (HS5/Klaus' Bildschirm 22.12.2026, Zweig `claude/do-gehalt-kopf`) – nicht veröffentlicht, Merge macht HS5
 
@@ -89,7 +91,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Angehängt auch -stieg, -pfad, -hof, -markt, -graben, -wall, -kamp … (`ANGEHAENGT`, Ausnahmen „Anstieg“, „Bahnhof“ … in `KEINE_STRASSE`).
   **Grenze:** ohne Straßenwort („Hinter dem Hof 8“, „Lerchenfeld 3“) bleibt sie im Satz lesbar; bei „24103 Kiel“ ohne Komma bleibt der Ort stehen. Behebt die FA die Quelle, nachziehen und prüfen, ob das hier entfallen kann.
 
-## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
+## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – **veröffentlicht 22.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.52.json`), nicht erneut ausgeben
 
 - Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v73`. Inhalt gegenüber 0.4.51 (a7eaa13): #219 Schutz vor Verlust, #226 und #230 Datenschutz, #228 kein Neustart.
