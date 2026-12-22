@@ -325,7 +325,7 @@ export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], ko
   // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
   let vor = vorher; const werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => mailWerte(k.text))].filter((x) => !bleibt.has(x.wert.toLowerCase())), typ = klar.map((k) => { const v = typVerdecken(k.text, werte, vor); vor = v.map; return v; });
   const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, mitMarken(typ.map((v) => v.text).join("\n"), vor));
-  const teile = doppelnamenTeile(m.map);
+  const teile = doppelnamenTeile(m.map, klar.map((k) => k.text), korr.verdecken);
   if (teile.length) m.stuecke = m.stuecke.map((s) => { if (!s.fassung) return s; const iv = immerVerdecken(s.fassung, teile, korr.bleibt, m.map); m.map = iv.map; return iv.neu ? { ...s, fassung: iv.text, funde: s.funde + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; });
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
   return { map: ohneMarken(m.map), stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
@@ -374,9 +374,19 @@ function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur,
 }
 
 /** Die Maske @ FA e86aa65 nimmt einen Doppelnamen als Ganzes; ein Teil davon, der allein steht („Lüdtke auch“ nach „Mara Müller-Lüdtke“), blieb danach lesbar.
- *  Jeder Teil eines verdeckten Doppelnamens gilt darum auch einzeln. */
-export function doppelnamenTeile(map: Record<string, string>): string[] {
-  return [...new Set(Object.entries(map).filter(([k, v]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(k) && typeof v === "string" && !/[\d@]/.test(v)).flatMap(([, v]) => v.split(/[\s,]+/).filter((w) => w.includes("-")).flatMap((w) => w.split("-"))).filter((w) => /^\p{Lu}\p{L}{2,}$/u.test(w) && namensWort(w)))];
+ *  Jeder Teil eines verdeckten Doppelnamens gilt darum auch einzeln. Nicht bei Gebieten und Einrichtungen (Hinweis PB): „Verkehrsverbund Rhein-Main“,
+ *  „Bezirk Tempelhof-Schöneberg“ – sonst wäre „Main“ überall verdeckt. Nach einer Anrede oder im Profil zählt der Name immer. */
+const GEBIET = /(?:verbund|bahn|bezirk|kreis|region|raum|gebiet|gemeinde|stadt|ortsteil|stadtteil|klinik|klinikum|krankenhaus|verein|verband|werke?|gruppe|flughafen|messe|linie|strecke|straße|netz|metropolregion|kammer|gericht|amt|landkreis|bundesland|hochschule|universität|schule|bank|kasse)$/iu;
+export function doppelnamenTeile(map: Record<string, string>, texte: readonly string[], profil: readonly string[] = []): string[] {
+  const bekannt = new Set(profil.flatMap((n) => n.toLowerCase().split(/\s+/)).filter((w) => w.includes("-"))), alles = texte.join("\n");
+  const gebiet = (v: string) => {
+    if (v.toLowerCase().split(/\s+/).some((w) => bekannt.has(w))) return false;
+    const vorn = [...alles.matchAll(new RegExp(`(?:([\\p{L}.-]+)[ \\t]+)?(?<![\\p{L}\\p{N}-])${esc(v).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "gu"))].map((m) => m[1] || "");
+    if (vorn.some((w) => ANREDE_WORT.test(w.replace(/\.$/, "")))) return false;
+    return v.split(/\s+/).some((w) => !w.includes("-") && GEBIET.test(w)) || (vorn.length > 0 && vorn.every((w) => GEBIET.test(w)));
+  };
+  return [...new Set(Object.entries(map).filter(([k, v]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(k) && typeof v === "string" && v.includes("-") && !/[\d@]/.test(v) && !gebiet(v))
+    .flatMap(([, v]) => v.split(/[\s,]+/).filter((w) => w.includes("-")).flatMap((w) => w.split("-"))).filter((w) => /^\p{Lu}\p{L}{2,}$/u.test(w) && namensWort(w)))];
 }
 /** Dasselbe Netz für ein Tor (Co-Pilot): Text entschärfen, verdecken lassen, eigene Platzhalter zurücksetzen. */
 export function torSichern<E extends { text: string; map: Record<string, string>; leck: string | null }>(verdecken: (text: string, map: Record<string, string>) => E): (text: string, map: Record<string, string>) => E {

@@ -34,7 +34,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Jetzt wird daraus ein Leerzeichen, wenn danach ein großes Wort oder eine Nummer beginnt; „Winter<U+00AD>reifen“ und Mail-Adressen bleiben ganz. **Grenze:** zwei GROSS geschriebene
   Wörter („MARA<U+200B>TESTFELD“) sind von einer Silbentrennung nicht zu unterscheiden und kleben weiter; bekannte Personen sind auch dort verdeckt.
 - **Doppelname als Ganzes (Fund, an die FA gemeldet):** die Maske @ e86aa65 verdeckt „Frau Mara Müller-Lüdtke“, lässt danach „Lüdtke zahlt morgen“ aber lesbar, ohne Leck.
-  Im Organizer gelten die Teile einzeln (`doppelnamenTeile` in `lib/maske-breit.ts`). Der Lecktest hat dafür Brief 6; `--ohne-breit` ist nur noch daran ROT (2).
+  Im Organizer gelten die Teile einzeln (`doppelnamenTeile` in `lib/maske-breit.ts`). Nicht bei Gebieten und Einrichtungen (Hinweis PB:
+  „Verkehrsverbund Rhein-Main“ – „Main“ bleibt lesbar, `GEBIET`), außer nach einer Anrede oder im Profil. Der Lecktest hat dafür Brief 6; `--ohne-breit` ist nur noch daran ROT (2).
 
 ## 0.4.52 Kein Neustart bei Umstellungen (HS5 22.12.2026, wie Workflow PDF Pro, Zweig `claude/do-configchanges`) – nicht veröffentlicht, Merge macht HS5
 
@@ -61,7 +62,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   gibt vor dem Laden null). Teile von Doppelnamen („Lüdtke“ aus „Müller-Lüdtke“) und Nachnamen ab 6 Buchstaben gelten auch allein, gewöhnliche Wörter („Winter“) nicht.
   **Akte noch nie geladen** (HS5: anhalten): „Die Akte lädt noch – bitte gleich noch einmal.“ (`personenBereit`); null heißt aber auch „keine Person mit Vor- und Nachnamen“ – darum
   fragt er nach 10 s beim nächsten Versuch, ein Ja gilt für die Sitzung. Ohne Rahmen kein Anhalten.
-  Probe `scripts/run-maske-tabelle-tests.mjs` (66, im Bau), Gegenprobe gegen a7eaa13 ROT (41); `tests/ki-fremd-probe.mjs` +2 (Rahmen mit Personen).
+  Probe `scripts/run-maske-tabelle-tests.mjs` (75, im Bau), Gegenprobe gegen a7eaa13 ROT (44); `tests/ki-fremd-probe.mjs` +2 (Rahmen mit Personen).
 
 ## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
 

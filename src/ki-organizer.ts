@@ -224,7 +224,7 @@ export const organizerTor = (p: Pseudonymisierer, dateien: Datei[], personen: re
     const tab = tabellenWerte(text), extra = [...nummernFunde(text), ...tab.namen], v = typVerdecken(text, [...tab.werte, ...mailWerte(text)], map);
     const r = (extra.length ? claudeTor(p, { ...profil, personen: [...extra, ...profil.personen] }) : basis).verdecken(v.text, mitMarken(v.text, v.map));
     const b = breitVerdecken(r.text, moeglicheNamen(p, [text], { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...profil.stellen] }), r.map);
-    const iv = immerVerdecken(b.text, [...personen, ...bekanntePersonen(dateien), ...doppelnamenTeile(b.map)], profil.stellen, b.map); // auch klein geschrieben („lüdtke zahlt“)
+    const iv = immerVerdecken(b.text, [...personen, ...bekanntePersonen(dateien), ...doppelnamenTeile(b.map, [text], profil.personen)], profil.stellen, b.map); // auch klein geschrieben („lüdtke zahlt“)
     return { ...r, text: v.zurueck(iv.text), map: ohneMarken(iv.map), leck: leckNoch(iv.text, r.leck) };
   }) };
 };

@@ -20,6 +20,12 @@ const KOPF = ["Name", "Vorname", "Geburtsdatum"], ZEILEN = [["Testfeld", "Mara",
 const tab = (t, k = KOPF, z = ZEILEN) => [k, ...z].map((x) => x.join(t)).join("\n");
 const zurueck = (t, map) => Object.entries(map).reduce((a, [k, v]) => a.split(k).join(v), t).replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "");
 for (const [weg, f] of Object.entries(WEGE)) {
+  { // Hinweis PB (22.12.): Teile eines Doppelnamens gelten einzeln, Teile eines Gebiets nicht; das Profil geht immer vor
+    const da = [["Verkehrsverbund Rhein-Main\nFahrplan am Main und am Rhein.", "am Main und am Rhein"], ["Rhein-Main-Verkehrsverbund\nAm Main.", "Am Main."], ["Bezirk Tempelhof-Schöneberg\nIn Schöneberg.", "In Schöneberg."], ["Regionalbahn Rhein-Neckar\nAm Neckar.", "Am Neckar."], ["Allianz Kfz-Haftpflicht Vertrag\nDie Haftpflicht läuft.", "Die Haftpflicht läuft"]].filter(([t, b]) => !f(t).text.includes(b)).map(([t]) => t);
+    soll(`${weg}, Gebiet oder Fachwort mit Bindestrich: die Teile bleiben lesbar`, !da.length, da.join(" / "));
+    const zu = [["Sehr geehrte Frau Müller-Lüdtke,\nLüdtke zahlt, Müller auch."], ["Roland Müller-Lüdtke\nLüdtke zahlt, Müller auch."], ["Vermieter: Müller-Lüdtke\nLüdtke zahlt, Müller auch."], ["Bezirk Müller-Lüdtke\nLüdtke zahlt, Müller auch.", ["Mara Müller-Lüdtke", "Müller-Lüdtke"]]].filter(([t, v]) => /Müller|Lüdtke/.test(f(t, v).text)).map(([t]) => t);
+    soll(`${weg}, Doppelname mit Anrede, Vorname, Rolle oder aus dem Profil: beide Teile verdeckt`, !zu.length, zu.join(" / "));
+    const w = f("Winter zahlt morgen.", ["Ole Winter"]); soll(`${weg}, Name aus dem Profil, der auch ein gewöhnliches Wort ist: das Profil geht vor`, !/Winter/.test(w.text), w.text); }
   for (const [n, t] of [["Tabulator", "\t"], ["ein Leerzeichen", " "], ["mehrere Leerzeichen", "    "], ["Semikolon", ";"], ["Strich", " | "], ["Komma", ","]]) {
     const roh = `Unterlagen 2026\n\n${tab(t)}\n\nMiete 880,00 €`, r = f(roh);
     soll(`${weg}, Tabelle mit ${n}: nichts lesbar, der Rest bleibt, der Rückweg stimmt`, !noch(r.text).length && !r.leck && /Miete 880,00 €/.test(r.text) && /Geburtsdatum/.test(r.text) && zurueck(r.text, r.map) === roh, r.text.replace(/\n/g, "⏎"));
