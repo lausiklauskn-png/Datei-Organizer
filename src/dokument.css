@@ -68,3 +68,7 @@ body.dok-offen .pm-blatt { z-index: 95; font-family: inherit; }
 .dok-kopf .info-knopf { width: var(--knopf-hoehe); height: var(--knopf-hoehe); }
 .dok-kopf .text-link, .dok-status .text-link, .dok-raster-kopf .text-link, .dok-filter > .text-link { min-height: 1.5rem; }
 .dok > .pdf-warnung { margin: 0; padding: .25rem .5rem; flex: none; }
+/* Markierungen, die sich nicht speichern ließen: über allem, bis gespeichert, verworfen oder „Später“ */
+.dok-geblieben { position: fixed; z-index: 210; left: 50%; bottom: calc(.75rem + var(--sicher-unten, 0px)); transform: translateX(-50%); width: min(26rem, calc(100vw - 1.5rem - var(--sicher-links, 0px) - var(--sicher-rechts, 0px))); max-height: 60vh; overflow: auto; padding: .625rem .75rem;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid #b3261e; border-radius: 10px; box-shadow: 0 8px 30px rgba(9,38,63,.28); font-size: .8125rem; }
+.dok-geblieben ul { margin: .375rem 0; padding-left: 1.1rem; } .dok-geblieben p { margin: 0 0 .5rem; } .dok-geblieben > div { display: flex; flex-wrap: wrap; gap: .375rem; }

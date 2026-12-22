@@ -1,6 +1,7 @@
 // Probe 0.4.54 (HS5 22.12.2026): Dokumentansicht – lesen, markieren, Notizen, Seiten, zusammenführen; das Original bleibt Byte für Byte. Nur erfundene Daten.
 //   node tests/dokument-probe.mjs [--fotos]              → grün (Fotos nach docs/vorschau/0.4.54/)
 //   node tests/dokument-probe.mjs --app <alter Stand>    → Gegenprobe: ROT (exit 1)
+//   node tests/dokument-probe.mjs --ohne-notstand        → Gegenprobe: Striche ohne Vormerken im App-Speicher: ROT (Teil 6)
 //   node tests/dokument-probe.mjs --sabotage             → Selbst-Gegenprobe (Striche ohne Warteschlange, Rückgängig tot, Leck beim Schließen): ROT (exit 1)
 import { createServer } from "node:http";
 import { readFile, stat, mkdir } from "node:fs/promises";
@@ -10,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const HIER = fileURLToPath(new URL("..", import.meta.url)), arg = (n) => process.argv.includes(n);
-const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.54");
+const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), OHNE_NOT = arg("--ohne-notstand"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.54");
 if (FOTOS) await mkdir(FOTOS, { recursive: true });
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(APP, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html");
@@ -130,7 +131,30 @@ async function teilHandy() {
   await p.locator('[data-dok-gruppe="seiten"]').click(); await p.waitForSelector('[data-dok-seite="2"] img'); await masse("Seiten"); await foto("seiten"); await p.locator('[data-dok-gruppe="zusammen"]').click(); await p.locator('[data-dok-seite-dazu="0"]').click(); await masse("Zusammenführen"); await foto("zusammenfuehren");
   await k.close();
 }
-const laeufe = { 1: teilMarkieren, 2: teilSeiten, 3: teilLeiste, 4: teilHandy };
+/** 0.4.54: ein Strich, der beim Beenden der App noch nicht gespeichert war, steht nach dem nächsten Start in der Fassung; was sich nicht speichern lässt, wird genannt. */
+async function teilNotstand() {
+  const soll = melder("6 Striche nach einem Abbruch"), { k, p } = await umgebung(soll, { width: 1280, height: 800 }); if (OHNE_NOT) await k.addInitScript(() => { window.__markOhneNotstand = true; });
+  await holen(p, [["A.pdf", A]]); await oeffnen(p, "A.pdf");
+  const werkzeug = async (q) => { await q.locator('[data-dok-gruppe="markieren"]').click(); await q.waitForSelector("[data-dok-unter]"); await q.evaluate(() => { document.querySelector(".pl-band").scrollTop = 0; }); await q.waitForTimeout(300); };
+  const vermerkt = (q) => q.evaluate(() => new Promise((ok) => { const r = indexedDB.open("DateiOrganizerStriche1", 1); r.onupgradeneeded = () => r.result.createObjectStore("schritte", { keyPath: "nr", autoIncrement: true }); r.onsuccess = () => { const g = r.result.transaction("schritte").objectStore("schritte").getAll(); g.onsuccess = () => { r.result.close(); ok(g.result); }; }; }));
+  await werkzeug(p); await p.evaluate(() => { window.PDFLib.PDFDocument.prototype.save = () => new Promise(() => {}); }); // Speichern kommt nie an – wie beendet
+  await strich(p, 0, LAGE.abschlag); const v = await bis(async () => { const x = await vermerkt(p); return x.length && x; }, 4000) || [];
+  soll("der Strich liegt sofort im App-Speicher", v.length === 1); soll("ohne Text aus dem Dokument", !/Abschlag|Strom|Stadtwerke|Probe/.test(JSON.stringify(v)), JSON.stringify(v).slice(0, 200));
+  soll("Ausgangslage: noch keine Fassung gespeichert", (await lesen(p)).dateien.length === 1);
+  await p.close(); const q = await k.newPage(); q.setDefaultTimeout(FRIST); q.on("dialog", (d) => void d.accept()); q.on("pageerror", (e) => soll(`Fehler in der Seite: ${String(e).slice(0, 160)}`, false));
+  await q.goto(basis + "#ordner"); const da = await bis(async () => { const s = await lesen(q), b = bytes(s, FA); return b.length && (await inhalt(b)).marken; }, 8000) || [];
+  soll("nach dem Neustart steht er in der Fassung, mit seinem Text", da.length === 1 && da[0].art === "Highlight" && /Abschlag Strom/.test(da[0].text), JSON.stringify(da));
+  soll("die App sagt es", await bis(() => q.getByText("Noch nicht gespeicherte Markierungen wurden nachgetragen.").count(), 4000)); soll("der Vermerk ist weg", await bis(async () => !(await vermerkt(q)).length, 4000)); soll("Original Byte für Byte", bytes(await lesen(q), "A.pdf").equals(A));
+  // Speichern scheitert: genannt, nicht verloren
+  await oeffnen(q, "A.pdf"); await werkzeug(q); await q.evaluate(() => { const P = window.PDFLib.PDFDocument.prototype, alt = P.save; window.__heil = () => { P.save = alt; }; P.save = async () => { throw new Error("gestellt"); }; });
+  await strich(q, 0, LAGE.zahlen); const kasten = q.locator("[data-dok-geblieben]"); soll("scheitert das Speichern, steht der Strich mit Dokument und Seite da", await bis(() => kasten.count(), 8000) && /A.*Seite 1/.test(await kasten.innerText().catch(() => "")), await kasten.innerText().catch(() => "nichts"));
+  if (FOTOS && await kasten.count()) for (const [w, h] of [[1280, 800], [360, 740]]) { await q.setViewportSize({ width: w, height: h }); await q.waitForTimeout(400); await q.screenshot({ path: `${FOTOS}/dokument-geblieben-${w}x${h}.png` }); }
+  await q.locator("[data-dok-zu]").click(); await q.waitForSelector("[data-dokument]", { state: "detached" }); await q.waitForTimeout(400); await q.evaluate(() => window.__heil()); // Dokument schon zu – der Schritt darf trotzdem nicht entfallen
+  if (await kasten.count()) await q.locator("[data-dok-geblieben-nochmal]").click(); const zwei = await bis(async () => { const x = (await inhalt(bytes(await lesen(q), FA))).marken; return x.length === 2 && x; }, 8000);
+  soll("„Noch einmal versuchen“ nach dem Schließen: beide Striche in derselben Fassung", !!zwei && (await lesen(q)).dateien.length === 2); soll("danach ist der Kasten weg", !(await kasten.count()));
+  await k.close();
+}
+const laeufe = { 1: teilMarkieren, 2: teilSeiten, 3: teilLeiste, 4: teilHandy, 6: teilNotstand };
 await Promise.all(Object.entries(laeufe).map(async ([n, f]) => { try { await f(); } catch (e) { const t = Object.keys(teile).find((x) => x.startsWith(n)); teile[t].rot++; teile[t].zeilen.push(`  ✗ ROT: abgebrochen – ${String(e.message || e).split("\n").slice(0, 3).join(" ")}`); } }));
 await browser.close(); server.close();
 let rot = 0; for (const [t, x] of Object.entries(teile).sort()) { console.log(`${t}: ${x.gruen} grün, ${x.rot} rot`); x.zeilen.forEach((q) => console.log(q)); rot += x.rot; }
