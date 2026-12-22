@@ -35,6 +35,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (`verlaufWarOffen`, das Gespräch beginnt neu, Hinweis). (4) Name ohne Anrede in der Frage: verdeckt, wenn ein Dokument ihn verrät, mit demselben Platzhalter (`bekannteNamen`).
   (5) **Pseudonymisierer: der getippte „Eigene Auftrag“ ging im Klartext hinaus** → `getipptVerdecken` (auch „Antworten kopieren“, auch der Dateiname „… – fuer die KI“). Das Fenster des Co-Piloten ist noch nicht gebaut (1–4 waren für Nutzer nicht erreichbar), (5) schon.
   **Regel:** was die Person tippt und an eine KI geht, immer über `getipptVerdecken`. Probe `scripts/run-ki-wege-tests.mjs` (20, im Bau), Gegenprobe gegen 9a79408 ROT.
+- **Nachtrag (22.12., nach 0.4.51 a7eaa13, sofort in Basic; Android/Windows mit 0.4.52), Zweig `claude/do-maske-nummern`:** `nummernFunde` (Auftrag, Co-Pilot, Getipptes) – Telefon mit Vorwahl in Klammern ohne „Tel.“
+  davor („(0171) …“) blieb lesbar, ebenso Land, Prüfziffer und erster Block einer IBAN mit Lesefehler. Die gepinnte Maske kennt beides nicht (FA informiert). `run-ki-wege-tests` 29, gegen a7eaa13 ROT 5.
 - Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (7, abgefangene Anfrage, Direkt, Kopieren, Pseudonymisierer), Gegenproben gegen 0.4.50 9a79408 ROT.
 

@@ -18,7 +18,7 @@ import { auftragFahren, type Ausfuehrer, type Bote, type Ergebnis, type Modus, t
 import { WERKZEUGE, type WerkzeugName } from "../lib/claudekern/werkzeuge.ts";
 import { GRENZEN_VORGABE, MODELL_VORGABE, type Grenzen, type ModellId } from "../lib/claudekern/kosten.ts";
 import { auf, istPaket, schluesselForm, zu } from "../lib/claudekern/schluessel.ts";
-import { torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross } from "../lib/maske-breit.ts";
+import { torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde } from "../lib/maske-breit.ts";
 import { anweisungPruefer, claudeTor, type Pruefliste } from "../lib/claudetor/claude-tor.ts";
 import type { MaskeProfil } from "../lib/maske/maske.ts";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
@@ -219,7 +219,7 @@ export function organizerProfil(dateien: Datei[]): MaskeProfil {
 export const organizerTor = (p: Pseudonymisierer, dateien: Datei[], personen: readonly string[] = []): Tor => {
   const grund = organizerProfil(dateien), profil = personen.length ? { ...grund, personen: [...new Set([...personen, ...grund.personen])] } : grund, basis = claudeTor(p, profil);
   return { ...basis, verdecken: torSichern((text, map) => {
-    const r = basis.verdecken(text, map);
+    const nummern = nummernFunde(text), r = (nummern.length ? claudeTor(p, { ...profil, personen: [...nummern, ...profil.personen] }) : basis).verdecken(text, map);
     const b = breitVerdecken(r.text, moeglicheNamen(p, [text], { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...profil.stellen] }), r.map);
     return { ...r, text: b.text, map: b.map };
   }) };
