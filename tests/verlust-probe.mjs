@@ -1,4 +1,4 @@
-// Probe 0.4.51 (HS5 22.12.2026): Schutz vor Verlust. Nur erfundene Daten; die Karte (Ordner der App) ist in Node nachgestellt.
+// Probe 0.4.52 (HS5 22.12.2026): Schutz vor Verlust. Nur erfundene Daten; die Karte (Ordner der App) ist in Node nachgestellt.
 //  A  App endet mitten im Speichern: das Letzte liegt sofort im App-Speicher und ist beim nächsten Start wieder da.
 //  B  Zwei Speicherläufe überholen sich nicht: der neueste Stand steht zuletzt auf der Karte.
 //  C  „In den Tresor umziehen“ auf derselben Karte: danach wird in den neuen Ordner geschrieben, der alte bleibt, wie er war.

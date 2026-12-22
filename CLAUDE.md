@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.51 (Code 91, Vorrat v72; HS5 22.12.2026, Datenschutz vorab) – noch nicht veröffentlicht (macht HS5 nach dem Merge von #224)
+
+- Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
+  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v72`. Inhalt gegenüber 0.4.50 (a556682): nur #222 und #224 (Datenschutz). `KERN_STAND` unverändert.
+  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) folgen als 0.4.52 (Code 92, Vorrat v73).
+
 ## 0.4.51 Datenschutz: fremde Platzhalter in Dokumenten (HS5 22.12.2026, Zweig `claude/do-maske-fremd`) – nicht veröffentlicht, Merge macht HS5 (vor den übrigen 0.4.51-PRs)
 
 - **Lücke (bis 0.4.50):** `maskieren` (Maske der FA) gibt einen Text UNVERÄNDERT und ohne Leck zurück, wenn er schon pseudonymisiert aussieht (Kopfzeile ⟦PSEUDONYMISIERT…⟧ oder ≥ 3 ⟦WORT-n⟧).
@@ -23,9 +29,17 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Jetzt (`lib/maske-breit.ts`, DO-eigen):** `fremdeEntschaerfen` macht aus jeder fremden ⟦…⟧ vor der Maske [ … ]; eigene Platzhalter bleiben nur, wo der Text von uns kommt (`{ eigene: true }` bei den
   Antworten, Co-Pilot über `torSichern`). Netz: hält die Maske den Text trotzdem für pseudonymisiert, ist er ein Leck (`SCHON_PSEUDO`) und geht nicht hinaus. **Regel:** Text an eine KI nur über
   `auftragMaskierenBreit` oder `organizerTor`, nie `maskieren`/`auftragMaskieren`/`claudeTor` direkt. Folge: der Pseudonymisierer zeigt „war schon pseudonymisiert“ nicht mehr, er verdeckt neu.
+- **Vier weitere Wege (HS5, Fund in Workflow PDF Pro) und einer dazu, im DO-Anschluss behoben (`src/ki-organizer.ts`, `lib/maske-breit.ts`), der gepinnte Kern bleibt unverändert:**
+  (1) Co-Pilot: Name im Dateinamen („Vertrag Finkenstedt.pdf“) stand in Trefferliste/Überblick lesbar – jetzt prüft das Tor gegen den Text der Datei (`verrateneNamen`); die Lage nennt keine Datei.
+  (2) abgelehnter Vorschlag war dicht; nur die Fehlermeldung eines Werkzeugs konnte echte Angaben tragen → fester Satz. (3) Wechsel „offen“ → „Maske“: der offene Verlauf geht nicht noch einmal mit
+  (`verlaufWarOffen`, das Gespräch beginnt neu, Hinweis). (4) Name ohne Anrede in der Frage: verdeckt, wenn ein Dokument ihn verrät, mit demselben Platzhalter (`bekannteNamen`).
+  (5) **Pseudonymisierer: der getippte „Eigene Auftrag“ ging im Klartext hinaus** → `getipptVerdecken` (auch „Antworten kopieren“, auch der Dateiname „… – fuer die KI“). Das Fenster des Co-Piloten ist noch nicht gebaut (1–4 waren für Nutzer nicht erreichbar), (5) schon.
+  **Regel:** was die Person tippt und an eine KI geht, immer über `getipptVerdecken`. Probe `scripts/run-ki-wege-tests.mjs` (20, im Bau), Gegenprobe gegen 9a79408 ROT.
 - Die gepinnte Maske (`lib/maske/`, `lib/claudetor/`) ist unverändert und wird nachgezogen, sobald die FA sie behoben hat.
+- Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (7, abgefangene Anfrage, Direkt, Kopieren, Pseudonymisierer), Gegenproben gegen 0.4.50 9a79408 ROT.
 - Proben `scripts/run-maske-fremd-tests.mjs` (16, im Bau), `tests/ki-fremd-probe.mjs` (4, abgefangene Anfrage, Direkt und Kopieren), Gegenproben gegen 0.4.50 9a79408 ROT.
-## 0.4.51 Dokumentansicht (HS5 22.12.2026, Bedienung aus Workflow PDF Pro bfded5a, Zweig `claude/do-dokumentansicht`, baut auf dem Verlustschutz) – nicht veröffentlicht, Merge macht HS5
+## 0.4.52 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
+## 0.4.52 Dokumentansicht (HS5 22.12.2026, Bedienung aus Workflow PDF Pro bfded5a, Zweig `claude/do-dokumentansicht`, baut auf dem Verlustschutz) – nicht veröffentlicht, Merge macht HS5
 
 - **Öffnen:** Steckbrief einer PDF → „Lesen und markieren“ (`[data-dokument-oeffnen]`) oder „Ganze PDF öffnen“; ganze Fläche (`src/dokument.tsx`, `.css`, Rechnen in `src/dokument-pdf.ts`),
   Zurück-Taste/Esc schließt nur das Dokument. Leser ist der gemeinsame `PdfLeser` (byte-gleich, Meister Familienakte) – die Werkzeuge liegen DARÜBER, das Paket bleibt unberührt.
@@ -38,10 +52,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Seiten:** Raster, halten und ziehen ordnet, drehen, entfernen (die Seite ist dann auch aus der Datei weg), Rückgängig. **Zusammenführen:** Container des Pakets, Seiten ziehen oder ＋,
   „＋ PDF“ aus der Liste → neues PDF in der Liste. **Scan ohne Text:** die Seite wird beim Markieren gelesen; „Text erkennen“ liest alle.
 - **Werkzeugleiste:** am Griff nach links/rechts/unten ziehen, einklappen, Lage `do-dokument-leiste-v1` je Breite; angeheftet nimmt sie Platz, verdeckt nichts. Handy unten, nur Symbole.
-- Probe `tests/dokument-probe.mjs` (32, `--fotos`), Gegenprobe gegen 0.4.50 9a79408 ROT, Selbst-Gegenprobe `--sabotage` ROT. Fotos `docs/vorschau/0.4.51/dokument-*`. **Grenzen:** am Gerät
+- Probe `tests/dokument-probe.mjs` (32, `--fotos`), Gegenprobe gegen 0.4.50 9a79408 ROT, Selbst-Gegenprobe `--sabotage` ROT. Fotos `docs/vorschau/0.4.52/dokument-*`. **Grenzen:** am Gerät
   ungeprüft; endet ein Zug weit rechts neben der Zeile, markiert der Baustein nur das erste Wort (an HS-WPP gemeldet); Urheber der Anmerkung heißt „Workflow PDF Pro“ (steht fest im Baustein).
 
-## 0.4.51 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
+## 0.4.52 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
 
 - **Arbeitsordner – Notstand (`src/notstand.ts`, Verhalten wie `vault-notstand.js` in WPP):** jede Änderung liegt sofort im App-Speicher (IndexedDB `DateiOrganizerNotstand1`, je Datei
   ein Eintrag, nur der Unterschied zur Karte) und geht weg, sobald sie dort bestätigt steht. Beim nächsten Öffnen desselben Arbeitsordners eingespielt („n Änderungen vom letzten Mal

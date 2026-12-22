@@ -1,5 +1,5 @@
-// Probe 0.4.51 (HS5 22.12.2026): Dokumentansicht – lesen, markieren, Notizen, Seiten, zusammenführen; das Original bleibt Byte für Byte. Nur erfundene Daten.
-//   node tests/dokument-probe.mjs [--fotos]              → grün (Fotos nach docs/vorschau/0.4.51/)
+// Probe 0.4.52 (HS5 22.12.2026): Dokumentansicht – lesen, markieren, Notizen, Seiten, zusammenführen; das Original bleibt Byte für Byte. Nur erfundene Daten.
+//   node tests/dokument-probe.mjs [--fotos]              → grün (Fotos nach docs/vorschau/0.4.52/)
 //   node tests/dokument-probe.mjs --app <alter Stand>    → Gegenprobe: ROT (exit 1)
 //   node tests/dokument-probe.mjs --sabotage             → Selbst-Gegenprobe (Striche ohne Warteschlange, Rückgängig tot, Leck beim Schließen): ROT (exit 1)
 import { createServer } from "node:http";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const HIER = fileURLToPath(new URL("..", import.meta.url)), arg = (n) => process.argv.includes(n);
-const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.51");
+const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.52");
 if (FOTOS) await mkdir(FOTOS, { recursive: true });
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(APP, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html");

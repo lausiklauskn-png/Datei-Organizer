@@ -20,7 +20,7 @@ export function useFormular(id: string): [boolean, (an: boolean) => void] {
 export const useFormularId = () => useSyncExternalStore(abo, () => offen);
 
 /**
- * 0.4.51 (Tipp-Brücke, HS5 22.12.2026): angefangene Eingaben je Datei. Rückt die Zeile während des Tippens in eine andere Liste (automatischer Lauf,
+ * 0.4.52 (Tipp-Brücke, HS5 22.12.2026): angefangene Eingaben je Datei. Rückt die Zeile während des Tippens in eine andere Liste (automatischer Lauf,
  * Sieb, Neu einordnen) oder wechselst du die Seite, wird das Feld neu aufgebaut – was schon getippt war, war dann weg. Hier bleibt es bis zum
  * Übernehmen oder Abbrechen (nur im Speicher der Sitzung) und steht beim nächsten Öffnen wieder da.
  */
