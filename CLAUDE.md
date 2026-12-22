@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.52 (Code 92, Vorrat v73; HS5 22.12.2026) – noch nicht veröffentlicht (macht HS5)
+
+- Fassung 0.4.52 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 92, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
+  `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v73`. Inhalt gegenüber 0.4.51 (a7eaa13): #219 Schutz vor Verlust, #226 und #230 Datenschutz, #228 kein Neustart.
+  `KERN_STAND` unverändert. Dokumentansicht, Einstellungen-Liste und `fassungVon` (#220, #221, #223, #225, #229) folgen als 0.4.53 (Code 93, Vorrat v74).
+
 ## 0.4.52 Kein Neustart bei Umstellungen (HS5 22.12.2026, wie Workflow PDF Pro, Zweig `claude/do-configchanges`) – nicht veröffentlicht, Merge macht HS5
 
 - `configChanges` im Manifest vollständig (dieselbe Zeile wie WPP): bei geänderter Schriftgröße, fetter Schrift, Sprache/Schreibrichtung, Klappen, Farbmodus, Tastatur/Touch oder SIM startete
@@ -25,7 +31,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - Fassung 0.4.51 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle` Code 91, `windows/` package/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf,
   `src/public/version.json`, `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v72`. Inhalt gegenüber 0.4.50 (a556682): nur #222 und #224 (Datenschutz). `KERN_STAND` unverändert.
-  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) folgen als 0.4.52 (Code 92, Vorrat v73).
+  „Was ist neu“ (Hilfe) um eine Zeile ergänzt. Verlustschutz, Dokumentansicht, Einstellungen-Liste und `fassungVon` (#219, #220, #221, #223) kommen später: #219 mit 0.4.52, der Rest mit 0.4.53.
 
 ## 0.4.52 Unsichtbare Zeichen und besondere Leerzeichen (HS5 22.12.2026, PB-Fund, Datenschutz; Zweig `claude/do-maske-unsichtbar`) – nicht veröffentlicht, Merge macht HS5
 
