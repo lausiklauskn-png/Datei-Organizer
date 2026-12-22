@@ -126,7 +126,21 @@ async function teilHandy() {
   await p.locator('[data-dok-gruppe="seiten"]').click(); await p.waitForSelector('[data-dok-seite="2"] img'); await masse("Seiten"); await foto("seiten"); await p.locator('[data-dok-gruppe="zusammen"]').click(); await p.locator('[data-dok-seite-dazu="0"]').click(); await masse("Zusammenführen"); await foto("zusammenfuehren");
   await k.close();
 }
-const laeufe = { 1: teilMarkieren, 2: teilSeiten, 3: teilLeiste, 4: teilHandy };
+/** An die Akte: Index-Feld `fassungVon` = SHA-256 des Originals, und das Original geht mit – auch wenn nur die Fassung bestätigt ist. */
+async function teilAkte() {
+  const soll = melder("5 Übergabe mit Original"), huelle = () => { window.__pakete = []; window.DO_RAHMEN = { name: "Familienakte", uebergeben: async (x) => { window.__pakete.push({ index: JSON.parse(x.index).dateien, nur: !!x.nurBestaetigt, dateien: await Promise.all(x.dateien.map(async (d) => ({ pfad: d.pfad, kennung: d.kennung, original: d.original, groesse: d.datei.size }))) }); return { ok: false, text: "Probe: nicht angenommen" }; } }; };
+  const { k, p } = await umgebung(soll, { width: 1280, height: 800 }, false, huelle); await holen(p, [["A.pdf", A], ["B.pdf", B]]); await oeffnen(p, "A.pdf");
+  await p.locator('[data-dok-gruppe="seiten"]').click(); await p.locator('[data-dok-drehen="0"]').click(); await bis(async () => (await lesen(p)).dateien.length === 3); await p.locator("[data-dok-zu]").click();
+  await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(400); for (let i = 0; i < 8 && await p.locator("[data-durchsieben]:not([disabled])").count(); i++) { await p.locator("[data-durchsieben]").click(); await p.waitForTimeout(600); }
+  const st = await bis(async () => { const s = await lesen(p); return s.dateien.every((d) => d.stufe >= 5) && s; }) || await lesen(p), sha = st.dateien.find((d) => d.pfad === "A.pdf")?.sha256; soll("Fassung merkt die Prüfsumme ihres Originals", !!sha && st.dateien.find((d) => d.pfad === FA)?.fassungVonSha === sha);
+  const offen = p.locator(`[data-pruef="${FA}"] [data-pruef-wahl]`); if (await offen.count()) { await offen.check(); await p.locator("[data-alle-uebernehmen]").first().click(); await p.waitForTimeout(500); } // Bereich noch offen: erst übernehmen
+  await p.locator(`[data-sicher="${FA}"] [data-sicher-haken]`).check(); await p.locator("[data-ziel-bestaetigen]").first().click().catch(() => {}); await p.locator("[data-abschluss-knopf]").click();
+  const x = await bis(async () => (await p.evaluate(() => window.__pakete)).at(-1)), e = x?.index.find((d) => d.pfad === FA), o = x?.dateien.find((d) => d.pfad === "A.pdf");
+  soll("Index: fassungVon = SHA-256 des Originals, nur an der Fassung", e?.fassungVon === sha && x.index.filter((d) => d.fassungVon).length === 1);
+  soll(`nur die Fassung bestätigt: sie und ihr Original gehen mit, B.pdf nicht (${x?.dateien.map((d) => d.pfad).join(", ")})`, x?.nur && x.dateien.length === 2 && o?.kennung === sha && o.original === true && o.groesse === A.length && !x.dateien.find((d) => d.pfad === FA).original);
+  await k.close();
+}
+const laeufe = { 1: teilMarkieren, 2: teilSeiten, 3: teilLeiste, 4: teilHandy, 5: teilAkte };
 await Promise.all(Object.entries(laeufe).map(async ([n, f]) => { try { await f(); } catch (e) { const t = Object.keys(teile).find((x) => x.startsWith(n)); teile[t].rot++; teile[t].zeilen.push(`  ✗ ROT: abgebrochen – ${String(e.message || e).split("\n").slice(0, 3).join(" ")}`); } }));
 await browser.close(); server.close();
 let rot = 0; for (const [t, x] of Object.entries(teile).sort()) { console.log(`${t}: ${x.gruen} grün, ${x.rot} rot`); x.zeilen.forEach((q) => console.log(q)); rot += x.rot; }

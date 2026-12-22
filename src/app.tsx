@@ -1062,7 +1062,7 @@ function useOrganizer() {
     const l = dateienRef.current, i = l.findIndex((d) => d.pfad === (ziel || von)); if (i < 0) throw new Error("Das Dokument steht nicht mehr in der Liste.");
     // Herkunft bleibt weg: daran erkennt die Akte denselben Brief und würde ihr Original durch die Fassung ersetzen
     const { herkunft: _h, quelle: _q, haken: _k, hakenFp: _f, doppeltVon: _d, aehnlich: _a, inAkte: _i, ...rest } = l[i]; void _h; void _q; void _k; void _f; void _d; void _a; void _i;
-    const eintrag: Datei = ziel ? { ...l[i], ...neu } : { ...rest, ...neu, pfad, name: pfad.split("/").pop()!, fassungVon: von, haken: false };
+    const eintrag: Datei = ziel ? { ...l[i], ...neu } : { ...rest, ...neu, pfad, name: pfad.split("/").pop()!, fassungVon: von, ...(l[i].sha256 ? { fassungVonSha: l[i].sha256 } : {}), haken: false };
     const liste = markieren(ziel ? l.map((d, j) => (j === i ? eintrag : d)) : [...l.slice(0, i + 1), eintrag, ...l.slice(i + 1)]);
     dateienRef.current = liste; setDateien(liste); setKopienTakt((n) => n + 1);
     return pfad;
@@ -1126,7 +1126,10 @@ function useOrganizer() {
       // Ladeanzeige (0.4.18, Klaus 18.11.: „hat lange gedauert, kein Ladebalken zu sehen“): Datei für Datei, dann das Übergeben selbst.
       // Abgleich mit der Familienakte (S2): „schon in der Akte“ und noch nicht entschiedenes „ähnlich“ gehen nicht an die Familienakte.
       const nachFa = r.name === "Familienakte", akteZurueck = nachFa ? dateien.filter((d) => !d.auffaellig && !d.doppeltVon && haeltAkteZurueck(d)).length : 0;
-      const paket: Array<{ kennung: string; pfad: string; datei: File; text?: string }> = [], fehlen: string[] = [], mit = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d)) && (!o.nurFertig || istFertig(d)));
+      const paket: Array<{ kennung: string; pfad: string; datei: File; text?: string; original?: boolean }> = [], fehlen: string[] = [];
+      // 0.4.51 (HS5 22.12.): mit einer bearbeiteten Fassung geht ihr Original mit, sofern es noch da ist – auch wenn es selbst keinen Haken hat (`original`)
+      const waehlbar = dateien.filter((d) => !d.auffaellig && !d.doppeltVon && !(nachFa && haeltAkteZurueck(d))), gewaehlt = waehlbar.filter((d) => !o.nurFertig || istFertig(d));
+      const originaleDazu = new Set(gewaehlt.map((d) => d.fassungVon).filter(Boolean)), mit = waehlbar.filter((d) => gewaehlt.includes(d) || originaleDazu.has(d.pfad));
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: mit.length });
       for (const [i, d] of mit.entries()) {
         setFortschritt({ phase: "uebergeben", fertig: i, gesamt: mit.length, name: d.name }); if (i % 5 === 0) await luft(); // 2.28.124: jede Datei mit Namen in der Zeile
@@ -1135,7 +1138,7 @@ function useOrganizer() {
         const b = await original(d.pfad).catch(() => null);
         // 0.4.44 (FA 122): der erkannte Text reist je Datei mit (auch ohne Haken „Erkannten Text mitgeben“ im Index) – die Akte muss nicht neu lesen
         const tx = (d.volltext || d.kopfText || "").slice(0, TEXT_JE_DATEI);
-        if (b) paket.push({ kennung: d.sha256 || d.pfad, pfad: zuAkte(d.pfad), datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }), ...(tx ? { text: tx } : {}) }); else fehlen.push(d.sha256 || d.pfad);
+        if (b) paket.push({ kennung: d.sha256 || d.pfad, pfad: zuAkte(d.pfad), datei: new File([b], d.name, { lastModified: d.geaendert || Date.now() }), ...(tx ? { text: tx } : {}), ...(gewaehlt.includes(d) ? {} : { original: true }) }); else fehlen.push(d.sha256 || d.pfad);
       }
       if (!paket.length) { setMeldung({ text: akteZurueck && !fehlen.length ? `Nichts Neues für die Familienakte: ${akteZurueck} ${akteZurueck === 1 ? "Datei liegt" : "Dateien liegen"} schon dort oder ähnlich – siehe „In der Familienakte“ auf der Seite Sortieren.` : fehlen.length ? "Die Originale sind nicht mehr erreichbar. Bitte den Ordner noch einmal wählen." : "Nichts zum Übergeben.", art: "fehler" }); return; }
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: 0, name: r.name }); await luft();
