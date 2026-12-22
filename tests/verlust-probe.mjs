@@ -4,9 +4,10 @@
 //  C  „In den Tresor umziehen“ auf derselben Karte: danach wird in den neuen Ordner geschrieben, der alte bleibt, wie er war.
 //  D  App-Speicher voll: die App sagt es, statt still zu verlieren.
 //  E  Angefangene Eingaben (Stift, erkannter Text) überstehen einen Seitenwechsel; „Abbrechen“ verwirft sie.
+//  F  Im alten Ordner derselben Karte steht mehr als hier: die App bietet es an, legt nur auf Tipp dazu und fragt einmal.
 //  R  Rechnung: halb geschriebener Stand, Stand eines anderen Geräts.
 //   node tests/verlust-probe.mjs                      → grün
-//   node tests/verlust-probe.mjs --app <alter Stand>  → Gegenprobe: jeder Teil A–E muss ROT werden (exit 1)
+//   node tests/verlust-probe.mjs --app <alter Stand>  → Gegenprobe: jeder Teil A–F muss ROT werden (exit 1)
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { join, extname, normalize } from "node:path";
@@ -92,6 +93,19 @@ async function teilC() {
   soll(`Neues steht im neuen Ordner (${g.liste(NEU).join(", ")})`, g.liste(NEU).includes("drei.txt")); soll("der alte Ordner bleibt, wie er war", g.liste().length === 2, g.liste().join(", "));
   await k.close();
 }
+/** Stand, wie ihn 0.4.50 hinterließ: im alten Ordner steht eine Datei mehr. */
+async function teilF() {
+  const soll = melder("F Zurückholen aus dem alten Ordner"), g = karte(), { k, auf } = await umgebung(g, soll); let p = await auf("#einstellungen"); const NEU = "Family_Projekt_de/Datei-Organizer-Arbeit";
+  soll("Ausgangslage", await mitKarte(p, g)); await dazu(p, "drei"); soll("drei Dateien im alten Ordner", await bis(() => g.liste().length === 3));
+  await p.goto("about:blank"); // neuer Ordner ohne „drei“ und mit einer eigenen Datei „vier“
+  const st = JSON.parse(g.dateien["Datei-Organizer-Arbeit/stand.json"]), l = JSON.parse(g.dateien["Datei-Organizer-Arbeit/liste-0001.json"]); const vier = { ...l[0], pfad: "vier.txt", name: "vier.txt", sha256: "4".repeat(64), volltext: "Erfundene Notiz vier" };
+  g.dateien[`${NEU}/liste-0001.json`] = Buffer.from(JSON.stringify([...l.filter((d) => d.pfad !== "drei.txt"), vier])); g.dateien[`${NEU}/stand.json`] = Buffer.from(JSON.stringify({ ...st, anzahl: 3 })); const alt = String(g.dateien["Datei-Organizer-Arbeit/stand.json"]);
+  await p.close(); await k.addInitScript((pf) => { const a = JSON.parse(localStorage.getItem("do_arbeitsordner_v1") || "null"); if (a) localStorage.setItem("do_arbeitsordner_v1", JSON.stringify({ ...a, pfad: pf, ort: "tresor" })); }, NEU);
+  p = await auf("#ordner"); const z = p.locator("[data-alter-ordner]"); await z.waitFor(); const t = await z.innerText(); soll(`die App nennt, was fehlt („${t.slice(0, 95)}…“), und legt nichts von selbst dazu`, /1 Datei/.test(t) && !g.liste(NEU).includes("drei.txt"));
+  await p.locator("[data-alter-ordner-ja]").click(); soll("„Dazulegen“: „drei“ ist da, „vier“ bleibt, nichts doppelt", await bis(() => g.liste(NEU).length === 4 && ["eins", "zwei", "drei", "vier"].every((n) => g.liste(NEU).includes(`${n}.txt`))), g.liste(NEU).join(", "));
+  soll("der alte Ordner ist unverändert", String(g.dateien["Datei-Organizer-Arbeit/stand.json"]) === alt && g.liste().length === 3); await warte(500); await p.reload(); await warte(2500); soll("danach fragt sie nicht mehr", (await z.count()) === 0);
+  await k.close();
+}
 async function teilD() {
   const soll = melder("D App-Speicher voll"), { k, auf } = await umgebung(null, soll), p = await auf("#ordner"); await p.waitForSelector("[data-ablage]");
   await p.evaluate(() => { const alt = window.__put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (w, s) { if (s === "zustand") throw new DOMException("voll", "QuotaExceededError"); return alt.apply(this, arguments); }; });
@@ -122,7 +136,7 @@ async function teilR() {
   soll("anderes Gerät hat geschrieben: dort Bearbeitetes bleibt, Neues kommt dazu, der Rest wird gezählt", f.st.dateien.length === 2 && f.st.dateien[0].volltext === "dort bearbeitet" && f.st.dateien[1].pfad === "c" && f.eingespielt.nicht === 1 && f.st.stufe === 1);
 }
 
-const laeufe = { A: teilA, B: teilB, C: teilC, D: teilD, E: teilE, ...(G ? {} : { R: teilR }) };
+const laeufe = { A: teilA, B: teilB, C: teilC, D: teilD, E: teilE, F: teilF, ...(G ? {} : { R: teilR }) };
 await Promise.all(Object.entries(laeufe).map(async ([n, f]) => { try { await f(); } catch (e) { const t = Object.keys(teile).find((x) => x.startsWith(n)); teile[t].rot++; teile[t].zeilen.push(`  ✗ ROT: abgebrochen – ${String(e.message || e).split("\n")[0]}`); } }));
 await browser.close(); server.close();
 let rot = 0; for (const [t, x] of Object.entries(teile).sort()) { console.log(`${t}: ${x.gruen} grün, ${x.rot} rot`); x.zeilen.forEach((z) => console.log(z)); rot += x.rot; }

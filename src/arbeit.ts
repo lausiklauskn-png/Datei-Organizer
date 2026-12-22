@@ -128,6 +128,22 @@ export async function arbeitUmziehen(alt: Arbeitsordner): Promise<{ a: Arbeitsor
   arbeitMerken(neu);
   return { a: neu, dateien: namen.length };
 }
+/**
+ * 0.4.51: bis 0.4.50 schrieb die App nach „In den Tresor umziehen“ auf derselben Karte bis zum Neustart weiter in den ALTEN Ordner. Liegt dort ein Stand,
+ * wird er hier gelesen (nur gelesen). null = es gibt keinen anderen Ordner auf dieser Karte.
+ */
+export async function alterOrdnerLesen(a: Arbeitsordner): Promise<{ a: Arbeitsordner; st: ArbeitStand & { dateien: Datei[] } } | null> {
+  for (const pfad of [ARBEIT, `${FAMILY}/${ARBEIT}`]) {
+    if (pfad === (a.pfad || ARBEIT)) continue;
+    try { const alt = { ...a, pfad }, st = await new ArbeitSpeicher(alt).vonDerKarte(); if (st) return { a: alt, st }; } catch { /* Ordner gibt es nicht oder er ist unvollständig */ }
+  }
+  return null;
+}
+/** Dateien mit langen Texten aus dem alten in den jetzigen Arbeitsordner kopieren (der alte bleibt). */
+export async function texteUebernehmen(von: Arbeitsordner, nach: Arbeitsordner, namen: string[]): Promise<void> {
+  const da = await inhalt(von), dort = await inhalt(nach);
+  for (const n of new Set(namen)) if (da.has(n) && !dort.has(n)) await bytesSchreiben(nach, n, await bytesLesen(von, n, da.get(n)!));
+}
 export function arbeitVergessen() { arbeitMerken(null); verbindung = null; }
 
 let verbindung: { id: string; token: string } | null = null;
@@ -235,7 +251,8 @@ export class ArbeitSpeicher {
     const { st: neu, eingespielt } = notstandEinspielen(st, await this.notstand.lesen());
     return eingespielt ? { ...neu, eingespielt } as ArbeitStand & { dateien: Datei[]; eingespielt: Eingespielt } : st;
   }
-  private async vonDerKarte(): Promise<(ArbeitStand & { dateien: Datei[] }) | null> {
+  /** Nur was auf der Karte steht (ohne Notstand). */
+  async vonDerKarte(): Promise<(ArbeitStand & { dateien: Datei[] }) | null> {
     const da = await inhalt(this.a);
     const st = da.has("stand.json") ? await jsonLesen<ArbeitStand>(this.a, "stand.json", da.get("stand.json")) : null;
     if (!st) return null;

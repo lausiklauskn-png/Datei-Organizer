@@ -27,18 +27,20 @@ import { laden, laufLaden, laufLoeschen, laufNeuBeginnen, laufSpeichern, loesche
 /** Sicherung des Stands vor einem Ersetzen/„Neu beginnen“, je Ordnername (HS4/Klaus 17.12.) */
 const SICHERUNG_KEY = "sicherung-vor-ersetzen:";
 /** 2.28.125: Stand der Sieb-Regeln, mit dem die Liste zuletzt eingeordnet wurde (`KERN_STAND` in lib/siebe.ts). */
+const ALTER_ORDNER_KEY = "do-alter-ordner-v1";
 const KERN_STAND_KEY = "do-kern-stand-v1";
 /** 2.28.131: zuletzt gesehener Stand der Personen der Akte (`DO_RAHMEN.personenStand`). */
 const PERSONEN_KEY = "do-personen-stand-v1";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt, sha256Hex } from "../lib/dateiart.ts";
-import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitKennung, arbeitGetrennt, arbeitGetrenntMerken, arbeitGetrenntWeg, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
+import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, alterOrdnerLesen, texteUebernehmen, arbeitGemerkt, arbeitKennung, arbeitGetrennt, arbeitGetrenntMerken, arbeitGetrenntWeg, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
 import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
 import { rahmen, rahmenVorgang, rahmenSpeicherFrei, RAHMEN_LEEREN, antwortFehler, antwortUnterwegs, RAHMEN_BRIEF, type Rahmen, type BriefStand } from "./rahmen.ts";
 import { zaehlen, feldZaehlen, eingelesenZaehlen } from "./lernbericht.ts";
 import { verlernen } from "./verlauf.ts";
+import { Info } from "./ui.tsx";
 import { Seitenleiste } from "./seitenleiste.tsx";
 import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPruefen } from "./nativ.ts";
 import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sicherungDa, speicherEinspielen, useAutoBackup } from "./sicherung.tsx";
@@ -680,6 +682,32 @@ function useOrganizer() {
       setMeldung({ text: `Umgezogen: ${r.dateien} Dateien kopiert und geprüft. Arbeitsplatz ist jetzt ${arbeitAnzeige(r.a)}. Der alte Ordner ${arbeitAnzeige(alt)} bleibt liegen, bis du ihn selbst löschst.` });
     } catch (e) { setMeldung({ text: arbeitFehler(e), art: "fehler" }); }
   }, [arbeit, ordnerName, quelleArt, stufe, dateien, verlauf, regeln]);
+  // 0.4.51 (HS5 22.12.): einmal nachsehen, ob im alten Arbeitsordner derselben Karte Dateien stehen, die hier fehlen (Fehler bis 0.4.50, siehe
+  // alterOrdnerLesen). Von selbst kommt nichts dazu: dort steht auch, was du inzwischen übergeben oder entfernt hast – du entscheidest.
+  const [alterOrdner, setAlterOrdner] = useState<{ a: Arbeitsordner; merk: string; neu: Datei[]; st: NonNullable<Awaited<ReturnType<typeof alterOrdnerLesen>>>["st"] } | null>(null);
+  useEffect(() => { if (!geladen || !arbeit || arbeitFehlt) { setAlterOrdner(null); return; } let weg = false;
+    const t = setTimeout(async () => {
+      const alt = await alterOrdnerLesen(arbeit).catch(() => null); if (weg || !alt) return;
+      const merk = `${arbeitKennung(alt.a)}|${alt.st.zeit}`; try { if (localStorage.getItem(ALTER_ORDNER_KEY) === merk) return; } catch { /* fragt wieder */ }
+      const l = dateienRef.current, sha = new Set(l.map((d) => d.sha256).filter(Boolean)), neu = dazuLegen(l, hakenBereinigen(alt.st.dateien)).neu.filter((d) => !d.sha256 || !sha.has(d.sha256));
+      if (neu.length) setAlterOrdner({ a: alt.a, merk, neu, st: alt.st });
+    }, 1200);
+    return () => { weg = true; clearTimeout(t); }; }, [geladen, arbeit, arbeitFehlt]);
+  const alterOrdnerFertig = useCallback(async (ja: boolean) => {
+    const x = alterOrdner; if (!x || !arbeit) return;
+    try {
+      if (ja) {
+        const lang = x.st.langeTexte || {}; await texteUebernehmen(x.a, arbeit, x.neu.map((d) => lang[d.pfad]).filter(Boolean));
+        const l = dateienRef.current, d = dazuLegen(l, x.neu), liste = markieren([...l, ...d.neu]);
+        for (const [p, n] of d.ziel) if (lang[p]) langeTexte.current[n] ??= lang[p];
+        dateienRef.current = liste; setDateien(liste); setRegeln((r) => regelnZusammen(r, x.st.regeln as Lernregel[]));
+        setVerlauf((v) => standZusammen({ dateien: [], verlauf: v }, { dateien: [], verlauf: x.st.verlauf as Korrektur[] }).verlauf);
+        setMeldung({ text: `${d.neu.length} ${d.neu.length === 1 ? "Datei" : "Dateien"} aus dem alten Ordner zurückgeholt. Der alte Ordner bleibt unverändert.` });
+      }
+      try { localStorage.setItem(ALTER_ORDNER_KEY, x.merk); } catch { /* fragt beim nächsten Start wieder */ }
+      setAlterOrdner(null);
+    } catch (e) { setMeldung({ text: `Nicht zurückgeholt: ${arbeitFehler(e)}`, art: "fehler" }); }
+  }, [alterOrdner, arbeit, markieren]);
   const arbeitAus = useCallback(() => {
     arbeitVergessen(); setArbeit(null); setArbeitFehlt("");
     setMeldung({ text: "Arbeitsordner nicht mehr genutzt. Was dort liegt, bleibt; ab jetzt speichert die App wieder im App-Speicher." });
@@ -1299,7 +1327,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { speicherVoll, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { alterOrdner, alterOrdnerFertig, speicherVoll, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
@@ -1473,6 +1501,8 @@ export function App() {
     </header>
     {upd.hinweis && <div className="update-meldung" role="status" data-update-meldung>{upd.hinweis}</div>}
     <main className="site-main" id="inhalt">
+      {z.alterOrdner && <p className="meldung alter-ordner" role="status" data-alter-ordner>Im alten Arbeitsordner „{arbeitAnzeige(z.alterOrdner.a)}“ {z.alterOrdner.neu.length === 1 ? "steht 1 Datei, die" : `stehen ${z.alterOrdner.neu.length} Dateien, die`} hier {z.alterOrdner.neu.length === 1 ? "fehlt" : "fehlen"}. <button type="button" className="button klein" onClick={() => void z.alterOrdnerFertig(true)} data-alter-ordner-ja>Dazulegen</button> <button type="button" className="text-link" onClick={() => void z.alterOrdnerFertig(false)} data-alter-ordner-nein>Nicht nötig</button>{" "}
+        <Info titel="Alter Arbeitsordner" punkte={["Nach „In den Tresor umziehen“ schrieb die App bis 0.4.50 manchmal noch in den alten Ordner. Was dort steht und hier fehlt, kannst du jetzt dazulegen.", "Darunter kann auch sein, was du inzwischen übergeben oder selbst entfernt hast.", "Nichts wird überschrieben oder gelöscht. Das Original liest du bei Bedarf über seinen Ordner neu ein."]}/></p>}
       {z.speicherVoll && <p className="meldung fehler" role="alert" data-speicher-voll>Die Liste ließ sich nicht speichern (Speicher voll?). Nicht schließen: unter „Ordner“ Speicher freigeben oder ein Backup machen – sonst fehlt danach das Letzte.</p>}
       {z.arbeitFehlt && seite !== "einstellungen" && <p className="meldung fehler arbeit-fehlt" role="alert" data-arbeit-fehlt-leiste>{z.arbeitFehlt} <button type="button" className="text-link" onClick={() => gehe("einstellungen")}>Arbeitsordner wählen ›</button></p>}
       {/* Erste Schritte (0.4.36, wie Familienakte und Private Akte): oben auf der Startseite, nur ohne Rahmen. */}
