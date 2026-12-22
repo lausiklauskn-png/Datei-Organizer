@@ -18,10 +18,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## 0.4.52 Unsichtbare Zeichen und besondere Leerzeichen (HS5 22.12.2026, PB-Fund, Datenschutz; Zweig `claude/do-maske-unsichtbar`, baut auf #226) – nicht veröffentlicht, Merge macht HS5
 
-- **Lücke (bis 0.4.51, veröffentlicht):** mit geschützten oder schmalen Leerzeichen (Word, PDF) blieben Telefonnummer und Nachname auf den Wegen „Mit großer KI sortieren“, Pseudonymisierer und getippter
+- **Lücke (bis 0.4.51, veröffentlicht):** mit geschützten oder schmalen Leerzeichen (Word, PDF) blieben Telefonnummer und Nachname, mit U+034F, Variantenzeichen, breiten Ziffern, IBAN mit doppelten Leerzeichen, Telefon mit Tabulator und am Zeilenende getrennter Straße (PA-Fund und eigene Messung) weitere Angaben auf den Wegen „Mit großer KI sortieren“, Pseudonymisierer und getippter
   Text lesbar. Weiche Trennzeichen waren dort dicht (PseudoDoc nimmt sie weg), im Co-Pilot (für Nutzer noch nicht erreichbar) hebelten sie jede Angabe und die Prüfung auf KI-Anweisungen aus.
-- **Jetzt:** `ebnen` (`lib/maske-breit.ts`) macht jeden Text zuerst glatt – in `fremdeEntschaerfen` (alle drei Wege), `bekannteNamen`, `verrateneNamen`, `namenGross`; `anweisungStreng` (`src/ki-organizer.ts`)
-  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (37, im Bau), Gegenprobe gegen a7eaa13 ROT.
+- **Jetzt:** `ebnen` (`lib/maske-breit.ts`) macht jeden Text zuerst glatt (Unsichtbares weg, breite Zeichen und fremde Ziffern gewöhnlich, Trennung am Zeilenende zusammen, mehrere Leerzeichen nur in IBAN/Telefon; Spalten bleiben) – in `fremdeEntschaerfen` (alle drei Wege), `bekannteNamen`, `verrateneNamen`, `namenGross`; `anweisungStreng` (`src/ki-organizer.ts`)
+  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (60, im Bau), Gegenprobe gegen a7eaa13 ROT (41). **Grenze:** Name oder Telefonnummer über einen gewöhnlichen Zeilenumbruch hinweg („Frau Mara⏎Testfeld“) verdeckt die Maske nur zum Teil (an die FA gemeldet).
 
 ## 0.4.51 (Code 91, Vorrat v72; HS5 22.12.2026, Datenschutz vorab) – noch nicht veröffentlicht (macht HS5 nach dem Merge von #224)
 
