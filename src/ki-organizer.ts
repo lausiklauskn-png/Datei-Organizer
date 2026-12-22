@@ -18,9 +18,10 @@ import { auftragFahren, type Ausfuehrer, type Bote, type Ergebnis, type Modus, t
 import { WERKZEUGE, type WerkzeugName } from "../lib/claudekern/werkzeuge.ts";
 import { GRENZEN_VORGABE, MODELL_VORGABE, type Grenzen, type ModellId } from "../lib/claudekern/kosten.ts";
 import { auf, istPaket, schluesselForm, zu } from "../lib/claudekern/schluessel.ts";
-import { ebnen, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde } from "../lib/maske-breit.ts";
+import { ebnen, torSichern, breitVerdecken, moeglicheNamen, verrateneNamen, bekannteNamen, namenGross, nummernFunde, tabellenWerte, typVerdecken, mailWerte } from "../lib/maske-breit.ts";
 import { anweisungPruefer, claudeTor, type Pruefliste } from "../lib/claudetor/claude-tor.ts";
 import type { MaskeProfil } from "../lib/maske/maske.ts";
+import { bekanntePersonen } from "./personen-bekannt.ts";
 import type { Pseudonymisierer } from "../lib/maske/ki-auftrag.ts";
 import { firmenBleiben } from "../lib/ki-sortieren.ts";
 import { SICHTEN, baum, suche } from "../lib/sichten.ts";
@@ -211,17 +212,17 @@ export function vorschlagBestaetigen(v: Vorschlag, zugang: OrganizerZugang, k: K
 export function organizerProfil(dateien: Datei[]): MaskeProfil {
   const absender = [...new Set(dateien.map((d) => wert(d, "absender").trim()).filter((a) => a.length >= 3 && a.length <= 80))];
   const firmen = firmenBleiben(absender), fest = new Set(firmen.map((f) => f.toLowerCase()));
-  const betrifft = dateien.map((d) => wert(d, "betrifft").trim()).filter((b) => /^\p{Lu}\p{Ll}+(?:[ -]\p{Lu}\p{Ll}+)+$/u.test(b));
-  return { personen: [...new Set([...betrifft, ...absender.filter((a) => !fest.has(a.toLowerCase()))])].slice(0, 600), stellen: firmen };
+  return { personen: [...new Set([...bekanntePersonen(dateien), ...absender.filter((a) => !fest.has(a.toLowerCase()))])].slice(0, 600), stellen: firmen };
 }
 /** Tor des Organizers: enge Maske der Familienakte (claudeTor, gepinnt) und die breite Ergänzung (lib/maske-breit.ts) – was die Maske
  *  nur „möglich“ nennt, wird danach als ganzes Wortpaar verdeckt (der Organizer hat kein Profil wie die Akte). */
 export const organizerTor = (p: Pseudonymisierer, dateien: Datei[], personen: readonly string[] = []): Tor => {
   const grund = organizerProfil(dateien), profil = personen.length ? { ...grund, personen: [...new Set([...personen, ...grund.personen])] } : grund, basis = claudeTor(p, profil);
   return { ...basis, verdecken: torSichern((text, map) => {
-    const nummern = nummernFunde(text), r = (nummern.length ? claudeTor(p, { ...profil, personen: [...nummern, ...profil.personen] }) : basis).verdecken(text, map);
+    const tab = tabellenWerte(text), extra = [...nummernFunde(text), ...tab.namen], v = typVerdecken(text, [...tab.werte, ...mailWerte(text)], map);
+    const r = (extra.length ? claudeTor(p, { ...profil, personen: [...extra, ...profil.personen] }) : basis).verdecken(v.text, v.map);
     const b = breitVerdecken(r.text, moeglicheNamen(p, [text], { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...profil.stellen] }), r.map);
-    return { ...r, text: b.text, map: b.map };
+    return { ...r, text: v.zurueck(b.text), map: b.map };
   }) };
 };
 /** 0.4.51 (HS5 22.12.2026): Namen, die erst ein Dokument verrät („Frau Finkenstedt“ im Text), gelten auch in der Frage („Zahlt Finkenstedt?“) und im Dateinamen

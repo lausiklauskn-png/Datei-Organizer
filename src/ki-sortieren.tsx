@@ -23,6 +23,7 @@ import { listenName } from "./namens-vorschlag.ts";
 import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import type { AppZustand } from "./app.tsx";
 import { formularSetzen, useFormularId } from "./formular.ts";
+import { bekanntePersonen } from "./personen-bekannt.ts";
 import { rahmen, rahmenLeck, rahmenLeckGenau } from "./rahmen.ts";
 import { offenFuerKi } from "./ziel.tsx";
 import { istGesundheit } from "./gesundheit.ts";
@@ -272,7 +273,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   // ohne Titel/Personennamen ist UND die Maske allein unverändert übersteht. Was die Maske darin ändert, fällt weg; Unterlagen mit Leck: „(ohne Angaben)“.
   function absenderSicher(p: Pseudonymisierer, firmen: Set<string>, a?: string): string | undefined {
     const t = a?.replace(/\s+/g, " ").trim(); if (!t || !firmen.has(t)) return undefined;
-    const m = auftragMaskierenBreit(p, [{ kennung: "U01", pfad: "u", art: "text", text: t, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { verdecken: [], bleibt: [] });
+    const m = auftragMaskierenBreit(p, [{ kennung: "U01", pfad: "u", art: "text", text: t, fassung: "", funde: 0, unsicher: [], leck: null, schon: false } as Stueck], { verdecken: bekanntePersonen(z.dateien), bleibt: [] });
     const raus = (m.stuecke[0]?.fassung || "").replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "").trim();
     return raus === t && !/⟦/.test(raus) ? t : undefined;
   }
@@ -300,7 +301,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     };
     // Klaus 29.11.: was die Prüfung nach dem Verdecken noch findet, wird gleich mit verdeckt und neu gerechnet (höchstens dreimal);
     // steht es in einer lesbaren Firma, verliert diese Firma ihren Schutz. Zurück bleibt nur, was danach noch durchscheint.
-    let verdecken = [...extra], m = bauen(verdecken);
+    const personen = bekanntePersonen(z.dateien); // Personen der Akte (Rahmen) und bestätigte „betrifft“ – auch ohne Anrede
+    let verdecken = [...new Set([...personen, ...extra])], m = bauen(verdecken);
     for (let runde = 0; runde < 3; runde++) {
       const neu = [...new Set(m.stuecke.flatMap((s) => s.lecks))].filter((x) => !verdecken.includes(x) || firmen.some((f) => f.includes(x)));
       if (!neu.length) break;
@@ -761,7 +763,7 @@ function Rueckfragen({ z, auftrag, fragen, setFragen, melden }: { z: AppZustand;
     const roh = eintraege.filter((e) => (antworten[e.id] || "").trim()).map((e) => `${e.kennungen.join(", ") || "Allgemein"}: ${antworten[e.id].trim()}`).join("\n");
     if (!roh) return;
     // Antworten können echte Namen enthalten: dieselbe Maske wie der Auftrag, mit denselben Platzhaltern
-    const { text: t, leck } = getipptVerdecken(auftrag.p, roh, auftrag.map);
+    const { text: t, leck } = getipptVerdecken(auftrag.p, roh, auftrag.map, { verdecken: bekanntePersonen(z.dateien), bleibt: [] });
     if (!t || leck) { melden(`Antworten nicht kopiert: darin steht noch eine echte Angabe${leck ? ` („${leck}“)` : ""} – bitte umformulieren.`, true); return; }
     const lk = await rahmenLeck(t); if (lk) { melden(`Antworten nicht kopiert: ${lk}`, true); return; } // Prüf-Sitzung 17.12. (3b)
     const ok = await kopieren(t);

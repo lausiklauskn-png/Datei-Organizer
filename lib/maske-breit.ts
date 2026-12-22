@@ -244,13 +244,80 @@ export function nummernFunde(text: string): string[] {
   return [...new Set([...iban, ...telefon])].sort((a, b) => b.length - a.length);
 }
 
+// 0.4.52 (HS5 22.12.2026, Datenschutz): Tabellen mit Kopfzeile („Name | Vorname | Geburtsdatum“) – die Maske liest nur „Feldwort: Wert“, die Zeilen darunter blieben
+// ganz lesbar (Tabulator, Leerzeichen, „;“, „|“, Komma).
+const SPALTE: Array<[string, RegExp]> = [
+  ["NAME", /^(?:name|namen|vor-? ?und (?:nach|zu)name|vorname|vornamen|nachname|zuname|rufname|familienname|geburtsname|mieter(?:in)?|mitarbeiter(?:in)?|mitglied|teilnehmer(?:in)?|patient(?:in)?|versicherte[r]?|kunde|kundin|person|ansprechpartner(?:in)?)$/],
+  ["GEBURTSDATUM", /^(?:geburtsdatum|geburtstag|geb\.?|geb\.?-? ?(?:datum|dat\.?)|geboren(?: am)?)$/],
+  ["TELEFON", /^(?:telefon|telefonnummer|telefon-?nr\.?|tel\.?(?:-?nr\.?)?|mobil|mobilnummer|handy|handynummer|rufnummer|fax)$/],
+  ["ADRESSE", /^(?:anschrift|adresse|stra(?:ß|ss)e|str\.|stra(?:ß|ss)e (?:und |\/ ?)?(?:hausnummer|nr\.?)|wohnanschrift)$/],
+  ["NUMMER", /^(?:personal-?(?:nr\.?|nummer)|pers\.-?nr\.?|versicherten-?(?:nr\.?|nummer)|versicherungs-?(?:nr\.?|nummer)|sv-?nummer|kunden-?(?:nr\.?|nummer)|mitglieds-?(?:nr\.?|nummer)|konto(?:-?(?:nr\.?|nummer))?|kto\.?(?:-?nr\.?)?)$/],
+  ["", /^(?:nr\.?|lfd\.? ?nr\.?|pos\.?|plz|ort|wohnort|geburtsort|geschlecht|anrede|titel|alter|e-?mail|iban|eintritt|austritt|abteilung|klasse|bemerkung|status|datum)$/],
+];
+const spalte = (z: string): string | null => { const k = z.trim().replace(/^["']|["':]+$/g, "").trim().toLowerCase(); return SPALTE.find(([, re]) => re.test(k))?.[0] ?? null; };
+const TRENNER = [/\t/, /\|/, /;/, / {2,}/, /,/, / /];
+const DATUM_TAB = /(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})(?!\d)/g;
+const NAMENSZELLE = /^\p{Lu}[\p{L}'’.-]*(?:,? \p{L}[\p{L}'’.-]*){0,4}$/u, FIRMEN_ZELLE = new RegExp(`(?<![\\p{L}])${"(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\\.\\s?V|eG|KGaA|VVaG|GbR)"}(?![\\p{L}])`, "u");
+/** Persönliche Angaben aus Tabellen mit Kopfzeile: `namen` gelten danach überall („immer verdecken“), `werte` bekommen einen Platzhalter ihrer Art. */
+export function tabellenWerte(text: string): { namen: string[]; werte: Array<{ art: string; wert: string }> } {
+  const namen = new Set<string>(), werte = new Map<string, string>(), zeilen = text.split("\n");
+  const zellen = (z: string, t: RegExp) => { const x = (t.source === " {2,}" || t.source === " " ? z.trim() : z.replace(/^\s*\|/, "").replace(/\|\s*$/, "")).split(t).map((c) => c.trim().replace(/^["']|["']$/g, "").trim()); return x; };
+  const nameDazu = (c: string) => { if (c.length >= 2 && NAMENSZELLE.test(c) && !/⟦/.test(c) && !FIRMEN_ZELLE.test(c) && spalte(c) === null) { if (!c.includes(",")) namen.add(c); if (/[, ]/.test(c)) for (const w of c.split(/[, ]+/)) if (namensWort(w) && /^\p{Lu}/u.test(w)) namen.add(w); } };
+  for (let i = 0; i < zeilen.length; i++) {
+    if (zeilen[i].length > 400 || !/name|mieter|mitarbeiter|mitglied|teilnehmer|patient|versicherte|kund|person|ansprech/i.test(zeilen[i])) continue;
+    let art: string[] = [], t: RegExp | undefined;
+    for (const x of TRENNER) {
+      if (!x.test(zeilen[i])) continue;
+      const k = zellen(zeilen[i], x), a = k.map(spalte), da = a.filter((y) => y !== null).length;
+      // Kopfzeile: mindestens zwei bekannte Spalten, darunter ein Name; ohne klaren Trenner muss jedes Wort eine Spalte sein
+      if (a.includes("NAME") && da >= 2 && (x.source === " " || x.source === "," ? da === k.length : da * 2 >= k.length)) { art = a.map((y) => y ?? ""); t = x; break; }
+    }
+    if (!t) continue;
+    const passt = (x: string[]) => x.length === art.length && x.every((y, n) => !y || /⟦/.test(y) || (art[n] === "NAME" ? NAMENSZELLE.test(y) || !/\d/.test(y) : art[n] === "GEBURTSDATUM" ? new RegExp(DATUM_TAB.source).test(y) || !/\d/.test(y) : true));
+    for (let j = i + 1, leer = 0, zahl = 0; j < zeilen.length; j++) {
+      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1) break; continue; }
+      if (z.length > 400) break;
+      // Kopf und Zeilen sind nicht immer gleich getrennt (Texterkennung): zuerst wie der Kopf, sonst nach dem, was die Zeile hergibt
+      const c = [t, ...TRENNER].filter((x) => x.test(z)).map((x) => zellen(z, x)).find(passt);
+      if (!c && leer && zahl) break; // nach einer Leerzeile geht die Tabelle nur mit einer passenden Zeile weiter
+      if (c) { if (!c.some((x, n) => art[n] && x && (art[n] === "NAME" ? NAMENSZELLE.test(x) : /\d/.test(x)))) break;
+        c.forEach((x, n) => { if (!x || /⟦/.test(x)) return; if (art[n] === "NAME") nameDazu(x); else if (art[n] && /\d/.test(x) && x.length >= 4) werte.set(x, art[n]); }); }
+      else { // andere Spaltenzahl (leere Zelle, zweiter Vorname): jedes Namenswort und jedes Datum dieser Zeile
+        const w = z.match(/\p{L}[\p{L}'’-]*/gu) || []; if (w.length > art.length + 4 || (!/\d/.test(z) && !t.test(z)) || /[.!?]\s*$/.test(z) || w.filter((x) => /^\p{Ll}/u.test(x)).length > 1) break;
+        if (!FIRMEN_ZELLE.test(z)) for (const x of w) if (/^\p{Lu}/u.test(x) && namensWort(x)) namen.add(x);
+        if (art.includes("GEBURTSDATUM")) for (const m of z.matchAll(DATUM_TAB)) werte.set(m[0], "GEBURTSDATUM"); }
+      i = j; zahl++; leer = 0;
+    }
+  }
+  // „Ole Brinkholm“ im Text: der Vorname neben einem Namen aus der Tabelle gehört dazu
+  for (const n of [...namen]) if (!/\s/.test(n)) for (const m of text.matchAll(new RegExp(`(?<![\\p{L}])(?:(\\p{Lu}[\\p{Ll}-]+)[ ]${esc(n)}|${esc(n)}[ ](\\p{Lu}[\\p{Ll}-]+))(?![\\p{L}])`, "gu"))) if (namensWort(m[1] || m[2]) && spalte(m[1] || m[2]) === null) namen.add(m[0]);
+  return { namen: [...namen], werte: [...werte].map(([wert, art]) => ({ art, wert })) };
+}
+/** Ganze Mail-Adressen: kennt die Maske die Person, machte sie aus „mara@example.test“ nur „⟦NAME-1⟧@example.test“. */
+export const mailWerte = (text: string): Array<{ art: string; wert: string }> => [...new Set(text.match(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){0,4}\.\p{L}{2,}(?![\p{L}\p{N}])/gu) || [])].map((wert) => ({ art: "MAIL", wert }));
+/** Werte durch ⟦ART-n⟧ ersetzen (ganzes Wort, nie in einem Platzhalter; gleicher Wert = gleicher Platzhalter). Bis `zurueck` steht im Text nur die Marke ⟦Tn⟧ –
+ *  mit drei fertigen Platzhaltern hielte die Maske den Text für schon pseudonymisiert und täte nichts. */
+export function typVerdecken(text: string, werte: Array<{ art: string; wert: string }>, map: Record<string, string>): { text: string; map: Record<string, string>; zurueck: (t: string) => string } {
+  const ganz = { ...map }, marken: string[] = [];
+  for (const { art, wert } of [...werte].sort((a, b) => b.wert.length - a.wert.length)) {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"); if (!re.test(text)) continue; re.lastIndex = 0;
+    let tok = Object.keys(ganz).find((k) => ganz[k] === wert);
+    if (!tok) { tok = `⟦${art}-${Math.max(0, ...Object.keys(ganz).map((k) => Number(new RegExp(`^⟦${art}-(\\d+)⟧$`).exec(k)?.[1] || 0))) + 1}⟧`; ganz[tok] = wert; }
+    const m = `⟦T${marken.push(tok)}⟧`; text = text.replace(re, () => m);
+  }
+  return { text, map: ganz, zurueck: (t) => (marken.length ? t.replace(/⟦T(\d+)⟧/g, (m, n) => marken[+n - 1] ?? m) : t) };
+}
+
 export function auftragMaskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string> = {}, o: { /** Text mit unseren eigenen Platzhaltern (Antworten an die KI) */ eigene?: boolean } = {}): { stuecke: Stueck[]; map: Record<string, string> } {
   korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
-  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: klar[i].text })), nummern.length ? { ...korr, verdecken: [...korr.verdecken, ...nummern] } : korr, vorher);
+  const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set(tab.flatMap((x) => x.namen))].filter((x) => !bleibt.has(x.toLowerCase()));
+  // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
+  let vor = vorher; const werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => mailWerte(k.text))].filter((x) => !bleibt.has(x.wert.toLowerCase())), typ = klar.map((k) => { const v = typVerdecken(k.text, werte, vor); vor = v.map; return v; });
+  const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, vor);
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
-  return { map: m.map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(s.fassung), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
+  return { map: m.map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
 }
 /** Maske der Familienakte und breite Ergänzung für Texte ohne fremde Platzhalter. */
 function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string>): { stuecke: Stueck[]; map: Record<string, string> } {
