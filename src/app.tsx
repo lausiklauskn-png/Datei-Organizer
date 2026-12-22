@@ -32,13 +32,14 @@ const KERN_STAND_KEY = "do-kern-stand-v1";
 const PERSONEN_KEY = "do-personen-stand-v1";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt, sha256Hex } from "../lib/dateiart.ts";
-import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitKennung, arbeitGetrennt, arbeitGetrenntMerken, arbeitGetrenntWeg, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung } from "./arbeit.ts";
+import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, arbeitGemerkt, arbeitKennung, arbeitGetrennt, arbeitGetrenntMerken, arbeitGetrenntWeg, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, TEXT_IM_SPEICHER, type Arbeitsordner, type Leistung } from "./arbeit.ts";
 import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
 import { rahmen, rahmenVorgang, rahmenSpeicherFrei, RAHMEN_LEEREN, antwortFehler, antwortUnterwegs, RAHMEN_BRIEF, type Rahmen, type BriefStand } from "./rahmen.ts";
 import { zaehlen, feldZaehlen, eingelesenZaehlen } from "./lernbericht.ts";
 import { verlernen } from "./verlauf.ts";
+import { DokumentHuelle } from "./dokument.tsx";
 import { Seitenleiste } from "./seitenleiste.tsx";
 import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPruefen } from "./nativ.ts";
 import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sicherungDa, speicherEinspielen, useAutoBackup } from "./sicherung.tsx";
@@ -1015,6 +1016,30 @@ function useOrganizer() {
     const a = teile.find((t) => t.pfad === pfad);
     return a ? new Blob([a.daten as BlobPart]) : null;
   }, [quelleArt, ordnerName, quelle]);
+  /** 0.4.51 Dokumentansicht: bearbeitetes PDF ablegen. Das Original (`von`) bleibt unberührt; ohne `ziel` entsteht „Name – bearbeitet.pdf“ daneben
+   *  in der Liste (verknüpft über `fassungVon`, Angaben übernommen, noch nicht bestätigt), sonst wird diese Fassung ersetzt. Gibt ihren Pfad zurück. */
+  const fassungAblegen = useCallback(async (von: string, ziel: string | null, bytes: Uint8Array, text?: string): Promise<string> => {
+    if (arbeitFehltRef.current) throw new Error("Der Arbeitsordner mit deiner Liste ist gerade nicht erreichbar.");
+    const vorlage = dateienRef.current.find((d) => d.pfad === (ziel || von));
+    if (!vorlage) throw new Error("Das Dokument steht nicht mehr in der Liste.");
+    let pfad = ziel || "";
+    if (!pfad) {
+      const h = hauptPfad(von), ordner = h.includes("/") ? h.slice(0, h.lastIndexOf("/") + 1) : "";
+      const belegt = new Set([...dateienRef.current.map((d) => hauptPfad(d.pfad)), ...(await kopienPfade())].map((p) => p.toLocaleLowerCase("de")));
+      pfad = freierPfad(`${ordner}${vorlage.name.replace(/\.pdf$/i, "").replace(/\//g, "-")} – bearbeitet.pdf`, belegt);
+    }
+    // erst die Datei sicher ablegen, dann der Eintrag
+    if ((await kopienMerken([{ pfad, bytes }])).zuGross.length) throw new Error(`Kein Platz mehr in der App (Grenze ${mb(GRENZE_BYTES)}). Unter „Ordner“ Speicher freigeben.`);
+    originale.current.delete(pfad);
+    const neu: Partial<Datei> = { groesse: bytes.length, sha256: await sha256Hex(bytes), ...(text?.trim() ? { volltext: text.slice(0, TEXT_IM_SPEICHER), kopfText: text.slice(0, 1500) } : {}) };
+    const l = dateienRef.current, i = l.findIndex((d) => d.pfad === (ziel || von)); if (i < 0) throw new Error("Das Dokument steht nicht mehr in der Liste.");
+    // Herkunft bleibt weg: daran erkennt die Akte denselben Brief und würde ihr Original durch die Fassung ersetzen
+    const { herkunft: _h, quelle: _q, haken: _k, hakenFp: _f, doppeltVon: _d, aehnlich: _a, inAkte: _i, ...rest } = l[i]; void _h; void _q; void _k; void _f; void _d; void _a; void _i;
+    const eintrag: Datei = ziel ? { ...l[i], ...neu } : { ...rest, ...neu, pfad, name: pfad.split("/").pop()!, fassungVon: von, haken: false };
+    const liste = markieren(ziel ? l.map((d, j) => (j === i ? eintrag : d)) : [...l.slice(0, i + 1), eintrag, ...l.slice(i + 1)]);
+    dateienRef.current = liste; setDateien(liste); setKopienTakt((n) => n + 1);
+    return pfad;
+  }, [markieren]);
   /** Text neu erkennen (Klaus 14.12., „Mit KI bearbeiten“: Dateien ohne lesbaren Text erst lesen). Gibt zurück, bei wie vielen danach Text da ist. */
   const textNeuErkennen = useCallback(async (pfade: string[], fortschritt: (n: number) => void): Promise<{ mitText: number }> => {
     const neu: QuellDatei[] = [];
@@ -1301,7 +1326,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { fassungAblegen, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
@@ -1493,6 +1518,7 @@ export function App() {
     <StapelFenster z={z}/>
     <NachtlaufWeiter z={z}/>
     <Seitenleiste seite={seite} seiten={SEITEN} gehe={gehe} fassung={FASSUNG} zurueck={schritte > 0 ? () => history.back() : undefined}/>
+    <DokumentHuelle z={z}/>
     {/* Fuß (Klaus 18.11.2026): nur eine schmale Zeile – Family-Projekt, Name und Fassung, die rechtlichen Seiten und die Hilfe.
         Der große Fuß mit „Arbeiten / Weitergeben“ ist heraus; dieselben Wege stehen oben in der Leiste und in der Seitenleiste. */}
     <footer className="site-footer" data-fuss>

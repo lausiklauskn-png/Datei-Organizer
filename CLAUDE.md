@@ -16,6 +16,22 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## 0.4.51 Dokumentansicht (HS5 22.12.2026, Bedienung aus Workflow PDF Pro bfded5a, Zweig `claude/do-dokumentansicht`, baut auf dem Verlustschutz) – nicht veröffentlicht, Merge macht HS5
+
+- **Öffnen:** Steckbrief einer PDF → „Lesen und markieren“ (`[data-dokument-oeffnen]`) oder „Ganze PDF öffnen“; ganze Fläche (`src/dokument.tsx`, `.css`, Rechnen in `src/dokument-pdf.ts`),
+  Zurück-Taste/Esc schließt nur das Dokument. Leser ist der gemeinsame `PdfLeser` (byte-gleich, Meister Familienakte) – die Werkzeuge liegen DARÜBER, das Paket bleibt unberührt.
+- **Original bleibt Byte für Byte.** Die erste Änderung legt „Name – bearbeitet.pdf“ daneben in die Liste (`Datei.fassungVon`, Angaben übernommen, `haken: false`, ohne `herkunft` – sonst
+  ersetzte die Akte ihr Original), jede weitere geht in diese Fassung (`z.fassungAblegen`). Ein geöffnetes Original zeigt gleich seine Fassung; „Original zeigen“/„Fassung zeigen“ wechselt.
+  Die Fassung liegt als Kopie in der App (Grenze 500 MB), nicht im Backup (dort nie Dateien) und geht ohne Verweis auf das Original an die Akte (Index-Feld fehlt noch).
+- **Bausteine byte-gleich aus WPP** in `src/wpp/` (Pin `HERKUNFT.json` @ bfded5a, nur `node tools/wpp-nachziehen.mjs <WPP> --commit <sha> --dokument`, geprüft im Bau): `pro-markieren.js/.css`
+  (5 Farben, Unterstreichen, Radieren, Kopieren, Notiz, Filter/Springen, Rückgängig – echte PDF-Anmerkungen), `pro-ziehen.js`. **Nie von Hand ändern.** Einmal gebunden (`markerHolen`), ein Strich
+  kurz vor dem Schließen kommt noch in SEINE Fassung (`sitzungen`).
+- **Seiten:** Raster, halten und ziehen ordnet, drehen, entfernen (die Seite ist dann auch aus der Datei weg), Rückgängig. **Zusammenführen:** Container des Pakets, Seiten ziehen oder ＋,
+  „＋ PDF“ aus der Liste → neues PDF in der Liste. **Scan ohne Text:** die Seite wird beim Markieren gelesen; „Text erkennen“ liest alle.
+- **Werkzeugleiste:** am Griff nach links/rechts/unten ziehen, einklappen, Lage `do-dokument-leiste-v1` je Breite; angeheftet nimmt sie Platz, verdeckt nichts. Handy unten, nur Symbole.
+- Probe `tests/dokument-probe.mjs` (32, `--fotos`), Gegenprobe gegen 0.4.50 9a79408 ROT, Selbst-Gegenprobe `--sabotage` ROT. Fotos `docs/vorschau/0.4.51/dokument-*`. **Grenzen:** am Gerät
+  ungeprüft; endet ein Zug weit rechts neben der Zeile, markiert der Baustein nur das erste Wort (an HS-WPP gemeldet); Urheber der Anmerkung heißt „Workflow PDF Pro“ (steht fest im Baustein).
+
 ## 0.4.51 Schutz vor Verlust (HS5 22.12.2026, Übernahme aus Workflow PDF Pro bfded5a, Zweig `claude/do-verlustschutz`) – nicht veröffentlicht, Merge macht HS5
 
 - **Arbeitsordner – Notstand (`src/notstand.ts`, Verhalten wie `vault-notstand.js` in WPP):** jede Änderung liegt sofort im App-Speicher (IndexedDB `DateiOrganizerNotstand1`, je Datei

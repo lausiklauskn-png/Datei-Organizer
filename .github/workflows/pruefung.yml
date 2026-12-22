@@ -519,6 +519,14 @@ jobs:
           git fetch -q --depth 1 origin 9a794080444bc8c789418b10c395d622c5c0cedc || true
           mkdir -p "$RUNNER_TEMP/alt-9a79" && git archive 9a794080444bc8c789418b10c395d622c5c0cedc app testdaten | tar -x -C "$RUNNER_TEMP/alt-9a79"
           if node tests/verlust-probe.mjs --app "$RUNNER_TEMP/alt-9a79"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.51 – Dokumentansicht (Markieren, Notizen, Seiten, Zusammenführen; Original bleibt)
+        run: node tests/dokument-probe.mjs
+      - name: 0.4.51 – Gegenprobe Dokumentansicht gegen 0.4.50 9a79408 und Selbst-Gegenprobe müssen ROT sein
+        run: |
+          git fetch -q --depth 1 origin 9a794080444bc8c789418b10c395d622c5c0cedc || true
+          mkdir -p "$RUNNER_TEMP/alt-dok" && git archive 9a794080444bc8c789418b10c395d622c5c0cedc app testdaten | tar -x -C "$RUNNER_TEMP/alt-dok"
+          if node tests/dokument-probe.mjs --app "$RUNNER_TEMP/alt-dok"; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+          if node tests/dokument-probe.mjs --sabotage; then echo "Selbst-Gegenprobe NICHT rot"; exit 1; else echo "Selbst-Gegenprobe rot wie erwartet"; fi
       - name: 0.4.50 – drittes Ziel „Private Brain Pro“ (Pro-Tresor, Fach eingang-private-brain; Rahmen mit drei Zielen)
         run: node tests/private-brain-probe.mjs
       - name: 0.4.50 – Gegenprobe gegen 76fe197 (0.4.49) muss ROT sein
