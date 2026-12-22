@@ -364,7 +364,8 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
   const haengt = (i: number) => i >= 0 && !/^[(\[]/.test(w[i + 1].t) && (w[i + 1].neueZeile ? w[i].t.endsWith("-") : w[i + 1].ab - w[i].bis < 3);
   const plzDahinter = (bis: number) => /^[ ]?[,|·•]?\s{0,3}(?:D-)?\d{5}[ ]\p{Lu}/u.test(text.slice(bis, bis + 16));
   for (let i = 1; i < w.length; i++) {
-    const nr = HAUSNUMMER.exec(w[i].t); if (!nr || w[i].neueZeile) continue;
+    // „Karl-Marx-Straße 5,3. Stock“, „… 17,2.OG“: das Stockwerk klebt an der Hausnummer
+    const stock = /^(\d{1,4}[a-z]?)(,\d{1,2}\.?)(?:$|(?=\p{L}))/iu.exec(w[i].t), nr = HAUSNUMMER.exec(w[i].t) || (stock && /^[ ]{0,2}(?:OG|UG|DG|Stock|Etage|Obergescho|Untergescho|Gescho)/iu.test(text.slice(w[i].ab + stock[0].length, w[i].ab + stock[0].length + 16)) ? stock : null); if (!nr || w[i].neueZeile) continue;
     let bis = w[i].ab + nr[1].length;
     if (!nr[2] && w[i + 1] && !w[i + 1].neueZeile) {
       if (KEINE_HAUSNUMMER.test(w[i + 1].t)) continue;
