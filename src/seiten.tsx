@@ -366,6 +366,7 @@ export function OrdnerSeite({ z, gehe }: P) {
 type FertigOrdnung = "gewohnt" | "unsicher" | "ungenau" | "ohne-absender";
 const FERTIG_ORDNUNG: Array<[FertigOrdnung, string]> = [["gewohnt", "Gruppe"], ["unsicher", "Unsichere zuerst"], ["ungenau", "Ungenau benannt zuerst"], ["ohne-absender", "Nur ohne Absender"]];
 const ORDNUNG_KEY = "do-fertig-ordnung-v1";
+const uebergabeGrund = (z: AppZustand, d: Datei) => { const f = z.uebergabeFehler[d.pfad]; return f && !/nicht von dir bestätigt/i.test(f) ? f : ""; };
 const ungenauGruende = (d: Datei) => ungenau(d, listenName(d), titelSchlecht);
 const istUnsicherFertig = (d: Datei) => !hakenGilt(d) && (istUnsicherFeld(d) || offeneNebenfelder(d).length > 0);
 /** 0.4.57: „Gemeinsam ändern (n)“ für die angehakten unter „Fertig sortiert“ */
@@ -579,7 +580,7 @@ function SicherZeile({ z, d, wahl, grund }: { z: AppZustand; d: Datei; wahl?: { 
   // in die Akte. Unsichere (ein Feld „bitte prüfen“) nur mit einem dezenten Strich links; was unsicher ist, steht hinter dem Stift.
   // Bewusste Ausnahme von der „?“-Regel (Zustände) für diese Liste – Klaus: „ein Fragezeichen statt eines Hakens gibt Rätsel auf“.
   const fertig = istFertig(d), unsicher = !fertig && istUnsicherFeld(d);
-  const fehler = z.uebergabeFehler[d.pfad] && !/nicht von dir bestätigt/i.test(z.uebergabeFehler[d.pfad]) ? z.uebergabeFehler[d.pfad] : "";
+  const fehler = uebergabeGrund(z, d);
   const gruende = grund ? ungenauGruende(d) : [];
   return <div className={`pruef-zeile sicher mit-wahl haken-zeile${unsicher ? " unsicher-strich" : ""}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
     {/* 0.4.58: im Auswahl-Modus heißt der Haken „gewählt“, das Bestätigte steht dann als ✓ daneben – nie zwei Bedeutungen zugleich */}
@@ -811,12 +812,13 @@ export function SortierenSeite({ z, gehe }: P) {
   const [waehlt, setWaehlt] = useState(false), [fWahl, setFWahl] = useState<Set<string>>(() => new Set()), [neuAusF, setNeuAusF] = useState<string[] | null>(null);
   // Teile in der gewählten Reihenfolge; innerhalb eines Teils ordnet die Liste wie gewohnt nach Gruppen
   const teile = useMemo((): Array<{ name: string; dateien: Datei[] }> => {
-    if (ordnung === "gewohnt") return [{ name: "", dateien: sicher }];
+    // Was die Akte nicht angenommen hat, steht vorn – sonst läge der Grund bei zugeklappter Liste (8 Zeilen) im Verborgenen
+    if (ordnung === "gewohnt") { const nicht = (d: Datei) => !!uebergabeGrund(z, d), vorn = sicher.filter(nicht); return vorn.length ? [{ name: "Nicht übergeben", dateien: vorn }, { name: "Übrige", dateien: sicher.filter((d) => !nicht(d)) }].filter((t) => t.dateien.length) : [{ name: "", dateien: sicher }]; }
     if (ordnung === "ohne-absender") return [{ name: "", dateien: sicher.filter((d) => ungenauGruende(d).includes("ohne Absender")) }];
     const p = ordnung === "unsicher" ? istUnsicherFertig : (d: Datei) => ungenauGruende(d).length > 0;
     const vorn = sicher.filter(p), rest = sicher.filter((d) => !p(d));
     return [{ name: ordnung === "unsicher" ? "Unsicher" : "Ungenau benannt", dateien: vorn }, { name: "Übrige", dateien: rest }].filter((t) => t.dateien.length);
-  }, [sicher, ordnung]);
+  }, [sicher, ordnung, z.uebergabeFehler]);
   const reihe = useMemo(() => teile.flatMap((t) => gruppenNachAbsender(t.dateien).flatMap((g) => g.dateien)), [teile]); // so, wie die Liste steht – „20 · 30 · 50“ nimmt die ersten davon
   const fGewaehlt = useMemo(() => reihe.filter((d) => fWahl.has(d.pfad)).map((d) => d.pfad), [reihe, fWahl]);
   // 0.4.57 (HS5/Klaus 23.12.): „Gemeinsam ändern“ auch unter „Fertig sortiert“ – je Gruppe („g:Name“) oder für alle bestätigten („alle“)

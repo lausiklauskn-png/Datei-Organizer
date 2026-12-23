@@ -25,6 +25,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - **„Fertig sortiert“ mit Werkzeugleiste:** dort heißt der Haken „bestätigt“, darum ein eigener Auswahl-Modus („Auswählen“, `[data-fertig-auswahl]`): Alle, 20 · 30 · 50, „Mit KI bearbeiten“, „Neu auswerten“, „Gemeinsam ändern“; Bestätigtes trägt
   währenddessen ein ✓, die Bestätigung ändert sich nicht. Die Leiste (`.fertig-leiste`) ist auch bei 360 px eine Zeile (dort nur Symbole). **Ordnung** (`do-fertig-ordnung-v1`): Gruppe, Unsichere zuerst, Ungenau benannt zuerst (Grund je Zeile), Nur ohne Absender.
+- **Nicht übergeben:** was die Akte nicht angenommen hat, steht vorn (sonst lag der Grund bei zugeklappter Liste im Verborgenen; `ziel-probe` FA 4).
 - **Ungenau benannt:** Kern `lib/ungenau.ts` (Gattungswort, Tabellenkopf, „Arbeitgeber“ ohne Namen, fehlender Absender/Person, Bruchstücke, Dateinamen) – nur Hinweis, ändert nichts.
 - **Die KI überschreibt nichts von dir still** (`widerVon` in `src/ki-sortieren.tsx`): unter der Plan-Zeile steht „von dir: alt → neu“ mit Haken; vom Stift Gesetztes ohne, bloß Bestätigtes mit Haken. Stehen Bereich, Absender und Person schon fest
   (Stift oder wandernde Korrektur), fragt der Knopf vor dem Senden nach.
