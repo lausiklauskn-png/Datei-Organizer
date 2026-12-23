@@ -14,6 +14,8 @@ import java.util.Arrays;
 /** Hülle „Datei-Organizer Pro“ um die unveränderte Web-App (Klaus 13.11.2026, Vorbild BookLedgerPro). Eigene Seiten nur von
  *  https://localhost; jede andere Adresse geht an den Browser bzw. die zuständige App, nie in dieses Fenster mit seiner Brücke. */
 public class MainActivity extends BridgeActivity {
+    private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { if (tastaturHilfe != null) tastaturHilfe.beruehrt(e); return super.dispatchTouchEvent(e); }
     @Override public void onCreate(Bundle state) {
         registerPlugin(DoOrdnerPlugin.class);
         registerPlugin(DoUpdatesPlugin.class);
@@ -60,6 +62,7 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+        tastaturHilfe = new de.familyprojekt.fenster.TastaturHilfe(this, bridge.getWebView()); // Tastatur geht nach dem Antippen selten nicht auf (0.4.56)
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (bridge == null) { moveTaskToBack(true); return; }

@@ -102,6 +102,12 @@ const eing = await lies(JAVA + 'DoEingangPlugin.java'), dat = await lies(JAVA + 
   soll('Handy-Ränder: Gegenproben – fehlende Zeile, Capacitors Abstand an, cover im Paket und der alte Weg werden erkannt', !einWeg({ java: main.replace(/^.*FensterRaender\.anInhalt.*$/m, '') }) && !einWeg({ konfig: { plugins: {} } })
     && /viewport-fit=cover/.test(quelle) && !einWeg({ html: [['index.html', quelle]] }) && !einWeg({ java: main + "'--unten-frei'" }));
 }
+// 0.4.56 Tastatur (HS5 23.12.2026, von Workflow PDF Pro im Emulator gemessen): TastaturHilfe (byte-gleich gepinnt) sieht jede Berührung und hängt an der WebView
+{
+  const beide = (j) => /boolean dispatchTouchEvent\([\w.]*MotionEvent e\) \{ if \(tastaturHilfe != null\) tastaturHilfe\.beruehrt\(e\); return super\.dispatchTouchEvent\(e\); \}/.test(j)
+    && /super\.onCreate\(state\);[\s\S]*if \(bridge == null\) return;[\s\S]*tastaturHilfe = new de\.familyprojekt\.fenster\.TastaturHilfe\(this, bridge\.getWebView\(\)\);/.test(j);
+  soll('Tastatur: TastaturHilfe an beiden Stellen angeschlossen (mit Gegenproben)', beide(main) && !beide(main.replace(/^.*tastaturHilfe = new.*$/m, '')) && !beide(main.replace('tastaturHilfe.beruehrt(e);', '')));
+}
 soll('MainActivity meldet Eingang (Teilen/Öffnen mit) und Speichern unter an', main.includes('registerPlugin(DoEingangPlugin.class)') && main.includes('registerPlugin(DoDateienPlugin.class)'));
 soll('Eingang-Plugin „DoEingang“ mit abholen/lesen wie src/quellen.ts', eing.includes('@CapacitorPlugin(name = "DoEingang")') && ['abholen', 'lesen'].every((m) => eing.includes('public void ' + m + '(PluginCall call)')) && (await lies('src/quellen.ts')).includes('DoEingang'));
 soll('Speichern-Plugin „DoDateien“ mit speichern (Zwischenspeicher vor dem Dialog)', dat.includes('@CapacitorPlugin(name = "DoDateien")') && dat.includes('public void speichern(PluginCall call)') && dat.includes('ACTION_CREATE_DOCUMENT') && dat.includes('getCacheDir()'));

@@ -110,7 +110,7 @@ async function alterBrief() {
   const fd = await lib.PDFDocument.load(Q); fd.removePage(1); const FREMD = Buffer.from(await fd.save({ useObjectStreams: false }));
   // und eines, das eine Akte geschrieben hat (Ersteller in den gepackten Angaben) – das wird bereinigt, obwohl der Eintrag nichts davon weiß
   fd.setProducer("Private Akte"); const AKTE = Buffer.from(await fd.save());
-  // und eines von einer Akte ohne weggelassene Seite, nur mit einem losen Objekt: nie geändert, nichts Verräterisches → Byte für Byte (Fassung 7, `unberuehrt`)
+  // und eines von einer Akte ohne weggelassene Seite, nur mit einem losen Objekt: nie geändert, nichts Verräterisches → Byte für Byte (Fassung 9)
   const gd = await lib.PDFDocument.create(); gd.addPage([300, 300]); gd.setProducer("Private Akte"); gd.context.register(gd.context.obj({ Lose: 1 })); const GANZ = Buffer.from(await gd.save({ useObjectStreams: false }));
   await p.waitForTimeout(900); await p.locator("[data-dateien-eingabe]").setInputFiles([["Fremd.pdf", FREMD], ["Von der Akte.pdf", AKTE], ["Ganz von der Akte.pdf", GANZ]].map(([name, buffer]) => ({ name, mimeType: "application/pdf", buffer }))); await p.locator("[data-stapel-ohne-trennen]").click(); await p.locator("[data-stapel-fertig]").click(); await bis(() => kopie(p, "^Von der Akte")); await p.waitForTimeout(900);
   if (!AUS) await p.evaluate(() => localStorage.setItem("probe-rein-an", "1"));
