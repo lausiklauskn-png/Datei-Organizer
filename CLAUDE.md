@@ -18,7 +18,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## 0.4.56 (Code 96, Vorrat v77; HS5 23.12.2026, Zweig `claude/do-vorarbeit-139`, baut auf 0.4.55 59fd7470) – Vorarbeit ohne PR, nicht veröffentlicht, Merge macht HS5
 
-- Fassung 0.4.56 in allen Versionsdateien, Vorrat `datei-organizer-v77`. **Wartet auf** FA #474 auf main (Maske und Stapel-Paket hier vorläufig @ 6d5e1b81). **Pins nur auf Commits, die auf einem main liegen (HS5).**
+- Fassung 0.4.56 in allen Versionsdateien, Vorrat `datei-organizer-v77`. **Wartet auf** FA #474 auf main (Maske und Stapel-Paket hier vorläufig @ c7655af8). **Pins nur auf Commits, die auf einem main liegen (HS5).**
 - **`pro-pdf-rein.js` Fassung 9** (WPP main 66e0cf5): `unberuehrt` gibt es nicht mehr, für fremde Einträge übergibt `src/weitergeben.ts` nichts, `geaendert: true` nur bei eigenen Fassungen. `pdf-rein-probe` 40, `--ohne-rein` und `--umgeschrieben` ROT.
 - **Tastatur (Android, von WPP im Emulator gemessen):** selten hat ein angetipptes Feld den Fokus, die Tastatur ist aber mit nichts verbunden. `TastaturHilfe.java` (+ JVM-Probe) byte-gleich aus WPP @ 66e0cf5, zwei Stellen in
   `MainActivity` (`dispatchTouchEvent`, nach `setWebViewClient`). `test-native` 118 mit Gegenproben. Im Organizer weder im Emulator noch am Gerät geprüft.
