@@ -2,7 +2,7 @@ import { innenKurz } from "../lib/innen.ts";
 import { NeuAuswerten, NeuAuswertenErgebnis } from "./neu-auswerten.tsx";
 import { ausZiehen } from "./quellen.ts";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Archive, Camera, Play, RefreshCw, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, Highlighter, HelpCircle, History, ListChecks, Mail, Lock, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
+import { Archive, Camera, Play, RefreshCw, Sparkles, Check, Circle, Download, File, FileImage, FileText, FolderOpen, FolderTree, Highlighter, HelpCircle, History, Scale, ListChecks, Mail, Lock, Pencil, Plus, Eye, RotateCcw, Search, Settings, Share2, Trash2, Upload, ShieldAlert, Smartphone, Monitor, Undo2, X, ArrowDown, ArrowUp, ChevronDown, ChevronUp, ChevronRight, Mic, ScanLine } from "lucide-react";
 import { diktatWeg } from "./diktat";
 import { SpracherkennungGruppe } from "./spracherkennung.tsx";
 import { srErkennung, srHier, srWeiter } from "./sr-zustand.ts";
@@ -26,6 +26,7 @@ import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, T
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { kiKnopfText, KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx";
 import { lernberichtBauen, lernzaehlerZuruecksetzen, zaehlen } from "./lernbericht.ts";
+import { Rechtstexte } from "./rechtstexte.tsx";
 import { EinstListe, einstOeffnen, type Abschnitt, type EinstStand } from "./einstellungen-liste.tsx";
 import { BackupKarte, backupStand, sicherungDa } from "./sicherung.tsx";
 import { stapelPruefenOeffnen, stapelNeu } from "./stapel-fenster.tsx";
@@ -1388,6 +1389,7 @@ export function EinstellungenSeite({ z, gehe }: P) {
     ...(srDa ? [{ id: "sprache", titel: "Spracherkennung", symbol: <Mic/>, stand: (): EinstStand => ({ text: { google: "Google", android: "Android", geraet: "Auf dem Gerät" }[srErkennung()] }), inhalt: <div data-sr-karte-einst><SpracherkennungGruppe setMeldung={z.setMeldung} testOffen={srWeiter?.wo === "testfeld"}/></div> }] : []),
     ...(!rahmen()?.gesundheitZurKi ? [{ id: "ki", titel: "Große KI", symbol: <Sparkles/>, stand: (): EinstStand => { let frei = false; try { frei = localStorage.getItem("do-ki-gesundheit") === "frei"; } catch { /* ab Werk */ } return { text: frei ? "Gesundheit geht mit" : "ohne Gesundheit" }; }, inhalt: <section className="card" data-einst-gesundheit><GesundKiKarte/></section> }] : []),
     { id: "lernbericht", titel: "Lernbericht", symbol: <History/>, inhalt: <LernberichtKarte z={z}/> },
+    { id: "recht", titel: "Impressum & Recht", symbol: <Scale/>, inhalt: <Rechtstexte/> },
   ];
   // Beim ersten Mal offen: was noch fehlt, sonst nichts. Nach einem Neustart für die Mikrofon-Erlaubnis geht es bei der Spracherkennung weiter.
   const erst = useRef(srWeiter?.wo === "testfeld" ? "sprache" : arbeitMoeglich() && (!z.arbeit || z.arbeitFehlt) ? "arbeit" : sicherungDa() && backupStand().art === "offen" ? "backup" : "").current;
@@ -1432,6 +1434,10 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Datenschutz: Steht Text in einer anderen Sprache darin, fragt der Organizer, bevor etwas an eine KI geht – Namen und Anschriften werden dort nicht sicher verdeckt. Bei „Nicht weitergeben“ bleiben nur diese Briefe zurück.</li>
+        <li>Datenschutz: Namen und Nummern in Dateinamen, zwei Namen nebeneinander und Rufnummern am Satzende sind für die KI jetzt auch verdeckt.</li>
+        <li>„Direkt mit Claude“: Wechselst du während des Sortierens die Seite, läuft es weiter und die Vorschläge bleiben da.</li>
+        <li>Impressum, Datenschutz, Haftung und Lizenz stehen jetzt in den Einstellungen. Der Datenschutz nennt jede Verbindung ins Internet.</li>
         <li>Texterkennung „Genau“: hängt unter Windows nicht mehr. Fällt sie doch einmal aus, liest „Schnell“ die Seite und macht bis zum Neustart weiter.</li>
         <li>Spracheingabe: Ein Stopp gilt jetzt immer sofort – das Mikrofon bleibt nicht mehr an, wenn du tippst, bevor es richtig offen ist.</li>
         <li>Datenschutz: Hinter einer Straße sind für die KI jetzt auch Postleitzahl und Ort ganz verdeckt, auch „Bad …“ oder „… am …“.</li>

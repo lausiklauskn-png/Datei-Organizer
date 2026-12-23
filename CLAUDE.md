@@ -16,6 +16,53 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Vorgemerkt für 0.4.57 (HS5 23.12.2026) – nichts davon in 0.4.56
+
+- **„setzt bei Seite 53 fort“ bleibt stehen**, obwohl schon bei 88 von 89 gelesen wird (ausgeklappte Fortschrittszeile beim Lesen eines Ordners). Soll: nur kurz beim Fortsetzen, weg, sobald die erste neue Seite
+  gelesen ist, spätestens beim nächsten PDF. Mit Probe und Gegenprobe.
+- Schließen des Rahmens in FA/PA während „Direkt mit Claude“ verliert die Vorschläge; der Pseudonymisierer hat noch seine eigene Fußzeile.
+
+## 0.4.56 (Code 96, Vorrat v77; HS5 23.12.2026, Zweig `claude/do-vorarbeit-139`, baut auf 0.4.55 59fd7470) – nicht veröffentlicht, Merge macht HS5
+
+- Fassung 0.4.56 in allen Versionsdateien, Vorrat `datei-organizer-v77`. Maske, Stapel-Paket, Claude-Kern und Tor @ FA main 130cd3d8 (2.28.139). **Pins nur auf Commits, die auf einem main liegen (HS5).**
+- **`pro-pdf-rein.js` Fassung 9** (WPP main 66e0cf5): `unberuehrt` gibt es nicht mehr, für fremde Einträge übergibt `src/weitergeben.ts` nichts, `geaendert: true` nur bei eigenen Fassungen. `pdf-rein-probe` 40, `--ohne-rein` und `--umgeschrieben` ROT.
+- **Tastatur (Android, von WPP im Emulator gemessen):** selten hat ein angetipptes Feld den Fokus, die Tastatur ist aber mit nichts verbunden. `TastaturHilfe.java` (+ JVM-Probe) byte-gleich aus WPP @ 66e0cf5, zwei Stellen in
+  `MainActivity` (`dispatchTouchEvent`, nach `setWebViewClient`). Dazu `TastenStreifen.java` (Android 15 mit dunklem System: Streifen hinter den drei
+  Tasten dunkel, sonst kaum zu sehen; nach `FensterRaender` und in `onConfigurationChanged`) und `windowSoftInputMode="adjustResize"`. `test-native` mit Gegenproben. Im Organizer weder im Emulator noch am Gerät geprüft.
+- **Markieren Fassung 8** (WPP main 66e0cf5): angefangener Notiztext übersteht das harte Ende der App (`ersetzen` in `src/dokument-notstand.ts`), Verfasser der Anmerkungen ist jetzt „Datei-Organizer“ (`programm`), Notizzettel mit Stift,
+  beim Zeigen steht der Text daneben (`.pm-hinweis` über dem Dokument, `src/dokument.css`). `dokument-probe` Teil 7 (8, hartes Ende = der ganze Browser wird beendet und mit demselben Profil neu gestartet), `--ohne-entwurf` ROT, Gegenprobe mit dem alten Baustein ROT (3). **Grenze (Baustein, an HS-WPP gemeldet):** wird
+  das Fenster schmaler, während eine Notiz offen ist, ragt das Notizfeld aus dem Bild; der Text bleibt erhalten. Fotos `docs/vorschau/0.4.56/`.
+- **Text in einer anderen Sprache (Datenschutz):** die Maske kennt deutsche Briefe; in anderen Sprachen bleiben Namen, Anschriften, Nummern teils lesbar. Vor JEDEM Weg an eine KI fragt `fremdFrage` (`src/fremd-frage.ts`; Erkennung und
+  fester Satz byte-gleich aus der FA, `lib/maske/fremdsprache.ts`): Kopieren, Als Datei, Direkt, Antworten auf Rückfragen, Pseudonymisierer (Kopieren, einzelne Fassung, Datei, Zip, Arbeitsordner), Co-Pilot (außer „offen“). Enter und Esc geben nichts frei.
+  „Nein“ beim Sortieren hält nur diese Schriftstücke zurück (Liste „Nicht an die KI gegangen“). **Regel:** neuer Weg an eine KI → `fremdFrage`. Fragt die Hülle selbst (nur in `leckPruefen`), setzt sie
+  `DO_RAHMEN.fremdFragt = true`; dann entfällt die eigene Frage nur, wo der Text gerade durch `leckPruefen` ging (`fremdFrage(…, nachLeck)`) – Pseudonymisierer und Co-Pilot fragen immer selbst.
+  7771 Prüftexte: 72 lösen die Frage aus (darunter schlecht gelesene deutsche Scans). Probe `tests/fremdsprache-probe.mjs` (22, `--gegenprobe` ROT), `run-ki-wege-tests` 44.
+- **Behoben (auch in veröffentlichten Fassungen):** Zurückgehaltenes (Leck-Prüfung der Akte) war nach der Kennung gemerkt und überstand „Verwerfen“ – im nächsten Auftrag fehlte still ein anderer Brief mit derselben Nummer. Jetzt nach Pfad, jeder neue Auftrag beginnt frisch.
+- **Dateinamen im Text (Fund der PA 23.12., auch veröffentlicht):** „Brief_Mara_Testfeld_2026.pdf“, „Tel_04321_987654.pdf“, „Vertrag-Mara-Testfeld.pdf“ blieben lesbar, wenn die Person nicht bekannt ist; zu mit der Maske aus
+  FA #474. Der Name der eigenen Datei geht beim Sortieren und Pseudonymisieren nie hinaus. Fall 6 in `run-ki-wege-tests` (38), Gegenprobe gegen 0.4.55 @ ca86a9f0 ROT (7).
+- **Zwei Personen nebeneinander (eigener Fund, auch veröffentlicht):** in „Bernd Ahlrichs        Okka Tiedemann“ (zweispaltige Unterschriften) blieb der zweite Nachname lesbar, ohne Leck; zu mit der Maske aus
+  FA #474 @ 6d5e1b81. Fall 7 in `run-ki-wege-tests`, Gegenprobe gegen den Stand davor ROT (5). **Grenze (FA):** zwei seltene Vornamen ohne Anrede oder Gruß.
+- **Rufnummer am Satzende (Funde von PA und FB 23.12., auch veröffentlicht):** hinter klebendem Komma („Nr. 4711,0171 9876543.“, „03.01.2027,04321-987654.“) blieb sie lesbar, ohne Leck; im Co-Pilot auch hinter „, “, „ – “, Datum,
+  „Handy-“. Jetzt `geklebt` in `nummernFunde`. `run-maske-telefon-tests` 58 (480 Formen je Weg), Gegenprobe gegen den Stand davor ROT (3). **Grenze:** bloße Nummern ohne Vorwahl und ohne „Tel.“ („987654“).
+- **Seitenwechsel während „Direkt mit Claude“ (eigener Fund, auch in 0.4.55):** alle Briefe gingen hinaus, die Vorschläge waren danach weg („wurde unterbrochen“), noch einmal tippen schickte alles erneut. Jetzt liegt der
+  Stand der KI-Karte außerhalb der Karte (`KI_STAND` mit `useSyncExternalStore`), der Lauf geht weiter, ein zweiter Start ist gesperrt. `ki-direkt-probe` Fall S (28), Gegenprobe gegen 0.4.55 ROT (2).
+- **Anschrift, wenn der Ort schon bekannt ist (eigener Fund, Rückschritt durch die Maske aus FA #474, an die FA gemeldet):** war „Beispielstadt-Nord“ aus einem früheren Teil als Name gemerkt, ersetzte die Maske zuerst den Ort und
+  fand dann „Hafenkante 3a“ (kein Straßenwort) nicht mehr. Netz dahinter: `anschriftNach` (`lib/maske-breit.ts`), auch für die Postleitzahl vor dem verdeckten Ort; dazu ein einzelner Nachname unter „Im Auftrag“ (`unterschriften`).
+  Fall 8 in `run-ki-wege-tests` (53), Gegenprobe gegen den Stand davor ROT (5). 7549 Prüftexte: 181 geändert, nur mehr verdeckt, neu lesbar allein Firmenwörter.
+- **Regel (HS5 23.12.):** neue Maske gegen alte immer auch auf dem echten Weg vergleichen – mehrere Teile im selben Auftrag, offenes Dokument: `node tests/_ki-weg-vergleich.mjs messen <Wurzel> <aus.json>`, dann `vergleichen <alt> <neu>`
+  (Messung, kein CI-Schritt). Einzeln geprüft fiel der Rückschritt oben nicht auf.
+  Ergebnis 0.4.55 → 0.4.56 (Direkt 51 + 399, Kopieren 70 + 248 Schriftstücke, 98 Nachrichten): keine Person, Anschrift oder IBAN neu lesbar, mehr verdeckt, zurückgehalten wie vorher.
+- **Tempo (an die FA gemeldet, Maske gepinnt):** mit der Maske aus FA #474 @ c7655af8 dauert der erste Teil mit 50 Briefen rund 25 s statt 6 s (`nummerStellen`); am Kopf 049ea571 (23.12.) behoben (knapp 8 s), ebenso die Anschrift; endgültig gepinnt @ 130cd3d8 (dieselbe Maske).
+- **Rechtstexte in den Einstellungen (Klaus 23.12. über HS5: „es geht um Platz“):** Abschnitt „Impressum & Recht“, keine Fußzeile mehr; schmal auch über die Seitenleiste, überall höchstens zwei Tipps. EINE Quelle
+  `src/public/datenschutz.html`, gezeigt über `src/rechtstexte.tsx`. Die Texte waren veraltet („schickt nichts ins Internet“, „keine KI“) und nennen jetzt alle Verbindungen: GitHub Pages, family-projekt.de (Updates), große KI,
+  Spracherkennung (Google), Hugging Face und jsDelivr. **Regel:** neue Verbindung nach draußen → dort eintragen. Probe `tests/recht-probe.mjs` (42), Gegenprobe gegen 0.4.55 ROT. Der Pseudonymisierer hat noch seine eigene Fußzeile.
+- **Zwischenkopien (Android, Fund WPP):** nach einem Absturz beim „Speichern unter“ blieb eine lesbare Kopie im Zwischenspeicher. Jetzt räumt der Start, was älter als ein Tag ist (`zwischenkopienRaeumen` in `NativeUtil`, JVM-Probe,
+  `test-native` 122). Teilen und Drucken legen im Organizer keine Kopie an; „Im Netz antworten“ (Modul 23) gibt es hier nicht. Bausteine aus WPP jetzt @ main eb9b8157 (unverändert gegenüber 66e0cf5).
+- **Stapel-Paket:** `kern/eigene-seiten.ts` nimmt beim Trennen und Zusammenführen Verweise auf fremde Seiten samt deren Inhalt weg, auch ohne `pro-pdf-rein.js` (beide vertragen sich). Dazu: Spaltenkopf der Sozialversicherung im Paket
+  nie Titel/Absender, Fensterhöhe mit Rückfall für alte WebViews. Probe `scripts/run-stapel-seiten-tests.mjs` (6, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (4). `pdf-rein-probe --ohne-rein` schaltet beides aus.
+- `GEBIET_NAME` aus 0.4.55 ist wieder weg: die neue Maske lässt „Bezirk Tempelhof-Schöneberg“ selbst weitgehend in Ruhe (`run-maske-tabelle-tests` 78).
+  Dabei gefunden: „Bezirk Müller-Lüdtke⏎Müller-Lüdtke zahlt“ ließ die Person lesbar; `doppelnamenTeile` hält den Doppelnamen jetzt nur für ein Gebiet, wenn er überall hinter so einem Wort steht (an die FA gemeldet).
+
 ## Gegenproben: ein Absturz zählt nicht als rot (HS5 22.12.2026, Zweig `claude/do-gegenproben`) – nur CI, Merge macht HS5
 
 - **Regel:** Gegenproben in der CI nur über `node tools/ci/gegenprobe.mjs <Probe> [Optionen]`: grün nur, wenn die Probe bis zu ihrer Schlusszeile lief und mindestens eine Prüfung rot war; Absturz, fehlende Datei
@@ -210,7 +257,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Lücke (bis 0.4.51, veröffentlicht):** mit geschützten oder schmalen Leerzeichen (Word, PDF) blieben Telefonnummer und Nachname, mit U+034F, Variantenzeichen, breiten Ziffern, IBAN mit doppelten Leerzeichen, Telefon mit Tabulator und am Zeilenende getrennter Straße (PA-Fund und eigene Messung) weitere Angaben auf den Wegen „Mit großer KI sortieren“, Pseudonymisierer und getippter
   Text lesbar. Weiche Trennzeichen waren dort dicht (PseudoDoc nimmt sie weg), im Co-Pilot (für Nutzer noch nicht erreichbar) hebelten sie jede Angabe und die Prüfung auf KI-Anweisungen aus.
 - **Jetzt:** `ebnen` (`lib/maske-breit.ts`) macht jeden Text zuerst glatt (Unsichtbares weg, breite Zeichen und fremde Ziffern gewöhnlich, jeder Strich „-“ außer dem Gedankenstrich im Satz, IBAN über das Zeilenende zusammen, Trennung am Zeilenende zusammen, mehrere Leerzeichen nur in IBAN/Telefon; Spalten bleiben) – in `fremdeEntschaerfen` (alle drei Wege), `bekannteNamen`, `verrateneNamen`, `namenGross`; `anweisungStreng` (`src/ki-organizer.ts`)
-  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (80, im Bau), Gegenprobe gegen a7eaa13 ROT (57). **Grenze:** Name oder Telefonnummer über einen gewöhnlichen Zeilenumbruch hinweg („Frau Mara⏎Testfeld“) verdeckt die Maske nur zum Teil (an die FA gemeldet).
+  prüft roh und geglättet. Die gepinnte Maske bleibt unverändert. Probe `scripts/run-maske-unsichtbar-tests.mjs` (80, seit 0.4.56 81, im Bau), Gegenprobe gegen a7eaa13 ROT (57). **Grenze:** Name oder Telefonnummer über einen gewöhnlichen Zeilenumbruch hinweg („Frau Mara⏎Testfeld“) verdeckt die Maske nur zum Teil (an die FA gemeldet).
 - **Tabellen mit Kopfzeile (HS5 M3):** „Name | Vorname | Geburtsdatum“ mit Tabulator, Leerzeichen, „;“, „|“ oder Komma blieb bis 0.4.51 ganz lesbar (Beschriftung links war dicht). `tabellenWerte` liest Kopf und Zeilen,
   Namen gelten danach im ganzen Auftrag, Datum/Telefon/Anschrift/Nummer bekommen ⟦ART-n⟧ (`typVerdecken`; bis nach der Maske nur Marken ⟦Tn⟧, sonst hielte sie den Text für schon pseudonymisiert). Ganze Mail-Adressen ebenso
   (vorher „⟦NAME-1⟧@example.test“). Von 7633 Prüftexten trifft es einen (richtig). **Grenze:** Tabellen, deren Zellen die Texterkennung einzeln untereinander setzt.
