@@ -83,7 +83,8 @@ async function dokument() {
   // Notiz setzen und wieder radieren
   await p.locator('[data-dok-werkzeug="notiz"]').click(); const b = await p.locator('[data-leser-seite="0"]').boundingBox(); await p.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.49); await p.locator("[data-pm-notiz]").fill("ZEBRANOTIZ"); await p.locator("[data-pm-zu]").click();
   soll("Notiz entfernen", "vorher steht die Notiz in der Datei", !!await bis(async () => { const x = await kopie(p, F); return x && reste(x, ["ZEBRANOTIZ"]).length; }));
-  await p.locator('[data-dok-werkzeug="radieren"]').click(); await p.locator(".pm-notiz").first().click(); await bis(async () => !(await p.locator(".pm-notiz").count()), 8000); await p.waitForTimeout(800);
+  await p.locator('[data-dok-werkzeug="radieren"]').click(); { const r = await p.locator(".pm-notiz").first().boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); } // echter Klick (Markieren Fassung 8 zeichnet den Zettel beim Drücken neu)
+  await bis(async () => !(await p.locator(".pm-notiz").count()), 8000); await p.waitForTimeout(800);
   const n = await kopie(p, F); soll("Notiz entfernen", "danach ist ihr Text aus der Datei weg", !(await p.locator(".pm-notiz").count()) && !reste(n, ["ZEBRANOTIZ"]).length, reste(n, ["ZEBRANOTIZ"]).join());
   // Zusammenführen: Seite 1 und 3
   await p.locator('[data-dok-gruppe="zusammen"]').click(); for (const i of [0, 2]) await p.locator(`[data-dok-seite-dazu="${i}"]`).click(); await p.locator("[data-zf-los]").click();
