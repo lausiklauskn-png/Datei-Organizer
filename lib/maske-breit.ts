@@ -269,7 +269,10 @@ export function nummernFunde(text: string): string[] {
   const ziffern = (v: string) => v.replace(/\D/g, "").length;
   const telefon = (text.match(new RegExp(`(?<![\\p{L}\\p{N}.,]|\\d[ /-]|\\p{L}[/-])(?:${NUMMER.join("|")})`, "gu")) || [])
     .filter((v) => ziffern(v) >= (v.startsWith("00") ? 10 : 7) && (!/^\(0\d?\)/.test(v) || ziffern(v.slice(v.indexOf(")"))) >= 7 || /^\(0 {1,2}\d/.test(v))); // „(05) 12 Stück“ ist keine Nummer
-  return [...new Set([...iban, ...telefon])].sort((a, b) => b.length - a.length);
+  // 0.4.56 (Funde von PA und FB, 23.12.2026): am klebenden Komma („Nr. 4711,0171 9876543.“, „03.01.2027,04321-987654.“) sieht sie für die Maske wie eine Kommazahl aus;
+  // im Co-Pilot blieb sie am Satzende auch hinter „, “, „ – “, einem Datum und „Handy-“ lesbar
+  const geklebt = (text.match(new RegExp(`(?<=[\\p{L}\\d.)],[ ]{0,2}|[\\p{L}.][ ]?[–-][ ]|\\p{L}{3}[/-]|(?<!\\d)\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}[ ]{1,2})(?:(?:\\+|00)[1-9]\\d{0,2}${LUECKE}\\d|0[1-9])${REST}`, "gu")) || []).filter((v) => ziffern(v) >= 9);
+  return [...new Set([...iban, ...telefon, ...geklebt])].sort((a, b) => b.length - a.length);
 }
 
 // 0.4.52 (HS5 22.12.2026, Datenschutz): Tabellen mit Kopfzeile („Name | Vorname | Geburtsdatum“) – die Maske liest nur „Feldwort: Wert“, die Zeilen darunter blieben

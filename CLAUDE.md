@@ -31,6 +31,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   FA #474. Der Name der eigenen Datei geht beim Sortieren und Pseudonymisieren nie hinaus. Fall 6 in `run-ki-wege-tests` (38), Gegenprobe gegen 0.4.55 @ ca86a9f0 ROT (7).
 - **Zwei Personen nebeneinander (eigener Fund, auch veröffentlicht):** in „Bernd Ahlrichs        Okka Tiedemann“ (zweispaltige Unterschriften) blieb der zweite Nachname lesbar, ohne Leck; zu mit der Maske aus
   FA #474 @ 6d5e1b81. Fall 7 in `run-ki-wege-tests` (44), Gegenprobe gegen den Stand davor ROT (5). **Grenze (FA):** zwei seltene Vornamen ohne Anrede oder Gruß.
+- **Rufnummer am Satzende (Funde von PA und FB 23.12., auch veröffentlicht):** hinter klebendem Komma („Nr. 4711,0171 9876543.“, „03.01.2027,04321-987654.“) blieb sie lesbar, ohne Leck; im Co-Pilot auch hinter „, “, „ – “, Datum,
+  „Handy-“. Jetzt `geklebt` in `nummernFunde`. `run-maske-telefon-tests` 58 (480 Formen je Weg), Gegenprobe gegen den Stand davor ROT (3). **Grenze:** bloße Nummern ohne Vorwahl und ohne „Tel.“ („987654“).
 - **Texterkennung „Genau“:** Lesekern Fassung 3 (vorläufig @ WPP bc85dcd, Sammelkopf 1.0.33; behebt das Hängen unter Windows, dazu Winkel und Höhe je Zeile). Fällt „Genau“ trotzdem aus
   (Zeit abgelaufen, Worker-Fehler, zwei Fehler hintereinander), liest „Schnell“ bis zum Neustart (`genauAusfall` in `src/lesekern.ts`, Hinweis `[data-genau-ausfall]`), die Wahl bleibt gespeichert.
   Behoben (auch veröffentlicht): die Uhr der App (60 s je Foto) brach ab, bevor „Schnell“ einspringen konnte – die Datei blieb ohne Text (`genauZuschlag`).
