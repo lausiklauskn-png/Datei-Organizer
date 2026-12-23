@@ -39,6 +39,10 @@ jobs:
         run: node tests/stapel-probe.mjs
       - name: Stapel prüfen – Gegenprobe (muss rot werden)
         run: node tests/stapel-probe.mjs --gegenprobe
+      - name: „Genau“ fällt aus – „Schnell“ liest weiter, keine Seite wartet noch einmal
+        run: node tests/genau-ausfall-probe.mjs
+      - name: „Genau“ fällt aus – Gegenprobe (muss rot werden)
+        run: if node tests/genau-ausfall-probe.mjs --gegenprobe; then echo "Gegenprobe NICHT rot"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: Sortieren-Zeile kompakt und Finden ohne Rücksprung (A3, A4)
         run: node tests/zeile-probe.mjs
       - name: Sortieren-Zeile/Finden – Gegenprobe gegen main 79f3e8a (muss rot werden)
@@ -509,10 +513,6 @@ jobs:
         run: |
           rc=0; node scripts/run-stapel-bild-tests.mjs --gegenprobe > "$RUNNER_TEMP/bild.txt" || rc=$?; cat "$RUNNER_TEMP/bild.txt"
           if [ "$rc" != 1 ] || ! grep -q "Bild bleibt beim Trennen: .* rot" "$RUNNER_TEMP/bild.txt"; then echo "Gegenprobe NICHT rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
-      - name: 0.4.55 – Brief trägt nur seine eigenen Seiten, Gegenprobe (altes Trennen) muss ROT sein
-        run: |
-          rc=0; node scripts/run-stapel-seiten-tests.mjs --gegenprobe > "$RUNNER_TEMP/seiten.txt" || rc=$?; cat "$RUNNER_TEMP/seiten.txt"
-          if [ "$rc" != 1 ] || ! grep -q "Briefe nur mit eigenen Seiten: .* rot" "$RUNNER_TEMP/seiten.txt"; then echo "Gegenprobe NICHT rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 2.28.127 Paket @ FA 181dc20 – Gegenprobe Trennstellen gegen e2f5b54 muss ROT sein
         run: |
           git fetch -q --depth 1 origin e2f5b54a2be70089b76e40f2bb54b63a3b76a6f0 || true

@@ -345,10 +345,15 @@ const BETRAG_NACH_STRASSE = /(?<=(?:straße|strasse|str\.|weg|allee|platz|gasse|
 export const betraegeHalten = (text: string, marken: string[], verdecken: readonly string[] = [], bleibt: readonly string[] = []): string => haltenKlar(text, marken, verdecken, bleibt).replace(BETRAG_NACH_STRASSE, (m) => (verdecken.some((v) => v.trim() && (m.includes(v.trim()) || v.includes(m))) ? m : `⟦T${marken.push(m)}⟧`));
 /** Postleitzahl und Ort hinter der Straße, ganz: „37999 Bad Hellingen“, „84996 Markt Wolfering“, „60311 Frankfurt am Main“ – nicht „24103 Kiel am Montag“. */
 const PLZ_ORT = /^[ ]{0,3}[,;|·•-]?[ ]{0,3}(?:D-)?(\d{5}[ ](?:(?:Bad|Markt|Sankt|St\.|Burg|Groß|Klein|Hohen|Königs|Neu|Alt|\p{Lu}\p{Ll}+isch|Deutsch|Hann\.)[ ](?=\p{Lu}))?\p{Lu}[\p{L}-]+(?:[ ](?:am|an der|in der|im|ob der|vor der|a\. ?d\.|a\.|i\. ?d\.|v\. ?d\.)[ ](?!\p{L}*(?:[Tt]ag|[Aa]bend|[Mm]orgen|[Mm]ittwoch|[Ww]oche|[Jj]ahr|[Mm]onat|Januar|Februar|März|April|Mai|Juni|Juli|August|[a-z]+ember|Oktober)(?!\p{L}))\p{Lu}\p{L}+)?)/u;
+const GEBIET_NAME = /(?<![\p{L}\p{N}-])(?:Bezirk|Stadtbezirk|Landkreis|Kreis|Wahlkreis|Region|Gemeinde|Ortsteil|Stadtteil)[ ]{1,3}(\p{Lu}\p{Ll}{2,}-\p{Lu}\p{Ll}{2,})(?![\p{L}\p{N}-])/gu;
 /** „Pausen-Hof 2“, „VIP-Platz 3“: keine Straße (`keinStrassenname`), die Maske nimmt sie trotzdem mit; und was ausdrücklich bleiben darf. Liegt wie ein Betrag beiseite. */
 const haltenKlar = (text: string, marken: string[], verdecken: readonly string[], bleibt: readonly string[]): string => {
   const soll = verdecken.map((v) => v.trim().toLowerCase()).filter((v) => v.length > 1); // „immer verdecken“ geht vor
   text = text.replace(/(?<![\p{L}\d-])(\p{Lu}\p{L}*-\p{Lu}\p{L}+)[ ]{1,3}\d{1,4}(?![\p{L}\d]|[-/.,:]\d)/gu, (m, wort, ab: number, ganz: string) => (keinStrassenname(wort) && !soll.some((v) => m.toLowerCase().includes(v) || v.includes(m.toLowerCase())) && !PLZ_ORT.test(ganz.slice(ab + m.length, ab + m.length + 80)) ? `⟦T${marken.push(m)}⟧` : m));
+  // „Bezirk Tempelhof-Schöneberg“: die Maske @ FA dba6a8cd hält es für eine Person und verdeckt danach auch „In Schöneberg“. Ein Gebiet nur, wenn der Doppelname im ganzen Text
+  // immer hinter so einem Wort steht; sonst gilt er als Name. Entfällt mit der Maske aus FA 2.28.139.
+  const doppel = (d: string) => new RegExp(`(?<![\\p{L}\\p{N}-])${esc(d)}(?![\\p{L}\\p{N}-])`, "gu");
+  text = text.replace(GEBIET_NAME, (m, d: string) => ((text.match(doppel(d)) || []).length === [...text.matchAll(GEBIET_NAME)].filter((x) => x[1] === d).length && !soll.some((v) => v.split(/\s+/).some((w) => d.toLowerCase().includes(w)) || v.includes(d.toLowerCase())) ? `⟦T${marken.push(m)}⟧` : m));
   for (const b of [...bleibt].map((x) => x.trim()).filter((x) => /\p{L}{3}.*\d/u.test(x) && x.length <= 80).sort((x, y) => y.length - x.length)) if (strassenWerte(b).length) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(b)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"), (m) => `⟦T${marken.push(m)}⟧`);
   return text;
 };

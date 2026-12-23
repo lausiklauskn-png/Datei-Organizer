@@ -19,9 +19,16 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 ## 0.4.55 (Code 95, Vorrat v76; HS5 22.12.2026, Sammel-PR #241, enthält #240) – nicht veröffentlicht, Merge macht HS5
 
 - Fassung 0.4.55 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle`, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf, `src/public/version.json`,
-  `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v76`. Inhalt gegenüber 0.4.54 (cce30a94): die drei folgenden Abschnitte.
+  `FASSUNG` in `src/app.tsx`), Vorrat `datei-organizer-v76`. Inhalt gegenüber 0.4.54 (cce30a94): dieser Abschnitt und die zwei folgenden. **Pins nur auf Commits, die auf einem main liegen (HS5 23.12.).**
+- **Auf 0.4.56 verschoben (HS5 23.12.; braucht FA #474 auf main), fertig auf Zweig `claude/do-vorarbeit-139`:** Rückfrage bei Text in einer anderen Sprache, Namen und Nummern in Dateinamen, zwei Personen nebeneinander,
+  Zurückgehaltenes nach Pfad statt Kennung, Stapel-Paket mit `kern/eigene-seiten.ts`. `stapel-werkzeug/` steht darum wieder auf dem Pin aus 0.4.54 (FA e86aa65); das Trennen räumt `pro-pdf-rein.js` beim Speichern auf
+  (`pdf-rein-probe` 40, `--ohne-rein` ROT). Diese Lücken sind in 0.4.55 so offen wie in 0.4.54.
+- **`pro-pdf-rein.js` bleibt Fassung 7** (WPP main 6f9e518), die 9 lag am 23.12. auf keinem main; sie kennt `unberuehrt` nicht mehr (beim Nachziehen aus `src/weitergeben.ts` nehmen), die Gegenprobe `--umgeschrieben` gilt für beide.
+- **Texterkennung „Genau“:** Lesekern Fassung 3 @ Workflow PDF (Basic) main d5f6c62 (`node tools/lesekern-nachziehen.mjs <Klon> --basic --commit <sha>`; behebt laut WPP das Hängen unter Windows, dazu Winkel und Höhe je Zeile). Fällt „Genau“ trotzdem aus
+  (Zeit abgelaufen, Worker-Fehler, zwei Fehler hintereinander), liest „Schnell“ bis zum Neustart (`genauAusfall` in `src/lesekern.ts`, Hinweis `[data-genau-ausfall]`), die Wahl bleibt gespeichert.
+  Behoben (auch veröffentlicht): die Uhr der App (60 s je Foto) brach ab, bevor „Schnell“ einspringen konnte – die Datei blieb ohne Text (`genauZuschlag`).
+  Probe `tests/genau-ausfall-probe.mjs` (10, Hängen gestellt), `--gegenprobe` ROT. Im Rahmen mit Texterkennung der Akte entscheidet die Akte. Unter Windows hier nicht geprüft.
 - **Lecktest:** ab Maske @ FA dba6a8cd verdeckt die enge Maske alle sechs Briefe allein, die Gegenprobe `--ohne-breit` blieb grün. Neuer Brief 7 (Name ohne Anrede mitten im Satz – die FA meldet ihn mit Absicht nur als „möglich“): 18 grün, `--ohne-breit` ROT.
-- **Offen bis zum Merge:** Maske der FA (GROSS-Nachname, Gebiete, Rechenzeit, Rückfrage bei fremdsprachigem Text) und Lesekern aus WPP 1.0.33 („Genau“ kann unter Windows hängen).
 
 ## 0.4.55 Mikrofon blieb nach frühem Stopp an (HS5 22.12.2026, Fund von Workflow PDF Pro, Zweig `claude/do-maske-138`) – nicht veröffentlicht, Merge macht HS5
 
@@ -37,18 +44,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - `lib/maske/` nachgezogen (FA #471). Der DO-Schutz `strassenWerte` bleibt: „Rathaus-Platz 5“, „Karl von Ossietzky Straße 5“, „Fliederweg 12,14“ sind in der Maske der FA noch lesbar (gemeldet).
 - **Neu verdeckt:** Postleitzahl und ganzer Ort hinter einer Straße („37999 Bad Hellingen“, „60311 Frankfurt am Main“; `PLZ_ORT`), Hausnummer mit angeklebter Postleitzahl. **Regel:** den Ort nur direkt hinter der
   Marke der Straße ersetzen – überall ersetzt, verlor die Maske den Halt für andere Straßen („Salzgassc 14 · 21335 …“). „Pausen-Hof 2“ und „darf bleiben“ liegen als Klartext-Marke beiseite (`haltenKlar`); „immer verdecken“ geht vor.
+- **Gebiete (eigener Fund 23.12.):** diese Maske hielt „Bezirk Tempelhof-Schöneberg“ für eine Person und verdeckte danach auch „In Schöneberg“ (kein Leck, zu viel). `GEBIET_NAME` legt es beiseite, nur wenn der Doppelname überall
+  hinter Bezirk, Kreis, Region … steht und keine bekannte Person ist. Entfällt mit der Maske aus FA #474. `run-maske-tabelle-tests` 78.
 - **Buchstaben am Stück (Fund der PA, kein Leck, nur Rechenzeit; auch in veröffentlichten Fassungen):** 20 000 Zeichen rund 4 s, 50 000 über 15 s – im Organizer nur im Pseudonymisierer erreichbar („Mit großer KI sortieren“ kürzt vorher).
   Eigenes Muster in `ebnen` behoben (nur am Wortanfang beginnen; Zeitprobe 51, Gegenprobe ROT 2); zwei Muster der gepinnten Maske (`maske.ts:923`, `:1234`) kommen mit der FA.
 - Proben `run-maske-strassen-tests`, Gegenprobe gegen den Stand von #240 ROT. 7549 Prüftexte: rund 300 geändert, kein neues Leck; Beträge und Firmenwörter jetzt öfter lesbar. **Grenze:** Schul- und Ortsnamen im Satz ohne
   Anschrift („Gymnasium Kaiserdeich“) bleiben teils lesbar.
 
-## 0.4.55 Stapel-Paket @ FA a13bfed: ein Brief trägt nur seine eigenen Seiten (HS5/FA 22.12.2026, Zweig `claude/do-stapel-paket`, baut auf #237) – nicht veröffentlicht, Merge macht HS5
-
-- `stapel-werkzeug/` byte-gleich nachgezogen (31 Dateien): `kern/eigene-seiten.ts` nimmt beim Trennen und Zusammenführen Verweise auf fremde Seiten samt deren Inhalt weg – auch ohne den Baustein
-  `pro-pdf-rein.js`, der in 0.4.54 dasselbe beim Speichern tut (beide vertragen sich). Dazu: Spaltenkopf der Sozialversicherung im Paket nie Titel/Absender, Fensterhöhe mit Rückfall für alte WebViews.
-- Probe `scripts/run-stapel-seiten-tests.mjs` (6, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (4). `pdf-rein-probe --ohne-rein` schaltet jetzt beides aus (`__fremdeSeitenAlt`).
-
-## 0.4.54: bekannte Lücken der KI-Maske (HS5 22.12.2026), zu mit 0.4.55
+## 0.4.54: bekannte Lücken der KI-Maske (HS5 22.12.2026), zu mit 0.4.55 (Fremdsprachen: 0.4.56)
 
 - Lesbar bleiben ein Nachname in GROSS („Frau Mara TESTFELD“), eine Straße mit angeklebtem Stockwerk („Karl-Marx-Straße 5,3. Stock“) und laut HS5 Angaben in Fremdsprachen. In 0.4.55 je Fall eine Probe.
 
