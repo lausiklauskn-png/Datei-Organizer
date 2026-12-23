@@ -7,7 +7,7 @@ const MONATE = ["Januar", "Februar", "M\xE4rz", "April", "Mai", "Juni", "Juli", 
 const LEER = /^(?:unbekannt|unklar|allgemein|keine?|ohne|n\/a|-+|—|–|\?+)$/i;
 const leer = (w) => !w?.trim() || LEER.test(w.trim());
 const RECHTSFORM = /\b(gmbh|mbh|ag|kg|ohg|gbr|ug|e\.?\s?v\.?|se|co\.?|& co\.?|kgaa|haftungsbeschränkt)\b\.?/gi;
-const ISTKENNUNG = (t) => !/\s/.test(t.trim()) && (t.match(/\d/g) || []).length >= 4 || /^[\d\s/.\-]+$/.test(t.trim()) && (t.match(/\d/g) || []).length >= 6;
+const ISTKENNUNG = (t) => !/\s/.test(t.trim()) && (t.match(/\d/g) || []).length >= 4 || /^[\d\s/.-]+$/.test(t.trim()) && (t.match(/\d/g) || []).length >= 6;
 function absenderKurz(a) {
   if (!a || a === "unbekannt") return "";
   if (ISTKENNUNG(a) || /^(meldung|bescheinigung|abrechnung|mitteilung|bescheid|nachweis)\s+(zur|zum|der|über|für|des)\b/i.test(a.trim())) return "";

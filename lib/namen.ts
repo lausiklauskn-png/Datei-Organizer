@@ -18,7 +18,7 @@ const leer = (w?: string) => !w?.trim() || LEER.test(w.trim());
 // ---------- Absender ----------
 const RECHTSFORM = /\b(gmbh|mbh|ag|kg|ohg|gbr|ug|e\.?\s?v\.?|se|co\.?|& co\.?|kgaa|haftungsbeschränkt)\b\.?/gi;
 /** Kennung statt Wort („99010190X999“, „47 172 00107“) */
-const ISTKENNUNG = (t: string) => (!/\s/.test(t.trim()) && (t.match(/\d/g) || []).length >= 4) || /^[\d\s/.\-]+$/.test(t.trim()) && (t.match(/\d/g) || []).length >= 6;
+const ISTKENNUNG = (t: string) => (!/\s/.test(t.trim()) && (t.match(/\d/g) || []).length >= 4) || /^[\d\s/.-]+$/.test(t.trim()) && (t.match(/\d/g) || []).length >= 6;
 /** Absender kurz: ohne Rechtsform, höchstens zwei Wörter und 24 Zeichen. */
 export function absenderKurz(a?: string): string {
   if (!a || a === "unbekannt") return "";
