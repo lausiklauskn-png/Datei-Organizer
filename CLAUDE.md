@@ -34,7 +34,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Deine Korrektur wandert mit** (Klaus: Person einer Gehaltsabrechnung berichtigt, die anderen mit derselben Personalnummer blieben falsch). Ursachen: „Pers.-Nr.“, „PersNr“, „Mitarbeiter-Nr.“ galten nicht als Personalnummer (7633 Prüftexte: 52 neu, die 14 angesehenen richtig);
   widersprach der Stift bloß Bestätigtem, galt keiner. Jetzt: der Stift geht vor (`vorbilderSammeln`), Offenes folgt von selbst, für Bestätigtes und sicher Erkanntes fragt die Karte „… auch bei n weiteren übernehmen?“ (`src/vorbild-angebot.tsx`, `gleicheFuerFeld` in
   `lib/vorbild.ts`; Haken je Zeile, Rückgängig, gültige Haken bleiben; bei Gehaltsabrechnungen auch gleicher Arbeitgeber, nie bei anderer Personalnummer). Kurze Nummern (unter sechs Zeichen) gelten nur, wenn der Arbeitgeber auch im Text steht. **Kern, die FA zieht nach**, `KERN_STAND` 2.28.140 (ordnet
-  nach dem Update einmal neu ein). `run-vorbild-wandern-tests` 18, `vorbild-angebot-probe` 8, Gegenproben gegen 0.4.56 ROT. Fotos `docs/vorschau/0.4.57/`.
+  nach dem Update einmal neu ein). `run-vorbild-wandern-tests` 18, `vorbild-angebot-probe` 11, Gegenproben gegen 0.4.56 ROT. Fotos `docs/vorschau/0.4.57/`.
+- **„Auch n weitere so benennen?“** (HS5): Datum und Zeitraum kamen schon immer aus dem eigenen Brief. Neu: fehlt eine Angabe, bleibt der Name und die Karte sagt es (vorher still ausgelassen); Briefe, die denselben Namen bekämen, werden nicht angeboten, sondern gemeldet; das Ersatz-Datum der
+  Siebe zählt nicht als Datum. In `vorbild-angebot-probe`. Der gekürzte Absender im Namen („Probhandel“ statt „Probhandel KG“) ist Absicht seit 2.28.121 (`absenderKurz`); im Feld Absender bleibt die volle Schreibweise. Ändern nur mit Klaus' Ja.
 - **„setzt bei Seite 53 fort“** verschwindet, sobald die erste neue Seite gelesen ist (`src/fortsetzen.ts`, `run-fortsetzen-tests` 6, `--gegenprobe` ROT 3).
 
 ## 0.4.56 (Code 96, Vorrat v77; HS5 23.12.2026, Zweig `claude/do-vorarbeit-139`, baut auf 0.4.55 59fd7470) – **veröffentlicht 23.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.56.json`), nicht erneut ausgeben

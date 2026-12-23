@@ -103,7 +103,7 @@ export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | 
 export type FindenZiel = { sicht: string; knoten?: string; nr: number } | null;
 export type Meldung = { text: string; art?: "halt" | "fehler" } | null;
 /** 2.28.131: Angebot nach dem Umbenennen – dieselbe Gruppe nach dem Muster benennen (Vorschau alt → neu); `erledigt` = alte Namen für „Rückgängig“. */
-export type TitelAngebot = { vorlage: string; muster: TitelMuster; liste: Array<{ pfad: string; alt: string; neu: string }>; erledigt?: Map<string, string> };
+export type TitelAngebot = { vorlage: string; muster: TitelMuster; liste: Array<{ pfad: string; alt: string; neu: string }>; /** 0.4.57: gehören dazu, bleiben aber: Angabe fehlt bzw. der Name käme doppelt vor */ ohneAngabe?: string[]; doppelt?: string[]; erledigt?: Map<string, string> };
 /** Neuer Name mit der Endung der Datei. */
 export const mitEndung = (d: Datei, t: string) => { const endung = /\.[a-z0-9]{2,5}$/i.exec(d.name)?.[0] || ""; return endung && !t.toLowerCase().endsWith(endung.toLowerCase()) ? t + endung : t; };
 export const titelDaten = (d: Datei): TitelDaten => ({ art: d.felder.schriftstueck?.wert, absender: d.felder.absender?.wert, person: d.felder.betrifft?.wert, datum: d.felder.datum?.wert, zeitraum: d.zeitraum });
@@ -1252,10 +1252,13 @@ function useOrganizer() {
     const d = alle.find((x) => x.pfad === pfad); if (!d || (globalThis as { __titelmusterAlt?: boolean }).__titelmusterAlt) return;
     const m = titelMusterLernen(roh, titelDaten(d)); if (!m) { setTitelAngebot(null); return; }
     const ich = { ...titelDaten(d), kennungen: kennungenVon(d).map(kennungHash) };
-    const liste = alle.filter((x) => x.pfad !== pfad && !x.titelVonHand && x.stufe >= 2 && gleicheGruppe(ich, { ...titelDaten(x), kennungen: kennungenVon(x).map(kennungHash) }))
-      .map((x) => { const t = titelAusMuster(m, titelDaten(x)); return t ? { pfad: x.pfad, alt: x.name, neu: mitEndung(x, t) } : null; })
-      .filter((x): x is { pfad: string; alt: string; neu: string } => !!x && x.neu !== x.alt);
-    setTitelAngebot(liste.length ? { vorlage: roh, muster: m, liste } : null);
+    const gruppe = alle.filter((x) => x.pfad !== pfad && !x.titelVonHand && x.stufe >= 2 && gleicheGruppe(ich, { ...titelDaten(x), kennungen: kennungenVon(x).map(kennungHash) }));
+    // 0.4.57 (HS5 23.12.): Datum, Zeitraum … kommen immer aus dem eigenen Brief. Fehlt etwas, bleibt der Name und die Karte sagt es; nie mehrere Briefe mit demselben Namen
+    const roheListe = gruppe.map((x) => { const t = titelAusMuster(m, { ...titelDaten(x), datum: briefDatum(x) }); return { pfad: x.pfad, alt: x.name, neu: t ? mitEndung(x, t) : "" }; });
+    const zahl = new Map<string, number>([[mitEndung(d, roh), 1]]); for (const x of roheListe) if (x.neu) zahl.set(x.neu, (zahl.get(x.neu) || 0) + 1);
+    const ohneAngabe = roheListe.filter((x) => !x.neu).map((x) => x.alt), doppelt = roheListe.filter((x) => x.neu && zahl.get(x.neu)! > 1 && x.neu !== x.alt).map((x) => x.alt);
+    const liste = roheListe.filter((x) => x.neu && x.neu !== x.alt && zahl.get(x.neu) === 1);
+    setTitelAngebot(liste.length || ohneAngabe.length || doppelt.length ? { vorlage: roh, muster: m, liste, ohneAngabe, doppelt } : null);
   }, []);
   // 2.28.131 (HS5/Klaus 20.12.): Sammel-Bearbeiten – ein Feld (oder das Titelmuster) für alle gewählten Dateien auf einmal, wie der Stift je Datei
   // (Verlauf, Lernen); „Rückgängig“ stellt die Dateien, den Verlauf und das Gelernte von vorher wieder her.
