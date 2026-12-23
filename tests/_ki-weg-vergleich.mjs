@@ -77,7 +77,7 @@ async function messen(WURZEL, aus, N) {
   const ANT = ["Gemeint ist Mara Testfeld, Rückruf 0171 9876543.", "Das ist Ole Brinkholm aus dem Lindenstieg 14.", "Siehe Brief_Jonna_Hollerstedt_2026.pdf, Konto DE02 1203 0000 0000 2020 51."], erg = {}, laufe = async (n, f) => { const t = Date.now(); try { erg[n] = await f(); } catch (e) { erg[n] = { raus: [], abbruch: String(e.message || e).slice(0, 400) }; } console.log(n, `${Math.round((Date.now() - t) / 1000)} s`, (erg[n].raus || []).length, "Nachrichten", erg[n].abbruch || "", JSON.stringify({ ...erg[n], raus: undefined }).slice(0, 400)); };
   await laufe("direkt-gestellt", () => direkt([...txt(GESTELLT(50)), PDF], true));
   await laufe("kopieren-gestellt", () => kopieren(txt(GESTELLT(70)), ANT));
-  if (N) { await laufe("direkt-stapel", () => direkt(txt(stapel(N, 0)), false)); await laufe("kopieren-stapel", () => kopieren(txt(stapel(N, 0.5)), null)); }
+  if (N) { if (!process.env.NUR_KOPIEREN) await laufe("direkt-stapel", () => direkt(txt(stapel(N, 0)), false)); await laufe("kopieren-stapel", () => kopieren(txt(stapel(N, 0.5)), null)); }
   await browser.close(); server.close(); writeFileSync(aus, JSON.stringify(erg));
 }
 

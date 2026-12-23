@@ -45,6 +45,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Fall 8 in `run-ki-wege-tests` (53), Gegenprobe gegen den Stand davor ROT (5). 7549 Prüftexte: 181 geändert, nur mehr verdeckt, neu lesbar allein Firmenwörter.
 - **Regel (HS5 23.12.):** neue Maske gegen alte immer auch auf dem echten Weg vergleichen – mehrere Teile im selben Auftrag, offenes Dokument: `node tests/_ki-weg-vergleich.mjs messen <Wurzel> <aus.json>`, dann `vergleichen <alt> <neu>`
   (Messung, kein CI-Schritt). Einzeln geprüft fiel der Rückschritt oben nicht auf.
+  Ergebnis 0.4.55 → 0.4.56 (Direkt 51 + 399, Kopieren 70 + 248 Schriftstücke, 98 Nachrichten): keine Person, Anschrift oder IBAN neu lesbar, mehr verdeckt, zurückgehalten wie vorher.
+- **Tempo (an die FA gemeldet, Maske gepinnt):** mit der Maske aus FA #474 @ c7655af8 dauert der erste Teil mit 50 Briefen rund 25 s statt 6 s (`nummerStellen`); Vorschlag liegt bei der FA. Vor dem endgültigen Pin nachmessen.
 - **Stapel-Paket:** `kern/eigene-seiten.ts` nimmt beim Trennen und Zusammenführen Verweise auf fremde Seiten samt deren Inhalt weg, auch ohne `pro-pdf-rein.js` (beide vertragen sich). Dazu: Spaltenkopf der Sozialversicherung im Paket
   nie Titel/Absender, Fensterhöhe mit Rückfall für alte WebViews. Probe `scripts/run-stapel-seiten-tests.mjs` (6, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (4). `pdf-rein-probe --ohne-rein` schaltet beides aus.
 - `GEBIET_NAME` aus 0.4.55 ist wieder weg: die neue Maske lässt „Bezirk Tempelhof-Schöneberg“ selbst weitgehend in Ruhe (`run-maske-tabelle-tests` 78).

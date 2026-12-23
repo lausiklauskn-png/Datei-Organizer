@@ -357,7 +357,7 @@ export function anschriftNach(klar: string, fassung: string, map: Record<string,
   const frei = new Set(bleibt.map((x) => x.trim().toLowerCase()));
   const werte = [...new Set([...klar.matchAll(VOR_PLZ)].map((m) => m[1]))].filter((v) => !VOR_PLZ_NICHT.test(v) && !frei.has(v.toLowerCase())).map((wert) => ({ art: "ADRESSE", wert }));
   const a = typVerdecken(fassung, werte, map), ganz = { ...a.map };
-  const text = a.zurueck(a.text).replace(/(⟦ADRESSE-\d+⟧[ ]{0,3}[,;|·•]?[ ]{0,3}\n?[ ]{0,3}(?:D-)?)(\d{5})(?=[ ]⟦(?:NAME|PERSON)-\d+⟧)/g, (_m, vor: string, plz: string) => {
+  const text = a.zurueck(a.text).replace(/((?:⟦ADRESSE-\d+⟧|^|[,;|·•])[ ]{0,3}[,;|·•]?[ ]{0,3}\n?[ ]{0,3}(?:D-)?)(\d{5})(?=[ ]⟦(?:NAME|PERSON)-\d+⟧)/gm, (_m, vor: string, plz: string) => {
     let tok = Object.keys(ganz).find((k) => ganz[k] === plz);
     if (!tok) { tok = `⟦ORT-${Math.max(0, ...Object.keys(ganz).map((k) => Number(/^⟦ORT-(\d+)⟧$/.exec(k)?.[1] || 0))) + 1}⟧`; ganz[tok] = plz; }
     return vor + tok;
