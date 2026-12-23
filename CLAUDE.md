@@ -24,13 +24,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 ## 0.4.58 (Code 98, Vorrat v79; HS5/Klaus 23.12.2026, Zweig `claude/do-0458`, baut auf #245) – nicht veröffentlicht, Merge macht HS5
 
 - **„Fertig sortiert“ mit Werkzeugleiste:** dort heißt der Haken „bestätigt“, darum ein eigener Auswahl-Modus („Auswählen“, `[data-fertig-auswahl]`): Alle, 20 · 30 · 50, „Mit KI bearbeiten“, „Neu auswerten“, „Gemeinsam ändern“; Bestätigtes trägt
-  währenddessen ein ✓, die Bestätigung ändert sich nicht. **Ordnung** (`do-fertig-ordnung-v1`): Gruppe, Unsichere zuerst, Ungenau benannt zuerst (Grund je Zeile), Nur ohne Absender.
+  währenddessen ein ✓, die Bestätigung ändert sich nicht. Die Leiste (`.fertig-leiste`) ist auch bei 360 px eine Zeile (dort nur Symbole). **Ordnung** (`do-fertig-ordnung-v1`): Gruppe, Unsichere zuerst, Ungenau benannt zuerst (Grund je Zeile), Nur ohne Absender.
 - **Ungenau benannt:** Kern `lib/ungenau.ts` (Gattungswort, Tabellenkopf, „Arbeitgeber“ ohne Namen, fehlender Absender/Person, Bruchstücke, Dateinamen) – nur Hinweis, ändert nichts.
 - **Die KI überschreibt nichts von dir still** (`widerVon` in `src/ki-sortieren.tsx`): unter der Plan-Zeile steht „von dir: alt → neu“ mit Haken; vom Stift Gesetztes ohne, bloß Bestätigtes mit Haken. Stehen Bereich, Absender und Person schon fest
   (Stift oder wandernde Korrektur), fragt der Knopf vor dem Senden nach.
 - **Bundesagentur (Kern, `KERN_STAND` 2.28.141, die FA zieht nach):** Logo-Rest vor einer Behörde fällt weg („DI Bundesagentur für Arbeit“, `absenderSauber`); ein Brief der Agentur für Arbeit oder des Jobcenters ist nie „Gesundheit & Pflege“ (`istArbeitsagentur`;
   Ärztlicher Dienst ausgenommen).
-- Proben `scripts/run-ungenau-tests.mjs` (52, im Bau), `tests/fertig-leiste-probe.mjs` (24), Gegenprobe gegen 0.4.56 ROT. Fotos `docs/vorschau/0.4.58/`. Am Gerät ungeprüft.
+- Proben `scripts/run-ungenau-tests.mjs` (52, im Bau), `tests/fertig-leiste-probe.mjs` (32), Gegenprobe gegen 0.4.56 ROT. Fotos `docs/vorschau/0.4.58/`. Am Gerät ungeprüft.
 
 ## 0.4.57 (Code 97, Vorrat v78; HS5/Klaus 23.12.2026, zwei Gerätefunde in FA 2.28.139, Zweig `claude/do-0457`) – nicht veröffentlicht, Merge macht HS5
 

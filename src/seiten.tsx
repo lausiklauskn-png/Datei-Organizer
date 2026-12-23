@@ -878,19 +878,20 @@ export function SortierenSeite({ z, gehe }: P) {
       <div className="card-heading"><h2 data-fertig-titel><ListenKopf id="fertig" titel="Fertig sortiert" n={sicher.length} offen={fOffen} setOffen={setFOffen}/></h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
         <Info titel="Bestätigen" punkte={["Haken an = bestätigt: geht bei der Übergabe so in die Akte. Der Haken oben bestätigt alle, noch ein Tipp nimmt alle zurück.", "Ein Strich links: ein Feld ist unsicher – der Stift zeigt welches.", "Hier steht nur, was durch alle Siebe ist. Ändert sich danach ein Feld, ist der Haken wieder weg.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
       {sicher.length === 0 ? <p className="leise">Noch nichts.</p>
-        : <><div className="listen-leiste" data-bestaetigen-leiste>
+        : <><div className={`listen-leiste fertig-leiste${waehlt ? " waehlt" : ""}`} data-bestaetigen-leiste>
             {waehlt ? <>
               <AlleHaken gesamt={reihe.length} gewaehlt={fGewaehlt.length} setzen={(an) => setFWahl(an ? new Set(reihe.map((d) => d.pfad)) : new Set())} data="data-fertig-alle"/>
               <Schnellwahl gesamt={reihe.length} gewaehlt={fGewaehlt.length} setzenN={(n) => setFWahl(new Set(reihe.slice(0, n).map((d) => d.pfad)))} data="data-fertig-schnell"/>
               <button type="button" className="button klein ohne-symbol-handy" disabled={!fGewaehlt.length} onClick={() => kiWahlSetzen(fGewaehlt)} title="Die gewählten noch einmal an die große KI – was von dir ist, wird nie still überschrieben" aria-label={kiKnopfText(fGewaehlt.length).lang} data-fertig-ki><Sparkles size={15}/><KurzWort lang={kiKnopfText(fGewaehlt.length).lang} kurz={kiKnopfText(fGewaehlt.length).kurz}/></button>
               <NeuAuswertenKnopf n={fGewaehlt.length} tun={() => setNeuAusF(neuAusF ? null : fGewaehlt)} data="data-fertig-neu-auswerten"/>
               <SammelKnopf n={fGewaehlt.length} tun={() => setSammelFertig(sammelFertig === "gewaehlt" ? null : "gewaehlt")} data="gewaehlt"/>
-              <button type="button" className="button klein" onClick={() => { setWaehlt(false); setFWahl(new Set()); setNeuAusF(null); setSammelFertig(null); }} data-fertig-auswahl-aus>Auswahl beenden</button>
             </> : <>
               <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
-              <button type="button" className="button klein" onClick={() => setWaehlt(true)} title="Dateien auswählen: noch einmal an die KI, neu auswerten oder gemeinsam ändern" data-fertig-auswahl>Auswählen</button>
               <SammelKnopf n={sicher.filter(istFertig).length} tun={() => setSammelFertig(sammelFertig === "alle" ? null : "alle")} data="alle"/>
             </>}
+            {/* HS5 23.12.: ein Knopf mit zwei Zuständen an derselben Stelle, der Text sagt, was der Tipp tut */}
+            {waehlt ? <button type="button" className="button klein symbol-handy" onClick={() => { setWaehlt(false); setFWahl(new Set()); setNeuAusF(null); setSammelFertig(null); }} title="Auswahl beenden" aria-label="Auswahl beenden" data-fertig-auswahl-aus><X size={15} aria-hidden="true"/><span className="knopf-wort">Auswahl beenden</span></button>
+              : <button type="button" className="button klein" onClick={() => { setWaehlt(true); setSammelFertig(null); }} title="Dateien auswählen: noch einmal an die KI, neu auswerten oder gemeinsam ändern" data-fertig-auswahl>Auswählen</button>}
             <label className="sicht-wahl"><span className="leise nur-breit">Ordnung</span><select value={ordnung} onChange={(e) => setOrdnung(e.target.value as FertigOrdnung)} aria-label="Ordnung der fertigen Dateien" data-fertig-ordnung>{FERTIG_ORDNUNG.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
           </div>
           {neuAusF && <NeuAuswerten z={z} pfade={neuAusF} fertig={() => setNeuAusF(null)}/>}
