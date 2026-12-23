@@ -28,7 +28,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Der Name zieht nach** (`src/namen-ziehen.ts`, EIN Schritt nach jeder Änderung der Liste): Stift, Gemeinsam ändern, Neu auswerten, wandernde Korrektur. Namen von Hand (`titelVonHand`, auch aus „Titel (Muster)“) bleiben, die Anpassung wird angeboten; sprechende Dateinamen ohne „ · “ bleiben.
   Behoben: der Stift speicherte den vorbelegten Namen mit dem ALTEN Absender als „von Hand“. Zwei Dokumente heißen nie gleich („ (2)“).
 - **„Namen neu bilden (n)“** (`src/namen-neu.tsx`): Auswahl oder ganz „Fertig sortiert“, Vorschau, Rückgängig, ohne KI; ändert nur Namen.
-- **Konto** (`Datei.konto`) und **Zeitraum** sind sichtbar und mit dem Stift änderbar („03/2015“), Konto auch gemeinsam. Index: `konto`, `titelVonHand`. `KERN_STAND` 2.28.142.
+- **Konto** (`Datei.konto`) und **Zeitraum** sind sichtbar und mit dem Stift änderbar („03/2015“), Konto auch gemeinsam. Index: `konto`, `titelVonHand` (immer true oder false; fehlt = älterer Organizer). `KERN_STAND` 2.28.142.
 - **Listen:** jede Zeile erreichbar („400 von 557 zeigen“, „Weitere 157 zeigen“), Gruppen aus der ganzen Liste mit Gesamtzahl, ein Tabellenkopf bildet keine Gruppe. Knöpfe „Diese/Gewählte/Alle n ändern“, bei allen mit Rückfrage; ohne Auswahl gibt es keinen Knopf für alle.
 - `tests/fa/` @ FA 43771fe, dazu die Erkennungsregel `organizer-aktualisieren.ts`. Proben `run-namen-tests` (32, im Bau), `tests/namen-probe.mjs` (500 Dateien, erneute Übergabe ohne Dublette), Gegenproben gegen 0.4.56 ROT. Am Gerät ungeprüft.
 

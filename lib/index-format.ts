@@ -33,8 +33,8 @@ export type Steckbrief = {
   zeitraum?: { von: string; bis: string };
   /** 0.4.59: Konto eines Kontoauszugs. */
   konto?: string;
-  /** 0.4.59: der Name ist von Hand vergeben – die Akte behält ihn. Fehlt: aus den Feldern gebildet (lib/namen.ts) oder der Dateiname. */
-  titelVonHand?: true;
+  /** 0.4.59: der Name ist von Hand vergeben – die Akte behält ihn. false: aus den Feldern gebildet (lib/namen.ts) oder der Dateiname; immer geschrieben (fehlt nur bei älterem Organizer). */
+  titelVonHand: boolean;
   /** 0.4.48: getrennter Brief – Quelldatei, deren Größe und Seiten (1-basiert); die Akte erkennt daran eine erneute Übergabe. */
   herkunft?: { datei: string; groesse?: number; seiten: number[] };
   /** 0.4.54: bearbeitete Fassung (Markierungen, Notizen, Seiten) – SHA-256 des unveränderten Originals. */
@@ -97,7 +97,7 @@ export function steckbrief(d: Datei, heute: string, mitText = true): Steckbrief 
     gesiebt_bis: STUFEN[Math.min(d.stufe, 5)].name,
     schriftstueck: f.schriftstueck?.wert, datum: f.datum?.wert, kategorie: f.kategorie?.wert, absender: f.absender?.wert,
     betrifft: f.betrifft?.wert, frist: f.frist?.wert, betrag: f.betrag?.wert, ...(d.betraege?.length ? { betraege: betraegeIndex(d) } : {}), ...(d.vorgang ? { vorgang: d.vorgang.slice(0, 120) } : {}), ...(d.richtung ? { richtung: d.richtung } : {}), ...(d.zeitraum ? { zeitraum: { von: d.zeitraum.von, bis: d.zeitraum.bis } } : {}), ...(d.fahrzeug ? { fahrzeug: d.fahrzeug } : {}),
-    ...(d.konto ? { konto: d.konto.wert } : {}), ...(d.titelVonHand ? { titelVonHand: true as const } : {}),
+    ...(d.konto ? { konto: d.konto.wert } : {}), titelVonHand: !!d.titelVonHand,
     dringlichkeit: dringlichkeit(f.frist?.wert, heute),
     ...(d.herkunft?.seiten?.length ? { herkunft: { datei: d.herkunft.datei, ...(d.herkunft.groesse ? { groesse: d.herkunft.groesse } : {}), seiten: [...d.herkunft.seiten] } } : {}),
     ...(d.fassungVonSha ? { fassungVon: d.fassungVonSha } : {}),

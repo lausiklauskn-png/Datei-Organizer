@@ -33,5 +33,5 @@ if (N) {
 { const t = "Sparkasse Musterland\nKontoauszug 3/2015\nKontoinhaber: Mara Testfeld\nKonto-Nr. 1234711 BLZ 999 999 99\nZeitraum: 01.03.2015 - 31.03.2015\nAlter Saldo 100,00 EUR\n02.03.2015 Miete 50,00-\nNeuer Saldo 50,00 EUR"; let d = D({}, { stufe: 1, volltext: t, kopfText: t }); for (const s of [2, 3, 4, 5]) d = siebe(d, s, []);
   soll("Siebe: Konto und Zeitraum aus dem Auszug", d.konto?.wert === "1234711 (BLZ 99999999)" && d.zeitraum?.bis === "2015-03-31", JSON.stringify([d.konto, d.zeitraum]));
   const h = { ...d, konto: F("9998888", true, "du"), zeitraum: { von: "2015-01-01", bis: "2015-01-31", quelle: "du" } }, n = neuEinordnen(h, []); soll("Neu einordnen: von dir Gesetztes bleibt", n.konto?.wert === "9998888" && n.zeitraum?.von === "2015-01-01");
-  const s = steckbrief({ ...h, titelVonHand: true }, "2026-12-23"), o = steckbrief(d, "2026-12-23"); soll("Index: Konto und titelVonHand, sonst fehlt das Feld", s.konto === "9998888" && s.titelVonHand === true && !("titelVonHand" in o)); }
+  const s = steckbrief({ ...h, titelVonHand: true }, "2026-12-23"), o = steckbrief(d, "2026-12-23"); soll("Index: Konto, titelVonHand immer true oder false", s.konto === "9998888" && s.titelVonHand === true && o.titelVonHand === false); }
 console.log(`Namen: ${gruen} grün, ${rot} rot`); process.exit(rot ? 1 : 0);
