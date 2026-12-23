@@ -348,6 +348,25 @@ const BETRAG_NACH_STRASSE = /(?<=(?:straße|strasse|str\.|weg|allee|platz|gasse|
 export const betraegeHalten = (text: string, marken: string[], verdecken: readonly string[] = [], bleibt: readonly string[] = []): string => haltenKlar(text, marken, verdecken, bleibt).replace(BETRAG_NACH_STRASSE, (m) => (verdecken.some((v) => v.trim() && (m.includes(v.trim()) || v.includes(m))) ? m : `⟦T${marken.push(m)}⟧`));
 /** Postleitzahl und Ort hinter der Straße, ganz: „37999 Bad Hellingen“, „84996 Markt Wolfering“, „60311 Frankfurt am Main“ – nicht „24103 Kiel am Montag“. */
 const PLZ_ORT = /^[ ]{0,3}[,;|·•-]?[ ]{0,3}(?:D-)?(\d{5}[ ](?:(?:Bad|Markt|Sankt|St\.|Burg|Groß|Klein|Hohen|Königs|Neu|Alt|\p{Lu}\p{Ll}+isch|Deutsch|Hann\.)[ ](?=\p{Lu}))?\p{Lu}[\p{L}-]+(?:[ ](?:am|an der|in der|im|ob der|vor der|a\. ?d\.|a\.|i\. ?d\.|v\. ?d\.)[ ](?!\p{L}*(?:[Tt]ag|[Aa]bend|[Mm]orgen|[Mm]ittwoch|[Ww]oche|[Jj]ahr|[Mm]onat|Januar|Februar|März|April|Mai|Juni|Juli|August|[a-z]+ember|Oktober)(?!\p{L}))\p{Lu}\p{L}+)?)/u;
+/** 0.4.56 (eigener Fund beim Vergleich über mehrere Teile): Hausnummer über oder vor „PLZ Ort“ ist eine Anschrift, auch ohne Straßenwort („Hafenkante 3a⏎24103 Kiel-Nord“). Die Maske erkennt sie nur,
+ *  solange der Ort noch dasteht – war er aus einem früheren Teil als Name bekannt, ersetzte sie zuerst ihn, und die Straße blieb lesbar. */
+const VOR_PLZ = /(?<![\p{L}\p{N}.-])(\p{Lu}[\p{L}ß.']+(?:-[\p{L}ß.']+){0,4}(?:[ ]\p{L}[\p{L}ß.']+(?:-[\p{L}ß.']+){0,4}){0,3}[ ]{1,3}\d{1,4}(?:[ ]?[a-zA-Z](?![\p{L}\p{N}]))?)(?=[ ]{0,3}(?:[,;|·•][ ]{0,3}\n?|\n)[ ]{0,3}(?:D-)?\d{5}[ ]\p{Lu}\p{L})/gu;
+const VOR_PLZ_NICHT = /(?:^|[ ])(?:Postfach|Seite|Nr\.?|Tel\.?|Telefon|Fax|Telefax|Zimmer|Raum|Blatt|Anlage|Punkt|Ziffer|Kapitel|Abteilung|Pos\.?|Position|Artikel|GmbH|AG|KG|UG|OHG|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)[ ]/iu;
+/** Netz hinter der Maske: eine solche Anschrift, die im Ergebnis noch dasteht, und die Postleitzahl zwischen Anschrift und schon verdecktem Ort („⟦ADRESSE-1⟧⏎24103 ⟦NAME-1⟧“). */
+export function anschriftNach(klar: string, fassung: string, map: Record<string, string>, bleibt: readonly string[] = []): { text: string; map: Record<string, string> } {
+  const frei = new Set(bleibt.map((x) => x.trim().toLowerCase()));
+  const werte = [...new Set([...klar.matchAll(VOR_PLZ)].map((m) => m[1]))].filter((v) => !VOR_PLZ_NICHT.test(v) && !frei.has(v.toLowerCase())).map((wert) => ({ art: "ADRESSE", wert }));
+  const a = typVerdecken(fassung, werte, map), ganz = { ...a.map };
+  const text = a.zurueck(a.text).replace(/(⟦ADRESSE-\d+⟧[ ]{0,3}[,;|·•]?[ ]{0,3}\n?[ ]{0,3}(?:D-)?)(\d{5})(?=[ ]⟦(?:NAME|PERSON)-\d+⟧)/g, (_m, vor: string, plz: string) => {
+    let tok = Object.keys(ganz).find((k) => ganz[k] === plz);
+    if (!tok) { tok = `⟦ORT-${Math.max(0, ...Object.keys(ganz).map((k) => Number(/^⟦ORT-(\d+)⟧$/.exec(k)?.[1] || 0))) + 1}⟧`; ganz[tok] = plz; }
+    return vor + tok;
+  });
+  return { text, map: ganz };
+}
+/** Einzelner Nachname als Unterschrift („Im Auftrag⏎⏎Testfeld-Laux“). */
+const UNTERSCHRIFT = /(?:^|\n)[ ]*(?:Im Auftrag|I\. ?A\.|i\. ?A\.|In Vertretung|I\. ?V\.|i\. ?V\.|gez\.)[ ]*:?[ ]*\n(?:[ ]*\n){0,3}[ ]*(\p{Lu}\p{Ll}{2,30}(?:-\p{Lu}\p{Ll}{2,30})?)[ ]*(?=\n|$)/gu;
+export const unterschriften = (text: string): string[] => [...text.matchAll(UNTERSCHRIFT)].map((m) => m[1]).filter((v) => v.split("-").every((w) => namensWort(w)) && !GEBIET.test(v));
 /** „Pausen-Hof 2“, „VIP-Platz 3“: keine Straße (`keinStrassenname`), die Maske nimmt sie trotzdem mit; und was ausdrücklich bleiben darf. Liegt wie ein Betrag beiseite. */
 const haltenKlar = (text: string, marken: string[], verdecken: readonly string[], bleibt: readonly string[]): string => {
   const soll = verdecken.map((v) => v.trim().toLowerCase()).filter((v) => v.length > 1); // „immer verdecken“ geht vor
@@ -447,14 +466,16 @@ function auftragBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, v
   korr = { verdecken: korr.verdecken.map(ebnen), bleibt: korr.bleibt.map(ebnen) };
   const klar = stuecke.map((s) => fremdeEntschaerfen(s.text || "", o.eigene ? vorher : {})), roh = stuecke;
   const nummern = [...new Set(klar.flatMap((k) => nummernFunde(k.text)))].filter((n) => !korr.bleibt.some((x) => x.trim() === n));
-  const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set(tab.flatMap((x) => x.namen))].filter((x) => !bleibt.has(x.toLowerCase()));
+  const tab = klar.map((k) => tabellenWerte(k.text)), bleibt = new Set(korr.bleibt.map((x) => x.trim().toLowerCase())), extra = [...nummern, ...new Set([...tab.flatMap((x) => x.namen), ...klar.flatMap((k) => unterschriften(k.text))])].filter((x) => !bleibt.has(x.toLowerCase()));
   // Angaben aus Tabellen zuerst (Art im Platzhalter), Namen daraus gelten im ganzen Auftrag
   let vor = vorher; const marken: string[] = [], werte = [...tab.flatMap((x) => x.werte), ...klar.flatMap((k) => [...mailWerte(k.text), ...strassenWerte(k.text)])].filter((x) => { const v = x.wert.toLowerCase(); return ![...bleibt].some((b) => v === b || (/\s/.test(b) && v.endsWith(` ${b}`))); }), typ = klar.map((k) => { const v = typVerdecken(betraegeHalten(k.text, marken, korr.verdecken, korr.bleibt), werte, vor, marken); vor = v.map; return v; });
   const m = maskierenBreit(p, stuecke.map((s, i) => ({ ...s, text: typ[i].text })), extra.length ? { ...korr, verdecken: [...korr.verdecken, ...extra] } : korr, mitMarken(typ.map((v) => v.text).join("\n"), vor));
   const teile = doppelnamenTeile(m.map, klar.map((k) => k.text), korr.verdecken);
   if (teile.length) m.stuecke = m.stuecke.map((s) => { if (!s.fassung) return s; const iv = immerVerdecken(s.fassung, teile, korr.bleibt, m.map); m.map = iv.map; return iv.neu ? { ...s, fassung: iv.text, funde: s.funde + iv.neu, leck: leckNoch(iv.text, s.leck) } : s; });
   // Sicherheitsnetz: hielte die Maske den Text trotzdem für schon pseudonymisiert, geht er nicht hinaus
-  return { map: markenAufloesen(ohneMarken(m.map), marken), stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: klar[i].zurueck(typ[i].zurueck(s.fassung)), leck: s.schon ? SCHON_PSEUDO : s.leck })) };
+  let map = markenAufloesen(ohneMarken(m.map), marken);
+  const fertig = m.stuecke.map((s, i) => { if (!s.fassung) return s.fassung; const a = anschriftNach(klar[i].text, typ[i].zurueck(s.fassung), map, korr.bleibt); map = a.map; return klar[i].zurueck(a.text); });
+  return { map, stuecke: m.stuecke.map((s, i) => ({ ...s, text: roh[i].text, fassung: fertig[i], leck: s.schon ? SCHON_PSEUDO : s.leck })) };
 }
 /** Maske der Familienakte und breite Ergänzung für Texte ohne fremde Platzhalter. */
 function maskierenBreit(p: Pseudonymisierer, stuecke: Stueck[], korr: Korrektur, vorher: Record<string, string>): { stuecke: Stueck[]; map: Record<string, string> } {

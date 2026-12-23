@@ -112,11 +112,15 @@ const DIREKT_KEY = "do-ki-direkt-v1";
 type DirektMerker = { laeuft: boolean; n?: number; j?: number; zeit: number; ende?: { text: string; halt?: boolean } };
 function direktMerken(m: DirektMerker) { try { sessionStorage.setItem(DIREKT_KEY, JSON.stringify(m)); } catch { /* ohne Sitzungsspeicher: nur im Speicher */ } }
 function direktGemerkt(): DirektMerker | null { try { return JSON.parse(sessionStorage.getItem(DIREKT_KEY) || "null"); } catch { return null; } }
-function useStand<T>(k: string, anfang: T): [T, (v: T | ((a: T) => T)) => void] {
-  const [v, setV] = useState<T>(() => (k in KI_STAND ? KI_STAND[k] as T : anfang));
-  const set = useCallback((n: T | ((a: T) => T)) => setV((a) => { const w = typeof n === "function" ? (n as (a: T) => T)(a) : n; KI_STAND[k] = w; return w; }), [k]);
+function useStand<T>(k: string, anfang: T | (() => T)): [T, (v: T | ((a: T) => T)) => void] {
+  // 0.4.56 (Fund beim Vergleich auf dem echten Weg): der Stand steht außerhalb der Karte und meldet sich bei der gerade gezeigten. Vorher schrieb ein laufender „Direkt mit
+  // Claude“ nach einem Seitenwechsel in die abgebaute Karte – die Briefe gingen hinaus, die Vorschläge verloren, und es stand „wurde unterbrochen“ da.
+  if (!(k in KI_STAND)) KI_STAND[k] = typeof anfang === "function" ? (anfang as () => T)() : anfang;
+  const v = useSyncExternalStore(standHoeren, () => KI_STAND[k] as T);
+  const set = useCallback((n: T | ((a: T) => T)) => { const a = KI_STAND[k] as T, w = typeof n === "function" ? (n as (a: T) => T)(a) : n; if (Object.is(a, w)) return; KI_STAND[k] = w; for (const f of [...KI_HOERER]) f(); }, [k]);
   return [v, set];
 }
+const KI_HOERER = new Set<() => void>(), standHoeren = (f: () => void) => { KI_HOERER.add(f); return () => { KI_HOERER.delete(f); }; };
 
 // KI je Zeile (Strang A3): „Mit KI einordnen“ an einer Zeile in „Sortieren“ setzt die Auswahl auf genau diese Datei.
 // Auswahl für die KI (0.4.42, Klaus: viele Dateien auf einmal, z. B. 100): Haken in „Bitte prüfen“ → „Mit KI bearbeiten (n)“.
@@ -195,14 +199,14 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const [zeilen, setZeilen] = useStand<Zeile[]>("zeilen", []);
   const [meldungen, setMeldungen] = useStand<string[]>("meldungen", []);
   // 2.28.124: lief „Direkt mit Claude“, als die Seite neu geladen wurde (z. B. von der Hülle), steht das hier – nie still auf dem Anfangszustand
-  const [info, setInfo] = useStand<{ text: string; halt?: boolean } | null>("info", (() => {
+  const [info, setInfo] = useStand<{ text: string; halt?: boolean } | null>("info", () => { // nur beim ersten Aufbauen in dieser Sitzung gelesen
     const m = direktGemerkt(); if (!m || Date.now() - m.zeit > 6 * 3600000) return null;
     if (m.laeuft) {
       const t = { text: `„Direkt mit Claude“ wurde unterbrochen${m.j && m.n ? ` (bei Teil ${m.j} von ${m.n})` : ""} – die Seite wurde neu geladen, die Antwort kam nicht mehr an. Nichts übernommen. „Direkt mit Claude“ noch einmal tippen.`, halt: true };
-      direktMerken({ laeuft: false, zeit: Date.now(), ende: t }); KI_STAND.info = t; return t; // im Sitzungsstand: übersteht auch ein zweites Aufbauen der Karte
+      direktMerken({ laeuft: false, zeit: Date.now(), ende: t }); return t;
     }
     return m.ende?.text ? m.ende : null;
-  })());
+  });
   // Klaus 29.11. (Gerätetest): die KI schickte nach den Rückfragen nur 2 von vielen – die übrigen blieben gelb, ohne Hinweis, wie es weitergeht.
   // Gemerkt wird, welche Kennungen schon einen Plan hatten; was fehlt, lässt sich mit einem Tipp nachfordern.
   const [gelesen, setGelesen] = useStand<Set<string>>("gelesen", new Set());
@@ -224,10 +228,10 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     KI_STAND.auswahl = auswahlKey; KI_STAND.idents = new Set(idents); KI_STAND.modus = modus;
     if (neuBeginnen) { setGesundEinmal(false); setAuftrag(null); setAuftraege([]); setZurueck([]); setGelesen(new Set()); setZeilen([]); setAntwort(""); setMeldungen([]); setLeckAus({}); setInfo(null); }
   }, [auswahlKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [laeuft, setLaeuft] = useState(false);
+  const [laeuft, setLaeuft] = useStand("laeuft", false); // auch nach einem Seitenwechsel: sonst ließe sich ein zweiter Lauf daneben starten
   // 2.28.124 (G, HS5/Klaus 17.12.: „Wird pseudonymisiert … Teil 3 von 3“ ohne Bewegung): EINE Fortschrittszeile mit Punkten und Balken für alles, was
   // vor dem Kopieren/Senden rechnet (Übersicht, Pseudonymisieren je Teil, Neubau und Prüfung vor dem Kopieren, Schlüssel holen) – nie still.
-  const [bau, setBau] = useState<{ k: number; n: number; text: string } | null>(null);
+  const [bau, setBau] = useStand<{ k: number; n: number; text: string } | null>("bau", null);
   const zeichnen = () => new Promise<void>((ok) => setTimeout(ok, (globalThis as { __kiBauPause?: number }).__kiBauPause ?? 40)); // Proben/Fotos dürfen verlängern // dem Browser Zeit geben, Zeile und Balken zu zeichnen, bevor gerechnet wird
   // keine Extra-Pause: was danach kommt, wartet ohnehin (Nachladen, Leck-Prüfung der Akte) – die Zeile ist beim nächsten Bild da
   async function mitBau<T>(text: string, f: () => Promise<T>): Promise<T> { setBau({ k: 0, n: 1, text }); try { return await f(); } finally { setBau(null); } }
@@ -243,7 +247,8 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     // HS4 17.12. (Nachtrag c): nichts mehr offen → kein Auftrag, der Stand wird verworfen (nie „0 Aufträge“)
     if (!teil.length) { if (o.ohnePfade?.size) { setInfo({ text: "Alles hat schon einen Vorschlag – prüfen und „Alles übernehmen“." }); return null; } verwerfen(); setInfo({ text: "Nichts mehr offen – kein Auftrag nötig." }); return null; }
     setLaeuft(true); setInfo(null); if (!o.ohnePfade?.size) { setZeilen([]); setMeldungen([]); }
-    const p = await modul25(), halt = await personenBereit((t) => window.confirm(t));
+    let p: Awaited<ReturnType<typeof modul25>>, halt: Awaited<ReturnType<typeof personenBereit>>;
+    try { p = await modul25(); halt = await personenBereit((t) => window.confirm(t)); } catch (e) { setLaeuft(false); setInfo({ text: `Vorbereiten ging nicht: ${(e as Error)?.message || e}. Es ist nichts hinausgegangen.`, halt: true }); return null; }
     if (halt) { setLaeuft(false); setInfo({ text: halt, halt: true }); return null; }
     if (!p) { setLaeuft(false); setInfo({ text: "Das Pseudonymisieren ließ sich nicht laden – es geht nichts hinaus.", halt: true }); return null; }
     const alle: Auftrag[] = [], allesZurueck: Array<{ name: string; wert: string; pfad?: string }> = []; let gingen = 0;
@@ -492,7 +497,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   // 0.4.45 (Klaus 17.12., Lösung B): im Rahmen der Familienakte mit deren Claude-Schlüssel – alle Teile nacheinander, ohne Kopieren.
   // Hinaus geht nur der pseudonymisierte Auftragstext (dieselbe Maske wie beim Kopieren); die KI fragt hier nicht erst nach.
   const kiDirekt = rahmen()?.kiDirekt;
-  const [direkt, setDirekt] = useState<{ j: number; n: number; ctrl: AbortController; seit: number; briefe?: number } | null>(null);
+  const [direkt, setDirekt] = useStand<{ j: number; n: number; ctrl: AbortController; seit: number; briefe?: number } | null>("direkt", null);
   // 2.28.124 (Klaus' Foto: leerer grauer Balken, „hält es für abgestürzt“): während des Wartens läuft die Zeit sichtbar mit
   const [, setUhr] = useState(0);
   useEffect(() => { if (!direkt) return; const t = setInterval(() => setUhr((x) => x + 1), 1000); return () => clearInterval(t); }, [direkt]);
@@ -519,7 +524,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     setWegWahl(w); try { localStorage.setItem("do-ki-weg", w); } catch { /* nur diese Sitzung */ }
   };
   async function direktAlle() {
-    if (!kiDirekt || direkt) return; zaehlen("ki.direkt");
+    if (!kiDirekt || direkt || KI_STAND.direktLaeuft) return; zaehlen("ki.direkt");
     const weg = await mitBau("Direkt mit Claude: Verbindung der Akte wird geholt …", () => kiDirekt!().catch((e: unknown) => ({ grund: `Direkt ging nicht: ${(e as Error)?.message || e}` })));
     if ("grund" in weg) { direktEnde({ text: `${weg.grund} – der Kopierweg geht weiter.`, halt: true }); return; }
     // HS4 17.12. (Nachtrag a, c): immer frisch aus dem, was jetzt offen ist – nie alte Aufträge (sonst ging Entferntes doppelt hinaus)

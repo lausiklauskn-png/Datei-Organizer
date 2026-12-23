@@ -35,9 +35,16 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Dateinamen im Text (Fund der PA 23.12., auch veröffentlicht):** „Brief_Mara_Testfeld_2026.pdf“, „Tel_04321_987654.pdf“, „Vertrag-Mara-Testfeld.pdf“ blieben lesbar, wenn die Person nicht bekannt ist; zu mit der Maske aus
   FA #474. Der Name der eigenen Datei geht beim Sortieren und Pseudonymisieren nie hinaus. Fall 6 in `run-ki-wege-tests` (38), Gegenprobe gegen 0.4.55 @ ca86a9f0 ROT (7).
 - **Zwei Personen nebeneinander (eigener Fund, auch veröffentlicht):** in „Bernd Ahlrichs        Okka Tiedemann“ (zweispaltige Unterschriften) blieb der zweite Nachname lesbar, ohne Leck; zu mit der Maske aus
-  FA #474 @ 6d5e1b81. Fall 7 in `run-ki-wege-tests` (44), Gegenprobe gegen den Stand davor ROT (5). **Grenze (FA):** zwei seltene Vornamen ohne Anrede oder Gruß.
+  FA #474 @ 6d5e1b81. Fall 7 in `run-ki-wege-tests`, Gegenprobe gegen den Stand davor ROT (5). **Grenze (FA):** zwei seltene Vornamen ohne Anrede oder Gruß.
 - **Rufnummer am Satzende (Funde von PA und FB 23.12., auch veröffentlicht):** hinter klebendem Komma („Nr. 4711,0171 9876543.“, „03.01.2027,04321-987654.“) blieb sie lesbar, ohne Leck; im Co-Pilot auch hinter „, “, „ – “, Datum,
   „Handy-“. Jetzt `geklebt` in `nummernFunde`. `run-maske-telefon-tests` 58 (480 Formen je Weg), Gegenprobe gegen den Stand davor ROT (3). **Grenze:** bloße Nummern ohne Vorwahl und ohne „Tel.“ („987654“).
+- **Seitenwechsel während „Direkt mit Claude“ (eigener Fund, auch in 0.4.55):** alle Briefe gingen hinaus, die Vorschläge waren danach weg („wurde unterbrochen“), noch einmal tippen schickte alles erneut. Jetzt liegt der
+  Stand der KI-Karte außerhalb der Karte (`KI_STAND` mit `useSyncExternalStore`), der Lauf geht weiter, ein zweiter Start ist gesperrt. `ki-direkt-probe` Fall S (28), Gegenprobe gegen 0.4.55 ROT (2).
+- **Anschrift, wenn der Ort schon bekannt ist (eigener Fund, Rückschritt durch die Maske aus FA #474, an die FA gemeldet):** war „Beispielstadt-Nord“ aus einem früheren Teil als Name gemerkt, ersetzte die Maske zuerst den Ort und
+  fand dann „Hafenkante 3a“ (kein Straßenwort) nicht mehr. Netz dahinter: `anschriftNach` (`lib/maske-breit.ts`), auch für die Postleitzahl vor dem verdeckten Ort; dazu ein einzelner Nachname unter „Im Auftrag“ (`unterschriften`).
+  Fall 8 in `run-ki-wege-tests` (53), Gegenprobe gegen den Stand davor ROT (5). 7549 Prüftexte: 181 geändert, nur mehr verdeckt, neu lesbar allein Firmenwörter.
+- **Regel (HS5 23.12.):** neue Maske gegen alte immer auch auf dem echten Weg vergleichen – mehrere Teile im selben Auftrag, offenes Dokument: `node tests/_ki-weg-vergleich.mjs messen <Wurzel> <aus.json>`, dann `vergleichen <alt> <neu>`
+  (Messung, kein CI-Schritt). Einzeln geprüft fiel der Rückschritt oben nicht auf.
 - **Stapel-Paket:** `kern/eigene-seiten.ts` nimmt beim Trennen und Zusammenführen Verweise auf fremde Seiten samt deren Inhalt weg, auch ohne `pro-pdf-rein.js` (beide vertragen sich). Dazu: Spaltenkopf der Sozialversicherung im Paket
   nie Titel/Absender, Fensterhöhe mit Rückfall für alte WebViews. Probe `scripts/run-stapel-seiten-tests.mjs` (6, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (4). `pdf-rein-probe --ohne-rein` schaltet beides aus.
 - `GEBIET_NAME` aus 0.4.55 ist wieder weg: die neue Maske lässt „Bezirk Tempelhof-Schöneberg“ selbst weitgehend in Ruhe (`run-maske-tabelle-tests` 78).

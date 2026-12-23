@@ -92,4 +92,17 @@ const { FREMD_NEIN } = await import(pathToFileURL(`${W}/src/fremd-frage.ts`).hre
   }
   soll("7 Überschriften nebeneinander bleiben", auftrag("Kaltmiete      Nebenkosten      Gesamtmiete").includes("Kaltmiete      Nebenkosten      Gesamtmiete"));
 }
+// 8) Mehrere Teile im selben Auftrag (Vergleich 0.4.55 → 0.4.56 auf dem echten Weg): war der Ort aus einem früheren Teil schon als Name bekannt, blieb mit der Maske aus FA #474 die Straße ohne Straßenwort lesbar
+{
+  const st = (text) => ({ kennung: "D01", pfad: "D01", art: "text", text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false }), KO = { verdecken: [], bleibt: [] };
+  const zur = (t, map) => { for (let n = 0; n < 3; n++) for (const [k, v] of Object.entries(map)) t = t.split(k).join(v); return t; };
+  const WEG = { "Auftrag": (t, v) => { const r = M.auftragMaskierenBreit(p, [st(t)], KO, v); return { text: r.stuecke[0].fassung.replace(/^⟦PSEUDO[^⟧]*⟧\s*/, ""), map: r.map }; }, "Co-Pilot": (t, v) => { const r = O.organizerTor(p, []).verdecken(t, v); return { text: r.text.replace(/^⟦PSEUDO[^⟧]*⟧\s*/, ""), map: r.map }; } };
+  const T = ["Herrn Jorin Brinkholm\nHafenkante 3a\n00102 Beispielstadt-Nord\n\nBeispielstadt-Nord, 12.02.2026", "Herrn Jorin Brinkholm, Hafenkante 3a, 00102 Beispielstadt-Nord, zahlt", "Anschrift: Hafenkante 3a, 00102 Beispielstadt-Nord. Frist bis 12.03.2027"];
+  for (const [weg, tun] of Object.entries(WEG)) for (const [was, vor] of [["Ort noch unbekannt", {}], ["Ort aus einem früheren Teil bekannt", { "⟦NAME-1⟧": "Beispielstadt-Nord" }], ["Teil des Orts bekannt", { "⟦NAME-1⟧": "Beispielstadt" }]]) {
+    const da = T.map((t) => { const r = tun(t, vor); return [t, r.text, zur(r.text, r.map)]; }).filter(([t, e, z]) => /Hafenkante|3a|00102/.test(e) || z !== t);
+    soll(`8 ${weg}, ${was}: Straße und Postleitzahl verdeckt, Rückweg genau`, !da.length, da.map((x) => x[1]).join(" | "));
+  }
+  const u = WEG.Auftrag("Bescheid über Pflegegeld\n\nIm Auftrag\n\nTestfeld-Laux\n", { "⟦NAME-1⟧": "Testfeld" }).text; soll("8 Unterschrift nur mit Nachnamen („Im Auftrag⏎⏎Testfeld-Laux“) verdeckt", !/Testfeld|Laux/.test(u), u);
+  for (const t of ["Im Auftrag\n\nBuchhaltung\n", "Im Auftrag\n\nSachbearbeitung\n"]) { const e = WEG.Auftrag(t, {}).text; soll(`8 bleibt lesbar: ${t.replace(/\n+/g, "⏎")}`, e.includes(t.trim().split("\n")[2]), e); }
+}
 console.log(`KI-Wege: ${gruen} grün · ${rot} ROT`); process.exit(rot ? 1 : 0);

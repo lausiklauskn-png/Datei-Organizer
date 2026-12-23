@@ -1434,6 +1434,7 @@ export function HilfeSeite({ gehe }: P) {
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Datenschutz: Steht Text in einer anderen Sprache darin, fragt der Organizer, bevor etwas an eine KI geht – Namen und Anschriften werden dort nicht sicher verdeckt. Bei „Nicht weitergeben“ bleiben nur diese Briefe zurück.</li>
         <li>Datenschutz: Namen und Nummern in Dateinamen, zwei Namen nebeneinander und Rufnummern am Satzende sind für die KI jetzt auch verdeckt.</li>
+        <li>„Direkt mit Claude“: Wechselst du während des Sortierens die Seite, läuft es weiter und die Vorschläge bleiben da.</li>
         <li>Texterkennung „Genau“: hängt unter Windows nicht mehr. Fällt sie doch einmal aus, liest „Schnell“ die Seite und macht bis zum Neustart weiter.</li>
         <li>Spracheingabe: Ein Stopp gilt jetzt immer sofort – das Mikrofon bleibt nicht mehr an, wenn du tippst, bevor es richtig offen ist.</li>
         <li>Datenschutz: Hinter einer Straße sind für die KI jetzt auch Postleitzahl und Ort ganz verdeckt, auch „Bad …“ oder „… am …“.</li>
