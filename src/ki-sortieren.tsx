@@ -566,7 +566,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const liste = (await erstellen(verdeckenExtra, { ohneRueckfragen: true, anzahl: DIREKT_TEIL, ohnePfade: schon })) || [];
     if (!liste.length) return; // nichts offen – erstellen() hat es gesagt
     const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
-    const offen = liste.filter((a) => Object.keys(a.fassung).some((kn) => { const d = nach.get(a.pfad[kn]); return !!d && offenFuerKi(d); }));
+    const offen = liste.filter((a) => Object.keys(a.fassung).some((kn) => { const d = nach.get(a.pfad[kn]); return !!d && (mitFertigen || offenFuerKi(d)); })); // 0.4.57: gewählte Fertige gehen mit (vorher „0 Schriftstücke gesendet“)
     const ctrl = new AbortController(); let vorschlaege = 0, ohneHaken = 0, fehler = "", gesendet = 0, k = 0;
     const gruende: string[] = bleibt ? [bleibt] : []; // je Teil, was nicht geklappt hat – steht danach in der bleibenden Schlusszeile
     // Warteschlange: ein Fehler betrifft nur seinen Teil; „abgeschnitten“ (FA #419: Fehler statt Teiltext) → der Teil wird einmal halbiert und neu geschickt

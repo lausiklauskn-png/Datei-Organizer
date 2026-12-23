@@ -10,7 +10,7 @@ const ZEIGEN = 8;
 export function VorbildAngebotKarte({ z }: { z: AppZustand }) {
   const a = z.vorbildAngebot;
   const [aus, setAus] = useState<Set<string>>(new Set()), [alle, setAlle] = useState(false);
-  useEffect(() => { setAus(new Set()); setAlle(false); }, [a]);
+  useEffect(() => { setAus(new Set(a?.liste.filter((x) => x.aus).map((x) => x.pfad))); setAlle(false); }, [a]);
   if (!a) return null;
   const nach = new Map(z.dateien.map((d) => [d.pfad, d])), liste = a.liste.filter((x) => nach.has(x.pfad)); if (!liste.length) return null;
   const an = liste.filter((x) => !aus.has(x.pfad)), gruende = [...new Set(liste.map((x) => x.grund))];

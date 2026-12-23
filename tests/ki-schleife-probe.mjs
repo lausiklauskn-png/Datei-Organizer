@@ -35,11 +35,11 @@ const HUELLE = () => { window.__fragen = 0; const f = window.__fall;
     return "```json\n" + JSON.stringify({ auftrag: id, plan: ks.map((x) => ({ kennung: x, fach: "Rente, Arbeit & Sozialversicherung", art: "Gehaltsabrechnung", absender: f === "schreibung" ? "Probhandel" : "Fremdfirma Beispiel GmbH", sicher: f === "niedrig" ? "niedrig" : "hoch", begruendung: "Lohn." })) }) + "\n```"; } }) }; };
 const idb = (p, wert) => p.evaluate((w) => new Promise((ok) => { const r = indexedDB.open("DateiOrganizer1", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => { const s = r.result.transaction("kv", w ? "readwrite" : "readonly").objectStore("kv"), q = w ? s.put(w, "zustand") : s.get("zustand"); q.onsuccess = () => { const v = q.result; r.result.close(); ok(v); }; }; }), wert);
 const browser = await chromium.launch(); const { kernStand } = await import("./_kern-stand.mjs");
-async function seite(fall) {
+async function seite(fall, liste = [jan, feb]) {
   const k = await browser.newContext({ viewport: { width: 1280, height: 900 } }), stand = await kernStand(WURZEL);
   await k.addInitScript(([f, s]) => { window.__fall = f; localStorage.setItem("do-ki-rueckfragen", "aus"); localStorage.setItem("do-kern-stand-v1", s); }, [fall, stand]); await k.addInitScript(HUELLE);
   const p = await k.newPage(); p.setDefaultTimeout(GEGEN ? 6000 : 15000); p.dialoge = []; p.ja = false; p.on("dialog", (d) => { p.dialoge.push(d.message()); void (p.ja ? d.accept() : d.dismiss()); });
-  await p.goto(basis + "#ordner"); await p.waitForTimeout(700); await idb(p, { dateien: [jan, feb], stufe: 5, verlauf: [], regeln: [], ordnerName: "Lohn", quelle: "auswahl" });
+  await p.goto(basis + "#ordner"); await p.waitForTimeout(700); await idb(p, { dateien: liste, stufe: 5, verlauf: [], regeln: [], ordnerName: "Lohn", quelle: "auswahl" });
   await p.reload(); await p.waitForTimeout(2500); await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForSelector("[data-ki-sortieren]"); await p.waitForTimeout(500); return { k, p };
 }
 const info = (p) => p.locator("[data-ki-info]").first().innerText().catch(() => ""), fragen = (p) => p.evaluate(() => window.__fragen);
@@ -65,6 +65,10 @@ try {
     soll("gemerkt werden nur Hash und Zahl, kein Name", await p.evaluate(() => { const v = localStorage.getItem("do-ki-versuche-v1") || ""; return v.length > 4 && !/februar|Lohn|Prob/i.test(v); })); await k.close(); }
   { console.log("G: nur andere Schreibung („Probhandel“ statt „Probhandel KG“)"); const { k, p } = await seite("schreibung"); const t = await runde(p); console.log(`    ${t.slice(0, 300)}`); const d = (await idb(p)).dateien.find((x) => x.pfad.endsWith("februar.pdf"));
     soll(`kein Widerspruch: Datei fertig, bestätigter Name bleibt (${d.felder.absender?.wert}, sicher ${d.felder.absender?.sicher})`, d.felder.absender?.wert === "Probhandel KG" && d.felder.absender?.sicher === true && /1 Datei fertig sortiert/.test(t)); await k.close(); }
+  { console.log("A: „Mit KI einordnen“ an einer angehakten Datei – die übrigen angehakten der Gruppe");
+    const drei = ["a", "b", "c"].map((n) => { const d = brief(n, n, { absender: W(`Amt ${n}`, true, "von dir bestätigt", "du"), kategorie: W("Finanzen & Konten", true, "von dir bestätigt", "du") }); d.felder.nummern = []; d.volltext = d.kopfText = `Schreiben ${n} vom Amt\nWir teilen Ihnen den Stand Ihres Vorgangs mit, bitte aufbewahren.`; d.vorgang = "Gemeinsamer Vorgang"; d.bestaetigt = { absender: true, kategorie: true }; d.haken = true; d.hakenFp = FP.map((k) => d.felder[k]?.wert ?? "").join("\u241f"); return d; });
+    const { k, p } = await seite("gut", drei); await p.locator("[data-sicherliste] [data-stift]").first().click(); await p.locator("button:has-text(\"Mit KI einordnen\")").first().click(); await p.waitForTimeout(500); console.log(`    ${(await runde(p)).slice(0, 260)}`); const t = await p.locator("[data-vorbild-angebot]").innerText().catch(() => ""); console.log(`    ${t.replace(/\n/g, " | ").slice(0, 200)}`);
+    soll("Rückfrage „auch bei 2 weiteren …?“ nach der KI", /2 weiteren/.test(t) && /mit angehakt/.test(t)); await k.close(); }
   { console.log("N: Claude unsicher"); const { k, p } = await seite("niedrig"); const t = await runde(p, false); console.log(`    ${t.slice(0, 260)}`); soll("die Schlusszeile sagt, dass der Haken fehlt und die Datei sonst offen bleibt", /ohne Haken/.test(t) && /offen/.test(t)); await k.close(); }
 } catch (e) { rot++; console.log(`  ✗ ROT: abgebrochen – ${String(e.message || e).split("\n")[0]}`); }
 await browser.close(); server.close(); console.log(`KI-Schleife: ${gruen} grün, ${rot} rot`); process.exit(rot ? 1 : 0);

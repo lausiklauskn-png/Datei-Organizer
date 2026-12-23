@@ -26,4 +26,15 @@ if (!gleicheFuerFeld) soll("Rückfrage „auch bei den anderen?“ gibt es", fal
   soll("ohne lesbare Nummer: gleicher Arbeitgeber wird vorgeschlagen, nicht still übernommen", gleicheFuerFeld(a, "betrifft", "Herr", [a, ohne])[0]?.grund === "gleicher Arbeitgeber" && person(vorbildAbgleich([a, ohne]).dateien, 1).wert === "Ole Falsch");
   const ag = D({ absender: HAND("Probhandel KG") }), ag2 = D({ absender: JA("Falscher Kopf") }); soll("Arbeitgeber berichtigt: gleiche Personalnummer wird vorgeschlagen", gleicheFuerFeld(ag, "absender", "Falscher Kopf", [ag, ag2]).length === 1);
 }
+{ // Betriebsnummer (erfundene Nummern)
+  const bn = (x) => erkenneNummern(x).find((y) => y.art === "Betriebsnummer")?.wert;
+  soll("Betriebsnummer des Arbeitgebers erkannt", ["Arbeitgeber (Betriebsnr. 99000011)", "Betriebsnummer: 99000011", "Betriebsnummer des Arbeitgebers:\n99000011", "Betriebs-Nr. 99000011"].every((x) => bn(x) === "99000011"));
+  soll("die der Krankenkasse zählt nicht", bn("Krankenkasse Beispiel, Betriebsnummer 99000022") === undefined && bn("Krankenkasse Beispiel, Betriebsnummer 99000022\nArbeitgeber Betriebsnr. 99000011") === "99000011");
+  const M = (nr, felder) => { const t = `Meldebescheinigung zur Sozialversicherung\nArbeitgeber (Betriebsnr. 99000011)\nPersonalnummer ${nr}\nBeschäftigungszeit`; return { ...D(felder), volltext: t, kopfText: t, felder: { schriftstueck: w("Bescheinigung", true), nummern: erkenneNummern(t), ...felder } }; };
+  const a = M("004711", { absender: HAND("Probhandel KG"), kategorie: HAND("Rente, Arbeit & Sozialversicherung"), betrifft: HAND("Mara Testfeld") }), b = M("004711", { absender: JA("Arbeitgeber"), kategorie: JA("Unklar"), betrifft: JA("Ole Falsch") }), c = M("004799", { absender: JA("Arbeitgeber"), kategorie: JA("Unklar"), betrifft: JA("Kim Kollege") });
+  const wer = (f, von) => (gleicheFuerFeld ? gleicheFuerFeld(a, f, von, [a, b, c]).map((x) => x.pfad) : []);
+  soll("Absender und Bereich: alle mit derselben Betriebsnummer werden vorgeschlagen", wer("absender", "Arbeitgeber").length === 2 && wer("kategorie", "Unklar").length === 2); soll("Person: nicht beim Kollegen mit anderer Personalnummer", wer("betrifft", "Ole Falsch").join() === b.pfad);
+  const { absenderKurz } = await import(pathToFileURL(`${W}/src/namens-vorschlag.ts`).href);
+  soll("Titel ohne abgeschnittene Klammer", absenderKurz("Arbeitgeber (Betriebsnr. 99000011)") === "Arbeitgeber 99000011" && absenderKurz("Probhandel (Zweigstelle Nord) KG") === "Probhandel" && absenderKurz("Beispiel Logistik GmbH") === "Beispiel Logistik", absenderKurz("Arbeitgeber (Betriebsnr. 99000011)"));
+}
 console.log(`Korrektur wandert: ${gruen} grün, ${rot} rot`); process.exit(rot ? 1 : 0);

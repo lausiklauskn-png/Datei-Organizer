@@ -37,7 +37,7 @@ const PERSONEN_KEY = "do-personen-stand-v1";
 import { fortsetzen, passt, schluessel, type Lauf } from "./lauf.ts";
 import { erkenneArt, sha256Hex } from "../lib/dateiart.ts";
 import { ArbeitSpeicher, arbeitAnzeige, arbeitFehler, arbeitFrei, alterOrdnerLesen, texteUebernehmen, arbeitGemerkt, arbeitKennung, arbeitGetrennt, arbeitGetrenntMerken, arbeitGetrenntWeg, arbeitMoeglich, arbeitUmziehen, arbeitVergessen, arbeitWaehlen, blockBedarf, leistungMessen, leistungText, mbText, schlank, speicherReicht, type Arbeitsordner, type Leistung, TEXT_IM_SPEICHER } from "./arbeit.ts";
-import { OrdnerSeite, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
+import { OrdnerSeite, gruppenNachAbsender, SortierenSeite, FindenSeite, VerlaufSeite, AkteSeite, HilfeSeite, EinstellungenSeite } from "./seiten.tsx";
 import { LandkarteSeite } from "./landkarte.tsx";
 import { installHoeren, installMoeglich, installieren } from "./installieren.ts";
 import { rahmen, rahmenVorgang, rahmenSpeicherFrei, RAHMEN_LEEREN, antwortFehler, antwortUnterwegs, RAHMEN_BRIEF, type Rahmen, type BriefStand } from "./rahmen.ts";
@@ -103,6 +103,15 @@ export type SeitenId = "ordner" | "sortieren" | "finden" | "verlauf" | "akte" | 
 export type FindenZiel = { sicht: string; knoten?: string; nr: number } | null;
 export type Meldung = { text: string; art?: "halt" | "fehler" } | null;
 /** 2.28.131: Angebot nach dem Umbenennen – dieselbe Gruppe nach dem Muster benennen (Vorschau alt → neu); `erledigt` = alte Namen für „Rückgängig“. */
+export type VorbildAngebot = { pfad: string; feld: VorbildFeld; wert: string; liste: Array<{ pfad: string; alt: string; grund: string; /** von Hand gesetzt: ab Werk ohne Haken */ aus?: boolean }> };
+/** 0.4.57 (HS5/Klaus 23.12.): was mit dieser Datei zusammen angehakt ist – in „Bitte prüfen“ die gewählten, in „Fertig sortiert“ die bestätigten derselben Gruppe
+ *  (dort heißt der Haken „bestätigt“; über die Gruppe hinaus träfe es jede fertige Datei). */
+const mitAngehakt = (d: Datei, alle: Datei[], wahl: Set<string>): Datei[] => {
+  if (wahl.has(d.pfad)) return alle.filter((x) => x.pfad !== d.pfad && wahl.has(x.pfad));
+  if (!hakenGilt(d)) return [];
+  const g = gruppenNachAbsender(alle.filter((x) => !gesperrt(x) && gesiebt(x))).find((y) => y.name && y.dateien.some((x) => x.pfad === d.pfad));
+  return (g?.dateien || []).filter((x) => x.pfad !== d.pfad && hakenGilt(x));
+};
 export type TitelAngebot = { vorlage: string; muster: TitelMuster; liste: Array<{ pfad: string; alt: string; neu: string }>; /** 0.4.57: gehören dazu, bleiben aber: Angabe fehlt bzw. der Name käme doppelt vor */ ohneAngabe?: string[]; doppelt?: string[]; erledigt?: Map<string, string> };
 /** Neuer Name mit der Endung der Datei. */
 export const mitEndung = (d: Datei, t: string) => { const endung = /\.[a-z0-9]{2,5}$/i.exec(d.name)?.[0] || ""; return endung && !t.toLowerCase().endsWith(endung.toLowerCase()) ? t + endung : t; };
@@ -130,7 +139,8 @@ function useOrganizer() {
   const [verlauf, setVerlauf] = useState<Korrektur[]>([]);
   const [regeln, setRegeln] = useState<Lernregel[]>([]);
   /** 0.4.57: „Auch bei n weiteren übernehmen?“ nach einer Korrektur von Hand */
-  const [vorbildAngebot, setVorbildAngebot] = useState<{ pfad: string; feld: VorbildFeld; wert: string; liste: Array<{ pfad: string; alt: string; grund: string }> } | null>(null);
+  const [vorbildAngebote, setVorbildAngebote] = useState<VorbildAngebot[]>([]); const vorbildAngebot = vorbildAngebote[0] || null;
+  const auswahlRef = useRef<Set<string>>(new Set()); // Haken in „Bitte prüfen“ (SortierenSeite meldet sie)
   const [titelAngebot, setTitelAngebot] = useState<TitelAngebot | null>(null);
   const regelnRef = useRef<Lernregel[]>([]); regelnRef.current = regeln;
   const [ordnerName, setOrdnerName] = useState("");
@@ -781,6 +791,18 @@ function useOrganizer() {
     setMeldung({ text: "Ein Sieb zurück. Korrekturen aus diesem Sieb sind zurückgenommen." });
   }, []);
 
+  /** Für jedes geänderte Feld: wer trägt noch einen anderen Wert – gleiche Nummer/Arbeitgeber oder mit angehakt? */
+  const angebotMachen = (paare: Array<[Datei, Datei]>, felder: readonly string[]) => {
+    const l: VorbildAngebot[] = [], basis = dateienRef.current.filter((x) => !gesperrt(x) && !x.doppeltVon && x.stufe >= 2);
+    const best = (x: Datei, g: VorbildFeld) => hakenGilt(x) || (!!x.felder[g]?.wert && (!!x.bestaetigt?.[g] || x.felder[g]!.quelle === "du" || x.felder[g]!.quelle === "ki"));
+    for (const [alt, neu] of paare) for (const f of VORBILD_FELDER) {
+      const zu = neu.felder[f]?.wert, von = alt.felder[f]?.wert ?? ""; if (!felder.includes(f) || !zu || zu === von) continue;
+      const liste: VorbildAngebot["liste"] = gleicheFuerFeld(neu, f, von, basis, best), da = new Set(liste.map((x) => x.pfad));
+      for (const x of mitAngehakt(alt, basis, auswahlRef.current)) if (!da.has(x.pfad) && x.felder[f]?.wert !== zu) liste.push({ pfad: x.pfad, alt: x.felder[f]?.wert || "", grund: "mit angehakt", ...(x.felder[f]?.quelle === "du" && /^von dir (?:korrigiert|geändert)/.test(x.felder[f]?.grund || "") ? { aus: true } : {}) });
+      if (liste.length) l.push({ pfad: neu.pfad, feld: f, wert: zu, liste });
+    }
+    setVorbildAngebote(l);
+  };
   const aendern = useCallback((pfad: string, feld: FeldName, zu: string) => {
     const d = dateien.find((x) => x.pfad === pfad);
     if (!d) return;
@@ -793,10 +815,7 @@ function useOrganizer() {
     setVerlauf((v) => [...v, k]);
     setDateien((alle) => regelnAufAlle(alle.map((x) => x.pfad === pfad ? neu : x), neueRegeln));
     // 0.4.57 (HS5/Klaus 23.12.): die Korrektur wandert mit – was offen ist, folgt von selbst (Vorbild), bei schon Bestätigtem fragt die Karte
-    if (von !== zu && (VORBILD_FELDER as readonly string[]).includes(feld)) {
-      const f = feld as VorbildFeld, liste = gleicheFuerFeld(neu, f, von, dateien.filter((x) => !gesperrt(x) && !x.doppeltVon && x.stufe >= 2), (x, g) => hakenGilt(x) || (!!x.felder[g]?.wert && (!!x.bestaetigt?.[g] || x.felder[g]!.quelle === "du" || x.felder[g]!.quelle === "ki")));
-      setVorbildAngebot(liste.length ? { pfad, feld: f, wert: zu, liste } : null);
-    }
+    if (von !== zu) angebotMachen([[d, neu]], [feld]);
     setUebergabeFehler((f) => { if (!(pfad in f)) return f; const n = { ...f }; delete n[pfad]; return n; }); // geändert/bestätigt: der alte Grund der Akte gilt nicht mehr
   }, [dateien, regeln]);
 
@@ -940,6 +959,8 @@ function useOrganizer() {
     const fertig = regelnAufAlle(alle, r);
     const offenL = fertig.filter((d) => !gesperrt(d) && !d.doppeltVon && offenFuerKi(d)), offen = offenL.length;
     const gesund = offenL.filter(istGesundheit).length; // HS4 17.12.: zurückgehaltene Gesundheitsunterlagen beim Namen nennen
+    // 0.4.57: „Mit KI einordnen“ an EINER Datei – dieselbe Rückfrage wie nach dem Stift
+    if (liste.length === 1) { const alt = dateienRef.current.find((x) => x.pfad === liste[0].pfad), n1 = fertig.find((x) => x.pfad === liste[0].pfad); if (alt && n1) angebotMachen([[alt, n1]], VORBILD_FELDER); }
     setRegeln(r); setVerlauf((v) => [...v, ...neuV]); dateienRef.current = fertig; stufeRef.current = 5; setDateien(fertig); setStufe(5);
     const gText = gesund ? `${gesund} ${gesund === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet` : "";
     setMeldung(offen ? { text: `Sortierplan übernommen bei ${stueck === 1 ? "1 Datei" : `${stueck} Dateien`}. ${gesund === offen ? `${gText} (gehen ab Werk nicht an die KI) – bitte selbst einordnen.` : `Noch ${offen} offen${gesund ? `, davon ${gText}` : ""} – weiter mit dem nächsten Auftrag unten bei „Mit großer KI sortieren“ (oder sie waren nicht dabei).`}`, art: "halt" }
@@ -1392,7 +1413,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { vorbildAngebot, vorbildAngebotWeg: () => setVorbildAngebot(null), alterOrdner, alterOrdnerFertig, speicherVoll, fassungAblegen, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, nochOffen: (pfade: string[]) => { const s = new Set(pfade); return dateienRef.current.filter((d) => s.has(d.pfad) && !gesperrt(d) && offenFuerKi(d)); }, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { vorbildAngebot, vorbildAngebotWeg: () => setVorbildAngebote((l) => l.slice(1)), auswahlMerken: (l: string[]) => { auswahlRef.current = new Set(l); }, alterOrdner, alterOrdnerFertig, speicherVoll, fassungAblegen, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, nochOffen: (pfade: string[]) => { const s = new Set(pfade); return dateienRef.current.filter((d) => s.has(d.pfad) && !gesperrt(d) && offenFuerKi(d)); }, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {

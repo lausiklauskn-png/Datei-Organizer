@@ -743,7 +743,7 @@ strong.mit-mitte > .name-link { display: block; text-align: left; min-width: 0; 
 
 /* 0.4.44 Punkt 9: Gruppe je Absender in „Fertig sortiert“ – schmale Kopfzeile (≤ 28 px), Haken bestätigt die Gruppe */
 .absender-gruppe + .absender-gruppe, .absender-gruppe + .pruef-zeile { margin-top: .25rem; }
-.gruppe-kopf { display: flex; align-items: center; min-height: 0; padding: .125rem .25rem; font-size: .8125rem; font-weight: 600; color: var(--navy); }
+.gruppe-kopf { display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 0; padding: .125rem .25rem; font-size: .8125rem; font-weight: 600; color: var(--navy); }
 .gruppe-kopf .alle-wahl { gap: .375rem; }
 /* 0.4.45: Wahl „Direkt mit Claude | Kopieren“ – Auswahlreihe, die aktive Wahl hervorgehoben (kein Kasten) */
 .weg-wahl { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0 0 .5rem; }

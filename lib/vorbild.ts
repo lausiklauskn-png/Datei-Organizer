@@ -29,6 +29,8 @@ export const VORBILD_GRUND = "wie bestätigtes Dokument";
 const WEITER: Record<string, VorbildFeld[]> = {
   Konto: ["absender", "betrifft", "kategorie", "schriftstueck"],
   Personalnummer: ["absender", "betrifft", "kategorie", "schriftstueck"],
+  // 0.4.57: die Betriebsnummer nennt den Arbeitgeber, steht aber auch in Briefen der Krankenkasse und bei jedem Kollegen → von selbst nur der Bereich, den Rest fragt die Karte (`gleicheFuerFeld`)
+  Betriebsnummer: ["kategorie"],
   Kundennummer: ["absender", "betrifft", "kategorie"],
   Vertragsnummer: ["absender", "betrifft", "kategorie"],
   // Messung Prüfstapel 19.12.: Einladung und Beitragsrechnung desselben Vereins gehören in verschiedene Bereiche
@@ -41,7 +43,7 @@ const WEITER: Record<string, VorbildFeld[]> = {
   // ein Auto fahren mehrere (Halter ≠ Fahrer) → nur der Bereich, und nur bei genau einem Kennzeichen im Dokument
   Kennzeichen: ["kategorie"],
 };
-const WORT: Record<string, string> = { Konto: "Konto", Personalnummer: "Personalnummer", Kundennummer: "Kundennummer", Vertragsnummer: "Vertrags-/Versicherungsnummer",
+const WORT: Record<string, string> = { Konto: "Konto", Personalnummer: "Personalnummer", Betriebsnummer: "Betriebsnummer", Kundennummer: "Kundennummer", Vertragsnummer: "Vertrags-/Versicherungsnummer",
   Mitgliedsnummer: "Mitgliedsnummer", Steuernummer: "Steuernummer", Zählernummer: "Zählernummer", Aktenzeichen: "Aktenzeichen", Kennzeichen: "Kennzeichen" };
 
 export type Kennung = { art: string; wert: string };
@@ -50,11 +52,11 @@ const norm = (s: string) => s.toUpperCase().replace(/[\s.\-/]/g, "");
 // Konto aus dem Kopf eines Kontoauszugs: lib/konto.ts (2.28.131 dorthin gezogen, die Siebe brauchen es auch)
 export { ibanGueltig, ibanBerichtigen, kontoKennung, kontoinhaber } from "./konto.ts";
 
-const PERSONALNUMMER = new WeakMap<object, Array<{ art: string; wert: string }>>();
-function personalnummerAus(d: Pick<Datei, "felder" | "kopfText" | "volltext">) {
-  let v = PERSONALNUMMER.get(d); if (v) return v;
-  const t = d.volltext || d.kopfText || ""; v = /pers|mitarbeiter/i.test(t) ? erkenneNummern(t).filter((n) => n.art === "Personalnummer") : [];
-  PERSONALNUMMER.set(d, v); return v;
+const AUS_TEXT = new WeakMap<object, Array<{ art: string; wert: string }>>();
+function ausText(d: Pick<Datei, "felder" | "kopfText" | "volltext">) {
+  let v = AUS_TEXT.get(d); if (v) return v;
+  const t = d.volltext || d.kopfText || ""; v = /pers|mitarbeiter|betriebs/i.test(t) ? erkenneNummern(t).filter((n) => n.art === "Personalnummer" || n.art === "Betriebsnummer") : [];
+  AUS_TEXT.set(d, v); return v;
 }
 /** 0.4.57: kurze Personalnummern („1023“) vergibt jeder Arbeitgeber – unter sechs Zeichen gilt ein Vorbild nur, wenn sein Arbeitgeber auch in diesem Text steht. */
 function kennungGilt(k: Kennung, arbeitgeber: string | undefined, d: Datei): boolean {
@@ -69,7 +71,7 @@ export function kennungenVon(d: Pick<Datei, "felder" | "kopfText" | "volltext">)
   const aus: Kennung[] = [];
   const nummern = [...(d.felder.nummern || [])], kz = nummern.filter((n) => n.art === "Kennzeichen").length;
   // 0.4.57: Abrechnungen von vor dem Update tragen „Pers.-Nr.“ noch nicht in den Nummern – aus dem Text nachholen
-  if (!nummern.some((n) => n.art === "Personalnummer")) nummern.push(...personalnummerAus(d));
+  nummern.push(...ausText(d).filter((n) => !nummern.some((x) => x.art === n.art)));
   for (const n of nummern) if (WEITER[n.art] && n.art !== "Konto") {
     const w = norm(n.wert);
     // keine Platzhalter („000000“, „XXXX“), mindestens 3 Zeichen mit Ziffer; Kennzeichen nur, wenn es das einzige ist
@@ -239,12 +241,12 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
 export function gleicheFuerFeld(d: Datei, f: VorbildFeld, von: string, dateien: Datei[], bestaetigt: (d: Datei, f: VorbildFeld) => boolean = bestaetigtVorgabe): Array<{ pfad: string; alt: string; grund: string }> {
   const zu = d.felder[f]?.wert; if (!zu || leerWert(zu)) return [];
   const klein = (s?: string) => (s || "").toLocaleLowerCase("de").replace(/\s+/g, " ").trim(), lohn = (x: Datei) => istGehaltsabrechnung(x.volltext || x.kopfText || "");
-  const eigene = kennungenVon(d).filter((k) => WEITER[k.art].includes(f)), ag = f === "absender" ? von : d.felder.absender?.wert, meinLohn = lohn(d);
+  const eigene = kennungenVon(d).filter((k) => k.art === "Betriebsnummer" || WEITER[k.art].includes(f)), selbst = eigene.filter((k) => WEITER[k.art].includes(f)), ag = f === "absender" ? von : d.felder.absender?.wert, meinLohn = lohn(d);
   return dateien.flatMap((x) => {
     const w = x.felder[f]; if (x.pfad === d.pfad || w?.wert === zu || vonHand(w)) return [];
-    if (!bestaetigt(x, f) && !/bitte prüfen/.test(w?.grund || "") && (!w?.wert || !w.sicher || istVorbildWert(w)) && eigene.length) { if (kennungenVon(x).some((k) => eigene.some((e) => e.art === k.art && e.wert === k.wert))) return []; } // folgt von selbst
+    if (!bestaetigt(x, f) && !/bitte prüfen/.test(w?.grund || "") && (!w?.wert || !w.sicher || istVorbildWert(w)) && selbst.length) { if (kennungenVon(x).some((k) => selbst.some((e) => e.art === k.art && e.wert === k.wert))) return []; } // folgt von selbst
     const k = kennungenVon(x).find((n) => eigene.some((e) => e.art === n.art && e.wert === n.wert) && kennungGilt(n, f === "absender" ? zu : ag, x));
-    if (k) return [{ pfad: x.pfad, alt: w?.wert || "", grund: `gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` }];
+    if (k && !(k.art === "Betriebsnummer" && f === "betrifft" && verschiedeneNummer(d, x))) return [{ pfad: x.pfad, alt: w?.wert || "", grund: `gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` }];
     if (meinLohn && f !== "schriftstueck" && klein(ag) && klein(x.felder.absender?.wert) === klein(ag) && lohn(x)
       && !(f === "betrifft" && verschiedeneNummer(d, x))) return [{ pfad: x.pfad, alt: w?.wert || "", grund: "gleicher Arbeitgeber" }];
     return [];
