@@ -135,6 +135,26 @@ function karteHolen(start = Date.now()) {
   requestAnimationFrame(() => { k.scrollIntoView({ behavior: "smooth", block: "start" }); k.classList.add("ki-hervor"); setTimeout(() => k.classList.remove("ki-hervor"), 1800); });
 }
 const useKiNur = () => useSyncExternalStore((h) => { kiNurHoerer.add(h); return () => { kiNurHoerer.delete(h); }; }, () => kiNur);
+// 0.4.57 (HS5/Klaus 23.12.2026: dieselbe Datei 3–4-mal an Claude geschickt, jedes Mal wieder offen): je Datei wird gezählt, wie oft Claude sie schon beantwortet hat.
+// Nach zwei Mal geht sie nur noch nach Rückfrage hinaus, und es steht da, warum sie offen ist. Gemerkt wird nur ein Hash der Datei und die Zahl.
+export const KI_VERSUCHE_MAX = 2;
+const VERSUCHE_KEY = "do-ki-versuche-v1";
+const versuche = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(VERSUCHE_KEY) || "{}") || {}; } catch { return {}; } };
+const versucheVon = (d: Datei) => versuche()[kurzHash(identVon(d))] || 0;
+function versuchMerken(l: Datei[]) { const v = versuche(); for (const d of l) { const h = kurzHash(identVon(d)), n = (v[h] || 0) + 1; delete v[h]; v[h] = n; } try { localStorage.setItem(VERSUCHE_KEY, JSON.stringify(Object.fromEntries(Object.entries(v).slice(-2000)))); } catch { /* nur zählen, nie blockieren */ } }
+const FELD_WORT: Record<string, string> = { schriftstueck: "Art", kategorie: "Bereich", absender: "Absender", betrifft: "Person", datum: "Datum", frist: "Frist" };
+/** Die KI widerspricht einem von dir bestätigten Dokument mit derselben Nummer – das kann sie nicht selbst entscheiden, noch einmal fragen hilft nie. */
+const kiWiderspruch = (d: Datei) => (offeneFelder(d) as Array<keyof Datei["felder"]>).some((f) => /die KI sagt „/.test((d.felder[f] as { grund?: string } | undefined)?.grund || ""));
+/** Derselbe Name in anderer Schreibung? Absender: gleich bis auf die Rechtsform. Person: gleich bis auf die Anrede oder den fehlenden Vornamen. */
+export function gleicherName(feld: string, a: string, b: string): boolean {
+  if (feld !== "absender" && feld !== "betrifft") return false;
+  const teile = (t: string) => t.toLocaleLowerCase("de").replace(/\b(?:gmbh|mbh|ag|kg|kgaa|ohg|gbr|ug|se|e\. ?v\.?|ev|eg|co|haftungsbeschränkt|herrn?|frau|dr)\b\.?/gu, " ").split(/[^\p{L}\d]+/u).filter(Boolean);
+  const x = teile(a), y = teile(b); if (!x.length || !y.length) return false;
+  if (x.join(" ") === y.join(" ")) return true;
+  return feld === "betrifft" && (x.length === 1 || y.length === 1) && x[x.length - 1] === y[y.length - 1];
+}
+/** „Absender: bestätigtes Dokument sagt „X“ – die KI sagt „Y““ – warum die Datei noch offen ist */
+export const warumOffen = (d: Datei) => (offeneFelder(d) as Array<keyof Datei["felder"]>).slice(0, 2).map((f) => { const g = ((d.felder[f] as { grund?: string } | undefined)?.grund || "").replace(/^wie bestätigtes Dokument:\s*/, "bestätigt ist ").replace(/,?\s*bitte prüfen$/, ""); return `${FELD_WORT[f] || f}${g ? ` (${g})` : " fehlt"}`; }).join(", ");
 export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const fid = useFormularId(); // 0.4.44: EIN Bearbeiten-Formular seitenweit
   const kandidaten = useMemo(() => z.dateien.filter((d) => !gesperrt(d) && !d.doppeltVon && textVon(d).trim().length > 20), [z.dateien]);
@@ -532,12 +552,23 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     // Grenze der Akte (max_tokens), eine abgeschnittene Antwort trifft nur wenige Briefe
     // 2.28.124 (Klaus: „27, 50 oder 1500 Briefe“): was schon einen Vorschlag hat, bleibt stehen und geht nicht noch einmal hinaus („weiter“)
     const schon = new Set(zeilen.map((x) => x.pfad));
+    const neuDran = teilAlle.filter((d) => !schon.has(d.pfad)), oft = neuDran.filter((d) => kiWiderspruch(d) || versucheVon(d) >= KI_VERSUCHE_MAX);
+    let bleibt = "";
+    if (oft.length) {
+      const liste3 = oft.slice(0, 3).map((d) => `${listenName(d)}: ${warumOffen(d) || "schon fertig sortiert"}`).join("; ") + (oft.length > 3 ? ` und ${oft.length - 3} weitere` : "");
+      const eine = oft.length === 1;
+      bleibt = `${eine ? "Nicht noch einmal gesendet" : `${oft.length} Dateien nicht noch einmal gesendet`} – ${liste3}. Claude hat ${eine ? "sie" : "diese"} schon beantwortet; bitte mit dem Stift von Hand festlegen.`;
+      if (!confirm(`${eine ? "Diese Datei hat" : `${oft.length} Dateien hat`} Claude schon beantwortet, offen ist: ${liste3}.\n\nTrotzdem noch einmal senden? Jeder Versuch kostet. „Abbrechen“ sendet ${neuDran.length > oft.length ? "nur die übrigen" : "nichts"}.`)) {
+        for (const d of oft) schon.add(d.pfad);
+        if (neuDran.length === oft.length) { direktEnde({ text: bleibt, halt: true }); return; }
+      } else bleibt = "";
+    }
     const liste = (await erstellen(verdeckenExtra, { ohneRueckfragen: true, anzahl: DIREKT_TEIL, ohnePfade: schon })) || [];
     if (!liste.length) return; // nichts offen – erstellen() hat es gesagt
     const nach = new Map(z.dateien.map((d) => [d.pfad, d]));
-    const offen = liste.filter((a) => Object.keys(a.fassung).some((kn) => { const d = nach.get(a.pfad[kn]); return !!d && offenFuerKi(d); }));
-    const ctrl = new AbortController(); let vorschlaege = 0, fehler = "", gesendet = 0, k = 0;
-    const gruende: string[] = []; // je Teil, was nicht geklappt hat – steht danach in der bleibenden Schlusszeile
+    const offen = liste.filter((a) => Object.keys(a.fassung).some((kn) => { const d = nach.get(a.pfad[kn]); return !!d && (mitFertigen || offenFuerKi(d)); })); // 0.4.57: gewählte Fertige gehen mit (vorher „0 Schriftstücke gesendet“)
+    const ctrl = new AbortController(); let vorschlaege = 0, ohneHaken = 0, fehler = "", gesendet = 0, k = 0;
+    const gruende: string[] = bleibt ? [bleibt] : []; // je Teil, was nicht geklappt hat – steht danach in der bleibenden Schlusszeile
     // Warteschlange: ein Fehler betrifft nur seinen Teil; „abgeschnitten“ (FA #419: Fehler statt Teiltext) → der Teil wird einmal halbiert und neu geschickt
     const schlange: Array<{ a: Auftrag; halb: boolean }> = offen.map((a) => ({ a, halb: false }));
     KI_STAND.direktLaeuft = true; direktMerken({ laeuft: true, n: offen.length, zeit: Date.now() });
@@ -553,6 +584,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
           if (!a2) { gruende.push(`Teil ${k}: nicht gesendet – ${nichtGesendet.current || "Leck-Prüfung der Akte"}`); continue; } // Teil zurückgehalten: weiter mit dem nächsten
           a = a2;
           const t = await weg.fragen(a2.text, ctrl.signal); gesendet += Object.keys(a.fassung).length;
+          versuchMerken(Object.keys(a.fassung).flatMap((kn) => { const d = nach.get(a.pfad[kn]); return d ? [d] : []; }));
           if (!String(t || "").trim()) { gruende.push(`Teil ${k}: Claude hat nichts geantwortet`); continue; }
           let { neu, meldungen: mld } = planZeilen(a, t);
           // abgeschnittene oder unlesbare Antwort als Text (ältere Hülle): einmal nachfordern – mit dem Auftrag, weil es kein Gespräch gibt
@@ -566,7 +598,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
           if (!neu.length) gruende.push(`Teil ${k}: kein lesbarer Plan in der Antwort${mld[0] ? ` (${mld[0]})` : ""}`);
           else if (ohnePlan) gruende.push(`Teil ${k}: ${ohnePlan} ohne Plan (Antwort abgeschnitten?)`);
           // jedes fertige Teil sofort in die Liste
-          const neuK = new Set(neu.map((x) => x.kennung)); vorschlaege += neu.length;
+          const neuK = new Set(neu.map((x) => x.kennung)); vorschlaege += neu.length; ohneHaken += neu.filter((x) => !x.an).length;
           setZeilen((alt) => [...alt.filter((x) => !neuK.has(x.kennung)), ...neu]);
           setGelesen((g) => new Set([...g, ...neuK]));
           if (mld.length) setMeldungen((m) => [...m, ...mld]);
@@ -593,7 +625,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     const rest = gruende.length ? ` · ${gruende.join(" · ")}` : "";
     direktEnde(fehler ? { text: `Direkt mit Claude angehalten: ${fehler}. ${vorschlaege} Vorschläge sind da – „Direkt mit Claude“ macht später mit dem Rest weiter (Fertiges geht nicht noch einmal hinaus).${rest}`, halt: true }
       : !vorschlaege ? { text: `${angehalten ? "Angehalten – " : ""}Keine Vorschläge von Claude (${gesendet} Schriftstücke gesendet, ${offen.length} ${offen.length === 1 ? "Teil" : "Teile"})${rest}. Noch einmal versuchen oder „Kopieren (Abo/Chat)“ nehmen.`, halt: true }
-      : { text: `${angehalten ? "Angehalten – " : ""}${gesendet} Schriftstücke gesendet, ${vorschlaege} Vorschläge aus ${offen.length} Aufträgen. Prüfen und „Alles übernehmen“.${rest}`, halt: gruende.length > 0 || undefined });
+      : { text: `${angehalten ? "Angehalten – " : ""}${gesendet} Schriftstücke gesendet, ${vorschlaege} Vorschläge aus ${offen.length} ${offen.length === 1 ? "Auftrag" : "Aufträgen"}. Prüfen und „Alles übernehmen“.${ohneHaken ? ` ${ohneHaken} ohne Haken: Claude ist sich nicht sicher – Haken selbst setzen, sonst ${ohneHaken === 1 ? "bleibt die Datei" : "bleiben sie"} offen.` : ""}${rest}`, halt: gruende.length > 0 || undefined });
   }
   /** 2.28.124: Schlusszeile des Direkt-Wegs – bleibt stehen und übersteht Neuzeichnen und Neuladen (Sitzungsspeicher). */
   function direktEnde(i: { text: string; halt?: boolean }) { setInfo(i); direktMerken({ laeuft: false, ende: i, zeit: Date.now() }); }
@@ -618,13 +650,16 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     setZeilen(rest);
     setLehrN(lehrfaelleZahl());
     if (!n) return;
+    // 0.4.57: was nach dem Übernehmen offen bleibt, sagt warum (vorher „1 Datei fertig sortiert“, obwohl sie wieder in „Bitte prüfen“ stand)
+    const wieder = z.nochOffen(gewaehlt.map((x) => x.pfad));
+    const offenText = wieder.length ? ` ${wieder.length} ${wieder.length === 1 ? "bleibt" : "bleiben"} offen – ${wieder.slice(0, 3).map((d) => `${listenName(d)}: ${warumOffen(d)}`).join("; ")}${wieder.length > 3 ? ` und ${wieder.length - 3} weitere` : ""}. Bitte mit dem Stift von Hand festlegen.` : "", ganz = n - wieder.length;
     // 0.4.45: ist der laufende Teil erledigt, springt die Karte selbst zum nächsten offenen Teil (nie derselbe Auftrag noch einmal)
     const erledigt = new Set(gewaehlt.map((x) => x.pfad));
     const teilOffen = auftrag ? Object.keys(auftrag.fassung).some((kn) => !erledigt.has(auftrag.pfad[kn]) && (!gelesen.has(kn) || rest.some((x) => x.kennung === kn))) : false;
     const naechster = !teilOffen ? naechsterOffen(k, erledigt) : null;
-    if (naechster) { const j = auftraege.indexOf(naechster); setAuftrag(naechster); setAntwort(""); setInfo({ text: `${n} ${n === 1 ? "Datei" : "Dateien"} fertig sortiert. Weiter: Auftrag ${j + 1} von ${auftraege.length} kopieren.` }); return; }
+    if (naechster) { const j = auftraege.indexOf(naechster); setAuftrag(naechster); setAntwort(""); setInfo({ text: `${ganz} ${ganz === 1 ? "Datei" : "Dateien"} fertig sortiert.${offenText} Weiter: Auftrag ${j + 1} von ${auftraege.length} kopieren.`, halt: !!offenText || undefined }); return; }
     if (!teilOffen && !fehlend.length) setGesundEinmal(false); // „mitsenden“ galt nur für diesen Lauf
-    setInfo({ text: `${n} ${n === 1 ? "Datei" : "Dateien"} fertig sortiert.${fehlend.length ? ` Noch ohne Plan: ${fehlend.length} – „Fehlende nachfordern“.` : !teilOffen ? " Alle Aufträge erledigt." : ""}` });
+    setInfo({ halt: !!offenText || undefined, text: `${ganz} ${ganz === 1 ? "Datei" : "Dateien"} fertig sortiert.${offenText}${fehlend.length ? ` Noch ohne Plan: ${fehlend.length} – „Fehlende nachfordern“.` : !teilOffen && !offenText ? " Alle Aufträge erledigt." : ""}` });
   }
 
   // Lehrfälle als Datei (Klaus 28.11.: unten in der Karte, für scripts/fehlermuster.mjs). Die Datei bleibt bei Klaus, nie ins Repo.
