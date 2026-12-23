@@ -30,7 +30,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **„Namen neu bilden (n)“** (`src/namen-neu.tsx`): Auswahl oder ganz „Fertig sortiert“, Vorschau, Rückgängig, ohne KI; ändert nur Namen.
 - **Konto** (`Datei.konto`) und **Zeitraum** sind sichtbar und mit dem Stift änderbar („03/2015“), Konto auch gemeinsam. Index: `konto`, `titelVonHand` (immer true oder false; fehlt = älterer Organizer). `KERN_STAND` 2.28.142.
 - **Listen:** jede Zeile erreichbar („400 von 557 zeigen“, „Weitere 157 zeigen“), Gruppen aus der ganzen Liste mit Gesamtzahl, ein Tabellenkopf bildet keine Gruppe. Knöpfe „Diese/Gewählte/Alle n ändern“, bei allen mit Rückfrage; ohne Auswahl gibt es keinen Knopf für alle.
-- `tests/fa/` @ FA 43771fe, dazu die Erkennungsregel `organizer-aktualisieren.ts`. Proben `run-namen-tests` (32, im Bau), `tests/namen-probe.mjs` (500 Dateien, erneute Übergabe ohne Dublette), Gegenproben gegen 0.4.56 ROT. Am Gerät ungeprüft.
+- `tests/fa/` @ FA 43771fe, dazu die Erkennungsregel `organizer-aktualisieren.ts`. Proben `run-namen-tests` (35, im Bau), `tests/namen-probe.mjs` (500 Dateien, erneute Übergabe ohne Dublette), Gegenproben gegen 0.4.56 ROT. Am Gerät ungeprüft.
 
 ## 0.4.58 (Code 98, Vorrat v79; HS5/Klaus 23.12.2026, Zweig `claude/do-0458`, baut auf #245) – **veröffentlicht 23.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.58.json`), nicht erneut ausgeben
 

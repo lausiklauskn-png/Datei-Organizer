@@ -120,7 +120,8 @@ function abrechnungsMonat(d: Datei): string {
   if (iso && (w!.quelle === "du" || monatsGrund(d))) return monat(iso);
   const z = lohnText(d); return z && /^\d{4}-\d{2}/.test(z) ? monat(`${z.slice(0, 7)}-01`) : "";
 }
-const personTeil = (d: Datei) => (fest(d.felder.betrifft) ? d.felder.betrifft!.wert.replace(/\s+/g, " ").trim().slice(0, 40) : "");
+/** Ohne Anrede, wenn Vor- und Nachname da sind („Herr Erik Beispiel“ → „Erik Beispiel“; „Frau Testfeld“ bleibt). */
+const personTeil = (d: Datei) => (fest(d.felder.betrifft) ? d.felder.betrifft!.wert.replace(/\s+/g, " ").trim().replace(/^(?:Herrn?|Frau)\s+(?=\S+\s+\S)/, "").slice(0, 40) : "");
 
 // ---------- Name ----------
 const ichNamen = (): string[] => { const n = ichJetzt()?.name; return n ? [n, ...n.split(/\s+/)] : []; };

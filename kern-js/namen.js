@@ -137,7 +137,7 @@ function abrechnungsMonat(d) {
   const z = lohnText(d);
   return z && /^\d{4}-\d{2}/.test(z) ? monat(`${z.slice(0, 7)}-01`) : "";
 }
-const personTeil = (d) => fest(d.felder.betrifft) ? d.felder.betrifft.wert.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+const personTeil = (d) => fest(d.felder.betrifft) ? d.felder.betrifft.wert.replace(/\s+/g, " ").trim().replace(/^(?:Herrn?|Frau)\s+(?=\S+\s+\S)/, "").slice(0, 40) : "";
 const ichNamen = () => {
   const n = ichJetzt()?.name;
   return n ? [n, ...n.split(/\s+/)] : [];
