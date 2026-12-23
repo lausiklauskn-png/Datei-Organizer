@@ -16,10 +16,21 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## Vorgemerkt – nichts davon in 0.4.58
+## Vorgemerkt – nichts davon in 0.4.59
 
 - Schließen des Rahmens in FA/PA während „Direkt mit Claude“ verliert die Vorschläge; der Pseudonymisierer hat noch seine eigene Fußzeile.
 - Vorschlag (braucht Klaus' Ja): die Liste der zurückgehaltenen Gesundheitsunterlagen mit Name und auslösendem Wort zeigen.
+
+## 0.4.59 (Code 99, Vorrat v80; HS5/Klaus 23.12.2026, Zweig `claude/do-0459`) – nicht veröffentlicht, Merge macht HS5
+
+- **EIN Namensschema im Kern** (`lib/namen.ts`, die Akten übernehmen es byte-gleich): Name nur aus den Feldern, nie aus Vorgang oder Text. Kontoauszug · Bank · …4711 · Person · 01.–31.03.2015; Gehaltsabrechnung · Arbeitgeber · Person · November 2002; sonst Art · Absender · Datum.
+  Unsicheres steht nicht im Namen. Was für die Art fehlt (`namensFehlt`), macht die Datei „ungenau“. **Regel:** Namen nur über `nameAusFeldern` bilden.
+- **Der Name zieht nach** (`src/namen-ziehen.ts`, EIN Schritt nach jeder Änderung der Liste): Stift, Gemeinsam ändern, Neu auswerten, wandernde Korrektur. Namen von Hand (`titelVonHand`, auch aus „Titel (Muster)“) bleiben, die Anpassung wird angeboten; sprechende Dateinamen ohne „ · “ bleiben.
+  Behoben: der Stift speicherte den vorbelegten Namen mit dem ALTEN Absender als „von Hand“. Zwei Dokumente heißen nie gleich („ (2)“).
+- **„Namen neu bilden (n)“** (`src/namen-neu.tsx`): Auswahl oder ganz „Fertig sortiert“, Vorschau, Rückgängig, ohne KI; ändert nur Namen.
+- **Konto** (`Datei.konto`) und **Zeitraum** sind sichtbar und mit dem Stift änderbar („03/2015“), Konto auch gemeinsam. Index: `konto`, `titelVonHand`. `KERN_STAND` 2.28.142.
+- **Listen:** jede Zeile erreichbar („400 von 557 zeigen“, „Weitere 157 zeigen“), Gruppen aus der ganzen Liste mit Gesamtzahl, ein Tabellenkopf bildet keine Gruppe. Knöpfe „Diese/Gewählte/Alle n ändern“, bei allen mit Rückfrage; ohne Auswahl gibt es keinen Knopf für alle.
+- `tests/fa/` @ FA 43771fe, dazu die Erkennungsregel `organizer-aktualisieren.ts`. Proben `run-namen-tests` (32, im Bau), `tests/namen-probe.mjs` (500 Dateien, erneute Übergabe ohne Dublette), Gegenproben gegen 0.4.56 ROT. Am Gerät ungeprüft.
 
 ## 0.4.58 (Code 98, Vorrat v79; HS5/Klaus 23.12.2026, Zweig `claude/do-0458`, baut auf #245) – **veröffentlicht 23.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.58.json`), nicht erneut ausgeben
 
