@@ -84,4 +84,12 @@ const { FREMD_NEIN } = await import(pathToFileURL(`${W}/src/fremd-frage.ts`).hre
   soll("6 Co-Pilot, Trefferliste: Dateiname verdeckt, auch wenn der Text den Namen nicht verrät", c.raus.length === 2 && !/Mara|Testfeld|04321|987654/.test(c.alles), (c.alles.match(/[^" ]*(?:Testfeld|987654)[^" ]*/g) || []).join(" | "));
   soll("6 Kundennummer im Dateinamen bleibt", auftrag("Anlage: KD_2026_15.pdf").includes("KD_2026_15.pdf"));
 }
+// 7) Zwei Personen nebeneinander (Unterschriftszeile zweispaltig): bis 0.4.55 @ ca86a9f0 blieb der zweite Nachname lesbar, ohne Leck
+{
+  const auftrag = (text) => M.auftragMaskierenBreit(p, [{ kennung: "D01", pfad: "D01", art: "text", text, fassung: "", funde: 0, unsicher: [], leck: null, schon: false }], { verdecken: [], bleibt: [] }).stuecke[0].fassung;
+  for (const t of ["Bernd Ahlrichs        Okka Tiedemann\nTiedemann zahlt morgen, Ahlrichs auch.", "Bernd Ahlrichs-Moor   Okka Tiedemann-Lühr\nTiedemann zahlt morgen, Lühr auch.", "Ahlrichs, Bernd      Tiedemann, Okka", "BERND AHLRICHS      OKKA TIEDEMANN", "Bernd Ahlrichs      Okka Tiedemann      Mara Testfeld"]) {
+    const f = auftrag(t); soll(`7 nebeneinander verdeckt: ${t.split("\n")[0]}`, !/Bernd|Ahlrichs|Okka|Tiedemann|Lühr|Testfeld/i.test(f), f);
+  }
+  soll("7 Überschriften nebeneinander bleiben", auftrag("Kaltmiete      Nebenkosten      Gesamtmiete").includes("Kaltmiete      Nebenkosten      Gesamtmiete"));
+}
 console.log(`KI-Wege: ${gruen} grün · ${rot} ROT`); process.exit(rot ? 1 : 0);

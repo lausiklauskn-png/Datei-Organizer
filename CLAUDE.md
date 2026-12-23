@@ -24,11 +24,13 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   fester Satz byte-gleich aus der FA, `lib/maske/fremdsprache.ts`): Kopieren, Als Datei, Direkt, Antworten auf Rückfragen, Pseudonymisierer (Kopieren, einzelne Fassung, Datei, Zip, Arbeitsordner), Co-Pilot (außer „offen“). Enter und Esc geben nichts frei.
   „Nein“ beim Sortieren hält nur diese Schriftstücke zurück (Liste „Nicht an die KI gegangen“). **Regel:** neuer Weg an eine KI → `fremdFrage`. Fragt die Hülle selbst (nur in `leckPruefen`), setzt sie
   `DO_RAHMEN.fremdFragt = true`; dann entfällt die eigene Frage nur, wo der Text gerade durch `leckPruefen` ging (`fremdFrage(…, nachLeck)`) – Pseudonymisierer und Co-Pilot fragen immer selbst.
-  7771 Prüftexte: 72 lösen die Frage aus (darunter schlecht gelesene deutsche Scans). Probe `tests/fremdsprache-probe.mjs` (22, `--gegenprobe` ROT), `run-ki-wege-tests` 38.
+  7771 Prüftexte: 72 lösen die Frage aus (darunter schlecht gelesene deutsche Scans). Probe `tests/fremdsprache-probe.mjs` (22, `--gegenprobe` ROT), `run-ki-wege-tests` 44.
 - **Behoben (auch in veröffentlichten Fassungen):** Zurückgehaltenes (Leck-Prüfung der Akte) war nach der Kennung gemerkt und überstand „Verwerfen“ – im nächsten Auftrag fehlte still ein anderer Brief mit derselben Nummer. Jetzt nach Pfad, jeder neue Auftrag beginnt frisch.
 - **Lecktest:** ab Maske @ FA dba6a8cd verdeckt die enge Maske alle sechs Briefe allein, die Gegenprobe `--ohne-breit` blieb grün. Neuer Brief 7 (Name ohne Anrede mitten im Satz – die FA meldet ihn mit Absicht nur als „möglich“): 18 grün, `--ohne-breit` ROT.
 - **Dateinamen im Text (Fund der PA 23.12., auch veröffentlicht):** „Brief_Mara_Testfeld_2026.pdf“, „Tel_04321_987654.pdf“, „Vertrag-Mara-Testfeld.pdf“ blieben lesbar, wenn die Person nicht bekannt ist; zu mit der Maske aus
   FA #474. Der Name der eigenen Datei geht beim Sortieren und Pseudonymisieren nie hinaus. Fall 6 in `run-ki-wege-tests` (38), Gegenprobe gegen 0.4.55 @ ca86a9f0 ROT (7).
+- **Zwei Personen nebeneinander (eigener Fund, auch veröffentlicht):** in „Bernd Ahlrichs        Okka Tiedemann“ (zweispaltige Unterschriften) blieb der zweite Nachname lesbar, ohne Leck; zu mit der Maske aus
+  FA #474 @ 6d5e1b81. Fall 7 in `run-ki-wege-tests` (44), Gegenprobe gegen den Stand davor ROT (5). **Grenze (FA):** zwei seltene Vornamen ohne Anrede oder Gruß.
 - **Texterkennung „Genau“:** Lesekern Fassung 3 (vorläufig @ WPP bc85dcd, Sammelkopf 1.0.33; behebt das Hängen unter Windows, dazu Winkel und Höhe je Zeile). Fällt „Genau“ trotzdem aus
   (Zeit abgelaufen, Worker-Fehler, zwei Fehler hintereinander), liest „Schnell“ bis zum Neustart (`genauAusfall` in `src/lesekern.ts`, Hinweis `[data-genau-ausfall]`), die Wahl bleibt gespeichert.
   Behoben (auch veröffentlicht): die Uhr der App (60 s je Foto) brach ab, bevor „Schnell“ einspringen konnte – die Datei blieb ohne Text (`genauZuschlag`).
