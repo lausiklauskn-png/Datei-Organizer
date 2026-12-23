@@ -16,11 +16,22 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## Vorgemerkt für 0.4.57 (HS5 23.12.2026) – nichts davon in 0.4.56
+## Vorgemerkt für 0.4.58 – nichts davon in 0.4.57
 
-- **„setzt bei Seite 53 fort“ bleibt stehen**, obwohl schon bei 88 von 89 gelesen wird (ausgeklappte Fortschrittszeile beim Lesen eines Ordners). Soll: nur kurz beim Fortsetzen, weg, sobald die erste neue Seite
-  gelesen ist, spätestens beim nächsten PDF. Mit Probe und Gegenprobe.
+- „Neu auswerten“ (Klaus 23.12.): aus „Bundesagentur für Arbeit“ wurde „DI Bundesagentur für Arbeit“ (vermutlich Rest des Logos), und ein Brief der Bundesagentur kam von „Rente, Arbeit & Sozialversicherung“ nach „Gesundheit & Pflege“ (Kern, die FA zieht nach).
 - Schließen des Rahmens in FA/PA während „Direkt mit Claude“ verliert die Vorschläge; der Pseudonymisierer hat noch seine eigene Fußzeile.
+- Vorschlag (braucht Klaus' Ja): die Liste der zurückgehaltenen Gesundheitsunterlagen mit Name und auslösendem Wort zeigen.
+
+## 0.4.57 (Code 97, Vorrat v78; HS5/Klaus 23.12.2026, zwei Gerätefunde in FA 2.28.139, Zweig `claude/do-0457`) – nicht veröffentlicht, Merge macht HS5
+
+- **Kreditverträge galten als Gesundheit** („20 gewählt → 0 gehen an die KI (20 Gesundheit)“): `istGesundheit` liest den ganzen Text, ein Wort wie „Krankheit“ in den Klauseln der Ratenschutzversicherung genügte, der Bereich zählte nicht.
+  Jetzt `ohneKlauseln` (`src/gesundheit.ts`): nur in Kredit-, Darlehens- und Ratenschutzverträgen bzw. Versicherungsbedingungen (Art „Vertrag“ oder Titel, nie ein Brief mit „Sehr geehrte“), nur allgemeine Wörter, nur wenn der Satz ein Klauselwort trägt und keine
+  Tatsache nennt (Anrede, seit/ab Datum, „Ihre Erkrankung“, anerkannt, angekreuzt). Gesundheitsfragen oder eine genannte Krankheit halten den ganzen Brief zurück. **Im Zweifel bleibt er hier.** Neu zurück: Leistungsbrief „für Ihre Arbeitsunfähigkeit … zahlen wir“.
+  Die FA übernimmt dieselbe Regel (`lib/gesundheit-ki.ts`, 2.28.140). `run-gesund-tests` 93, Gegenprobe gegen 0.4.56 ROT (10); 7635 Prüftexte: keine Entscheidung geändert. **Grenze:** mit erfundenen Verträgen nachgestellt, Klaus' Texte kennen wir nicht.
+- **Dieselbe Datei immer wieder an Claude** (3–4-mal): widersprach die KI einem bestätigten Dokument mit derselben Nummer, blieb das Feld offen, und es stand „1 Datei fertig sortiert“ da; eine Sperre gab es nicht, jeder Versuch ist mindestens eine bezahlte Anfrage.
+  Jetzt nennt die Karte, was offen ist und warum (`warumOffen`, `z.nochOffen`); ein Widerspruch geht nicht noch einmal hinaus, sonst nach zwei beantworteten Versuchen Rückfrage mit Grund (`do-ki-versuche-v1`, nur Hash und Zahl; nur „Direkt“). Bloß andere Schreibung
+  („Probhandel“/„Probhandel KG“, `gleicherName`) ist kein Widerspruch. Vorschläge ohne Haken stehen in der Schlusszeile. Probe `tests/ki-schleife-probe.mjs` (10), Gegenprobe gegen 0.4.56 ROT (7).
+- **„setzt bei Seite 53 fort“** verschwindet, sobald die erste neue Seite gelesen ist (`src/fortsetzen.ts`, `run-fortsetzen-tests` 6, `--gegenprobe` ROT 3).
 
 ## 0.4.56 (Code 96, Vorrat v77; HS5 23.12.2026, Zweig `claude/do-vorarbeit-139`, baut auf 0.4.55 59fd7470) – nicht veröffentlicht, Merge macht HS5
 

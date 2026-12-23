@@ -565,6 +565,14 @@ jobs:
           if [ "$rc" != 3 ]; then echo "Gegenprobe NICHT überall rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
           rc=0; node tests/pdf-rein-probe.mjs --umgeschrieben || rc=$?
           if [ "$rc" != 4 ]; then echo "Gegenprobe „Original byte-gleich“ NICHT rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.57 – Vertragsklauseln sind keine Gesundheitsunterlage, dieselbe Datei geht nicht immer wieder an Claude, Hinweis beim Fortsetzen (Gegenprobe 0.4.56 ce85ed1 muss ROT sein)
+        run: |
+          node tests/ki-schleife-probe.mjs
+          git fetch -q --depth 1 origin ce85ed12b9013e40d16b7e48a8b62edc26f90ef7 || true
+          mkdir -p "$RUNNER_TEMP/alt-0456" && git archive ce85ed12b9013e40d16b7e48a8b62edc26f90ef7 app lib src testdaten package.json | tar -x -C "$RUNNER_TEMP/alt-0456"
+          node tools/ci/gegenprobe.mjs tests/ki-schleife-probe.mjs --wurzel "$RUNNER_TEMP/alt-0456"
+          node tools/ci/gegenprobe.mjs scripts/run-gesund-tests.mjs --wurzel "$RUNNER_TEMP/alt-0456"
+          node tools/ci/gegenprobe.mjs scripts/run-fortsetzen-tests.mjs --gegenprobe
       - name: 0.4.56 – Rechtstexte in den Einstellungen, Direkt mit Claude übersteht den Seitenwechsel, Straße bei schon bekanntem Ort (Gegenprobe 0.4.55 59fd747 muss ROT sein)
         run: |
           node tests/recht-probe.mjs

@@ -1434,6 +1434,8 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>„Mit KI bearbeiten“: Kredit- und Versicherungsverträge gelten nicht mehr als Gesundheitsunterlage, nur weil in den Klauseln „Krankheit“ oder „Berufsunfähigkeit“ steht. Was etwas über eine Person sagt, bleibt weiter zurück.</li>
+        <li>„An Claude senden“: Dieselbe Datei geht nicht mehr immer wieder hinaus. Bleibt sie offen, steht da, warum – dann hilft der Stift.</li>
         <li>Datenschutz: Steht Text in einer anderen Sprache darin, fragt der Organizer, bevor etwas an eine KI geht – Namen und Anschriften werden dort nicht sicher verdeckt. Bei „Nicht weitergeben“ bleiben nur diese Briefe zurück.</li>
         <li>Datenschutz: Namen und Nummern in Dateinamen, zwei Namen nebeneinander und Rufnummern am Satzende sind für die KI jetzt auch verdeckt.</li>
         <li>„Direkt mit Claude“: Wechselst du während des Sortierens die Seite, läuft es weiter und die Vorschläge bleiben da.</li>
