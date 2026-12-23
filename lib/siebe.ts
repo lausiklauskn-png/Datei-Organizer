@@ -10,7 +10,8 @@ import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag, type BetragRolle } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
-import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.ts";
+import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber } from "./konto.ts";
+import { kontoErgaenzen } from "./namen.ts";
 /** Prüfschalter für die Gegenprobe (nur Proben): Kontoauszug wie vor 2.28.131. */
 const kontoauszugAlt = () => !!(globalThis as { __kontoauszugAlt?: boolean }).__kontoauszugAlt;
 export { istKontoinhaber } from "./konto.ts";
@@ -187,7 +188,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         const ki = kontoinhaber(voll); if (ki) bz = { wert: ki, sicher: true, grund: "Kontoinhaber im Kopf des Kontoauszugs", quelle: "regel" };
       }
       setze(d, "betrifft", bz);
-      if (/kontoauszug/i.test(d.felder.schriftstueck?.wert || "") && !kontoauszugAlt()) { const zr = zeitraumImKontoauszug(voll); if (zr) d.zeitraum = zr; else delete d.zeitraum; }
+      if (!kontoauszugAlt()) { const k = kontoErgaenzen(d); for (const f of ["konto", "zeitraum"] as const) { if (k[f]) (d as Record<string, unknown>)[f] = k[f]; else delete d[f]; } } // 0.4.59: Konto und Zeitraum; von dir Gesetztes bleibt
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
@@ -281,7 +282,7 @@ export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von 
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
 const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
 const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
-export const KERN_STAND = "2.28.141"; // 0.4.58: Agentur für Arbeit nie „Gesundheit“, Logo-Rest vor Behörden weg · 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
+export const KERN_STAND = "2.28.142"; // 0.4.59: Konto als Feld · 0.4.58: Agentur für Arbeit nie „Gesundheit“, Logo-Rest vor Behörden weg · 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der

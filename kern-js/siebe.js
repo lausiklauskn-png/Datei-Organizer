@@ -10,7 +10,8 @@ import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige } from "./betraege.js";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.js";
 import { artMitModell, bereichMitModell } from "./wortmodell.js";
-import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.js";
+import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber } from "./konto.js";
+import { kontoErgaenzen } from "./namen.js";
 const kontoauszugAlt = () => !!globalThis.__kontoauszugAlt;
 import { istKontoinhaber as istKontoinhaber2 } from "./konto.js";
 const STUFEN = [
@@ -172,10 +173,12 @@ ${voll}`));
         if (ki) bz = { wert: ki, sicher: true, grund: "Kontoinhaber im Kopf des Kontoauszugs", quelle: "regel" };
       }
       setze(d, "betrifft", bz);
-      if (/kontoauszug/i.test(d.felder.schriftstueck?.wert || "") && !kontoauszugAlt()) {
-        const zr = zeitraumImKontoauszug(voll);
-        if (zr) d.zeitraum = zr;
-        else delete d.zeitraum;
+      if (!kontoauszugAlt()) {
+        const k = kontoErgaenzen(d);
+        for (const f of ["konto", "zeitraum"]) {
+          if (k[f]) d[f] = k[f];
+          else delete d[f];
+        }
       }
       const kz = kennzeichenImText(voll, { streng: true })[0];
       if (kz) d.fahrzeug = kz;
@@ -271,7 +274,7 @@ const offeneNebenfelder = (d) => offeneFelder(d).filter((f) => f !== "schriftstu
 const vonHandGeaendert = (w) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 const lohnRollenAlt = () => !!globalThis.__lohnRollenAlt;
 const tabellenkopfAltS = () => !!globalThis.__tabellenkopfAlt;
-const KERN_STAND = "2.28.141";
+const KERN_STAND = "2.28.142";
 function neuEinordnen(d, regeln = []) {
   if (gesperrt(d) || d.stufe < 2) return d;
   const frisch = siebe({ ...d, felder: {}, bestaetigt: {}, gehalt: void 0, fahrzeug: void 0, stufe: 1 }, d.stufe, regeln);
