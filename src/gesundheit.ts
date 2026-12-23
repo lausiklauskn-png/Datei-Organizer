@@ -36,16 +36,20 @@ const KREDIT = /(kreditvertrag|darlehens?vertrag|verbraucherdarlehen|ratenkredit
 const VERTRAG_GESUND = /(betreuungsvertrag|pflegevertrag|heimvertrag|behandlungsvertrag|krankenversicherung|krankentagegeld|krankenzusatz|zahnzusatz|gesundheitsfrage|gesundheitserklärung|gesundheitsprüfung|gesundheitszustand|gesundheitsangaben)/i;
 const LEISTUNGSBRIEF = /(leistungsantrag|leistungsmitteilung|leistungsprüfung|leistungsabrechnung|schaden(?:s)?(?:meldung|anzeige|nummer)|versicherungsfall vom|krankmeldung|attest|(?:ihr|ihre|ihren) (?:antrag auf leistung|meldung|leistungsfall|versicherungsfall))/i;
 /** Allgemeine Wörter, die als Aufzählung im Vertrag stehen; eine genannte Krankheit (Depression, Krebs …) gehört nicht dazu. */
-const KLAUSELWORT = /(?:vor)?(?:krankheit|erkrankung)(?:en|s)?\b|\bschwangerschaft(?:en)?\b|\bmutterschutz(?:es|frist|fristen)?\b|\bberufsunfähigkeit\b|\bberufsunfähig\b|\berwerbsminderung\b|\barbeitsunfähigkeit\b|\barbeitsunfähig\b|\bkrankengeld\b|\barbeitsunfall\b|(?<!\p{L})ärztlich\p{L}*|\bbehinderung(?:en)?\b/giu;
+const KLAUSELWORT = /(?<![\p{L}])(?:(?:vor)?(?:krankheit|erkrankung)(?:en|s)?|schwangerschaft(?:en)?|mutterschutz(?:es|frist|fristen)?|berufsunfähig(?:keit)?|erwerbsminderung|arbeitsunfähig(?:keit)?|krankengeld|arbeitsunfall|ärztlich\p{L}*|behinderung(?:en)?)(?![\p{L}])/giu;
 /** Ausschluss-Aufzählung („… insbesondere Krebs, HIV, Diabetes“): erst ab drei genannten Krankheiten im selben Satz */
 const AUSSCHLUSS = /(ausgeschlossen|ausschluss|ausschlüsse|kein(?:e|en)? (?:anspruch|leistung|schutz|versicherungsschutz)|nicht versichert|insbesondere|\bz\.\s?b\.|ernstlich|ernsthaft)/i;
-const BEDINGT = /(\bwenn\b|\bfalls\b|\bsofern\b|\bsoweit\b|im falle|im fall|\bbei\b)/i;
+const BEDINGT = /(\bwenn\b|\bfalls\b|\bsofern\b|\bsoweit\b|im falle|im fall|im sinne|\bbei\b)/i;
 /** Eine Tatsache über jemanden: Name mit Anrede in derselben Zeile, Beginn, Anerkennung, „wegen Ihrer …“, angekreuzt */
-const TATSACHE = /(diagnos|bei ihnen\b|\bgrund:|\bablehn|\blehnen wir|\b(?:länger|schwer|chronisch|akut|langwierig)\p{L}* \p{L}*(?:krank|erkrank|behinder)|\bicd\b|arbeitsunfähig erkrankt|\bseit (?:dem )?\d|\b(?:vom|ab(?: dem)?) \d{1,2}\.|\b(?:wegen|aufgrund|auf grund|infolge) (?:ihr|sein|mein|dein|der|einer)\p{L}* (?:\p{L}+ )?\p{L}*(?:krank|unfähig|behinder|schwanger|minderung)|\bleide[tn]?\b|\banerkannt|\berkennen\b|bewillig|\bich (?:bin|war|habe|hatte)\b|\bmeine[rnms]? \p{L}*(?:krank|erkrank|unfähig|behinder|schwanger|minderung)|☒|☑|\[x\]|:\s*ja\b)/iu;
-const TATSACHE_SIE = /(\bda sie\b|\bsie (?:sind|waren|haben|hatten)\b|\bihre[rnms]?\s+(?:\p{L}+\s+)?\p{L}*(?:krankheit|erkrankung|behinderung|schwangerschaft|unfähig|minderung))/iu;
+const TATSACHE = /(diagnos|bei ihnen\b|\bgrund:|\bablehn|\blehnen wir|\b(?:länger|schwer|chronisch|akut|langwierig)\p{L}* \p{L}*(?:krank|erkrank|behinder)|\bicd\b|arbeitsunfähig erkrankt|\b(?:derzeit|zurzeit|zur zeit|aktuell|momentan)\b|\bseit (?:dem )?\d|\b(?:vom|ab(?: dem)?) \d{1,2}\.|\b(?:wegen|aufgrund|auf grund|infolge) (?:ihr|sein|mein|dein|der|einer)\p{L}* (?:\p{L}+ )?\p{L}*(?:krank|unfähig|behinder|schwanger|minderung)|\bleide[tn]?\b|\banerkannt|\berkennen\b|bewillig|\bich (?:bin|war|habe|hatte)\b|\bmeine[rnms]? \p{L}*(?:krank|erkrank|unfähig|behinder|schwanger|minderung)|☒|☑|\[x\]|:\s*ja\b)/iu;
+const TATSACHE_SIE = /(\bda sie\b|\bsie (?:sind|waren|haben|hatten)\b|\b(?:darlehensnehmer|kreditnehmer|versicherungsnehmer|versicherte|kunde|kundin)\p{L}*(?: person)? (?:ist|war|hat|hatte)\b|\bihre[rnms]?\s+(?:\p{L}+\s+)?\p{L}*(?:krankheit|erkrankung|behinderung|schwangerschaft|unfähig|minderung))/iu;
 /** Woran eine Klausel zu erkennen ist – ohne so ein Wort im selben Satz zählt das Gesundheitswort (im Zweifel bleibt der Brief hier) */
 const KLAUSEL = /(\bwenn\b|\bfalls\b|\bsofern\b|\bsoweit\b|im falle|im fall|versicher|leistung|anspruch|\bschutz|todesfall|\btod\b|arbeitslos|ausgeschlossen|ausschluss|ausschlüsse|nachzuweisen|nachweis|karenzzeit|wartezeit|bedingung|risik|prämie|zahlungsverkehr|\bz\.\s?b\.|insbesondere|\bruht\b)/i;
-const tatsache = (t: string, zeile: string) => TATSACHE.test(t) || (TATSACHE_SIE.test(t) && !BEDINGT.test(t)) || /\b(?:Herrn?|Frau)\s+\p{Lu}/u.test(zeile);
+/** Name in derselben Zeile: „Frau X“ oder „Versicherte Person: Vorname Nachname“ (Fund der FA 23.12.) */
+const ZEILE_PERSON = /(?<![\p{L}])(?:Herrn?|Frau)\s+\p{Lu}|(?:[Pp]erson|[Nn]ehmer(?:in)?|[Nn]ame|Kund(?:e|in)|Versicherte[rn]?)\s*:\s*\p{Lu}\p{L}+[ ,]+\p{Lu}/u;
+/** „Vorerkrankung: Rücken“ – Feld mit einem Wert, der selbst keine Klausel ist */
+const feldWert = (rest: string) => { const m = /^[ \t]*:[ \t]*(\S[^\n]*)/.exec(rest); return !!m && !KLAUSEL.test(m[1]); };
+const tatsache = (t: string, zeile: string) => TATSACHE.test(t) || (TATSACHE_SIE.test(t) && !BEDINGT.test(t)) || ZEILE_PERSON.test(zeile);
 /** Der Text ohne Vertragsklauseln; unverändert, wenn es kein solcher Vertrag ist. */
 export function ohneKlauseln(d: Datei, text: string): string {
   const voll = d.volltext || text;
@@ -54,10 +58,12 @@ export function ohneKlauseln(d: Datei, text: string): string {
   if (!vertragArt && (/sehr geehrte/i.test(voll) || !KREDIT.test(titel))) return text; // ein Brief an jemanden ist kein Vertragstext
   if (!kredit || VERTRAG_GESUND.test(voll) || LEISTUNGSBRIEF.test(voll.slice(0, 800))) return text;
   return text.split(/(?<=[.;!?])\s+(?=[\p{Lu}\d(•–-])|\n\s*\n/u).map((satz) => {
-    const nahe = (von: number, bis: number) => { const a = satz.lastIndexOf("\n", von) + 1, e = satz.indexOf("\n", bis); return tatsache(satz.slice(Math.max(0, von - 90), bis + 60), satz.slice(a, e < 0 ? undefined : e)); };
+    // höchstens 600 Zeichen Umgebung: ein Vertrag ohne Satzzeichen ist ein einziger „Satz“ (260 000 Zeichen dauerten 7 s)
+    const nahe = (von: number, bis: number) => { const vor = satz.slice(Math.max(0, von - 600), von), nach = satz.slice(bis, bis + 600), mitte = satz.slice(von, bis);
+      return tatsache(vor.slice(-90) + mitte + nach.slice(0, 60), vor.slice(vor.lastIndexOf("\n") + 1) + mitte + (nach.includes("\n") ? nach.slice(0, nach.indexOf("\n")) : nach)) || feldWert(nach); };
     const genannt = new Set([...satz.matchAll(new RegExp(ZUSTAND.source, "giu"))].map((m) => m[0].toLowerCase()));
     if (genannt.size >= 3 && AUSSCHLUSS.test(satz) && !nahe(0, satz.length)) return "";
-    return satz.replace(KLAUSELWORT, (w, ...r) => { const p = r.find((x) => typeof x === "number") as number; return !KLAUSEL.test(satz.slice(0, p) + satz.slice(p + w.length)) || nahe(p, p + w.length) ? w : " "; });
+    return satz.replace(KLAUSELWORT, (w, ...r) => { const p = r.find((x) => typeof x === "number") as number; return !KLAUSEL.test(satz.slice(Math.max(0, p - 600), p) + satz.slice(p + w.length, p + w.length + 600)) || nahe(p, p + w.length) ? w : " "; });
   }).join("\n");
 }
 
