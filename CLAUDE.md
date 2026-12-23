@@ -26,7 +26,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   7771 Prüftexte: 72 lösen die Frage aus (darunter schlecht gelesene deutsche Scans). Probe `tests/fremdsprache-probe.mjs` (20, `--gegenprobe` ROT 11), `run-ki-wege-tests` 34.
 - **Behoben (auch in veröffentlichten Fassungen):** Zurückgehaltenes (Leck-Prüfung der Akte) war nach der Kennung gemerkt und überstand „Verwerfen“ – im nächsten Auftrag fehlte still ein anderer Brief mit derselben Nummer. Jetzt nach Pfad, jeder neue Auftrag beginnt frisch.
 - **Lecktest:** ab Maske @ FA dba6a8cd verdeckt die enge Maske alle sechs Briefe allein, die Gegenprobe `--ohne-breit` blieb grün. Neuer Brief 7 (Name ohne Anrede mitten im Satz – die FA meldet ihn mit Absicht nur als „möglich“): 18 grün, `--ohne-breit` ROT.
-- **Offen bis zum Merge:** Maske der FA (GROSS-Nachname, Gebiete, Rechenzeit, Rückfrage bei fremdsprachigem Text) und Lesekern aus WPP 1.0.33 („Genau“ kann unter Windows hängen).
+- **Texterkennung „Genau“:** Lesekern Fassung 3 (vorläufig @ WPP bc85dcd, Sammelkopf 1.0.33; behebt das Hängen unter Windows, dazu Winkel und Höhe je Zeile). Fällt „Genau“ trotzdem aus
+  (Zeit abgelaufen, Worker-Fehler, zwei Fehler hintereinander), liest „Schnell“ bis zum Neustart (`genauAusfall` in `src/lesekern.ts`, Hinweis `[data-genau-ausfall]`), die Wahl bleibt gespeichert.
+  Behoben (auch veröffentlicht): die Uhr der App (60 s je Foto) brach ab, bevor „Schnell“ einspringen konnte – die Datei blieb ohne Text (`genauZuschlag`).
+  Probe `tests/genau-ausfall-probe.mjs` (10, Hängen gestellt), `--gegenprobe` ROT. Im Rahmen mit Texterkennung der Akte entscheidet die Akte.
+- **Offen bis zum Merge:** Maske aus FA 2.28.139 und Lesekern auf ihre main-Commits pinnen (Lesekern: beide Prüfsummen müssen gleich bleiben).
 
 ## 0.4.55 Mikrofon blieb nach frühem Stopp an (HS5 22.12.2026, Fund von Workflow PDF Pro, Zweig `claude/do-maske-138`) – nicht veröffentlicht, Merge macht HS5
 
