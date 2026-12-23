@@ -122,7 +122,7 @@ export function vorbilderSammeln(dateien: Datei[], o: VorbildOptionen = {}): Vor
         const ja = best(d, f), kopf = !ja && k.art === "Konto" && w.sicher && w.quelle === "regel";
         if (!ja && !kopf) continue;
         const h = kennungHash(k), e = (neu[h] ||= { hand: {}, felder: {}, kopf: {}, von: d.name, art: k.art });
-        if (ja) { if (!e.felder[f]?.size) e.von = d.name; (e.felder[f] ||= new Set()).add(w.wert); if (vonHand(w)) { if (!e.hand[f]) e.von = d.name; (e.hand[f] ||= new Set()).add(w.wert); } } else (e.kopf[f] ||= new Set()).add(w.wert);
+        if (ja) { if (!e.felder[f]?.size) e.von = d.name; (e.felder[f] ||= new Set()).add(w.wert); if (vonHand(w)) { if (!e.hand[f] && e.felder[f]!.size > 1) e.von = d.name; /* nur, wenn der Stift etwas anderes sagt als das schon Bestätigte */ (e.hand[f] ||= new Set()).add(w.wert); } } else (e.kopf[f] ||= new Set()).add(w.wert);
       }
     }
   }

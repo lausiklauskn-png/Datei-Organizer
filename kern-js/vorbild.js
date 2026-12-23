@@ -102,7 +102,7 @@ function vorbilderSammeln(dateien, o = {}) {
           if (!e.felder[f]?.size) e.von = d.name;
           ((_a = e.felder)[f] || (_a[f] = /* @__PURE__ */ new Set())).add(w.wert);
           if (vonHand(w)) {
-            if (!e.hand[f]) e.von = d.name;
+            if (!e.hand[f] && e.felder[f].size > 1) e.von = d.name;
             ((_b = e.hand)[f] || (_b[f] = /* @__PURE__ */ new Set())).add(w.wert);
           }
         } else ((_c = e.kopf)[f] || (_c[f] = /* @__PURE__ */ new Set())).add(w.wert);
