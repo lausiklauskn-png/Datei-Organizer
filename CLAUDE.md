@@ -16,6 +16,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
+## Vorgemerkt für 0.4.57 (HS5 23.12.2026) – nichts davon in 0.4.56
+
+- **„setzt bei Seite 53 fort“ bleibt stehen**, obwohl schon bei 88 von 89 gelesen wird (ausgeklappte Fortschrittszeile beim Lesen eines Ordners). Soll: nur kurz beim Fortsetzen, weg, sobald die erste neue Seite
+  gelesen ist, spätestens beim nächsten PDF. Mit Probe und Gegenprobe.
+- Schließen des Rahmens in FA/PA während „Direkt mit Claude“ verliert die Vorschläge; der Pseudonymisierer hat noch seine eigene Fußzeile.
+
 ## 0.4.56 (Code 96, Vorrat v77; HS5 23.12.2026, Zweig `claude/do-vorarbeit-139`, baut auf 0.4.55 59fd7470) – nicht veröffentlicht, Merge macht HS5
 
 - Fassung 0.4.56 in allen Versionsdateien, Vorrat `datei-organizer-v77`. Maske, Stapel-Paket, Claude-Kern und Tor @ FA main 130cd3d8 (2.28.139). **Pins nur auf Commits, die auf einem main liegen (HS5).**
@@ -24,7 +30,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   `MainActivity` (`dispatchTouchEvent`, nach `setWebViewClient`). Dazu `TastenStreifen.java` (Android 15 mit dunklem System: Streifen hinter den drei
   Tasten dunkel, sonst kaum zu sehen; nach `FensterRaender` und in `onConfigurationChanged`) und `windowSoftInputMode="adjustResize"`. `test-native` mit Gegenproben. Im Organizer weder im Emulator noch am Gerät geprüft.
 - **Markieren Fassung 8** (WPP main 66e0cf5): angefangener Notiztext übersteht das harte Ende der App (`ersetzen` in `src/dokument-notstand.ts`), Verfasser der Anmerkungen ist jetzt „Datei-Organizer“ (`programm`), Notizzettel mit Stift,
-  beim Zeigen steht der Text daneben (`.pm-hinweis` über dem Dokument, `src/dokument.css`). `dokument-probe` Teil 7 (7), `--ohne-entwurf` ROT, Gegenprobe mit dem alten Baustein ROT (3). **Grenze (Baustein, an HS-WPP gemeldet):** wird
+  beim Zeigen steht der Text daneben (`.pm-hinweis` über dem Dokument, `src/dokument.css`). `dokument-probe` Teil 7 (8, hartes Ende = der ganze Browser wird beendet und mit demselben Profil neu gestartet), `--ohne-entwurf` ROT, Gegenprobe mit dem alten Baustein ROT (3). **Grenze (Baustein, an HS-WPP gemeldet):** wird
   das Fenster schmaler, während eine Notiz offen ist, ragt das Notizfeld aus dem Bild; der Text bleibt erhalten. Fotos `docs/vorschau/0.4.56/`.
 - **Text in einer anderen Sprache (Datenschutz):** die Maske kennt deutsche Briefe; in anderen Sprachen bleiben Namen, Anschriften, Nummern teils lesbar. Vor JEDEM Weg an eine KI fragt `fremdFrage` (`src/fremd-frage.ts`; Erkennung und
   fester Satz byte-gleich aus der FA, `lib/maske/fremdsprache.ts`): Kopieren, Als Datei, Direkt, Antworten auf Rückfragen, Pseudonymisierer (Kopieren, einzelne Fassung, Datei, Zip, Arbeitsordner), Co-Pilot (außer „offen“). Enter und Esc geben nichts frei.

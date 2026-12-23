@@ -6,7 +6,9 @@
 //   node tests/dokument-probe.mjs --sabotage             → Selbst-Gegenprobe (Striche ohne Warteschlange, Rückgängig tot, Leck beim Schließen): ROT (exit 1)
 import { createServer } from "node:http";
 import { readFile, stat, mkdir } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -41,8 +43,8 @@ async function inhalt(b) { if (!b.length) return { seiten: 0, marken: [], drehun
   d.getPages().forEach((p, i) => { const a = p.node.Annots(); for (let k = 0; k < (a?.size() || 0); k++) { const x = a.lookup(k), c = x.lookup(N.of("Contents")); marken.push({ seite: i, art: String(x.lookup(N.of("Subtype"))).slice(1), text: c ? c.decodeText() : "", von: x.lookup(N.of("T"))?.decodeText?.() || "" }); } });
   return { seiten: d.getPageCount(), marken, drehung: d.getPages().map((p) => p.getRotation().angle) }; }
 async function bis(f, ms = FRIST) { let w; for (const ab = Date.now(); Date.now() - ab < ms;) { w = await f(); if (w) return w; await new Promise((ok) => setTimeout(ok, 150)); } return w; }
-async function umgebung(soll, groesse, touch = false, vorher = null) {
-  const k = await browser.newContext({ viewport: groesse, hasTouch: touch, deviceScaleFactor: FOTOS ? 2 : 1 }); await k.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+async function umgebung(soll, groesse, touch = false, vorher = null, profil = null) {
+  const art = { viewport: groesse, hasTouch: touch, deviceScaleFactor: FOTOS ? 2 : 1 }, k = profil ? await chromium.launchPersistentContext(profil, art) : await browser.newContext(art); await k.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   if (SAB) await k.addInitScript(() => { window.__markOhneSchlange = true; window.__markRueckTot = true; }); if (vorher) await k.addInitScript(vorher);
   const p = await k.newPage(); p.setDefaultTimeout(FRIST); p.on("dialog", (d) => void d.accept()); p.on("pageerror", (e) => soll(`Fehler in der Seite: ${String(e).slice(0, 160)}`, false)); p.__soll = soll; return { k, p };
 }
@@ -174,7 +176,7 @@ async function teilNotstand() {
 }
 /** 0.4.56 (Markieren Fassung 8): Notiz-Entwurf übersteht das harte Ende der App, Verfasser, Zug ins Leere, Notiztext beim Zeigen. */
 async function teilNotiz() {
-  const soll = melder("7 Notiz-Entwurf, Verfasser, Zug ins Leere"), { k, p } = await umgebung(soll, { width: 1280, height: 800 }); if (OHNE_ENTWURF) await k.addInitScript(() => { window.__markOhneEntwurf = true; });
+  const soll = melder("7 Notiz-Entwurf, Verfasser, Zug ins Leere"), profil = mkdtempSync(join(tmpdir(), "do-notiz-")), { k, p } = await umgebung(soll, { width: 1280, height: 800 }, false, null, profil); if (OHNE_ENTWURF) await k.addInitScript(() => { window.__markOhneEntwurf = true; });
   await holen(p, [["A.pdf", A]]); await oeffnen(p, "A.pdf");
   await p.locator('[data-dok-gruppe="markieren"]').click(); await p.waitForSelector("[data-dok-unter]"); await p.evaluate(() => { document.querySelector(".pl-band").scrollTop = 0; }); await p.waitForTimeout(300);
   const blatt = await p.locator('[data-leser-seite="0"]').boundingBox(), punkt = (x, y) => [blatt.x + blatt.width * x, blatt.y + blatt.height * y / 100];
@@ -188,15 +190,17 @@ async function teilNotiz() {
   soll("Zeigen auf die Notiz: ihr Text liegt über dem Dokument", await bis(async () => (await oben()) === "oben", 4000), await oben());
   if (FOTOS) await p.screenshot({ path: `${FOTOS56}/dokument-notiz-zeigen-1280x800.png` });
   await p.evaluate(() => { document.getElementById("pmHinweis")?.style.removeProperty("pointer-events"); }); await p.mouse.move(5, 5); if (FOTOS) { await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(600); } // die Notiz gleich am Handy öffnen
-  { const r = await p.locator(".pm-notiz").first().boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); } // echter Klick: beim Drücken zeichnet der Baustein den Zettel neu, locator.click hält das für verdeckt
+  { const r = await bis(() => p.locator(".pm-notiz").first().boundingBox({ timeout: 1000 }).catch(() => null)); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); } // echter Klick: beim Drücken zeichnet der Baustein den Zettel neu, locator.click hält das für verdeckt
   await p.locator("[data-pm-notiz]").fill("Zuerst, dann noch der Dauerauftrag"); await p.waitForTimeout(1500); // Feld noch offen
   if (FOTOS) await p.screenshot({ path: `${FOTOS56}/dokument-notiz-offen-360x740.png` });
   soll("noch nicht im PDF, solange das Feld offen ist", !(await inhalt(bytes(await lesen(p), FA))).marken.some((m) => /Dauerauftrag/.test(m.text)));
-  const c = await k.newCDPSession(p); await Promise.race([c.send("Page.crash").catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]); // hartes Ende: kein Ereignis der Seite
-  const q = await k.newPage(); q.setDefaultTimeout(FRIST); q.on("dialog", (d) => void d.accept()); await q.goto(basis + "#ordner");
+  // Hartes Ende der ganzen App: alle Vorgänge dieses Browsers sofort beenden (kein Ereignis der Seite), dann mit demselben Profil neu starten
+  try { execFileSync("pkill", ["-9", "-f", profil]); } catch { /* unten geprüft */ } let laeuft = true; await bis(async () => { try { execFileSync("pgrep", ["-f", profil]); return false; } catch { laeuft = false; return true; } });
+  soll("die App ist wirklich hart beendet", !laeuft); await k.close().catch(() => {});
+  const { k: k2, p: q } = await umgebung(soll, { width: 1280, height: 800 }, false, null, profil); await q.goto(basis + "#ordner");
   const m = await bis(async () => { const x = (await inhalt(bytes(await lesen(q), FA))).marken; return x.some((y) => /Dauerauftrag/.test(y.text)) && x; }, 8000);
   soll("nach dem harten Ende steht der angefangene Notiztext in der Fassung, die alte Notiz nicht doppelt", !!m && m.length === 2 && m.some((y) => y.text === "Zuerst, dann noch der Dauerauftrag"), JSON.stringify((await inhalt(bytes(await lesen(q), FA))).marken));
-  soll("Original Byte für Byte", bytes(await lesen(q), "A.pdf").equals(A)); await k.close();
+  soll("Original Byte für Byte", bytes(await lesen(q), "A.pdf").equals(A)); await k2.close(); rmSync(profil, { recursive: true, force: true });
 }
 const laeufe = { 1: teilMarkieren, 2: teilSeiten, 3: teilLeiste, 4: teilHandy, 5: teilAkte, 6: teilNotstand, 7: teilNotiz };
 await Promise.all(Object.entries(laeufe).map(async ([n, f]) => { try { await f(); } catch (e) { const t = Object.keys(teile).find((x) => x.startsWith(n)); teile[t].rot++; teile[t].zeilen.push(`  ✗ ROT: abgebrochen – ${String(e.message || e).split("\n").slice(0, 3).join(" ")}`); } }));
