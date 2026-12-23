@@ -25,7 +25,7 @@ for (const huelle of ["web", "android", "windows"]) for (const [breite, hoehe] o
     if (FOTOS && huelle === "web") await p.screenshot({ path: `${FOTOS}/recht-impressum-${breite}x${hoehe}.png` });
     for (const [id, worte] of [["datenschutz", ["GitHub", "family-projekt.de", "Anthropic", "ChatGPT", "Gemini", "Google", "Hugging Face", "jsDelivr", "nicht immer vollständig", "Beschwerde"]], ["haftung", ["ohne Gewähr", "keine Virenprüfung", "KI"]], ["lizenz", ["Alle Rechte vorbehalten", "pdf.js", "Tesseract"]]]) {
       await p.locator(`[data-recht-sprung=${id}]`).click(); const x = glatt(await p.locator(`[data-recht=${id}]`).innerText()), fehlt = worte.filter((y) => !x.includes(y)); soll(`${w}${id} vollständig`, !fehlt.length, `fehlt: ${fehlt.join(", ")}`);
-      if (FOTOS && huelle === "web" && id === "datenschutz") await p.screenshot({ path: `${FOTOS}/recht-datenschutz-${breite}x${hoehe}.png` });
+      if (FOTOS && huelle === "web" && id === "datenschutz") await p.waitForTimeout(1200), await p.screenshot({ path: `${FOTOS}/recht-datenschutz-${breite}x${hoehe}.png` });
     }
     soll(`${w}nichts ragt seitlich hinaus`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   } catch (e) { soll(`${w}abgebrochen: ${String(e.message || e).split("\n")[0]}`, false); }
