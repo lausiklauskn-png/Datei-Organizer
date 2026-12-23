@@ -16,9 +16,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## 0.4.56 (Code 96, Vorrat v77; HS5 23.12.2026, Zweig `claude/do-vorarbeit-139`, baut auf 0.4.55 59fd7470) – Vorarbeit ohne PR, nicht veröffentlicht, Merge macht HS5
+## 0.4.56 (Code 96, Vorrat v77; HS5 23.12.2026, Zweig `claude/do-vorarbeit-139`, baut auf 0.4.55 59fd7470) – nicht veröffentlicht, Merge macht HS5
 
-- Fassung 0.4.56 in allen Versionsdateien, Vorrat `datei-organizer-v77`. **Wartet auf** FA #474 auf main (Maske und Stapel-Paket hier vorläufig @ c7655af8). **Pins nur auf Commits, die auf einem main liegen (HS5).**
+- Fassung 0.4.56 in allen Versionsdateien, Vorrat `datei-organizer-v77`. Maske, Stapel-Paket, Claude-Kern und Tor @ FA main 130cd3d8 (2.28.139). **Pins nur auf Commits, die auf einem main liegen (HS5).**
 - **`pro-pdf-rein.js` Fassung 9** (WPP main 66e0cf5): `unberuehrt` gibt es nicht mehr, für fremde Einträge übergibt `src/weitergeben.ts` nichts, `geaendert: true` nur bei eigenen Fassungen. `pdf-rein-probe` 40, `--ohne-rein` und `--umgeschrieben` ROT.
 - **Tastatur (Android, von WPP im Emulator gemessen):** selten hat ein angetipptes Feld den Fokus, die Tastatur ist aber mit nichts verbunden. `TastaturHilfe.java` (+ JVM-Probe) byte-gleich aus WPP @ 66e0cf5, zwei Stellen in
   `MainActivity` (`dispatchTouchEvent`, nach `setWebViewClient`). Dazu `TastenStreifen.java` (Android 15 mit dunklem System: Streifen hinter den drei
@@ -46,7 +46,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Regel (HS5 23.12.):** neue Maske gegen alte immer auch auf dem echten Weg vergleichen – mehrere Teile im selben Auftrag, offenes Dokument: `node tests/_ki-weg-vergleich.mjs messen <Wurzel> <aus.json>`, dann `vergleichen <alt> <neu>`
   (Messung, kein CI-Schritt). Einzeln geprüft fiel der Rückschritt oben nicht auf.
   Ergebnis 0.4.55 → 0.4.56 (Direkt 51 + 399, Kopieren 70 + 248 Schriftstücke, 98 Nachrichten): keine Person, Anschrift oder IBAN neu lesbar, mehr verdeckt, zurückgehalten wie vorher.
-- **Tempo (an die FA gemeldet, Maske gepinnt):** mit der Maske aus FA #474 @ c7655af8 dauert der erste Teil mit 50 Briefen rund 25 s statt 6 s (`nummerStellen`); am Kopf 049ea571 (23.12.) behoben (knapp 8 s), ebenso die Anschrift; alle Masken-Proben dort grün. Endgültig pinnen, sobald #474 auf main ist.
+- **Tempo (an die FA gemeldet, Maske gepinnt):** mit der Maske aus FA #474 @ c7655af8 dauert der erste Teil mit 50 Briefen rund 25 s statt 6 s (`nummerStellen`); am Kopf 049ea571 (23.12.) behoben (knapp 8 s), ebenso die Anschrift; endgültig gepinnt @ 130cd3d8 (dieselbe Maske).
 - **Rechtstexte in den Einstellungen (Klaus 23.12. über HS5: „es geht um Platz“):** Abschnitt „Impressum & Recht“, keine Fußzeile mehr; schmal auch über die Seitenleiste, überall höchstens zwei Tipps. EINE Quelle
   `src/public/datenschutz.html`, gezeigt über `src/rechtstexte.tsx`. Die Texte waren veraltet („schickt nichts ins Internet“, „keine KI“) und nennen jetzt alle Verbindungen: GitHub Pages, family-projekt.de (Updates), große KI,
   Spracherkennung (Google), Hugging Face und jsDelivr. **Regel:** neue Verbindung nach draußen → dort eintragen. Probe `tests/recht-probe.mjs` (42), Gegenprobe gegen 0.4.55 ROT. Der Pseudonymisierer hat noch seine eigene Fußzeile.
