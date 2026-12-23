@@ -1,7 +1,7 @@
 {
   "_": "Pin des Stapel-Werkzeugs. Nur über tools/stapel-werkzeug-nachziehen.mjs ändern.",
   "quelle": "lausiklauskn-png/Meine-Familienakte",
-  "commit": "5319e699ca205f3fdbf96ab4686dac159c41f26a",
+  "commit": "e1c33dcf1dc137b9daaa660adc4b7c4b07773ef1",
   "paketSha256": "8809768eeeb2e2bf951842f9d1c13f6bc79a416414512f34432779323f8aa8d2",
   "am": "2026-12-23",
   "dateien": {

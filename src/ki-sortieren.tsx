@@ -397,7 +397,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
   const nichtGesendet = useRef(""); // 2.28.124: Grund, warum sendbar() einen Teil zurückhielt (der Direkt-Weg nennt ihn in der Schlusszeile)
   /** 0.4.55: danach die Rückfrage bei Text in einer anderen Sprache. Nein = nur diese Schriftstücke bleiben zurück, der Rest geht. */
   async function sendbar(a0: Auftrag, liste: Auftrag[] = auftraege.length ? auftraege : [a0], fragen = rueckfragen): Promise<Auftrag | null> {
-    const a = await leckFrei(a0, liste, fragen); if (!a || await fremdFrage(a.text)) return a;
+    const a = await leckFrei(a0, liste, fragen); if (!a || await fremdFrage(a.text, undefined, true)) return a;
     const fremd = Object.keys(a.fassung).filter((x) => fremdDrin(a.fassung[x]));
     if (fremd.length) {
       setLeckAus((alt) => ({ ...alt, ...Object.fromEntries(fremd.map((x) => [a.pfad[x], FREMD_NEIN])) }));
@@ -785,7 +785,7 @@ function Rueckfragen({ z, auftrag, fragen, setFragen, melden }: { z: AppZustand;
     const { text: t, leck } = getipptVerdecken(auftrag.p, roh, auftrag.map, { verdecken: bekanntePersonen(z.dateien), bleibt: [] });
     if (!t || leck) { melden(`Antworten nicht kopiert: darin steht noch eine echte Angabe${leck ? ` („${leck}“)` : ""} – bitte umformulieren.`, true); return; }
     const lk = await rahmenLeck(t); if (lk) { melden(`Antworten nicht kopiert: ${lk}`, true); return; } // Prüf-Sitzung 17.12. (3b)
-    if (!await fremdFrage(t)) { melden(FREMD_NEIN, true); return; }
+    if (!await fremdFrage(t, undefined, true)) { melden(FREMD_NEIN, true); return; }
     const ok = await kopieren(t);
     melden(ok ? `Antworten kopiert (${eintraege.filter((e) => antworten[e.id]?.trim()).length}) – bei der KI einfügen und senden.` : t, !ok);
   };

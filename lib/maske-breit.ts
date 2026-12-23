@@ -392,7 +392,7 @@ export function strassenWerte(text: string): Array<{ art: string; wert: string }
     aus.add(text.slice(ab, bis)); aus.add(name); // der Straßenname einer erkannten Anschrift gilt auch ohne Nummer
   }
   // „Fliederweg 12,14“: zwei Hausnummern; die Maske hält „12,14“ für eine Kommazahl. Beträge liegen da schon beiseite, „Radweg 2,5 km“ ist ein Maß
-  for (const m of text.matchAll(/(?<![\p{L}-])\p{Lu}[\p{Ll}]{2,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ ]{1,3}\d{1,4}[a-z]?(?=,\d{1,4}[a-z]?(?![\p{L}\d])|[.,]\d{5})/gu)) if (!KEINE_HAUSNUMMER.test(text.slice(m.index! + m[0].length).replace(/^,\d+[a-z]?[ ]*/i, "")) && !/^,(?:00|--)/.test(text.slice(m.index! + m[0].length))) aus.add(m[0]);
+  for (const m of text.matchAll(/(?<![\p{L}-])(?!(?:Ein|Mehr)weg)\p{Lu}[\p{Ll}]{2,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)[ ]{1,3}\d{1,4}[a-z]?(?=,\d{1,4}[a-z]?(?![\p{L}\d])|[.,]\d{5})/gu)) if (!KEINE_HAUSNUMMER.test(text.slice(m.index! + m[0].length).replace(/^,\d+[a-z]?[ ]*/i, "")) && !/^,(?:00|--)/.test(text.slice(m.index! + m[0].length))) aus.add(m[0]);
   return [...[...aus].sort((a, b) => b.length - a.length).map((wert) => ({ art: "ADRESSE", wert })), ...[...ort].map((wert) => ({ art: "ORT", wert }))];
 }
 /** Werte durch ⟦ART-n⟧ ersetzen (ganzes Wort, nie in einem Platzhalter; gleicher Wert = gleicher Platzhalter). Bis `zurueck` steht im Text nur die Marke ⟦Tn⟧ –

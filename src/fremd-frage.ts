@@ -9,15 +9,16 @@ import { rahmen } from "./rahmen.ts";
 
 export { FREMD_NEIN } from "../lib/maske/fremdsprache.ts";
 
-/** Fragt die Hülle selbst (Familienakte ab 2.28.139: `DO_RAHMEN.fremdFragt`), fragt der Organizer nicht ein zweites Mal. */
-export const huelleFragt = (): boolean => !!rahmen()?.fremdFragt;
+/** Fragt die Hülle selbst (Familienakte ab 2.28.139: `DO_RAHMEN.fremdFragt`)? Sie tut es nur in `leckPruefen` – ohne diese Prüfung fragt niemand. */
+const huelleFragt = (): boolean => { const r = rahmen(); return !!r?.fremdFragt && !!r.leckPruefen; };
 /** Steht darin Text in einer anderen Sprache, den noch niemand freigegeben hat? */
-export const fremdDrin = (text: string): boolean => !huelleFragt() && fremdOffen(text);
+export const fremdDrin = (text: string): boolean => fremdOffen(text);
 
-/** true = darf hinaus (deutsch, schon erlaubt oder jetzt bestätigt); false = bleibt hier. */
-export async function fremdFrage(text: string | null | undefined, fragen: (text: string) => Promise<boolean> = fenster): Promise<boolean> {
+/** true = darf hinaus (deutsch, schon erlaubt oder jetzt bestätigt); false = bleibt hier. `nachLeck`: genau dieser Text ging eben durch `leckPruefen` der
+ *  Hülle; fragt sie dort selbst, kommt keine zweite Frage. Wege ohne diese Prüfung (Pseudonymisieren, Co-Pilot) lassen es weg – dort fragt immer der Organizer. */
+export async function fremdFrage(text: string | null | undefined, fragen: (text: string) => Promise<boolean> = fenster, nachLeck = false): Promise<boolean> {
   const t = String(text || "");
-  if (!fremdDrin(t)) return true;
+  if (!fremdDrin(t) || (nachLeck && huelleFragt())) return true;
   if (!await fragen(t)) return false;
   fremdErlauben(t); return true;
 }

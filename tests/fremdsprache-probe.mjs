@@ -22,7 +22,9 @@ const kontext = async (rahmen, viewport = { width: 1280, height: 800 }) => {
   const k = await browser.newContext({ viewport, acceptDownloads: true, deviceScaleFactor: FOTOS ? 2 : 1 });
   await k.addInitScript(([r, alt]) => { if (alt) window.__fremdAlt = true; window.__raus = []; try { localStorage.setItem("do-ki-rueckfragen", "aus"); } catch { /* */ }
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__raus.push(t); } } }); window.open = () => null;
-    if (r) window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }), haushalt: () => ({ name: "Probe", personen: [{ id: "p1", vorname: "Mara", name: "Testfeld", anrede: "Frau" }] }), ...(r === "fragt" ? { fremdFragt: true } : {}), kiDirekt: async () => ({ fragen: async (t) => { window.__raus.push(t); return ""; } }) }; }, [rahmen, G]);
+    if (r) window.DO_RAHMEN = { name: "Familienakte", uebergeben: async () => ({ ok: true }), haushalt: () => ({ name: "Probe", personen: [{ id: "p1", vorname: "Mara", name: "Testfeld", anrede: "Frau" }] }), ...(/^fragt/.test(r) ? { fremdFragt: true } : {}),
+      // wie die Familienakte ab 2.28.139: sie fragt in leckPruefen selbst; hier „Nein“ mit der Kennung des fremdsprachigen Briefs
+      ...(r === "fragt" ? { leckPruefen: async (t) => { const i = t.indexOf("please pay"); if (i < 0) return { leck: false, grund: "", kennungen: [] }; window.__huelle = (window.__huelle || 0) + 1; const k = (t.slice(0, i).match(/\bD\d\d\b/g) || []).pop(); return { leck: true, grund: "andere Sprache", kennung: k, kennungen: [k] }; } } : {}), kiDirekt: async () => ({ fragen: async (t) => { window.__raus.push(t); return ""; } }) }; }, [rahmen, G]);
   const p = await k.newPage(); p.setDefaultTimeout(G ? 3000 : 9000); p.on("dialog", (d) => void d.accept()); return { k, p };
 };
 const raus = (p) => p.evaluate(() => window.__raus.join("\n"));
@@ -73,7 +75,11 @@ await teil("Direkt mit Claude im Rahmen", async () => {
   { const { k, p } = await sortieren("alt", [datei("brief.txt", DE), datei("letter.txt", EN)]); await p.locator("[data-ki-handlung]").first().click(); const n = await da(p), vorher = await raus(p); await p.locator("[data-fremd-nein]").click(); await p.waitForFunction(() => window.__raus.length > 0); const a = await raus(p);
     soll("Hülle fragt nicht selbst: der Organizer fragt, Nein lässt nur den deutschen Brief hinaus", n === 1 && !vorher && /Abschlag/.test(a) && !/please pay/.test(a)); await k.close(); }
   { const { k, p } = await sortieren("fragt", [datei("brief.txt", DE), datei("letter.txt", EN)]); await p.locator("[data-ki-handlung]").first().click(); await p.waitForFunction(() => window.__raus.length > 0);
-    soll("Hülle fragt selbst (fremdFragt): keine zweite Frage", await kein(p)); await k.close(); }
+    const a = await raus(p); soll("Hülle fragt selbst (leckPruefen): keine zweite Frage, nach ihrem Nein geht nur der deutsche Brief hinaus", await kein(p) && await p.evaluate(() => window.__huelle) === 1 && /Abschlag/.test(a) && !/please pay/.test(a), a.slice(0, 200)); await k.close(); }
+  { const { k, p } = await sortieren("fragt-ohne", [datei("letter.txt", EN)]); await p.locator("[data-ki-handlung]").first().click(); const n = await da(p);
+    soll("Hülle ohne Leck-Prüfung: dann fragt der Organizer, vorher geht nichts hinaus", n === 1 && !(await raus(p))); await k.close(); }
+  { const { k, p } = await kontext("fragt"); await p.goto(BASIS + "pseudonymisierer.html"); await p.locator("[data-datei-eingabe]").setInputFiles([datei("letter.txt", EN)]); await p.waitForSelector("[data-stueck=D01]"); await p.locator("[data-kopieren]").click(); const n = await da(p);
+    soll("Pseudonymisierer im Rahmen: geht nicht durch die Hülle, also fragt der Organizer", n === 1 && !(await raus(p))); await k.close(); }
 });
 await teil("Pseudonymisierer", async () => {
   const { k, p } = await kontext(false); await p.goto(BASIS + "pseudonymisierer.html"); await p.locator("[data-datei-eingabe]").setInputFiles([datei("letter.txt", EN)]); await p.waitForSelector("[data-stueck=D01]");
