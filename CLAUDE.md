@@ -43,6 +43,14 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - `GEBIET_NAME` aus 0.4.55 ist wieder weg: die neue Maske lässt „Bezirk Tempelhof-Schöneberg“ selbst weitgehend in Ruhe (`run-maske-tabelle-tests` 78).
   Dabei gefunden: „Bezirk Müller-Lüdtke⏎Müller-Lüdtke zahlt“ ließ die Person lesbar; `doppelnamenTeile` hält den Doppelnamen jetzt nur für ein Gebiet, wenn er überall hinter so einem Wort steht (an die FA gemeldet).
 
+## Gegenproben: ein Absturz zählt nicht als rot (HS5 22.12.2026, Zweig `claude/do-gegenproben`) – nur CI, Merge macht HS5
+
+- **Regel:** Gegenproben in der CI nur über `node tools/ci/gegenprobe.mjs <Probe> [Optionen]`: grün nur, wenn die Probe bis zu ihrer Schlusszeile lief und mindestens eine Prüfung rot war; Absturz, fehlende Datei
+  oder nur „abgebrochen“ beweisen nichts. Selbsttest (8) in der CI. Vorher galt jeder Fehler als „rot wie erwartet“.
+- Alle 92 Gegenproben am Protokoll von 0.4.53 nachgewertet: 89 echt rot, drei waren Abstürze oder Abbrüche: „Titel wandert mit“ (falscher Kern-Stand, mit 0.4.54 behoben), „KI-Wege“ lief vor dem Auspacken des alten Stands (fand die Datei nicht; jetzt danach, 21 ROT),
+  „Bestätigen“ gegen a27d956 brach nach 8 roten Prüfungen ab (läuft jetzt durch, 16 ROT). Die Dokumentansicht (neu mit 0.4.54) war gegen 0.4.50 nur „abgebrochen“; die Probe prüft jetzt zuerst, ob es „Lesen und markieren“ gibt.
+- 23.12. auf 0.4.55 gebracht: „Genau“ fällt aus läuft ebenfalls über das Werkzeug (5 ROT).
+
 ## 0.4.55 (Code 95, Vorrat v76; HS5 22.12.2026, Sammel-PR #241, enthält #240) – **veröffentlicht 23.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.55.json`), nicht erneut ausgeben
 
 - Fassung 0.4.55 in allen Versionsdateien (`package.json`, `package-lock.json`, `android/app/build.gradle`, `windows/` package/package-lock/Cargo/Cargo.lock (nur `datei-organizer-pro`)/tauri.conf, `src/public/version.json`,

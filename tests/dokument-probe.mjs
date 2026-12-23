@@ -44,7 +44,7 @@ async function bis(f, ms = FRIST) { let w; for (const ab = Date.now(); Date.now(
 async function umgebung(soll, groesse, touch = false, vorher = null) {
   const k = await browser.newContext({ viewport: groesse, hasTouch: touch, deviceScaleFactor: FOTOS ? 2 : 1 }); await k.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   if (SAB) await k.addInitScript(() => { window.__markOhneSchlange = true; window.__markRueckTot = true; }); if (vorher) await k.addInitScript(vorher);
-  const p = await k.newPage(); p.setDefaultTimeout(FRIST); p.on("dialog", (d) => void d.accept()); p.on("pageerror", (e) => soll(`Fehler in der Seite: ${String(e).slice(0, 160)}`, false)); return { k, p };
+  const p = await k.newPage(); p.setDefaultTimeout(FRIST); p.on("dialog", (d) => void d.accept()); p.on("pageerror", (e) => soll(`Fehler in der Seite: ${String(e).slice(0, 160)}`, false)); p.__soll = soll; return { k, p };
 }
 async function holen(p, dateien) {
   await p.goto(basis + "#ordner"); await p.waitForSelector("[data-ablage]"); await p.locator("[data-dateien-eingabe]").setInputFiles(dateien.map(([name, buffer]) => ({ name, mimeType: "application/pdf", buffer })));
@@ -54,6 +54,8 @@ async function holen(p, dateien) {
 }
 async function oeffnen(p, name) {
   await p.evaluate(() => { location.hash = "finden"; }); if (!(await p.locator("[data-dokument-oeffnen]").count())) await p.locator(`[data-datei="${name}"]`).click();
+  // ausdrücklich geprüft: sonst wäre die Gegenprobe gegen einen Stand ohne Dokumentansicht nur „abgebrochen“
+  if (!(await p.locator("[data-dokument-oeffnen]").first().waitFor().then(() => true, () => false))) { p.__soll("Im Steckbrief einer PDF gibt es „Lesen und markieren“", false); throw new Error("keine Dokumentansicht"); }
   await p.locator("[data-dokument-oeffnen]").first().click(); await p.waitForSelector("[data-dokument] [data-leser-seite] canvas.fertig");
 }
 /** Über eine Textzeile ziehen (Anteil der Seite in %). */
