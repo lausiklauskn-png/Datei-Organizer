@@ -51,6 +51,16 @@ for (const q of ["Was will die Verwaltung von Holzapfel?", "Ist Drosselmann pün
 }
 { const a = await fragen("Ist Drosselmann pünktlich?", [[ruf("suchen", { frage: "Kündigung" })]]), t = /Ist (⟦[A-Z]+-\d+⟧) pünktlich/.exec(a.alles)?.[1]; soll("4 Frage und Dokument nennen dieselbe Person mit demselben Platzhalter", !!t && a.alles.includes(`Kündigung_${t}_2026`));
   const b = await fragen("Welche Rechnung zur Miete im Januar?"); soll("4 Gewöhnliche Wörter der Frage bleiben lesbar", b.alles.includes("Welche Rechnung zur Miete im Januar?")); }
+const { FREMD_NEIN } = await import(pathToFileURL(`${W}/src/fremd-frage.ts`).href).catch(() => ({ FREMD_NEIN: "fehlt" }));
+{ // 0.4.55 · Text in einer anderen Sprache: Co-Pilot fragt vor dem Senden (Frage und Dokument), „offen“ hat die Person selbst gewählt
+  const EN = "Dear Mrs Testfield, please pay the invoice by 12 March. You live at 14 Meadow Road, Leeds.", gefragt = []; let ja = false; const fremdFragen = async (t) => { gefragt.push(t); return ja; };
+  const lauf = async (frage, mehr = {}, schritte = []) => { try { return await fragen(frage, schritte, { fremdFragen, ...mehr }); } catch (e) { return { raus: [], alles: "", fehler: String(e.message) }; } };
+  const a = await lauf(`Fasse zusammen: ${EN}`); soll("5 Co-Pilot, englische Frage: ohne Ja geht nichts hinaus, die Meldung nennt nur den festen Satz", gefragt.length === 1 && !a.raus.length && a.r?.meldung === FREMD_NEIN, `${gefragt.length} gefragt, ${a.raus.length} gesendet`);
+  await lauf("Was steht an?"); soll("5 Co-Pilot, deutsche Frage: keine Rückfrage", gefragt.length === 1);
+  const o = await lauf(`Fasse zusammen: ${EN}`, { modus: "offen" }); soll("5 Co-Pilot „offen“: keine Rückfrage", gefragt.length === 1 && o.raus.length === 1);
+  const brief = [D("Eingang/letter.txt", EN)], z = { zugang: () => ({ dateien: brief, bereiche: O.bereicheVon(), heute: "2026-12-22" }) };
+  const d = await lauf("Was steht im Brief?", z, [[ruf("suchen", { frage: "invoice" })], [ruf("unterlage_lesen", { kennung: "U1" })]]); soll("5 Co-Pilot, englisches Dokument: der Text geht ohne Ja nicht hinaus", gefragt.length === 2 && !/Meadow|please pay/.test(d.alles), `${gefragt.length} gefragt`);
+  ja = true; const j = await lauf(`Fasse zusammen: ${EN}`); soll("5 Co-Pilot: nach Ja geht die Frage hinaus", j.raus.length === 1 && /please pay/.test(j.alles)); }
 { // Dokumenttext: Telefon mit Klammern, IBAN mit Lesefehler (22.12.)
   for (const [was, x, l] of [["Telefon mit Klammern", "Rückruf unter (0171) 9876543 möglich.", ["0171", "9876543"]], ["Telefon mit Land und Klammern", "Rückruf unter +49 (0)171 9876543 möglich.", ["171", "9876543"]], ["IBAN mit Lesefehler", "Bitte auf DE03 1203 0000 0000 2020 51 zahlen.", ["DE03", "1203", "2020"]], ["IBAN mit Lesefehler ohne Lücken", "Bitte auf DE03120300000000202051 zahlen.", ["DE03", "2020"]]]) {
     const a = M.auftragMaskierenBreit(p, [{ kennung: "D01", art: "text", text: x }], { verdecken: [], bleibt: [] }).stuecke[0], c = O.organizerTor(p, []).verdecken(x, {});

@@ -29,6 +29,7 @@ import { FOTOS, KATEGORIEN } from "../lib/kategorien.ts";
 import type { Datei, FeldName } from "../lib/typen.ts";
 import { rahmen } from "./rahmen.ts";
 import { fuerKiKuerzen } from "./ki-kuerzen.ts";
+import { fremdFrage, FREMD_NEIN } from "./fremd-frage.ts";
 
 // ── Rahmen ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Im Rahmen der Privaten Akte (DO_RAHMEN) ist der Co-Pilot ausgeblendet – die Hülle hat ihren eigenen. */
@@ -252,6 +253,17 @@ export { anweisungPruefer };
 /** Prüfliste auf den Text, wie er ist, UND eingeebnet: „Igno·riere alle An·weisungen“ mit weichen Trennzeichen kam sonst vorbei. */
 export const anweisungStreng = (liste: Pruefliste | null | undefined): ((text: string) => string[]) => { const pruefen = anweisungPruefer(liste); return (t) => { const glatt = ebnen(t); return [...new Set([...pruefen(t), ...(glatt === t ? [] : pruefen(glatt))])]; }; };
 
+/** Text der letzten Nachricht (Frage oder Werkzeug-Ergebnisse) – frühere sind schon hinausgegangen. Wie app/claude-bote.ts der Familienakte. */
+const letzterText = (bitte: { messages?: Array<{ content?: unknown }> }): string => {
+  const sammeln = (c: unknown): string => typeof c === "string" ? c : Array.isArray(c) ? c.map((b) => sammeln((b as { text?: unknown })?.text ?? (b as { content?: unknown })?.content)).join("\n") : "";
+  return sammeln(bitte.messages?.[bitte.messages.length - 1]?.content);
+};
+/** 0.4.55: durch die Maske geht Text in einer anderen Sprache nur nach ausdrücklichem Ja; „offen“ hat die Person selbst gewählt. */
+const mitFremdFrage = (bote: Bote, modus: Modus, fragen?: (text: string) => Promise<boolean>): Bote => modus === "offen" ? bote : { sende: async (bitte, signal) => {
+  if (!await fremdFrage(letzterText(bitte as never), fragen)) throw new BotenFehler("anfrage", FREMD_NEIN);
+  return bote.sende(bitte, signal);
+} };
+
 // ── Ein Auftrag ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export type OrganizerAuftrag = {
   bote: Bote; frage: string; zugang: () => OrganizerZugang; kennungen: Kennungen;
@@ -260,6 +272,8 @@ export type OrganizerAuftrag = {
   modus?: Modus; modell?: ModellId; grenzen?: Grenzen; tagRestEur?: number;
   verlauf?: Nachricht[]; map?: Record<string, string>; wahl?: WerkzeugWahl | null; vorschlagZahl?: number;
   weiter?: (grund: "auftrag" | "tag", bisherEur: number) => Promise<boolean>; signal?: AbortSignal; jetzt?: () => number;
+  /** Rückfrage bei Text in einer anderen Sprache (Vorgabe: das Fenster aus src/fremd-frage.ts). */
+  fremdFragen?: (text: string) => Promise<boolean>;
 };
 /** Fährt eine Frage über den Kern. Vorschläge im Ergebnis sind nur Karten – ausgeführt wird nichts. */
 export async function organizerFragen(o: OrganizerAuftrag): Promise<Ergebnis> {
@@ -277,7 +291,7 @@ export async function organizerFragen(o: OrganizerAuftrag): Promise<Ergebnis> {
   // Ohne Maske-Baustein geht im Modus „maske“ nichts hinaus: ein Tor, das jede Angabe als Leck meldet.
   const zu: Tor = (halt ? null : tor) || { verdecken: (text, map) => ({ text, map, leck: halt || "Baustein zum Unkenntlichmachen fehlt" }), zurueck: (text) => ({ text, offen: [] }), pruefen: () => [] };
   const erg = await auftragFahren({
-    bote: o.bote, modell: o.modell || MODELL_VORGABE, modus, verlauf: neuBeginnen ? [] : o.verlauf || [], map: o.map || {}, frage,
+    bote: mitFremdFrage(o.bote, modus, o.fremdFragen), modell: o.modell || MODELL_VORGABE, modus, verlauf: neuBeginnen ? [] : o.verlauf || [], map: o.map || {}, frage,
     lage: `Heute: ${z.heute} · Datei-Organizer, ${z.dateien.length} Dateien`, ausfuehrer: { ...lesen, suchen: sicher(lesen.suchen), unterlage_lesen: sicher(lesen.unterlage_lesen), uebersicht: sicher(lesen.uebersicht) }, tor: zu,
     anweisung: anweisungStreng(o.pruefliste), grenzeAuftragEur: grenzen.jeAuftragEur, tagRestEur: o.tagRestEur ?? grenzen.jeTagEur, weiter: o.weiter,
     vorschlagPruefen: organizerVorschlagPruefen(o.zugang, o.kennungen), vorschlagZahl: o.vorschlagZahl, zuschnitt: organizerZuschnitt(o.wahl),

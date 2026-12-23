@@ -558,6 +558,11 @@ jobs:
           if [ "$rc" != 3 ]; then echo "Gegenprobe NICHT überall rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
           rc=0; node tests/pdf-rein-probe.mjs --umgeschrieben || rc=$?
           if [ "$rc" != 4 ]; then echo "Gegenprobe „Original byte-gleich“ NICHT rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.55 – Datenschutz, Text in einer anderen Sprache geht nur nach Ja an eine KI (Gegenprobe ohne Erkennung muss ROT sein)
+        run: |
+          node tests/fremdsprache-probe.mjs
+          rc=0; node tests/fremdsprache-probe.mjs --gegenprobe > "$RUNNER_TEMP/fremdsprache.txt" || rc=$?; cat "$RUNNER_TEMP/fremdsprache.txt"
+          if [ "$rc" != 1 ] || ! grep -q "Text in einer anderen Sprache: .* ROT (Gegenprobe)$" "$RUNNER_TEMP/fremdsprache.txt"; then echo "Gegenprobe NICHT rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
       - name: 0.4.52 – Datenschutz, unsichtbare Zeichen, besondere Leerzeichen, Tabellen und bekannte Personen (Gegenprobe 0.4.51 a7eaa13 muss ROT sein)
         run: |
           git fetch -q --depth 1 origin a7eaa1315e01efd0bd12f18c7f58a775faf9c876 || true
