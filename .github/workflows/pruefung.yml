@@ -549,6 +549,8 @@ jobs:
           if node tests/dokument-probe.mjs --sabotage; then echo "Selbst-Gegenprobe NICHT rot"; exit 1; else echo "Selbst-Gegenprobe rot wie erwartet"; fi
           if node tests/dokument-probe.mjs --ohne-notstand > "$RUNNER_TEMP/striche.txt"; then cat "$RUNNER_TEMP/striche.txt"; echo "Gegenprobe Striche NICHT rot"; exit 1; fi; cat "$RUNNER_TEMP/striche.txt"
           grep -q "ROT: nach dem Neustart steht er in der Fassung" "$RUNNER_TEMP/striche.txt" || { echo "Gegenprobe Striche aus einem anderen Grund rot"; exit 1; }; echo "Gegenprobe rot wie erwartet"
+          if node tests/dokument-probe.mjs --ohne-entwurf > "$RUNNER_TEMP/entwurf.txt"; then cat "$RUNNER_TEMP/entwurf.txt"; echo "Gegenprobe Notiz-Entwurf NICHT rot"; exit 1; fi; cat "$RUNNER_TEMP/entwurf.txt"
+          grep -q "ROT: nach dem harten Ende steht der angefangene Notiztext" "$RUNNER_TEMP/entwurf.txt" || { echo "Gegenprobe Notiz-Entwurf aus einem anderen Grund rot"; exit 1; }; echo "Gegenprobe rot wie erwartet"
       - name: 0.4.54 – Einstellungen als eine Liste mit Zustand (Gegenprobe 0.4.50 9a79408 muss ROT sein)
         run: |
           node tests/einstellungen-probe.mjs

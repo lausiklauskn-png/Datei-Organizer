@@ -2,6 +2,7 @@
 //   node tests/dokument-probe.mjs [--fotos]              → grün (Fotos nach docs/vorschau/0.4.54/)
 //   node tests/dokument-probe.mjs --app <alter Stand>    → Gegenprobe: ROT (exit 1)
 //   node tests/dokument-probe.mjs --ohne-notstand        → Gegenprobe: Striche ohne Vormerken im App-Speicher: ROT (Teil 6)
+//   node tests/dokument-probe.mjs --ohne-entwurf         → Gegenprobe: Notiz-Entwurf wird nicht vorgemerkt: ROT (Teil 7)
 //   node tests/dokument-probe.mjs --sabotage             → Selbst-Gegenprobe (Striche ohne Warteschlange, Rückgängig tot, Leck beim Schließen): ROT (exit 1)
 import { createServer } from "node:http";
 import { readFile, stat, mkdir } from "node:fs/promises";
@@ -11,8 +12,8 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const HIER = fileURLToPath(new URL("..", import.meta.url)), arg = (n) => process.argv.includes(n);
-const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), OHNE_NOT = arg("--ohne-notstand"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.54");
-if (FOTOS) await mkdir(FOTOS, { recursive: true });
+const APP = arg("--app") ? process.argv[process.argv.indexOf("--app") + 1] : HIER, SAB = arg("--sabotage"), OHNE_NOT = arg("--ohne-notstand"), OHNE_ENTWURF = arg("--ohne-entwurf"), GEGEN = SAB || arg("--app"), FOTOS = arg("--fotos") && join(HIER, "docs/vorschau/0.4.54");
+const FOTOS56 = FOTOS && join(HIER, "docs/vorschau/0.4.56"); if (FOTOS) for (const f of [FOTOS, FOTOS56]) await mkdir(f, { recursive: true });
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(APP, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html");
   res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end("leer"); } });
@@ -37,7 +38,7 @@ const lesen = (p) => p.evaluate(async () => {
 const bytes = (st, n) => Buffer.from(st.kopien[n] || "", "base64");
 /** Anmerkungen und Seiten eines gespeicherten PDFs – mit pdf-lib gelesen, nicht mit der App. */
 async function inhalt(b) { if (!b.length) return { seiten: 0, marken: [], drehung: [] }; const N = lib.PDFName, d = await lib.PDFDocument.load(b, { updateMetadata: false }), marken = [];
-  d.getPages().forEach((p, i) => { const a = p.node.Annots(); for (let k = 0; k < (a?.size() || 0); k++) { const x = a.lookup(k), c = x.lookup(N.of("Contents")); marken.push({ seite: i, art: String(x.lookup(N.of("Subtype"))).slice(1), text: c ? c.decodeText() : "" }); } });
+  d.getPages().forEach((p, i) => { const a = p.node.Annots(); for (let k = 0; k < (a?.size() || 0); k++) { const x = a.lookup(k), c = x.lookup(N.of("Contents")); marken.push({ seite: i, art: String(x.lookup(N.of("Subtype"))).slice(1), text: c ? c.decodeText() : "", von: x.lookup(N.of("T"))?.decodeText?.() || "" }); } });
   return { seiten: d.getPageCount(), marken, drehung: d.getPages().map((p) => p.getRotation().angle) }; }
 async function bis(f, ms = FRIST) { let w; for (const ab = Date.now(); Date.now() - ab < ms;) { w = await f(); if (w) return w; await new Promise((ok) => setTimeout(ok, 150)); } return w; }
 async function umgebung(soll, groesse, touch = false, vorher = null) {
@@ -169,7 +170,33 @@ async function teilNotstand() {
   soll("„Noch einmal versuchen“ nach dem Schließen: beide Striche in derselben Fassung", !!zwei && (await lesen(q)).dateien.length === 2); soll("danach ist der Kasten weg", !(await kasten.count()));
   await k.close();
 }
-const laeufe = { 1: teilMarkieren, 2: teilSeiten, 3: teilLeiste, 4: teilHandy, 5: teilAkte, 6: teilNotstand };
+/** 0.4.56 (Markieren Fassung 8): Notiz-Entwurf übersteht das harte Ende der App, Verfasser, Zug ins Leere, Notiztext beim Zeigen. */
+async function teilNotiz() {
+  const soll = melder("7 Notiz-Entwurf, Verfasser, Zug ins Leere"), { k, p } = await umgebung(soll, { width: 1280, height: 800 }); if (OHNE_ENTWURF) await k.addInitScript(() => { window.__markOhneEntwurf = true; });
+  await holen(p, [["A.pdf", A]]); await oeffnen(p, "A.pdf");
+  await p.locator('[data-dok-gruppe="markieren"]').click(); await p.waitForSelector("[data-dok-unter]"); await p.evaluate(() => { document.querySelector(".pl-band").scrollTop = 0; }); await p.waitForTimeout(300);
+  const blatt = await p.locator('[data-leser-seite="0"]').boundingBox(), punkt = (x, y) => [blatt.x + blatt.width * x, blatt.y + blatt.height * y / 100];
+  await p.mouse.move(...punkt(0.105, LAGE.zahlen)); await p.mouse.down(); await p.mouse.move(...punkt(0.5, LAGE.zahlen), { steps: 4 }); await p.mouse.move(...punkt(0.95, LAGE.zahlen), { steps: 4 }); await p.mouse.up();
+  const eins = await bis(async () => { const x = (await inhalt(bytes(await lesen(p), FA))).marken; return x.length && x; }) || [];
+  soll("Zug bis neben die Zeile markiert die ganze Zeile, nicht nur das erste Wort", /Bitte zahlen Sie bis zum 31\.03\.202/.test(eins[0]?.text || ""), JSON.stringify(eins)); soll("Verfasser der Anmerkung ist „Datei-Organizer“", eins[0]?.von === "Datei-Organizer", eins[0]?.von);
+  await p.locator('[data-dok-werkzeug="notiz"]').click(); await p.mouse.click(...punkt(0.3, LAGE.abschlag)); await p.locator("[data-pm-notiz]").fill("Zuerst"); await p.locator("[data-pm-zu]").click();
+  soll("Notiz gespeichert", await bis(async () => (await inhalt(bytes(await lesen(p), FA))).marken.some((m) => m.text === "Zuerst")));
+  await p.locator('[data-dok-gruppe="markieren"]').click(); // Werkzeug weglegen: jetzt öffnet ein Tipp die Notiz
+  await p.mouse.move(5, 5); await p.locator(".pm-notiz").first().hover(); const oben = () => p.evaluate(() => { const h = document.getElementById("pmHinweis"); if (!h) return "fehlt"; h.style.pointerEvents = "auto"; const r = h.getBoundingClientRect(), o = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return h.contains(o) ? "oben" : "verdeckt"; });
+  soll("Zeigen auf die Notiz: ihr Text liegt über dem Dokument", await bis(async () => (await oben()) === "oben", 4000), await oben());
+  if (FOTOS) await p.screenshot({ path: `${FOTOS56}/dokument-notiz-zeigen-1280x800.png` });
+  await p.evaluate(() => { document.getElementById("pmHinweis")?.style.removeProperty("pointer-events"); }); await p.mouse.move(5, 5); if (FOTOS) { await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(600); } // die Notiz gleich am Handy öffnen
+  { const r = await p.locator(".pm-notiz").first().boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); } // echter Klick: beim Drücken zeichnet der Baustein den Zettel neu, locator.click hält das für verdeckt
+  await p.locator("[data-pm-notiz]").fill("Zuerst, dann noch der Dauerauftrag"); await p.waitForTimeout(1500); // Feld noch offen
+  if (FOTOS) await p.screenshot({ path: `${FOTOS56}/dokument-notiz-offen-360x740.png` });
+  soll("noch nicht im PDF, solange das Feld offen ist", !(await inhalt(bytes(await lesen(p), FA))).marken.some((m) => /Dauerauftrag/.test(m.text)));
+  const c = await k.newCDPSession(p); await Promise.race([c.send("Page.crash").catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]); // hartes Ende: kein Ereignis der Seite
+  const q = await k.newPage(); q.setDefaultTimeout(FRIST); q.on("dialog", (d) => void d.accept()); await q.goto(basis + "#ordner");
+  const m = await bis(async () => { const x = (await inhalt(bytes(await lesen(q), FA))).marken; return x.some((y) => /Dauerauftrag/.test(y.text)) && x; }, 8000);
+  soll("nach dem harten Ende steht der angefangene Notiztext in der Fassung, die alte Notiz nicht doppelt", !!m && m.length === 2 && m.some((y) => y.text === "Zuerst, dann noch der Dauerauftrag"), JSON.stringify((await inhalt(bytes(await lesen(q), FA))).marken));
+  soll("Original Byte für Byte", bytes(await lesen(q), "A.pdf").equals(A)); await k.close();
+}
+const laeufe = { 1: teilMarkieren, 2: teilSeiten, 3: teilLeiste, 4: teilHandy, 5: teilAkte, 6: teilNotstand, 7: teilNotiz };
 await Promise.all(Object.entries(laeufe).map(async ([n, f]) => { try { await f(); } catch (e) { const t = Object.keys(teile).find((x) => x.startsWith(n)); teile[t].rot++; teile[t].zeilen.push(`  ✗ ROT: abgebrochen – ${String(e.message || e).split("\n").slice(0, 3).join(" ")}`); } }));
 await browser.close(); server.close();
 let rot = 0; for (const [t, x] of Object.entries(teile).sort()) { console.log(`${t}: ${x.gruen} grün, ${x.rot} rot`); x.zeilen.forEach((q) => console.log(q)); rot += x.rot; }
