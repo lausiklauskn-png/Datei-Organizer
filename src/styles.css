@@ -890,3 +890,16 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 .vorbild-zeile{display:flex;align-items:center;gap:8px;min-height:2.25rem;min-width:0}
 .vorbild-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
 .vorbild-zeile .leise{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 12rem}
+.ki-wider { margin: 0 0 6px 28px; } .ki-wider label { display: flex; align-items: center; gap: 6px; min-height: 1.5rem; font-size: .8125rem; font-weight: 400; margin: 0; } .ki-wider input { width: 1rem; height: 1rem; flex: none; margin: 0; }
+.fertig-teil{margin:8px 0 2px;font-weight:600}
+.fertig-leiste { justify-content: flex-start; } .fertig-leiste [data-fertig-ordnung] { max-width: 12rem; }
+/* 0.4.58 (HS5 23.12.): auch am Handy EINE Zeile – beim Auswählen nur Symbole, die Ordnung wählt man davor; bei großer Schrift darf sie umbrechen */
+@media (max-width: 600px) {
+  .fertig-leiste { gap: 4px; } .fertig-leiste .alle-wahl { gap: 4px; } .fertig-leiste .alle-zahl { font-size: .75rem; white-space: nowrap; }
+  .fertig-leiste .sicht-wahl { flex: 1 1 4rem; min-width: 0; } .fertig-leiste.waehlt .sicht-wahl { display: none; }
+  .fertig-leiste .schnellwahl .leise { display: none; } .fertig-leiste .schnellwahl .chip-knopf { padding: 0 .25rem; }
+  .fertig-leiste.waehlt .ohne-symbol-handy { width: var(--knopf-hoehe); min-width: var(--knopf-hoehe); padding: 0; font-size: 0; gap: 0; justify-content: center; }
+  .fertig-leiste.waehlt .ohne-symbol-handy > svg { display: block; } .fertig-leiste.waehlt .ohne-symbol-handy > :not(svg) { display: none; }
+}
+/* 0.4.58: schmal ragte die Begründung der KI unten aus der Zeile */
+@media (max-width: 600px) { .datei-zeile[data-ki-zeile] { max-height: none; } }

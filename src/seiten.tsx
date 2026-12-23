@@ -38,6 +38,8 @@ import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { dokumentOeffnen } from "./dokument.tsx";
 import { entwurfHolen, entwurfMerken, useFormular, useFormularId, formularSetzen } from "./formular.ts";
 import { Abschluss, ZielZeile, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
+import { ungenau } from "../lib/ungenau.ts";
+import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
 import { absenderKurz, listenName, nameHinweis, namensVorschlag } from "./namens-vorschlag.ts";
 import { istEigenerName } from "../lib/ich.ts";
 import { centAus, centText, hauptRolle, rolleAnzeige } from "../lib/betraege.ts";
@@ -360,6 +362,13 @@ export function OrdnerSeite({ z, gehe }: P) {
 }
 
 // ---------------- Sortieren ----------------
+/** 0.4.58 (HS5/Klaus 23.12.): Reihenfolge und Filter für „Fertig sortiert“ – die gewohnte Ordnung (Gruppe) bleibt innerhalb der Teile. */
+type FertigOrdnung = "gewohnt" | "unsicher" | "ungenau" | "ohne-absender";
+const FERTIG_ORDNUNG: Array<[FertigOrdnung, string]> = [["gewohnt", "Gruppe"], ["unsicher", "Unsichere zuerst"], ["ungenau", "Ungenau benannt zuerst"], ["ohne-absender", "Nur ohne Absender"]];
+const ORDNUNG_KEY = "do-fertig-ordnung-v1";
+const uebergabeGrund = (z: AppZustand, d: Datei) => { const f = z.uebergabeFehler[d.pfad]; return f && !/nicht von dir bestätigt/i.test(f) ? f : ""; };
+const ungenauGruende = (d: Datei) => ungenau(d, listenName(d), titelSchlecht);
+const istUnsicherFertig = (d: Datei) => !hakenGilt(d) && (istUnsicherFeld(d) || offeneNebenfelder(d).length > 0);
 /** 0.4.57: „Gemeinsam ändern (n)“ für die angehakten unter „Fertig sortiert“ */
 const SammelKnopf = ({ n, tun, data }: { n: number; tun: () => void; data: string }) => (n < 2 ? null
   : <button type="button" className="button klein symbol-handy" onClick={tun} title="Ein Feld oder das Titelmuster für alle angehakten Dateien auf einmal ändern – mit Vorschau und Rückgängig" aria-label={`Gemeinsam ändern (${n})`} data-sammel-fertig={data}><Pencil size={15}/><span className="knopf-wort">Gemeinsam ändern ({n})</span></button>);
@@ -564,17 +573,21 @@ function OrdnerZeile({ z, d, gewaehlt, waehlen }: { z: AppZustand; d: Datei; gew
   </div>;
 }
 
-function SicherZeile({ z, d }: { z: AppZustand; d: Datei }) {
+function SicherZeile({ z, d, wahl, grund }: { z: AppZustand; d: Datei; wahl?: { an: boolean; setze: (an: boolean) => void }; grund?: boolean }) {
   const [auge, setAuge] = useState(false);
   const [stift, setStift] = useFormular(`sicher:${d.pfad}`);
   // 2.28.121 (Klaus 15.12.): Haken · Name · Auge · Stift · Papierkorb – nichts Rotes, kein Text. Haken an = bestätigt = geht bei der Übergabe
   // in die Akte. Unsichere (ein Feld „bitte prüfen“) nur mit einem dezenten Strich links; was unsicher ist, steht hinter dem Stift.
   // Bewusste Ausnahme von der „?“-Regel (Zustände) für diese Liste – Klaus: „ein Fragezeichen statt eines Hakens gibt Rätsel auf“.
   const fertig = istFertig(d), unsicher = !fertig && istUnsicherFeld(d);
-  const fehler = z.uebergabeFehler[d.pfad] && !/nicht von dir bestätigt/i.test(z.uebergabeFehler[d.pfad]) ? z.uebergabeFehler[d.pfad] : "";
+  const fehler = uebergabeGrund(z, d);
+  const gruende = grund ? ungenauGruende(d) : [];
   return <div className={`pruef-zeile sicher mit-wahl haken-zeile${unsicher ? " unsicher-strich" : ""}${stapelNeu(d.pfad) ? " neu-stapel" : ""}`} data-sicher={d.pfad} data-fertig={fertig ? "ja" : "nein"}>
-    <input type="checkbox" className="zeilen-wahl" checked={fertig} onChange={(e) => z.hakenSetzen([d.pfad], e.target.checked)} aria-label={`${d.name} bestätigen`} title={fertig ? "Bestätigt – geht bei der Übergabe in die Akte" : "Bestätigen"} data-sicher-haken/>
-    <div className="zeile-text"><strong title={nameHinweis(d)} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/><NeuEingeordnet d={d}/></strong>
+    {/* 0.4.58: im Auswahl-Modus heißt der Haken „gewählt“, das Bestätigte steht dann als ✓ daneben – nie zwei Bedeutungen zugleich */}
+    {wahl ? <input type="checkbox" className="zeilen-wahl" checked={wahl.an} onChange={(e) => wahl.setze(e.target.checked)} aria-label={`${d.name} auswählen`} data-fertig-wahl={d.pfad}/>
+      : <input type="checkbox" className="zeilen-wahl" checked={fertig} onChange={(e) => z.hakenSetzen([d.pfad], e.target.checked)} aria-label={`${d.name} bestätigen`} title={fertig ? "Bestätigt – geht bei der Übergabe in die Akte" : "Bestätigen"} data-sicher-haken/>}
+    <div className="zeile-text"><strong title={nameHinweis(d)} className="mit-mitte"><button type="button" className="text-link name-link" onClick={() => setAuge(!auge)} data-sicher-name><MitteName name={listenName(d)}/></button><NebenOffen d={d}/><NeuEingeordnet d={d}/>{wahl && fertig && <span className="badge gut" title="Bestätigt – geht bei der Übergabe in die Akte" data-fertig-bestaetigt>✓</span>}</strong>
+      {gruende.length > 0 && <span className="grund" data-ungenau-grund>{gruende.join(" · ")}</span>}
       {fehler ? <span className="grund" data-zeile-fehler title={fehler}>{fehler}</span> : z.unterwegs[d.pfad] ? <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span> : null}</div>
     <DateiAktionen z={z} d={d} auge={auge} setAuge={setAuge} stift={stift} setStift={setStift}/>
     {stift && <div style={{ gridColumn: "1 / -1" }}><FeldAendern z={z} d={d} fertig={() => setStift(false)}/></div>}
@@ -793,9 +806,24 @@ export function SortierenSeite({ z, gehe }: P) {
   const gewaehlt = useMemo(() => offen.filter((d) => wahl.has(d.pfad)).map((d) => d.pfad), [offen, wahl]);
   const [neuAusP, setNeuAusP] = useState<string[] | null>(null);
   const [sammelOffen, setSammelOffen] = useState(false);
+  // 0.4.58: Auswahl-Modus und Reihenfolge für „Fertig sortiert“
+  const [ordnung, setOrdnungJetzt] = useState<FertigOrdnung>(() => { try { const o = localStorage.getItem(ORDNUNG_KEY); return FERTIG_ORDNUNG.some(([k]) => k === o) ? o as FertigOrdnung : "gewohnt"; } catch { return "gewohnt"; } });
+  const setOrdnung = (o: FertigOrdnung) => { setOrdnungJetzt(o); try { localStorage.setItem(ORDNUNG_KEY, o); } catch { /* nur diese Sitzung */ } };
+  const [waehlt, setWaehlt] = useState(false), [fWahl, setFWahl] = useState<Set<string>>(() => new Set()), [neuAusF, setNeuAusF] = useState<string[] | null>(null);
+  // Teile in der gewählten Reihenfolge; innerhalb eines Teils ordnet die Liste wie gewohnt nach Gruppen
+  const teile = useMemo((): Array<{ name: string; dateien: Datei[] }> => {
+    // Was die Akte nicht angenommen hat, steht vorn – sonst läge der Grund bei zugeklappter Liste (8 Zeilen) im Verborgenen
+    if (ordnung === "gewohnt") { const nicht = (d: Datei) => !!uebergabeGrund(z, d), vorn = sicher.filter(nicht); return vorn.length ? [{ name: "Nicht übergeben", dateien: vorn }, { name: "Übrige", dateien: sicher.filter((d) => !nicht(d)) }].filter((t) => t.dateien.length) : [{ name: "", dateien: sicher }]; }
+    if (ordnung === "ohne-absender") return [{ name: "", dateien: sicher.filter((d) => ungenauGruende(d).includes("ohne Absender")) }];
+    const p = ordnung === "unsicher" ? istUnsicherFertig : (d: Datei) => ungenauGruende(d).length > 0;
+    const vorn = sicher.filter(p), rest = sicher.filter((d) => !p(d));
+    return [{ name: ordnung === "unsicher" ? "Unsicher" : "Ungenau benannt", dateien: vorn }, { name: "Übrige", dateien: rest }].filter((t) => t.dateien.length);
+  }, [sicher, ordnung, z.uebergabeFehler]);
+  const reihe = useMemo(() => teile.flatMap((t) => gruppenNachAbsender(t.dateien).flatMap((g) => g.dateien)), [teile]); // so, wie die Liste steht – „20 · 30 · 50“ nimmt die ersten davon
+  const fGewaehlt = useMemo(() => reihe.filter((d) => fWahl.has(d.pfad)).map((d) => d.pfad), [reihe, fWahl]);
   // 0.4.57 (HS5/Klaus 23.12.): „Gemeinsam ändern“ auch unter „Fertig sortiert“ – je Gruppe („g:Name“) oder für alle bestätigten („alle“)
   const [sammelFertig, setSammelFertig] = useState<string | null>(null);
-  useEffect(() => { z.auswahlMerken(gewaehlt); return () => z.auswahlMerken([]); }, [gewaehlt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { z.auswahlMerken(waehlt && fGewaehlt.length ? fGewaehlt : gewaehlt); return () => z.auswahlMerken([]); }, [gewaehlt, fGewaehlt, waehlt]); // eslint-disable-line react-hooks/exhaustive-deps
   const zuNehmen = gewaehlt.length ? gewaehlt : offen.map((d) => d.pfad);
   const alleNehmen = () => {
     const n = zuNehmen.length;
@@ -804,7 +832,7 @@ export function SortierenSeite({ z, gehe }: P) {
   };
   if (!z.dateien.length) return <><Seitentitel symbol={<ListChecks size={24}/>} titel="Sortieren"/><section className="card"><p>Noch kein Ordner gelesen.</p><button type="button" className="button primary" onClick={() => gehe("ordner")}><FolderOpen size={18}/>Ordner wählen</button></section></>;
   void alle; void setAlle;
-  const sichtbar = listeSichtbar(offen, pOffen), sicherSichtbar = listeSichtbar(sicher, fOffen), arbeitSichtbar = listeSichtbar(inArbeit, aOffen);
+  const sichtbar = listeSichtbar(offen, pOffen), sicherSichtbar = listeSichtbar(reihe, fOffen), arbeitSichtbar = listeSichtbar(inArbeit, aOffen);
   return <>
     <Seitentitel symbol={<ListChecks size={24}/>} titel="Sortieren" info={<Info titel="Die Siebe" punkte={[
       "Jedes Sieb schaut genauer hin: erst die Art, dann der Briefkopf, dann Bereich und Nummern, dann der Absender, zuletzt der ganze Text.",
@@ -852,18 +880,36 @@ export function SortierenSeite({ z, gehe }: P) {
       <div className="card-heading"><h2 data-fertig-titel><ListenKopf id="fertig" titel="Fertig sortiert" n={sicher.length} offen={fOffen} setOffen={setFOffen}/></h2>{/* HS3 15.12.: nur EINE Zahl – die steht am Haken „Bestätigen (n)“ */}
         <Info titel="Bestätigen" punkte={["Haken an = bestätigt: geht bei der Übergabe so in die Akte. Der Haken oben bestätigt alle, noch ein Tipp nimmt alle zurück.", "Ein Strich links: ein Feld ist unsicher – der Stift zeigt welches.", "Hier steht nur, was durch alle Siebe ist. Ändert sich danach ein Feld, ist der Haken wieder weg.", "Das Auge zeigt die Datei; dort lässt sie sich auch ändern, teilen oder entfernen."]}/></div>
       {sicher.length === 0 ? <p className="leise">Noch nichts.</p>
-        : <><div className="listen-leiste" data-bestaetigen-leiste>
-            <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
-            <SammelKnopf n={sicher.filter(istFertig).length} tun={() => setSammelFertig(sammelFertig === "alle" ? null : "alle")} data="alle"/>
+        : <><div className={`listen-leiste fertig-leiste${waehlt ? " waehlt" : ""}`} data-bestaetigen-leiste>
+            {waehlt ? <>
+              <AlleHaken gesamt={reihe.length} gewaehlt={fGewaehlt.length} setzen={(an) => setFWahl(an ? new Set(reihe.map((d) => d.pfad)) : new Set())} data="data-fertig-alle"/>
+              <Schnellwahl gesamt={reihe.length} gewaehlt={fGewaehlt.length} setzenN={(n) => setFWahl(new Set(reihe.slice(0, n).map((d) => d.pfad)))} data="data-fertig-schnell"/>
+              <button type="button" className="button klein ohne-symbol-handy" disabled={!fGewaehlt.length} onClick={() => kiWahlSetzen(fGewaehlt)} title="Die gewählten noch einmal an die große KI – was von dir ist, wird nie still überschrieben" aria-label={kiKnopfText(fGewaehlt.length).lang} data-fertig-ki><Sparkles size={15}/><KurzWort lang={kiKnopfText(fGewaehlt.length).lang} kurz={kiKnopfText(fGewaehlt.length).kurz}/></button>
+              <NeuAuswertenKnopf n={fGewaehlt.length} tun={() => setNeuAusF(neuAusF ? null : fGewaehlt)} data="data-fertig-neu-auswerten"/>
+              <SammelKnopf n={fGewaehlt.length} tun={() => setSammelFertig(sammelFertig === "gewaehlt" ? null : "gewaehlt")} data="gewaehlt"/>
+            </> : <>
+              <AlleHaken gesamt={sicher.length} gewaehlt={fertigZahl} setzen={(an) => z.hakenSetzen(sicher.map((d) => d.pfad), an)} data="data-bestaetigen-alle" text={`Bestätigen (${sicher.length})`}/>
+              <SammelKnopf n={sicher.filter(istFertig).length} tun={() => setSammelFertig(sammelFertig === "alle" ? null : "alle")} data="alle"/>
+            </>}
+            {/* HS5 23.12.: ein Knopf mit zwei Zuständen an derselben Stelle, der Text sagt, was der Tipp tut */}
+            {waehlt ? <button type="button" className="button klein symbol-handy" onClick={() => { setWaehlt(false); setFWahl(new Set()); setNeuAusF(null); setSammelFertig(null); }} title="Auswahl beenden" aria-label="Auswahl beenden" data-fertig-auswahl-aus><X size={15} aria-hidden="true"/><span className="knopf-wort">Auswahl beenden</span></button>
+              : <button type="button" className="button klein" onClick={() => { setWaehlt(true); setSammelFertig(null); }} title="Dateien auswählen: noch einmal an die KI, neu auswerten oder gemeinsam ändern" data-fertig-auswahl>Auswählen</button>}
+            <label className="sicht-wahl"><span className="leise nur-breit">Ordnung</span><select value={ordnung} onChange={(e) => setOrdnung(e.target.value as FertigOrdnung)} aria-label="Ordnung der fertigen Dateien" data-fertig-ordnung>{FERTIG_ORDNUNG.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
           </div>
-          {sammelFertig === "alle" && <SammelBearbeiten z={z} pfade={sicher.filter(istFertig).map((d) => d.pfad)} hakenBleibt fertig={() => setSammelFertig(null)}/>}
-          <div className="liste-kasten" data-liste-kasten="fertig">{gruppenNachAbsender(sicherSichtbar).map((g) => g.name
-            ? <div key={`g:${g.name}`} className="absender-gruppe" data-absender-gruppe={g.name}>
-                <div className="gruppe-kopf"><AlleHaken gesamt={g.dateien.length} gewaehlt={g.dateien.filter(istFertig).length} setzen={(an) => z.hakenSetzen(g.dateien.map((d) => d.pfad), an)} data="data-gruppe-haken" text={`${g.name} (${g.dateien.length})`}/><SammelKnopf n={g.dateien.filter(istFertig).length} tun={() => setSammelFertig(sammelFertig === g.name ? null : g.name)} data={g.name}/></div>
-                {sammelFertig === g.name && <SammelBearbeiten z={z} pfade={g.dateien.filter(istFertig).map((d) => d.pfad)} hakenBleibt fertig={() => setSammelFertig(null)}/>}
-                {g.dateien.map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>)}</div>
-            : g.dateien.map((d) => <SicherZeile key={d.pfad} z={z} d={d}/>))}</div>
-          <MehrZeigen id="fertig" n={sicher.length} offen={fOffen} setOffen={setFOffen}/></>}
+          {neuAusF && <NeuAuswerten z={z} pfade={neuAusF} fertig={() => setNeuAusF(null)}/>}
+          {(sammelFertig === "alle" || (sammelFertig === "gewaehlt" && fGewaehlt.length > 1)) && <SammelBearbeiten z={z} pfade={sammelFertig === "alle" ? sicher.filter(istFertig).map((d) => d.pfad) : fGewaehlt} hakenBleibt fertig={() => setSammelFertig(null)}/>}
+          {!reihe.length && <p className="leise" data-fertig-leer>Nichts ohne Absender.</p>}
+          <div className="liste-kasten" data-liste-kasten="fertig">{(() => { const da = new Set(sicherSichtbar.map((d) => d.pfad)); const zeile = (d: Datei) => <SicherZeile key={d.pfad} z={z} d={d} grund={ordnung === "ungenau" || ordnung === "ohne-absender"} wahl={waehlt ? { an: fWahl.has(d.pfad), setze: (an) => setFWahl((w) => { const n = new Set(w); if (an) n.add(d.pfad); else n.delete(d.pfad); return n; }) } : undefined}/>;
+            return teile.map((t) => { const l = t.dateien.filter((d) => da.has(d.pfad)); return !l.length ? null : <div key={`t:${t.name}`} data-fertig-teil={t.name || undefined}>
+              {t.name && <p className="leise fertig-teil">{t.name} ({t.dateien.length})</p>}
+              {gruppenNachAbsender(l).map((g) => g.name
+                ? <div key={`g:${g.name}`} className="absender-gruppe" data-absender-gruppe={g.name}>
+                    <div className="gruppe-kopf">{waehlt ? <AlleHaken gesamt={g.dateien.length} gewaehlt={g.dateien.filter((d) => fWahl.has(d.pfad)).length} setzen={(an) => setFWahl((w) => { const n = new Set(w); for (const d of g.dateien) if (an) n.add(d.pfad); else n.delete(d.pfad); return n; })} data="data-gruppe-wahl" text={`${g.name} (${g.dateien.length})`}/>
+                      : <><AlleHaken gesamt={g.dateien.length} gewaehlt={g.dateien.filter(istFertig).length} setzen={(an) => z.hakenSetzen(g.dateien.map((d) => d.pfad), an)} data="data-gruppe-haken" text={`${g.name} (${g.dateien.length})`}/><SammelKnopf n={g.dateien.filter(istFertig).length} tun={() => setSammelFertig(sammelFertig === g.name ? null : g.name)} data={g.name}/></>}</div>
+                    {sammelFertig === g.name && !waehlt && <SammelBearbeiten z={z} pfade={g.dateien.filter(istFertig).map((d) => d.pfad)} hakenBleibt fertig={() => setSammelFertig(null)}/>}
+                    {g.dateien.map(zeile)}</div>
+                : g.dateien.map(zeile))}</div>; }); })()}</div>
+          <MehrZeigen id="fertig" n={reihe.length} offen={fOffen} setOffen={setFOffen}/></>}
       {liegen > 0 && <p className="leise" style={{ marginTop: 10 }}>{liegen} gesperrt oder doppelt – sie bleiben liegen und werden nicht weitergegeben.</p>}
     </section>}
     {inArbeit.length > 0 && <section className="card" data-in-arbeit-liste>
@@ -1443,6 +1489,8 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>„Fertig sortiert“: Mit „Auswählen“ gehen fertige Dateien noch einmal an die KI, lassen sich neu auswerten oder gemeinsam ändern. „Ordnung“ stellt Unsichere oder ungenau Benanntes nach vorn und nennt den Grund.</li>
+        <li>Sieht die KI etwas anders als du, steht alt → neu mit Haken da. Was du mit dem Stift gesetzt hast, bleibt, bis du den Haken setzt.</li>
         <li>Berichtigst du Person, Absender, Bereich oder Art mit dem Stift, fragt der Organizer, ob es auch für andere gilt: gleiche Personalnummer, gleiches Konto oder mit angehakt. „Gemeinsam ändern“ gibt es jetzt auch unter „Fertig sortiert“. Danach geht „Rückgängig“.</li>
         <li>„Mit KI bearbeiten“: Kredit- und Versicherungsverträge gelten nicht mehr als Gesundheitsunterlage, nur weil in den Klauseln „Krankheit“ oder „Berufsunfähigkeit“ steht. Was etwas über eine Person sagt, bleibt weiter zurück.</li>
         <li>„An Claude senden“: Dieselbe Datei geht nicht mehr immer wieder hinaus. Bleibt sie offen, steht da, warum – dann hilft der Stift.</li>
