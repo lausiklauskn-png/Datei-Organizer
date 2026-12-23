@@ -884,6 +884,5 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 .rechtstext p, .rechtstext ul { margin: 4px 0; }
 .rechtstext ul { padding-left: 18px; }
 .rechtstext h2 { margin: 16px 0 4px; font-size: 1rem; }
-.rechtstext [data-recht] { scroll-margin-top: 8px; }
 .recht-sprung { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .recht-sprung button { min-height: 28px; padding: 0; }

@@ -8,6 +8,7 @@ const TEILE = [["impressum", "Impressum"], ["datenschutz", "Datenschutz"], ["haf
 const abschnitt = (id: string): string => { const ab = roh.indexOf(">", roh.indexOf("</h2>", roh.indexOf(`<h2 id="${id}"`))) + 1, h = roh.indexOf("<h2", ab); return roh.slice(ab, h > 0 ? h : roh.indexOf("</main>")); };
 /** Alles untereinander (ein Abschnitt, höchstens zwei Tipps); die Knöpfe oben springen nur. */
 export const Rechtstexte = () => <section className="card rechtstext" data-rechtstexte>
-  <div className="recht-sprung">{TEILE.map(([id, titel]) => <button key={id} type="button" className="link-knopf" data-recht-sprung={id} onClick={(e) => e.currentTarget.closest("[data-rechtstexte]")?.querySelector(`[data-recht=${id}]`)?.scrollIntoView({ block: "start" })}>{titel}</button>)}</div>
+  <div className="recht-sprung">{TEILE.map(([id, titel]) => <button key={id} type="button" className="link-knopf" data-recht-sprung={id} onClick={(e) => { const z = e.currentTarget.closest("[data-rechtstexte]")?.querySelector<HTMLElement>(`[data-recht=${id}]`); if (!z) return;
+    z.style.scrollMarginTop = `${(document.querySelector<HTMLElement>(".site-header")?.offsetHeight || 0) + 8}px`; z.scrollIntoView({ block: "start" }); }}>{titel}</button>)}</div>
   {TEILE.map(([id, titel]) => <div key={id} data-recht={id}><h2>{titel}</h2><div dangerouslySetInnerHTML={{ __html: abschnitt(id) }}/></div>)}
 </section>;
