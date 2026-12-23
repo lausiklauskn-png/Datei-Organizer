@@ -76,4 +76,12 @@ const { FREMD_NEIN } = await import(pathToFileURL(`${W}/src/fremd-frage.ts`).hre
   for (const [was, x, l] of [["IBAN mit Tippfehler", "auf DE03 1203 0000 0000 2020 51", ["DE03", "1203", "2020"]], ["Telefon mit Klammern", "ruf (0171) 9876543 an", ["0171", "9876543"]]]) { const t = g(x).text; soll(`Getippt: ${was} ganz verdeckt (22.12.)`, !l.some((y) => t.includes(y)), t); }
   soll("Getippt: gewöhnlicher Satz unverändert", g("Bitte um Ratenzahlung in drei Raten").text === "Bitte um Ratenzahlung in drei Raten");
 }
+{ // 0.4.55 (Fund der Privaten Akte 23.12.): Namen und Nummern in Dateinamen mit Unterstrich oder Bindestrich, Person nirgends bekannt
+  const F = [["Brief_Mara_Testfeld_2026.pdf", /Mara|Testfeld/], ["Testfeld_Mara_Rechnung.pdf", /Mara|Testfeld/], ["Tel_04321_987654.pdf", /04321|987654/], ["Vertrag-Mara-Testfeld.pdf", /Mara|Testfeld/], ["Brief_Frau_Mara_Testfeld.pdf", /Mara|Testfeld/]];
+  const auftrag = (t) => M.auftragMaskierenBreit(p, [{ kennung: "D01", art: "text", text: t }], { verdecken: [], bleibt: [] }).stuecke[0].fassung, getippt = (t) => M.getipptVerdecken(p, t, {}).text;
+  for (const [weg, maske] of [["Dokument", auftrag], ["Getippt", getippt]]) { const da = F.flatMap(([n, re]) => [n, `Anlage: ${n}`, `Im Anhang liegt ${n}, bitte prüfen.`].filter((t) => re.test(maske(t)))); soll(`6 ${weg}: Dateiname im Text ganz verdeckt`, !da.length, da.join(" | ")); }
+  const dateien = F.map(([n]) => D(`Eingang/${n}`, "Die Miete steigt.")), c = await fragen("Was habe ich zur Miete?", [[ruf("suchen", { frage: "Miete" })]], { zugang: () => ({ dateien, bereiche: O.bereicheVon(), heute: "2026-12-22" }) });
+  soll("6 Co-Pilot, Trefferliste: Dateiname verdeckt, auch wenn der Text den Namen nicht verrät", c.raus.length === 2 && !/Mara|Testfeld|04321|987654/.test(c.alles), (c.alles.match(/[^" ]*(?:Testfeld|987654)[^" ]*/g) || []).join(" | "));
+  soll("6 Kundennummer im Dateinamen bleibt", auftrag("Anlage: KD_2026_15.pdf").includes("KD_2026_15.pdf"));
+}
 console.log(`KI-Wege: ${gruen} grün · ${rot} ROT`); process.exit(rot ? 1 : 0);
