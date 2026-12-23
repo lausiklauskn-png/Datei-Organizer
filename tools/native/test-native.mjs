@@ -257,5 +257,11 @@ console.log('Fingerabdruck-Liste der Familienakte (Plan Private Akte 03.12.2026,
   soll('DoTresor liest nur „fingerabdruecke-familienakte.json“ im Fach familienakte, von der Familienakte geschrieben', t.includes('LISTE = "fingerabdruecke-familienakte.json"') && m.includes('offen.verzeichnis(Fach.FAMILIENAKTE.slug)') && m.includes('LISTE.equals(e.name)') && m.includes('Fach.FAMILIENAKTE_APP.equals(e.schreiber)'));
   soll('Lesen der Liste schreibt nichts, öffnet keinen Dialog und hat eine Grenze', !/ablegen|senden|dialog\(|verzeichnisSchreiben|markeSetzen/.test(m) && m.includes('LISTE_MAX') && m.includes('offen == null'));
 }
+{ // 0.4.56 (HS5 23.12.2026): lesbare Zwischenkopien bleiben nach einem Absturz nicht liegen
+  const d = await lies(JAVA + 'DoDateienPlugin.java'), u = await lies(JAVA + 'NativeUtil.java'), offen = [];
+  for (const n of (await import('node:fs')).readdirSync(new URL('../../' + JAVA, import.meta.url)).filter((x) => x.endsWith('.java'))) for (const m of (await lies(JAVA + n)).matchAll(/get(?:External)?CacheDir\(\), ?"([^"]+)"/g)) offen.push(m[1]);
+  soll('Zwischenkopien von „Speichern unter“ älter als ein Tag werden beim Start geräumt', /load\(\) \{ worker\.execute\(\(\) -> NativeUtil\.zwischenkopienRaeumen\(getContext\(\)\.getCacheDir\(\)/.test(d) && u.includes('"speichern"'));
+  soll('kein weiterer Ort für lesbare Kopien im Zwischenspeicher (nur „speichern“ und „update“)', offen.length === 2 && offen.every((x) => ['speichern', 'update'].includes(x)), offen.join(', '));
+}
 console.log(`Native: ${gruen} grün · ${rot} ROT`);
 process.exit(rot ? 1 : 0);

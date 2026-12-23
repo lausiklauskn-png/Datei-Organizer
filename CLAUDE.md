@@ -22,7 +22,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **`pro-pdf-rein.js` Fassung 9** (WPP main 66e0cf5): `unberuehrt` gibt es nicht mehr, für fremde Einträge übergibt `src/weitergeben.ts` nichts, `geaendert: true` nur bei eigenen Fassungen. `pdf-rein-probe` 40, `--ohne-rein` und `--umgeschrieben` ROT.
 - **Tastatur (Android, von WPP im Emulator gemessen):** selten hat ein angetipptes Feld den Fokus, die Tastatur ist aber mit nichts verbunden. `TastaturHilfe.java` (+ JVM-Probe) byte-gleich aus WPP @ 66e0cf5, zwei Stellen in
   `MainActivity` (`dispatchTouchEvent`, nach `setWebViewClient`). Dazu `TastenStreifen.java` (Android 15 mit dunklem System: Streifen hinter den drei
-  Tasten dunkel, sonst kaum zu sehen; nach `FensterRaender` und in `onConfigurationChanged`) und `windowSoftInputMode="adjustResize"`. `test-native` 120 mit Gegenproben. Im Organizer weder im Emulator noch am Gerät geprüft.
+  Tasten dunkel, sonst kaum zu sehen; nach `FensterRaender` und in `onConfigurationChanged`) und `windowSoftInputMode="adjustResize"`. `test-native` mit Gegenproben. Im Organizer weder im Emulator noch am Gerät geprüft.
 - **Markieren Fassung 8** (WPP main 66e0cf5): angefangener Notiztext übersteht das harte Ende der App (`ersetzen` in `src/dokument-notstand.ts`), Verfasser der Anmerkungen ist jetzt „Datei-Organizer“ (`programm`), Notizzettel mit Stift,
   beim Zeigen steht der Text daneben (`.pm-hinweis` über dem Dokument, `src/dokument.css`). `dokument-probe` Teil 7 (7), `--ohne-entwurf` ROT, Gegenprobe mit dem alten Baustein ROT (3). **Grenze (Baustein, an HS-WPP gemeldet):** wird
   das Fenster schmaler, während eine Notiz offen ist, ragt das Notizfeld aus dem Bild; der Text bleibt erhalten. Fotos `docs/vorschau/0.4.56/`.
@@ -47,6 +47,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   (Messung, kein CI-Schritt). Einzeln geprüft fiel der Rückschritt oben nicht auf.
   Ergebnis 0.4.55 → 0.4.56 (Direkt 51 + 399, Kopieren 70 + 248 Schriftstücke, 98 Nachrichten): keine Person, Anschrift oder IBAN neu lesbar, mehr verdeckt, zurückgehalten wie vorher.
 - **Tempo (an die FA gemeldet, Maske gepinnt):** mit der Maske aus FA #474 @ c7655af8 dauert der erste Teil mit 50 Briefen rund 25 s statt 6 s (`nummerStellen`); am Kopf 049ea571 (23.12.) behoben (knapp 8 s), ebenso die Anschrift; alle Masken-Proben dort grün. Endgültig pinnen, sobald #474 auf main ist.
+- **Rechtstexte in den Einstellungen (Klaus 23.12. über HS5: „es geht um Platz“):** Abschnitt „Impressum & Recht“, keine Fußzeile mehr; schmal auch über die Seitenleiste, überall höchstens zwei Tipps. EINE Quelle
+  `src/public/datenschutz.html`, gezeigt über `src/rechtstexte.tsx`. Die Texte waren veraltet („schickt nichts ins Internet“, „keine KI“) und nennen jetzt alle Verbindungen: GitHub Pages, family-projekt.de (Updates), große KI,
+  Spracherkennung (Google), Hugging Face und jsDelivr. **Regel:** neue Verbindung nach draußen → dort eintragen. Probe `tests/recht-probe.mjs` (36), Gegenprobe gegen 0.4.55 ROT. Der Pseudonymisierer hat noch seine eigene Fußzeile.
+- **Zwischenkopien (Android, Fund WPP):** nach einem Absturz beim „Speichern unter“ blieb eine lesbare Kopie im Zwischenspeicher. Jetzt räumt der Start, was älter als ein Tag ist (`zwischenkopienRaeumen` in `NativeUtil`, JVM-Probe,
+  `test-native` 122). Teilen und Drucken legen im Organizer keine Kopie an; „Im Netz antworten“ (Modul 23) gibt es hier nicht. Bausteine aus WPP jetzt @ main eb9b8157 (unverändert gegenüber 66e0cf5).
 - **Stapel-Paket:** `kern/eigene-seiten.ts` nimmt beim Trennen und Zusammenführen Verweise auf fremde Seiten samt deren Inhalt weg, auch ohne `pro-pdf-rein.js` (beide vertragen sich). Dazu: Spaltenkopf der Sozialversicherung im Paket
   nie Titel/Absender, Fensterhöhe mit Rückfall für alte WebViews. Probe `scripts/run-stapel-seiten-tests.mjs` (6, byte-gleich mit FA, im Bau), `--gegenprobe` ROT (4). `pdf-rein-probe --ohne-rein` schaltet beides aus.
 - `GEBIET_NAME` aus 0.4.55 ist wieder weg: die neue Maske lässt „Bezirk Tempelhof-Schöneberg“ selbst weitgehend in Ruhe (`run-maske-tabelle-tests` 78).

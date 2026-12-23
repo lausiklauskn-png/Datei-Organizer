@@ -565,6 +565,14 @@ jobs:
           if [ "$rc" != 3 ]; then echo "Gegenprobe NICHT überall rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
           rc=0; node tests/pdf-rein-probe.mjs --umgeschrieben || rc=$?
           if [ "$rc" != 4 ]; then echo "Gegenprobe „Original byte-gleich“ NICHT rot ($rc)"; exit 1; else echo "Gegenprobe rot wie erwartet"; fi
+      - name: 0.4.56 – Rechtstexte in den Einstellungen, Direkt mit Claude übersteht den Seitenwechsel, Straße bei schon bekanntem Ort (Gegenprobe 0.4.55 59fd747 muss ROT sein)
+        run: |
+          node tests/recht-probe.mjs
+          git fetch -q --depth 1 origin 59fd74708e034a354da81c404f68e467b090aab3 || true
+          mkdir -p "$RUNNER_TEMP/alt-0455" && git archive 59fd74708e034a354da81c404f68e467b090aab3 app lib src stapel-werkzeug testdaten package.json | tar -x -C "$RUNNER_TEMP/alt-0455" && ln -sfn "$PWD/node_modules" "$RUNNER_TEMP/alt-0455/node_modules"
+          node tools/ci/gegenprobe.mjs tests/recht-probe.mjs --app "$RUNNER_TEMP/alt-0455"
+          node tools/ci/gegenprobe.mjs tests/ki-direkt-probe.mjs --wurzel "$RUNNER_TEMP/alt-0455"
+          node tools/ci/gegenprobe.mjs scripts/run-ki-wege-tests.mjs --wurzel "$RUNNER_TEMP/alt-0455"
       - name: 0.4.55 – Datenschutz, Text in einer anderen Sprache geht nur nach Ja an eine KI (Gegenprobe ohne Erkennung muss ROT sein)
         run: |
           node tests/fremdsprache-probe.mjs

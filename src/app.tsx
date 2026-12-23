@@ -1574,19 +1574,7 @@ export function App() {
     {sicherungDa() && <SchliessenFrage z={z} gehe={gehe}/>}
     <StapelFenster z={z}/>
     <NachtlaufWeiter z={z}/>
-    <Seitenleiste seite={seite} seiten={SEITEN} gehe={gehe} fassung={FASSUNG} zurueck={schritte > 0 ? () => history.back() : undefined}/>
+    <Seitenleiste seite={seite} seiten={SEITEN} gehe={gehe} fassung={FASSUNG} zurueck={schritte > 0 ? () => history.back() : undefined} recht={() => { einstOeffnen("recht"); gehe("einstellungen"); }}/>
     <DokumentHuelle z={z}/>
-    {/* Fuß (Klaus 18.11.2026): nur eine schmale Zeile – Family-Projekt, Name und Fassung, die rechtlichen Seiten und die Hilfe.
-        Der große Fuß mit „Arbeiten / Weitergeben“ ist heraus; dieselben Wege stehen oben in der Leiste und in der Seitenleiste. */}
-    <footer className="site-footer" data-fuss>
-      <span>Family-Projekt · {APP_NAME} {FASSUNG}</span>
-      <nav aria-label="Rechtliches">
-        <a href="./datenschutz.html#impressum">Impressum</a>
-        <a href="./datenschutz.html#datenschutz">Datenschutz</a>
-        <a href="./datenschutz.html#haftung">Haftungsausschluss</a>
-        <a href="./datenschutz.html#lizenz">Lizenz</a>
-        <button type="button" onClick={() => gehe("hilfe")}>Hilfe</button>
-      </nav>
-    </footer>
   </div>;
 }

@@ -61,7 +61,7 @@ a { color: var(--teal); }
 @media (max-width: 760px) { .main-navigation { justify-content: flex-start; } .main-navigation button { padding: 0 11px; font-size: .78rem; } .site-brand small { display: none; } }
 
 /* Seite */
-.site-main { width: min(1240px, 100%); margin: 0 auto; padding: 18px max(16px, var(--sicher-rechts)) 40px max(16px, var(--sicher-links)); min-height: calc(100vh - 230px); }
+.site-main { width: min(1240px, 100%); margin: 0 auto; padding: 18px max(16px, var(--sicher-rechts)) calc(24px + var(--unten-frei)) max(16px, var(--sicher-links)); min-height: calc(100vh - 230px); }
 .page-title { display: flex; align-items: center; gap: 14px; padding: 5px 2px 12px; }
 .page-title > .page-title-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; color: white; background: var(--navy); flex: 0 0 auto; }
 .page-title h1 { margin: 0; color: var(--navy); font-size: clamp(1.4rem,2.5vw,1.9rem); text-wrap: balance; }
@@ -215,10 +215,6 @@ a { color: var(--teal); }
 .verlauf-liste li span { min-width: 0; overflow-wrap: anywhere; }
 
 /* Fuß */
-.site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; width: min(1240px, 100%); margin: 0 auto; padding: 10px max(16px, var(--sicher-rechts)) calc(10px + var(--sicher-unten)) max(16px, var(--sicher-links)); border-top: 1px solid var(--line); color: var(--muted); background: transparent; font-size: .75rem; }
-.site-footer nav { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.site-footer a, .site-footer button { border: 0; padding: 2px 0; color: var(--muted); background: transparent; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-.site-footer a:hover, .site-footer button:hover { color: var(--navy); text-decoration: underline; }
 .link-knopf { border: 0; padding: 0; background: transparent; color: var(--navy); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 @media (max-width: 480px) { .site-brand strong { font-size: .95rem; } .site-brand small { display: none; } }
@@ -846,8 +842,7 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 .modal-backdrop:has(> .stapel-pruefen), .modal-backdrop.stapel-ansicht-hinten { --fenster-oben: 12px; --fenster-seite: 12px; }
 @media (max-width: 480px) { .modal-backdrop:has(> .stapel-pruefen) { --fenster-oben: 4px; --fenster-seite: 4px; } }
 :root .modal-backdrop.modal-backdrop { padding-top: calc(var(--fenster-oben, 18px) + var(--sicher-oben)); padding-left: max(var(--fenster-seite, 10px), var(--sicher-links)); padding-right: max(var(--fenster-seite, 10px), var(--sicher-rechts)); }
-:root .site-footer { padding-bottom: calc(10px + var(--unten-frei)); }
-:root .modal-backdrop { padding-bottom: calc(18px + var(--unten-frei)); }
+:root :root .modal-backdrop { padding-bottom: calc(18px + var(--unten-frei)); }
 :root .frage-hinter { padding-bottom: calc(16px + var(--unten-frei)); }
 :root .modal-backdrop:has(> .stapel-pruefen) { padding-bottom: calc(12px + var(--unten-frei)); }
 :root .stapel-pruefen { max-height: calc(var(--fensterhoehe) - 24px - var(--unten-frei) - var(--sicher-oben)); }
@@ -882,3 +877,13 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 .fremd-frage details { margin: 0 0 10px; }
 .fremd-frage pre { max-height: 30vh; overflow: auto; margin: 6px 0 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .fremd-frage .button.danger { color: white; background: var(--red); border-color: var(--red); }
+
+/* Rechtstexte in den Einstellungen (0.4.56) */
+.rechtstext { font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.rechtstext h3 { margin: 12px 0 2px; font-size: .9rem; }
+.rechtstext p, .rechtstext ul { margin: 4px 0; }
+.rechtstext ul { padding-left: 18px; }
+.rechtstext h2 { margin: 16px 0 4px; font-size: 1rem; }
+.rechtstext [data-recht] { scroll-margin-top: 8px; }
+.recht-sprung { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.recht-sprung button { min-height: 28px; padding: 0; }

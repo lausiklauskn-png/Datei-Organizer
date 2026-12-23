@@ -1,7 +1,7 @@
 {
   "_": "Byte-gleich aus lausiklauskn-png/Workflow-PDF-Pro; nur über tools/wpp-nachziehen.mjs, geprüft im Bau (--pruefen).",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
-  "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
+  "commit": "eb9b815770d7ae9ef8d6adbbf26a44592b7844b2",
   "dateien": {
     "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java": "551ae06d05e2b60d679930ef6c7bdee6794d3226f33398acee1403174aa9aa01",
     "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java": "b37268634112b206d2e07dd60e91866cb8285f68249c068ce4bf4d664a17b014",
