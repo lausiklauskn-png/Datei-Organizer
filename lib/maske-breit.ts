@@ -509,6 +509,9 @@ export function doppelnamenTeile(map: Record<string, string>, texte: readonly st
     if (v.toLowerCase().split(/\s+/).some((w) => bekannt.has(w))) return false;
     const vorn = [...alles.matchAll(new RegExp(`(?:([\\p{L}.-]+)[ \\t]+)?(?<![\\p{L}\\p{N}-])${esc(v).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "gu"))].map((m) => m[1] || "");
     if (vorn.some((w) => ANREDE_WORT.test(w.replace(/\.$/, "")))) return false;
+    // 0.4.56: steht der Doppelname daneben auch ohne „Bezirk“ davor („Müller-Lüdtke zahlt“), ist er ein Name – die Maske nahm nur „Bezirk Müller-Lüdtke“ als Ganzes
+    const [erst, doppel, ...rest] = v.split(/\s+/);
+    if (doppel?.includes("-") && !rest.length && GEBIET.test(erst) && [...alles.matchAll(new RegExp(`(?:([\\p{L}.-]+)[ \\t]+)?(?<![\\p{L}\\p{N}-])${esc(doppel)}(?![\\p{L}\\p{N}-])`, "gu"))].some((m) => !m[1] || !GEBIET.test(m[1]))) return false;
     return v.split(/\s+/).some((w) => !w.includes("-") && GEBIET.test(w)) || (vorn.length > 0 && vorn.every((w) => GEBIET.test(w)));
   };
   return [...new Set(Object.entries(map).filter(([k, v]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(k) && typeof v === "string" && v.includes("-") && !/[\d@]/.test(v) && !gebiet(v))
