@@ -573,6 +573,9 @@ jobs:
           node tools/ci/gegenprobe.mjs tests/ki-schleife-probe.mjs --wurzel "$RUNNER_TEMP/alt-0456"
           node tools/ci/gegenprobe.mjs scripts/run-gesund-tests.mjs --wurzel "$RUNNER_TEMP/alt-0456"
           node tools/ci/gegenprobe.mjs scripts/run-fortsetzen-tests.mjs --gegenprobe
+          node tests/vorbild-angebot-probe.mjs
+          node tools/ci/gegenprobe.mjs tests/vorbild-angebot-probe.mjs --wurzel "$RUNNER_TEMP/alt-0456"
+          node tools/ci/gegenprobe.mjs scripts/run-vorbild-wandern-tests.mjs --wurzel "$RUNNER_TEMP/alt-0456"
       - name: 0.4.56 – Rechtstexte in den Einstellungen, Direkt mit Claude übersteht den Seitenwechsel, Straße bei schon bekanntem Ort (Gegenprobe 0.4.55 59fd747 muss ROT sein)
         run: |
           node tests/recht-probe.mjs

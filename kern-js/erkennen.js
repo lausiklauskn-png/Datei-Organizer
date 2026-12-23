@@ -85,7 +85,8 @@ const NUMMER_REGELN = [
   { art: "Steuernummer", muster: /(?:steuer(?:-?nr\.?|nummer))\s*[:.]?\s*(\d{2,3}\/\d{3}\/\d{4,5})/i },
   { art: "Mitgliedsnummer", muster: /(?:mitglieds(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,20})/i },
   { art: "Auftragsnummer", muster: /(?:auftrags(?:-?nr\.?|nummer)|bestell(?:-?nr\.?|nummer)|order(?:-?nr\.?| number))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,24})/i },
-  { art: "Personalnummer", muster: /(?:personal(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{1,15})/i },
+  // 0.4.57: „Pers.-Nr.“ (übliche Schreibung auf Gehaltsabrechnungen), „PersNr“, „Mitarbeiter-Nr.“ – ohne sie griff der Abgleich mit bestätigten Abrechnungen nicht
+  { art: "Personalnummer", muster: /(?<![A-Za-zÄÖÜäöüß])(?:personal[ -]{0,2}(?:nr\.?|nummer)|pers\.?[ -]{0,2}(?:nr\.?|nummer)|mitarbeiter[ -]{0,2}(?:nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{1,15})/i },
   { art: "Z\xE4hlernummer", muster: /(?:zähler(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{3,20}[A-Z0-9])/i },
   { art: "Sendungsnummer", muster: /(?:sendungs(?:-?nr\.?|nummer)|tracking)\s*[:.]?\s*([A-Z0-9]{8,30})/i }
 ];

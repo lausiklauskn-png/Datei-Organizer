@@ -51,6 +51,8 @@ import { APP_NAME, APP_VARIANTE, direktLaden, istNativ, nativeUpdates, stillPrue
 import { EinrichtenLeiste, geaendertMerken, regelnZusammen, SchliessenFrage, sicherungDa, speicherEinspielen, useAutoBackup } from "./sicherung.tsx";
 import { standZusammen, type OrganizerStand } from "../lib/organizer-sicherung.ts";
 import { TitelAngebotKarte } from "./titel-angebot.tsx";
+import { SammelErgebnis } from "./sammel.tsx";
+import { VorbildAngebotKarte } from "./vorbild-angebot.tsx";
 import { StapelFenster, StapelMeldung, fuerStapel, stapelBeimHolen, stapelOffenNachholen, stapelWartetLeeren, stapelWartetPfade } from "./stapel-fenster.tsx";
 import { NachtlaufWeiter, briefeVergessen, erledigtVergessen, pruefGruende, pruefGruendeSetzen } from "./nachtlauf.tsx";
 import { STAPEL_SPEICHER } from "./stapel-namen.ts";
@@ -63,7 +65,7 @@ import { arbeitEintrag, arbeitLesen, arbeitPfade, arbeitRaeumen, type ArbeitEint
 import { pause } from "./pause.ts";
 import { gesiebt, hakenBereinigen, hakenFp, hakenGilt, istFertig, mitHaken, offenFuerKi, zuBestaetigen } from "./ziel.tsx";
 import { lohnReihePruefen } from "../lib/lohnreihe.ts";
-import { VORBILD_GRUND, kennungenVon, kennungHash, vorbildAbgleich, type VorbildSpeicher } from "../lib/vorbild.ts";
+import { VORBILD_FELDER, VORBILD_GRUND, gleicheFuerFeld, type VorbildFeld, kennungenVon, kennungHash, vorbildAbgleich, type VorbildSpeicher } from "../lib/vorbild.ts";
 import { absenderFuerKontoauszug } from "../lib/konto.ts";
 import { dazuLegen, freierPfad, hauptPfad } from "./dazu.ts";
 import { gleicheGruppe, titelAusMuster, titelMusterLernen, type TitelDaten, type TitelMuster } from "../lib/titelmuster.ts";
@@ -127,6 +129,8 @@ function useOrganizer() {
   stufeRef.current = stufe;
   const [verlauf, setVerlauf] = useState<Korrektur[]>([]);
   const [regeln, setRegeln] = useState<Lernregel[]>([]);
+  /** 0.4.57: „Auch bei n weiteren übernehmen?“ nach einer Korrektur von Hand */
+  const [vorbildAngebot, setVorbildAngebot] = useState<{ pfad: string; feld: VorbildFeld; wert: string; liste: Array<{ pfad: string; alt: string; grund: string }> } | null>(null);
   const [titelAngebot, setTitelAngebot] = useState<TitelAngebot | null>(null);
   const regelnRef = useRef<Lernregel[]>([]); regelnRef.current = regeln;
   const [ordnerName, setOrdnerName] = useState("");
@@ -788,6 +792,11 @@ function useOrganizer() {
     setRegeln(neueRegeln);
     setVerlauf((v) => [...v, k]);
     setDateien((alle) => regelnAufAlle(alle.map((x) => x.pfad === pfad ? neu : x), neueRegeln));
+    // 0.4.57 (HS5/Klaus 23.12.): die Korrektur wandert mit – was offen ist, folgt von selbst (Vorbild), bei schon Bestätigtem fragt die Karte
+    if (von !== zu && (VORBILD_FELDER as readonly string[]).includes(feld)) {
+      const f = feld as VorbildFeld, liste = gleicheFuerFeld(neu, f, von, dateien.filter((x) => !gesperrt(x) && !x.doppeltVon && x.stufe >= 2), (x, g) => hakenGilt(x) || (!!x.felder[g]?.wert && (!!x.bestaetigt?.[g] || x.felder[g]!.quelle === "du" || x.felder[g]!.quelle === "ki")));
+      setVorbildAngebot(liste.length ? { pfad, feld: f, wert: zu, liste } : null);
+    }
     setUebergabeFehler((f) => { if (!(pfad in f)) return f; const n = { ...f }; delete n[pfad]; return n; }); // geändert/bestätigt: der alte Grund der Akte gilt nicht mehr
   }, [dateien, regeln]);
 
@@ -1251,7 +1260,7 @@ function useOrganizer() {
   // 2.28.131 (HS5/Klaus 20.12.): Sammel-Bearbeiten – ein Feld (oder das Titelmuster) für alle gewählten Dateien auf einmal, wie der Stift je Datei
   // (Verlauf, Lernen); „Rückgängig“ stellt die Dateien, den Verlauf und das Gelernte von vorher wieder her.
   const [sammelStand, setSammelStand] = useState<{ vorher: Datei[]; regeln: Lernregel[]; korrekturen: number; n: number; was: string } | null>(null);
-  const sammelAendern = useCallback((pfade: string[], feld: FeldName | "titel", wert: string): number => {
+  const sammelAendern = useCallback((pfade: string[], feld: FeldName | "titel", wert: string, o: { hakenBleibt?: boolean } = {}): number => {
     const set = new Set(pfade), vorher = dateienRef.current.filter((d) => set.has(d.pfad)), w = wert.trim();
     if (!vorher.length || !w) return 0;
     let r = regeln; const ks: Korrektur[] = [], neu = new Map<string, Datei>(), zeit = new Date().toISOString();
@@ -1260,7 +1269,7 @@ function useOrganizer() {
       if (feld === "titel") { const t = m ? titelAusMuster(m, titelDaten(d)) : w; if (t) neu.set(d.pfad, { ...d, name: mitEndung(d, t), titelVonHand: true }); continue; }
       const von = d.felder[feld]?.wert ?? "";
       const k: Korrektur = { zeit, pfad: d.pfad, feld, von, zu: w, bestaetigt: von === w || undefined };
-      const n = korrigiereDatei(d, feld, w); r = lernen(r, n, k); ks.push(k); neu.set(d.pfad, n);
+      const n = korrigiereDatei(d, feld, w); r = lernen(r, n, k); ks.push(k); neu.set(d.pfad, o.hakenBleibt && hakenGilt(d) ? { ...n, haken: true, hakenFp: hakenFp(n) } : n);
     }
     const regelnVorher = regeln;
     setRegeln(r); if (ks.length) setVerlauf((v) => [...v, ...ks]);
@@ -1380,7 +1389,7 @@ function useOrganizer() {
     speicherEinspielen(s.speicher);
     return { neuDateien: zus.neuDateien, schonDa: zus.schonDa, neuVerlauf: zus.neuVerlauf };
   }, [dateien, verlauf, stufe, markieren]);
-  return { alterOrdner, alterOrdnerFertig, speicherVoll, fassungAblegen, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, nochOffen: (pfade: string[]) => { const s = new Set(pfade); return dateienRef.current.filter((d) => s.has(d.pfad) && !gesperrt(d) && offenFuerKi(d)); }, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
+  return { vorbildAngebot, vorbildAngebotWeg: () => setVorbildAngebot(null), alterOrdner, alterOrdnerFertig, speicherVoll, fassungAblegen, quelleWieder, speicherFreigeben, kopienTakt, alleBestaetigen, hakenSetzen, angefangenUebernehmen, gewaehlt, gewaehltWeg: () => setGewaehlt(null), angefangenHolen: laufHolen, angefangenWeg: async () => { await laufWeg(); setAngefangen(null); }, textNeuErkennen, textSetzen, textBerichtigen, nochmalGenau, umbenennen, betragSetzen, uebergabeFehler, unterwegs, geladen, einspielen, akte, akteAbgleich, akteBeideBehalten, dateien, stufe, verlauf, regeln, ordnerName, quelleArt, quelle, meldung, setMeldung, fortschritt, einlesenAus, scanZiel, scanAblegen, angefangen, anhalten, weitermachen, laufVerwerfen, leistung, arbeit, arbeitFehlt, arbeitEinrichten, arbeitInDenTresor, arbeitAus, pcOrdnerWieder, naechstes, zurueck, aendern, alleUebernehmen, planUebernehmen, nochOffen: (pfade: string[]) => { const s = new Set(pfade); return dateienRef.current.filter((d) => s.has(d.pfad) && !gesperrt(d) && offenFuerKi(d)); }, rueckgaengig, verlaufLoeschen, nummern, indexSichern, indexText, uebergeben, original, warumNicht, neuBeginnen, neuEinordnenHand, titelAngebot, titelAngebotAnnehmen, titelAngebotZurueck, titelAngebotWeg: () => setTitelAngebot(null), sammelAendern, sammelZurueck, sammelStand, sammelWeg: () => setSammelStand(null), neuAuswerten, neuAuswertenZurueck, neuAusStand, neuAusWeg: () => setNeuAusStand(null), leeren, entfernen, behalten, ordnerMerken, kannZurueck: () => stapel.current.length > 0 };
 }
 
 async function einlesenTeile(bytes: Uint8Array, pfad: string) {
@@ -1563,6 +1572,8 @@ export function App() {
       {seite === "ordner" && sicherungDa() && z.geladen && <EinrichtenLeiste z={z} gehe={gehe}/>}
       <StapelMeldung z={z} gehe={gehe}/>
       <TitelAngebotKarte z={z}/>
+      <VorbildAngebotKarte z={z}/>
+      {seite !== "sortieren" && <SammelErgebnis z={z}/>}
       {seite === "ordner" && <OrdnerSeite {...props}/>}
       {seite === "sortieren" && <SortierenSeite {...props}/>}
       {seite === "finden" && <FindenSeite {...props}/>}

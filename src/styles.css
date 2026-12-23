@@ -886,3 +886,7 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 .rechtstext h2 { margin: 16px 0 4px; font-size: 1rem; }
 .recht-sprung { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .recht-sprung button { min-height: 28px; padding: 0; }
+/* 0.4.57: „Auch bei n weiteren übernehmen?“ (src/vorbild-angebot.tsx) */
+.vorbild-zeile{display:flex;align-items:center;gap:8px;min-height:2.25rem;min-width:0}
+.vorbild-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
+.vorbild-zeile .leise{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 12rem}
