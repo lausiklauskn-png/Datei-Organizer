@@ -78,7 +78,7 @@ const { FREMD_NEIN } = await import(pathToFileURL(`${W}/src/fremd-frage.ts`).hre
 }
 { // 0.4.55 (Fund der Privaten Akte 23.12.): Namen und Nummern in Dateinamen mit Unterstrich oder Bindestrich, Person nirgends bekannt
   const F = [["Brief_Mara_Testfeld_2026.pdf", /Mara|Testfeld/], ["Testfeld_Mara_Rechnung.pdf", /Mara|Testfeld/], ["Tel_04321_987654.pdf", /04321|987654/], ["Vertrag-Mara-Testfeld.pdf", /Mara|Testfeld/], ["Brief_Frau_Mara_Testfeld.pdf", /Mara|Testfeld/]];
-  const auftrag = (t) => M.auftragMaskierenBreit(p, [{ kennung: "D01", art: "text", text: t }], { verdecken: [], bleibt: [] }).stuecke[0].fassung, getippt = (t) => M.getipptVerdecken(p, t, {}).text;
+  const auftrag = (t) => M.auftragMaskierenBreit(p, [{ kennung: "D01", art: "text", text: t }], { verdecken: [], bleibt: [] }).stuecke[0].fassung, getippt = (t) => (M.getipptVerdecken ? M.getipptVerdecken(p, t, {}).text : t); // 0.4.50 kannte es noch nicht: Getipptes ging unverdeckt hinaus
   for (const [weg, maske] of [["Dokument", auftrag], ["Getippt", getippt]]) { const da = F.flatMap(([n, re]) => [n, `Anlage: ${n}`, `Im Anhang liegt ${n}, bitte prüfen.`].filter((t) => re.test(maske(t)))); soll(`6 ${weg}: Dateiname im Text ganz verdeckt`, !da.length, da.join(" | ")); }
   const dateien = F.map(([n]) => D(`Eingang/${n}`, "Die Miete steigt.")), c = await fragen("Was habe ich zur Miete?", [[ruf("suchen", { frage: "Miete" })]], { zugang: () => ({ dateien, bereiche: O.bereicheVon(), heute: "2026-12-22" }) });
   soll("6 Co-Pilot, Trefferliste: Dateiname verdeckt, auch wenn der Text den Namen nicht verrät", c.raus.length === 2 && !/Mara|Testfeld|04321|987654/.test(c.alles), (c.alles.match(/[^" ]*(?:Testfeld|987654)[^" ]*/g) || []).join(" | "));
