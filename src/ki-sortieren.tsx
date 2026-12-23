@@ -567,7 +567,7 @@ export function KiSortierenKarte({ z }: { z: AppZustand }) {
     if (oft.length) {
       const liste3 = oft.slice(0, 3).map((d) => `${listenName(d)}: ${vonDirFest(d) ? "von dir festgelegt" : warumOffen(d) || "schon fertig sortiert"}`).join("; ") + (oft.length > 3 ? ` und ${oft.length - 3} weitere` : "");
       const eine = oft.length === 1;
-      bleibt = `${eine ? "Nicht noch einmal gesendet" : `${oft.length} Dateien nicht noch einmal gesendet`} – ${liste3}. Schon beantwortet oder von dir festgelegt; Änderungen bitte mit dem Stift.`;
+      bleibt = `${eine ? "Nicht noch einmal gesendet" : `${oft.length} Dateien nicht noch einmal gesendet`} – ${liste3}. Schon beantwortet oder von dir festgelegt; Änderungen bitte mit dem Stift von Hand.`;
       if (!confirm(`${eine ? "Diese Datei ist" : `${oft.length} Dateien sind`} schon beantwortet oder von dir festgelegt: ${liste3}.\n\nTrotzdem noch einmal senden? Jeder Versuch kostet. „Abbrechen“ sendet ${neuDran.length > oft.length ? "nur die übrigen" : "nichts"}.`)) {
         for (const d of oft) schon.add(d.pfad);
         if (neuDran.length === oft.length) { direktEnde({ text: bleibt, halt: true }); return; }
