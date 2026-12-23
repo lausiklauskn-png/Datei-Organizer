@@ -72,7 +72,7 @@ import { gleicheGruppe, titelAusMuster, titelMusterLernen, type TitelDaten, type
 const VORBILD_KEY = "do-vorbilder-v1";
 import { briefDatum, namensVorschlag } from "./namens-vorschlag.ts";
 
-export const FASSUNG = "0.4.57";
+export const FASSUNG = "0.4.58";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben" | "neu"; fertig: number; gesamt: number; name?: string; haelt?: boolean };
 // Mail-Anhänge für die Familienakte: „Mail.eml › Anhang.pdf“ ↔ „Mail.eml/Anhang.pdf“ (die Akte liest den Namen nach dem letzten „/“).
@@ -881,7 +881,7 @@ function useOrganizer() {
     return stueck;
   }, [dateien, regeln]);
 
-  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string; vorgang?: string; betraege?: Array<{ rolle: string; betrag: string }> }>) => { zaehlen("ki.plan-uebernommen"); zaehlen("ki.uebernommen", liste.length);
+  const planUebernehmen = useCallback((liste: Array<{ pfad: string; kategorie: string; frist?: string; schriftstueck?: string; absender?: string; betrifft?: string; vorgang?: string; betraege?: Array<{ rolle: string; betrag: string }>; /** 0.4.58: von dir Gesetztes – bleibt bzw. ausdrücklich angehakt */ behalten?: string[]; erlaubt?: string[] }>) => { zaehlen("ki.plan-uebernommen"); zaehlen("ki.uebernommen", liste.length);
     const nach = new Map(liste.map((x) => [x.pfad, x])), zeit = new Date().toISOString();
     const neuV: Korrektur[] = [];
     // 0.4.45 (Klaus' Frage 17.12.): vom neuesten Stand ausgehen – liefert der automatische Lauf gerade einen Brief, ginge sonst eine der beiden Änderungen verloren
@@ -906,7 +906,8 @@ function useOrganizer() {
       const widerspruch: Array<[FeldName, string, string]> = [];
       const gleich = (a: string, b: string) => a.toLocaleLowerCase("de").replace(/\s+/g, " ").trim() === b.toLocaleLowerCase("de").replace(/\s+/g, " ").trim();
       const nur = (f: FeldName, w?: string) => {
-        if (vonHandGeaendert(d.felder[f])) return undefined; // HS5 18.12.: nur von Hand Geändertes (Stift, Trennlinie) bleibt
+        if (x.behalten?.includes(f)) return undefined;
+        if (vonHandGeaendert(d.felder[f]) && !x.erlaubt?.includes(f)) return undefined; // HS5 18.12.: nur von Hand Geändertes (Stift, Trennlinie) bleibt
         const alt = d.felder[f];
         if (w && alt?.wert && (alt.grund || "").startsWith(VORBILD_GRUND) && !gleich(w, alt.wert) && gleicherName(f, w, alt.wert)) return undefined; // 0.4.57: „Probhandel“ ist „Probhandel KG“, „Herr Probemann“ ist „Erik Probemann“ – kein Widerspruch, der bestätigte Wert bleibt
         if (w && alt?.wert && (alt.grund || "").startsWith(VORBILD_GRUND) && !gleich(w, alt.wert)) { widerspruch.push([f, alt.wert, w]); return undefined; }

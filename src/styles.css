@@ -890,3 +890,8 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 .vorbild-zeile{display:flex;align-items:center;gap:8px;min-height:2.25rem;min-width:0}
 .vorbild-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
 .vorbild-zeile .leise{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 12rem}
+.ki-wider { margin: 0 0 6px 28px; } .ki-wider label { display: flex; align-items: center; gap: 6px; min-height: 1.5rem; font-size: .8125rem; font-weight: 400; margin: 0; } .ki-wider input { width: 1rem; height: 1rem; flex: none; margin: 0; }
+.fertig-teil{margin:8px 0 2px;font-weight:600}
+.listen-leiste:has([data-fertig-ordnung]) { justify-content: flex-start; } .listen-leiste [data-fertig-ordnung] { max-width: 12rem; }
+/* 0.4.58: schmal ragte die Begründung der KI unten aus der Zeile */
+@media (max-width: 600px) { .datei-zeile[data-ki-zeile] { max-height: none; } }
