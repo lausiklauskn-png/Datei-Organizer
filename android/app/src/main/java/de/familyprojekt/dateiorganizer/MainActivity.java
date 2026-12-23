@@ -16,6 +16,10 @@ import java.util.Arrays;
 public class MainActivity extends BridgeActivity {
     private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { if (tastaturHilfe != null) tastaturHilfe.beruehrt(e); return super.dispatchTouchEvent(e); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration neu) {
+        super.onConfigurationChanged(neu); // Capacitor setzt hier den Stil der Leisten neu, darum danach
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this);
+    }
     @Override public void onCreate(Bundle state) {
         registerPlugin(DoOrdnerPlugin.class);
         registerPlugin(DoUpdatesPlugin.class);
@@ -28,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class); // Stapel prüfen läuft bei Bildschirm aus weiter
         super.onCreate(state);
         de.familyprojekt.fenster.FensterRaender.anInhalt(this); // Leisten, Handy-Tasten, Fensterleiste, Tastatur; Capacitors eigener Abstand ist aus (insetsHandling)
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this); // Android 15, dunkles System: Tasten sonst kaum zu sehen
         if (bridge == null) return;
         // Wie BookLedgerPro: die WebView übernimmt sonst die Systemschrift (textZoom) und die App wirkt größer als die PWA.
         bridge.getWebView().getSettings().setTextZoom(100);

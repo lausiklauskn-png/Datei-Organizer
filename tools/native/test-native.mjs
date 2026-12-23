@@ -108,6 +108,12 @@ const eing = await lies(JAVA + 'DoEingangPlugin.java'), dat = await lies(JAVA + 
     && /super\.onCreate\(state\);[\s\S]*if \(bridge == null\) return;[\s\S]*tastaturHilfe = new de\.familyprojekt\.fenster\.TastaturHilfe\(this, bridge\.getWebView\(\)\);/.test(j);
   soll('Tastatur: TastaturHilfe an beiden Stellen angeschlossen (mit Gegenproben)', beide(main) && !beide(main.replace(/^.*tastaturHilfe = new.*$/m, '')) && !beide(main.replace('tastaturHilfe.beruehrt(e);', '')));
 }
+{
+  const streifen = (j) => /FensterRaender\.anInhalt\(this\);[^\n]*\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/.test(j) && /super\.onConfigurationChanged\(neu\);[^\n]*\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);\s*\}/.test(j);
+  soll('Tastenleiste: TastenStreifen nach FensterRaender und am Ende von onConfigurationChanged (mit Gegenproben)', streifen(main) && !streifen(main.replace(/^.*TastenStreifen\.anwenden\(this\); \/\/.*$/m, '')) && !streifen(main.replace(/(super\.onConfigurationChanged\(neu\);[^\n]*\n)[^\n]*\n/, '$1')));
+  const passt = (x) => /<activity[^>]*android:windowSoftInputMode="adjustResize"[^>]*android:name="\.MainActivity"|<activity[^>]*android:name="\.MainActivity"[^>]*android:windowSoftInputMode="adjustResize"/.test(x);
+  soll('Manifest: das Fenster wird mit der Tastatur kleiner (adjustResize, mit Gegenprobe)', passt(manifest) && !passt(manifest.replace('adjustResize', 'adjustPan')));
+}
 soll('MainActivity meldet Eingang (Teilen/Öffnen mit) und Speichern unter an', main.includes('registerPlugin(DoEingangPlugin.class)') && main.includes('registerPlugin(DoDateienPlugin.class)'));
 soll('Eingang-Plugin „DoEingang“ mit abholen/lesen wie src/quellen.ts', eing.includes('@CapacitorPlugin(name = "DoEingang")') && ['abholen', 'lesen'].every((m) => eing.includes('public void ' + m + '(PluginCall call)')) && (await lies('src/quellen.ts')).includes('DoEingang'));
 soll('Speichern-Plugin „DoDateien“ mit speichern (Zwischenspeicher vor dem Dialog)', dat.includes('@CapacitorPlugin(name = "DoDateien")') && dat.includes('public void speichern(PluginCall call)') && dat.includes('ACTION_CREATE_DOCUMENT') && dat.includes('getCacheDir()'));
