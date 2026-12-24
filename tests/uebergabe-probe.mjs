@@ -13,6 +13,7 @@ import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { kernStand } from "./_kern-stand.mjs";
+import { standVon } from "../src/zustellung.ts";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const G = process.argv.includes("--wurzel"), WURZEL = G ? process.argv[process.argv.indexOf("--wurzel") + 1] : fileURLToPath(new URL("..", import.meta.url));
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
@@ -143,9 +144,10 @@ await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout
 });
 await teil("E1: beide abgelegt; Mischung aus Neuem und schon einmal Übergebenem", async () => {
   const liste = Array.from({ length: 10 }, (_, i) => D(i)); { const { k, p, rest } = await seite(liste, { zwei: true }); await p.evaluate(HUELLE, { ziel: "", pfade: [] }); await knopf(p).click(); await fertig(p, 2); await p.waitForTimeout(2500); soll("beide haben alles: Liste leer", (await rest()).length === 0); await k.close(); }
-  const alt = D(0, { sha256: "a".repeat(64) }), z = (d, da) => ({ ...d, zustellung: { sha: d.sha256 || "", da, offen: ["familienakte", "private-akte"].filter((x) => !da.includes(x)) } });
-  const { k, p, rest } = await seite([z(liste[0], ["familienakte"]), z(liste[1], ["private-akte"]), liste[2], { ...z(alt, ["familienakte", "private-akte"]), pfad: "Scans/003.txt", sha256: undefined }], { zwei: true }); await knopf(p).click(); await fertig(p, 2); const l = await p.evaluate(() => window.__pakete), n = Object.fromEntries(l.map((x) => [x.ziel, x.pfade.map((y) => y.slice(6, 9)).sort().join()]));
-  soll(`jedes Ziel bekommt genau, was ihm fehlt; geänderter Inhalt gilt als neu (${JSON.stringify(n)})`, n.familienakte === "001,002,003" && n["private-akte"] === "000,002,003"); await p.waitForTimeout(800); soll("Liste leer", (await rest()).length === 0); await k.close();
+  const alt = D(0, { sha256: "a".repeat(64) }), z = (d, da) => ({ ...d, zustellung: { stand: standVon(d), da, offen: ["familienakte", "private-akte"].filter((x) => !da.includes(x)) } });
+  const umbenannt = { ...z(liste[4], ["familienakte"]), name: "Neuer Name.txt" }, andererAbsender = { ...z(liste[5], ["familienakte"]), felder: { ...liste[5].felder, absender: W("Anderes Werk GmbH") } };
+  const { k, p, rest } = await seite([z(liste[0], ["familienakte"]), z(liste[1], ["private-akte"]), liste[2], { ...z(alt, ["familienakte", "private-akte"]), pfad: "Scans/003.txt", sha256: undefined }, umbenannt, andererAbsender], { zwei: true }); await knopf(p).click(); await fertig(p, 2); const l = await p.evaluate(() => window.__pakete), n = Object.fromEntries(l.map((x) => [x.ziel, x.pfade.map((y) => y.slice(6, 9)).sort().join()]));
+  soll(`jedes Ziel bekommt genau, was ihm fehlt; geänderter Inhalt, Name oder Absender gilt als neu (${JSON.stringify(n)})`, n.familienakte === "001,002,003,004,005" && n["private-akte"] === "000,002,003,004,005"); await p.waitForTimeout(800); soll("Liste leer", (await rest()).length === 0); await k.close();
 });
 await teil("E2: 557 Meldungen", async () => {
   const liste = Array.from({ length: 557 }, (_, i) => D(i)), { k, p, st, rest } = await seite(liste); await p.evaluate(HUELLE, { ziel: "", pfade: [] }); await knopf(p).click(); await fertig(p);
