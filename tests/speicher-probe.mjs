@@ -136,7 +136,7 @@ try {
   const los2 = await p.locator("[data-nachtlauf-starten]:visible").first().click({ timeout: 3000 }).then(() => true, () => false);
   await p.waitForSelector('[data-nachtlauf="fertig"]', { timeout: los2 ? 1800000 : 1000 }).catch(() => {});
   const ergebnis = await zeile(p);
-  const briefeZahl = Number(ergebnis.match(/→ (\d+) Brief/)?.[1] || 0), unlesbar = Number(ergebnis.match(/(\d+) unlesbar/)?.[1] || -1);
+  const briefeZahl = Number(ergebnis.match(/→ (\d+) Brief/)?.[1] || 0), unlesbar = Number(ergebnis.match(/(\d+) unlesbar/)?.[1] || 0); // seit 0.4.61 steht „unlesbar“ nur da, wenn es etwas Unlesbares gibt
   soll(`Lauf vollständig: „${ergebnis.split("\n")[0].trim().slice(0, 70)}“ (≥ ${N} Briefe, 0 unlesbar)`, new RegExp(`${N} Dateien →`).test(ergebnis) && briefeZahl >= N && unlesbar === 0);
   const k1 = await kopien(p);
   soll(`App-Speicher nach dem Lauf < 50 MB (${(k1.bytes / MB).toFixed(1)} MB in ${k1.zahl} Kopien, Ordner ${(summe / MB).toFixed(0)} MB)`, k1.bytes < 50 * MB && k1.zahl >= 0);
