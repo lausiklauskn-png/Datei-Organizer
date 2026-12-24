@@ -131,8 +131,20 @@ await teil("E: Meldungen je Datei, zwei Ziele, eines lehnt zwei ab", async () =>
     const liste = Array.from({ length: 30 }, (_, i) => D(i)), nein = [liste[1].pfad, liste[20].pfad], { k, p, st, rest } = await seite(liste, { zwei: true }); await p.evaluate(HUELLE, { ziel, pfade: nein });
     await knopf(p).click(); await fertig(p, 2); await p.waitForTimeout(3500); const r = (await rest()).map((d) => d.pfad);
     soll(`${ziel} lehnt zwei ab: genau diese zwei bleiben, 28 gehen (${r.length} da, ${st.entfernt} entfernt)`, r.sort().join() === [...nein].sort().join() && st.entfernt === 28);
-    const zu = async () => { await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500); return p.locator("body").innerText(); }; const t = await zu(); soll("der Grund steht an der Zeile, nichts bleibt auf „wird abgelegt“", /Tresor voll/.test(t) && !/wird in die Familienakte abgelegt/i.test(t)); await k.close();
+await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500); const t = await p.locator("body").innerText(), satz = ziel === "private-akte" ? "in der Familienakte, nicht in der Privaten Akte: Tresor voll" : "in der Privaten Akte, nicht in der Familienakte: Tresor voll";
+    soll(`der Grund steht an der Zeile („${satz}“), nichts bleibt auf „wird abgelegt“`, t.includes(satz) && !/wird in die Familienakte abgelegt/i.test(t));
+    if (ziel === "private-akte") await foto(p, "uebergabe-ein-ziel-fehlt", "[data-zeile-fehler]");
+    await p.reload(); await p.waitForTimeout(1500); soll("nach einem Neustart steht der Grund noch da", (await p.locator("body").innerText()).includes(satz));
+    await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(400); await knopf(p).click(); await fertig(p); await p.waitForTimeout(1200); const l = await p.evaluate(() => window.__pakete);
+    soll(`die nächste Übergabe geht nur an das fehlende Ziel (${l.map((x) => `${x.ziel}: ${x.pfade.length}, Index ${x.index.length}`).join("; ")})`, l.length === 1 && l[0].ziel === ziel && [...l[0].pfade].sort().join() === [...nein].sort().join() && l[0].index.length === 2);
+    soll("danach ist die Liste leer", (await rest()).length === 0); await k.close();
   }
+});
+await teil("E1: beide abgelegt; Mischung aus Neuem und schon einmal Übergebenem", async () => {
+  const liste = Array.from({ length: 10 }, (_, i) => D(i)); { const { k, p, rest } = await seite(liste, { zwei: true }); await p.evaluate(HUELLE, { ziel: "", pfade: [] }); await knopf(p).click(); await fertig(p, 2); await p.waitForTimeout(2500); soll("beide haben alles: Liste leer", (await rest()).length === 0); await k.close(); }
+  const alt = D(0, { sha256: "a".repeat(64) }), z = (d, da) => ({ ...d, zustellung: { sha: d.sha256 || "", da, offen: ["familienakte", "private-akte"].filter((x) => !da.includes(x)) } });
+  const { k, p, rest } = await seite([z(liste[0], ["familienakte"]), z(liste[1], ["private-akte"]), liste[2], { ...z(alt, ["familienakte", "private-akte"]), pfad: "Scans/003.txt", sha256: undefined }], { zwei: true }); await knopf(p).click(); await fertig(p, 2); const l = await p.evaluate(() => window.__pakete), n = Object.fromEntries(l.map((x) => [x.ziel, x.pfade.map((y) => y.slice(6, 9)).sort().join()]));
+  soll(`jedes Ziel bekommt genau, was ihm fehlt; geänderter Inhalt gilt als neu (${JSON.stringify(n)})`, n.familienakte === "001,002,003" && n["private-akte"] === "000,002,003"); await p.waitForTimeout(800); soll("Liste leer", (await rest()).length === 0); await k.close();
 });
 await teil("E2: 557 Meldungen", async () => {
   const liste = Array.from({ length: 557 }, (_, i) => D(i)), { k, p, st, rest } = await seite(liste); await p.evaluate(HUELLE, { ziel: "", pfade: [] }); await knopf(p).click(); await fertig(p);

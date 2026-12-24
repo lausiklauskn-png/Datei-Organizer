@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Share2 } from "lucide-react";
 import { rahmen, aktePartner, mehrfachZiel, AKTE_ADRESSE, type Rahmen, type RahmenZielEintrag } from "./rahmen.ts";
 import { KurzWort } from "./ui.tsx";
+import { zustellGrund } from "./zustellung.ts";
 import { mitArtikel, tresorPlugin, tresorZiel } from "./pro-tresor.ts";
 import { nativPlattform } from "./quellen.ts";
 import { gesperrt, offeneFelder } from "../lib/siebe.ts";
@@ -21,6 +22,8 @@ const mehrSchreiben = (w: MehrWahl) => { try { localStorage.setItem(MEHR_MERKER,
 export const rahmenZiele = (): RahmenZielEintrag[] => { const l = rahmen()?.ziele; return l && l.length >= 2 ? l : []; };
 /** Gewählte Ziele (gültige ids, sonst das erste) – nur mit mehreren Zielen der Hülle. */
 function mehrGewaehlt(): string[] { const l = rahmenZiele(), w = mehrLesen(); const ids = (w?.ids || []).filter((i) => l.some((z) => z.id === i)); return ids.length ? ids : l.length ? [l[0].id] : []; }
+/** 0.4.60: Grund an der Zeile, wenn ein Ziel die Datei abgelehnt hat (mit Namen, wer sie schon hat). */
+export const zielGrund = (d: Datei) => zustellGrund(d, (id) => rahmenZiele().find((z) => z.id === id)?.name || rahmen()?.ziele?.find((z) => z.id === id)?.name || id);
 const mehrText = (ids: string[]) => ids.map((i) => rahmenZiele().find((z) => z.id === i)?.name || i).join(" · ");
 export function ziele(): Ziel[] {
   const r = rahmen();

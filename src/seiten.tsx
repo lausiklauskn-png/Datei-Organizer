@@ -37,7 +37,7 @@ const AUTO_ERKLAERT = "Einlesen, Trennen, Texterkennung, Benennen und Einordnen 
 import { kopienStand, mb as mbKopie } from "./datei-speicher.ts";
 import { dokumentOeffnen } from "./dokument.tsx";
 import { entwurfHolen, entwurfMerken, useFormular, useFormularId, formularSetzen } from "./formular.ts";
-import { Abschluss, ZielZeile, fuerUebergabe, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
+import { Abschluss, ZielZeile, fuerUebergabe, zielGrund, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, type AkteFeld } from "./ziel.tsx";
 import { ungenau } from "../lib/ungenau.ts";
 import { istTabellenkopf } from "../lib/erkennen.ts";
 import { istKontoauszug, zeitraumLesen, zeitraumText } from "../lib/namen.ts";
@@ -369,7 +369,7 @@ export function OrdnerSeite({ z, gehe }: P) {
 type FertigOrdnung = "gewohnt" | "unsicher" | "ungenau" | "ohne-absender";
 const FERTIG_ORDNUNG: Array<[FertigOrdnung, string]> = [["gewohnt", "Gruppe"], ["unsicher", "Unsichere zuerst"], ["ungenau", "Ungenau benannt zuerst"], ["ohne-absender", "Nur ohne Absender"]];
 const ORDNUNG_KEY = "do-fertig-ordnung-v1";
-const uebergabeGrund = (z: AppZustand, d: Datei) => { const f = z.uebergabeFehler[d.pfad]; return f && !/nicht von dir bestätigt/i.test(f) ? f : ""; };
+const uebergabeGrund = (z: AppZustand, d: Datei) => { const f = zielGrund(d) || z.uebergabeFehler[d.pfad]; return f && !/nicht von dir bestätigt/i.test(f) ? f : ""; };
 const ungenauGruende = (d: Datei) => ungenau(d, listenName(d), titelSchlecht);
 const istUnsicherFertig = (d: Datei) => !hakenGilt(d) && (istUnsicherFeld(d) || offeneNebenfelder(d).length > 0);
 /** 0.4.57: „Gemeinsam ändern (n)“ für die angehakten unter „Fertig sortiert“ */
@@ -695,7 +695,7 @@ function PruefZeile({ z, d, neu, gewaehlt, waehlen }: { z: AppZustand; d: Datei;
   return <div className={`pruef-zeile mit-wahl${aendern ? " aendert" : ""}`} data-pruef={d.pfad}>
     <input type="checkbox" className="zeilen-wahl" checked={gewaehlt} onChange={(e) => waehlen(e.target.checked)} aria-label={`${d.name} auswählen`} data-pruef-wahl/>
     <div className="zeile-text"><strong title={nameHinweis(d)}><span className="name"><MitteName name={listenName(d)}/></span>{neu ? <span className="badge pruefen" data-neu-marke>neu in Sieb {neu}</span> : null}{stapelNeu(d.pfad) && <span className="badge gut" data-neu-stapel>neu aus Stapel</span>}</strong>
-      {z.uebergabeFehler[d.pfad] && <button type="button" className="text-link zeile-fehler" data-zeile-fehler title={z.uebergabeFehler[d.pfad]} onClick={() => { setWas(feld); setAendern(true); }}>{z.uebergabeFehler[d.pfad]}</button>}{!z.uebergabeFehler[d.pfad] && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}
+      {(zielGrund(d) || z.uebergabeFehler[d.pfad]) && <button type="button" className="text-link zeile-fehler" data-zeile-fehler title={(zielGrund(d) || z.uebergabeFehler[d.pfad])} onClick={() => { setWas(feld); setAendern(true); }}>{(zielGrund(d) || z.uebergabeFehler[d.pfad])}</button>}{!(zielGrund(d) || z.uebergabeFehler[d.pfad]) && z.unterwegs[d.pfad] && <span className="grund" data-zeile-unterwegs>{z.unterwegs[d.pfad]}</span>}
       <span className="grund" title={[w?.grund, felder.length > 1 ? `Noch offen: ${felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}` : ""].filter(Boolean).join(" · ")}>{FELD_NAMEN[feld]}: <b>{w?.wert || "–"}</b> · {w?.grund || "nicht erkannt"}</span>
       {felder.length > 1 && <span className="grund noch-offen">Noch offen: {felder.map((f) => FELD_NAMEN[f as FeldName]).join(", ")}</span>}
       
