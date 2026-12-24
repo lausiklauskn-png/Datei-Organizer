@@ -20,6 +20,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - **Maske, zwei Rollen nebeneinander (Fund HS-WPP 24.12., Datenschutz, auch veröffentlicht):** am Stand 7c64dc49 nachgemessen (Auftrag, Getipptes, Co-Pilot gleich, erfundene Namen): „Käufer          Verkäufer⏎Berit Wolf      Jorin Sand“ (zwei Spalten) lässt den Vornamen lesbar
   („Berit ⟦NAME-1⟧      ⟦NAME-2⟧“), ohne Leck. „Vermieterin Mieterin“ verdeckt das Wort „Mieterin“ als Namen (zu viel, kein Leck). Dicht waren „Käufer Verkäufer⏎Berit Wolf“ und „Vermieterin Mieterin⏎Steuer-ID …“ in der einfachen Form; andere Formen noch durchprobieren. Mit Probe und Gegenprobe gegen 7c64dc49.
+- **Proben mit fertiger Liste:** Daten in die IndexedDB legen, ohne dass die App läuft (erst `app/version.json` öffnen, dann `#ordner`, wie `seite` in `tests/namen-probe.mjs`) – sonst schreibt die startende App auf langsamen Rechnern ihre leere Liste darüber (CI 24.12. einmal rot, nachgestellt). Rund 17 ältere Proben legen ähnlich an, noch nicht durchgesehen.
 - Schließen des Rahmens in FA/PA während „Direkt mit Claude“ verliert die Vorschläge; der Pseudonymisierer hat noch seine eigene Fußzeile.
 - Vorschlag (braucht Klaus' Ja): die Liste der zurückgehaltenen Gesundheitsunterlagen mit Name und auslösendem Wort zeigen.
 
