@@ -133,6 +133,7 @@ await teil("E: Meldungen je Datei, zwei Ziele, eines lehnt zwei ab", async () =>
     soll(`${ziel} lehnt zwei ab: genau diese zwei bleiben, 28 gehen (${r.length} da, ${st.entfernt} entfernt)`, r.sort().join() === [...nein].sort().join() && st.entfernt === 28);
 await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500); const t = await p.locator("body").innerText(), satz = ziel === "private-akte" ? "in der Familienakte, nicht in der Privaten Akte: Tresor voll" : "in der Privaten Akte, nicht in der Familienakte: Tresor voll";
     soll(`der Grund steht an der Zeile („${satz}“), nichts bleibt auf „wird abgelegt“`, t.includes(satz) && !/wird in die Familienakte abgelegt/i.test(t));
+    await p.setViewportSize({ width: 360, height: 740 }); soll("360 px: der Grund ist ganz zu lesen", await p.locator("[data-zeile-fehler]").first().evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.closest(".pruef-zeile").getBoundingClientRect().bottom >= e.getBoundingClientRect().bottom) && await breit(p)); await p.setViewportSize({ width: 1280, height: 800 });
     if (ziel === "private-akte") await foto(p, "uebergabe-ein-ziel-fehlt", "[data-zeile-fehler]");
     await p.reload(); await p.waitForTimeout(1500); soll("nach einem Neustart steht der Grund noch da", (await p.locator("body").innerText()).includes(satz));
     await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(400); await knopf(p).click(); await fertig(p); await p.waitForTimeout(1200); const l = await p.evaluate(() => window.__pakete);

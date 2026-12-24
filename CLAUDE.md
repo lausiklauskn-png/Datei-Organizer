@@ -31,7 +31,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Mehrere Ziele** (`src/zustellung.ts`, Stand an der Datei: `Datei.zustellung`, übersteht Neustart und Backup, nie im Index): eine Datei verlässt die Liste erst, wenn ALLE gewählten Ziele sie haben. Lehnt eines ab, steht an der Zeile
   „in der Familienakte, nicht in der Privaten Akte: <Grund>“, und die nächste Übergabe geht nur noch an das fehlende Ziel (Datei und Index-Eintrag; gilt nur für denselben Inhalt). Vorher genügte ein Ziel. Die FA meldet ab 2.28.142
   `do-rahmen-brief` je Datei sofort, mit `ziel`; Meldungen werden kurz gesammelt (0,3 s, erst nach der Antwort der Hülle), nie je Datei Liste und Ordner.
-- Probe `tests/uebergabe-probe.mjs` (41), Gegenprobe gegen 0.4.59 ROT; ältere Proben sieben und bestätigen vor der Übergabe (`tests/_fertig.mjs`). Fotos `docs/vorschau/0.4.60/`. Am Gerät ungeprüft.
+- Probe `tests/uebergabe-probe.mjs` (43), Gegenprobe gegen 0.4.59 ROT; ältere Proben sieben und bestätigen vor der Übergabe (`tests/_fertig.mjs`). Fotos `docs/vorschau/0.4.60/`. Am Gerät ungeprüft.
 
 ## Vorgemerkt für 0.4.61 oder später – nichts davon in 0.4.60
 
