@@ -1193,7 +1193,7 @@ function useOrganizer() {
   const [unterwegs, setUnterwegs] = useState<Record<string, string>>({});
   // Spätere Antwort je Brief (Brücke der Familienakte, „do-rahmen-brief“): abgelegt → verlässt den Organizer; sonst Grund an die Zeile.
   const uebergabeAb = useRef<AbortController | null>(null); // läuft gerade eine Übergabe?
-  // 0.4.60: die Familienakte meldet jede Datei sofort (auch vor ihrer Antwort) und für jedes Ziel einzeln. Gesammelt wird eine Sekunde – bei 557
+  // 0.4.60: die Familienakte meldet jede Datei sofort (auch vor ihrer Antwort) und für jedes Ziel einzeln. Gesammelt wird kurz – bei 557
   // Dateien sonst 557-mal Liste, Speicher und Ordner. Bei mehreren Zielen verlässt eine Datei die Liste erst, wenn ALLE sie haben.
   const lieferung = useRef(new Map<string, { offen: Set<string> }>());
   /** Ziel hat die Datei; true = alle haben sie. Ohne Eintrag gab es nur ein Ziel. */
@@ -1201,7 +1201,7 @@ function useOrganizer() {
   useEffect(() => {
     let post: Array<{ pfad: string; stand?: BriefStand; text: string; ziel: string }> = [], uhr: ReturnType<typeof setTimeout> | undefined;
     const leeren = (ende = false) => {
-      if (!ende && uebergabeAb.current) { uhr = setTimeout(() => leeren(), 1000); return; } // erst die Antwort der Hülle, dann die Meldungen je Datei
+      if (!ende && uebergabeAb.current) { uhr = setTimeout(() => leeren(), 300); return; } // erst die Antwort der Hülle, dann die Meldungen je Datei
       uhr = undefined; const l = post; post = []; const weg = new Set<string>(), fehler: Record<string, string> = {}, fertig = new Set<string>();
       for (const a of l) {
         if (a.stand === "abgelegt") { if (zugestellt(a.pfad, a.ziel)) weg.add(a.pfad); }
@@ -1217,7 +1217,7 @@ function useOrganizer() {
     const brief = (e: Event) => {
       const a = (e as CustomEvent<{ pfad?: unknown; stand?: BriefStand; text?: unknown; ziel?: unknown }>).detail; if (!a || typeof a.pfad !== "string") return;
       post.push({ pfad: vonAkte(a.pfad), stand: a.stand, text: String(a.text || ""), ziel: typeof a.ziel === "string" ? a.ziel : "familienakte" }); // ältere Hülle ohne `ziel`: nur die Familienakte meldete nach
-      uhr ??= setTimeout(() => leeren(), 1000);
+      uhr ??= setTimeout(() => leeren(), 300);
     };
     window.addEventListener(RAHMEN_BRIEF, brief);
     return () => { window.removeEventListener(RAHMEN_BRIEF, brief); if (uhr) { clearTimeout(uhr); leeren(true); } };
