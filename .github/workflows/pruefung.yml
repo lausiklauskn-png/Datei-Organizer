@@ -711,6 +711,8 @@ jobs:
         run: sudo rm -f /etc/apt/sources.list.d/*microsoft* && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Speicher-Probe (94 Stapel ≈ 600 MB, Arbeitsordner, App-Speicher < 50 MB, Pausen, Freigeben)
         run: node tests/speicher-probe.mjs
+      - name: Speicher-Probe – Selbst-Gegenprobe (eine kaputte Datei) muss ROT sein
+        run: DO_SPEICHER_N=12 node tools/ci/gegenprobe.mjs tests/speicher-probe.mjs --kaputt
       - name: Speicher-Probe – Gegenprobe gegen 3231e03 (vor 2.28.121) muss ROT sein
         run: |
           git fetch -q --depth 1 origin 3231e030ed1cce4d3ae634db6596302ebb7996d6
