@@ -26,7 +26,8 @@ export type RahmenJe = { kennung: string; ok: true } | { kennung: string; ok: fa
 export type BriefStand = "angenommen" | "abgelegt" | "unbestaetigt" | "fehlt" | "fehler";
 /** Spätere Antwort je Brief (Brücke der Familienakte): Ereignis am Fenster des Organizers. */
 export const RAHMEN_BRIEF = "do-rahmen-brief";
-export type RahmenAntwort = { ok: boolean; text?: string; je?: RahmenJe[]; fehler?: Array<{ pfad: string; text: string }> };
+export type RahmenAntwort = { ok: boolean; text?: string; je?: RahmenJe[]; fehler?: Array<{ pfad: string; text: string }>;
+  /** 0.4.60, nur bei mehreren Zielen: welche Ziele welche Datei schon haben. */ abgelegtBei?: Array<{ pfad: string; ziel: string }> };
 export type RahmenZiel = { name: string; art?: "eingang" | "akte" };
 /** 2.28.125 (FA #423, HS5 08:15/08:40): ein wählbares Ziel der Hülle, z. B. { id: "familienakte" }, { id: "private-akte", ueber: "pro-tresor" }. */
 export type RahmenZielEintrag = { id: string; name: string; art?: string; ueber?: string };
@@ -34,6 +35,7 @@ export type RahmenVorgang = { id: string; name: string; n: number; gesamt: numbe
 export type LernWert = { abschnitt: "organizer"; schluessel: string; anzahl: number };
 /** Vertrag mit der Hülle (abgestimmt mit dem Hauptstrang der Familienakte, 14.12.2026). Pflicht: name, uebergeben. */
 export type Rahmen = { name: string; uebergeben: (p: RahmenPaket) => Promise<RahmenAntwort>;
+  /** 0.4.60: gesetzt von `mehrfachZiel` – an diese Ziele geht die Übergabe. */ zielIds?: string[];
   // ---- optionale Haken (0.4.42); fehlen sie oder haben sie die falsche Art, verhält sich der Organizer wie eigenständig ----
   /** 1 Ziel (E4): wird gezeigt und einmal bestätigt (gemerkt je Name). Eine Zeichenkette wird als Name gelesen. */
   ziel?: RahmenZiel;
@@ -118,19 +120,21 @@ function zieleLesen(v: unknown): RahmenZielEintrag[] | null {
  *  (Fehler vor „unbestätigt/fehlt“ vor „angenommen“ vor „abgelegt“; ok nur, wenn alle ok). So verlässt eine Datei den Organizer erst, wenn alle Ziele sie haben. */
 export function mehrfachZiel(r: Rahmen, ids: string[]): Rahmen {
   const namen = new Map((r.ziele || []).map((z) => [z.id, z.name]));
-  return { ...r, uebergeben: async (p) => {
+  return { ...r, ...(ids.length > 1 ? { zielIds: ids } : {}), uebergeben: async (p) => {
     const antworten: Array<[string, RahmenAntwort]> = [];
     for (const id of ids) antworten.push([id, await r.uebergeben({ ...p, ziel: id }).catch((e) => ({ ok: false, text: String((e as Error)?.message || e) }))]);
     if (antworten.length === 1) return antworten[0][1];
     const rang = (s: string) => (s === "fehler" ? 0 : s === "unbestaetigt" || s === "fehlt" ? 1 : s === "angenommen" ? 2 : 3);
-    const je = new Map<string, RahmenJe>();
+    const je = new Map<string, RahmenJe>(), abgelegtBei: Array<{ pfad: string; ziel: string }> = [];
+    for (const [id, a] of antworten) if (a.ok && !Array.isArray(a.je)) { const nicht = new Set((a.fehler || []).map((x) => x.pfad)); for (const d of p.dateien) if (!nicht.has(d.pfad)) abgelegtBei.push({ pfad: d.pfad, ziel: id }); }
     for (const [id, a] of antworten) for (const j of Array.isArray(a.je) ? a.je : []) {
       if (!j || typeof j !== "object" || !("pfad" in j) || typeof j.pfad !== "string") continue;
       const stand = "stand" in j ? String(j.stand) : ("ok" in j && (j as { ok?: boolean }).ok === false ? "fehler" : "abgelegt");
+      if (stand === "abgelegt") abgelegtBei.push({ pfad: j.pfad, ziel: id });
       const alt = je.get(j.pfad), altStand = alt && "stand" in alt ? String(alt.stand) : "abgelegt";
       if (!alt || rang(stand) < rang(altStand)) je.set(j.pfad, { ...(j as object), pfad: j.pfad, stand: stand as BriefStand, text: [namen.get(id) || id, (j as { text?: string }).text].filter(Boolean).join(": ") } as RahmenJe);
     }
-    return { ok: antworten.every(([, a]) => a.ok), text: antworten.map(([id, a]) => (a.text ? `${namen.get(id) || id}: ${a.text}` : "")).filter(Boolean).join(" · ") || undefined,
+    return { ok: antworten.every(([, a]) => a.ok), text: antworten.map(([id, a]) => (a.text ? `${namen.get(id) || id}: ${a.text}` : "")).filter(Boolean).join(" · ") || undefined, abgelegtBei,
       ...(je.size ? { je: [...je.values()] } : {}), fehler: antworten.flatMap(([, a]) => a.fehler || []) };
   } };
 }

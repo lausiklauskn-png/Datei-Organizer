@@ -1192,18 +1192,36 @@ function useOrganizer() {
   const [uebergabeFehler, setUebergabeFehler] = useState<Record<string, string>>({});
   const [unterwegs, setUnterwegs] = useState<Record<string, string>>({});
   // Spätere Antwort je Brief (Brücke der Familienakte, „do-rahmen-brief“): abgelegt → verlässt den Organizer; sonst Grund an die Zeile.
+  const uebergabeAb = useRef<AbortController | null>(null); // läuft gerade eine Übergabe?
+  // 0.4.60: die Familienakte meldet jede Datei sofort (auch vor ihrer Antwort) und für jedes Ziel einzeln. Gesammelt wird eine Sekunde – bei 557
+  // Dateien sonst 557-mal Liste, Speicher und Ordner. Bei mehreren Zielen verlässt eine Datei die Liste erst, wenn ALLE sie haben.
+  const lieferung = useRef(new Map<string, { offen: Set<string> }>());
+  /** Ziel hat die Datei; true = alle haben sie. Ohne Eintrag gab es nur ein Ziel. */
+  const zugestellt = (pfad: string, ziel: string) => { const l = lieferung.current.get(pfad); if (!l) return true; l.offen.delete(ziel); if (l.offen.size) return false; lieferung.current.delete(pfad); return true; };
   useEffect(() => {
+    let post: Array<{ pfad: string; stand?: BriefStand; text: string; ziel: string }> = [], uhr: ReturnType<typeof setTimeout> | undefined;
+    const leeren = (ende = false) => {
+      if (!ende && uebergabeAb.current) { uhr = setTimeout(() => leeren(), 1000); return; } // erst die Antwort der Hülle, dann die Meldungen je Datei
+      uhr = undefined; const l = post; post = []; const weg = new Set<string>(), fehler: Record<string, string> = {}, fertig = new Set<string>();
+      for (const a of l) {
+        if (a.stand === "abgelegt") { if (zugestellt(a.pfad, a.ziel)) weg.add(a.pfad); }
+        else if (a.stand && a.stand !== "angenommen") { fehler[a.pfad] = a.text || "nicht abgelegt"; fertig.add(a.pfad); }
+      }
+      for (const p of weg) { fertig.add(p); delete fehler[p]; }
+      setUnterwegs((u) => { const n = Object.fromEntries(Object.entries(u).filter(([p]) => !fertig.has(p))); return Object.keys(n).length === Object.keys(u).length ? u : n; });
+      if (weg.size || Object.keys(fehler).length) setUebergabeFehler((f) => ({ ...Object.fromEntries(Object.entries(f).filter(([p]) => !weg.has(p))), ...fehler }));
+      if (!weg.size) return;
+      zaehlen("dateien.uebergeben", weg.size); setDateien((alt) => alt.filter((d) => !weg.has(d.pfad) && !weg.has(d.pfad.split(" › ")[0])));
+      void kopienVergessen([...weg]); void arbeitRaeumen([...weg], arbeitOeffnenRef.current);
+    };
     const brief = (e: Event) => {
-      const a = (e as CustomEvent<{ pfad?: unknown; stand?: BriefStand; text?: unknown }>).detail; if (!a || typeof a.pfad !== "string") return;
-      const pfad = vonAkte(a.pfad);
-      setUnterwegs((u) => { if (!(pfad in u)) return u; const n = { ...u }; delete n[pfad]; return n; });
-      if (a.stand === "abgelegt") { zaehlen("dateien.uebergeben"); setUebergabeFehler((f) => { const n = { ...f }; delete n[pfad]; return n; }); setDateien((alt) => alt.filter((d) => d.pfad !== pfad && d.pfad.split(" › ")[0] !== pfad)); void kopienVergessen([pfad]); void arbeitRaeumen([pfad], arbeitOeffnenRef.current); }
-      else if (a.stand && a.stand !== "angenommen") setUebergabeFehler((f) => ({ ...f, [pfad]: String(a.text || "nicht abgelegt") }));
+      const a = (e as CustomEvent<{ pfad?: unknown; stand?: BriefStand; text?: unknown; ziel?: unknown }>).detail; if (!a || typeof a.pfad !== "string") return;
+      post.push({ pfad: vonAkte(a.pfad), stand: a.stand, text: String(a.text || ""), ziel: typeof a.ziel === "string" ? a.ziel : "familienakte" }); // ältere Hülle ohne `ziel`: nur die Familienakte meldete nach
+      uhr ??= setTimeout(() => leeren(), 1000);
     };
     window.addEventListener(RAHMEN_BRIEF, brief);
-    return () => window.removeEventListener(RAHMEN_BRIEF, brief);
+    return () => { window.removeEventListener(RAHMEN_BRIEF, brief); if (uhr) { clearTimeout(uhr); leeren(true); } };
   }, []);
-  const uebergabeAb = useRef<AbortController | null>(null);
   const uebergeben = useCallback(async (mitText: boolean, ziel?: Rahmen, o: { nurFertig?: boolean; signal?: AbortSignal } = {}) => { zaehlen("uebergabe.direkt");
     const r = ziel || rahmen(); if (!r || uebergabeAb.current) return;
     // 0.4.60: „Abbrechen“ wirkt sofort, auch wenn der Ordner gerade nicht antwortet; nach 10 s an derselben Datei sagt die Zeile, worauf gewartet wird.
@@ -1238,10 +1256,14 @@ function useOrganizer() {
       setFortschritt({ phase: "uebergeben", fertig: 0, gesamt: 0, name: r.name }); await luft();
       if (ab.signal.aborted) throw new Abgebrochen();
       seit = Date.now(); schritt = "wartet auf die Antwort";
+      for (const x of paket) { const p = vonAkte(x.pfad); if (r.zielIds) lieferung.current.set(p, { offen: new Set(r.zielIds) }); else lieferung.current.delete(p); }
       const a = await r.uebergeben({ ordner: ordnerName || "Datei-Organizer", index: indexFuerAkte(indexText(mitText, sauber, new Set(mit.map((d) => d.pfad)))), dateien: paket, fehlen, ...(o.nurFertig ? { nurBestaetigt: true } : {}) });
       setFortschritt(null);
       // Abschluss (E5/R5): Fehler je Zeile zurück; was angenommen ist, verlässt den Organizer, Unfertiges und Fehlerhaftes bleibt.
-      const fz0 = antwortFehler(a, (k) => paket.find((x) => x.kennung === k)?.pfad), unterwegs = antwortUnterwegs(a).map(vonAkte);
+      const fz0 = antwortFehler(a, (k) => paket.find((x) => x.kennung === k)?.pfad), angenommen = antwortUnterwegs(a).map(vonAkte);
+      // Mehrere Ziele: zählen, wer die Datei schon hat – die Ereignisse der Hülle können früher dagewesen sein als diese Antwort
+      const alleHaben = new Set((a.abgelegtBei || []).filter((x) => zugestellt(vonAkte(x.pfad), x.ziel)).map((x) => vonAkte(x.pfad)));
+      const nochDa = new Set(dateienRef.current.map((d) => d.pfad)), unterwegs = angenommen.filter((p) => nochDa.has(p) && !alleHaben.has(p));
       const fz = Object.fromEntries(Object.entries(fz0).map(([k, v]) => [vonAkte(k), v]));
       setUebergabeFehler(fz);
       // Familienakte: „angenommen“ = unterwegs, die Zeile bleibt mit Hinweis, bis „abgelegt“ oder „fehler“ als Ereignis kommt.

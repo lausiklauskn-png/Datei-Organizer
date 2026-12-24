@@ -28,7 +28,9 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   **Regel:** was in der Übergabe wartet, meldet sich über `lauf.melde` und läuft durch `mitAbbruch`.
 - **Archivnummern zählen weiter:** höchste je Jahr in `do-archivnummer-hoechste` (auch im Backup; beim Einspielen gilt die höhere). Grenze: Nummern, die vor 0.4.60 schon übergeben wurden, kennt die App nicht.
 - **Behoben (auch veröffentlicht):** Dateien über 20 MB nahm der Pro-Tresor nicht an, sie verließen beim Abschluss trotzdem die Liste. Jetzt Fehler je Datei, sie bleiben.
-- Probe `tests/uebergabe-probe.mjs` (26), Gegenprobe gegen 0.4.59 ROT; ältere Proben sieben und bestätigen vor der Übergabe (`tests/_fertig.mjs`). Fotos `docs/vorschau/0.4.60/`. Am Gerät ungeprüft.
+- **Mehrere Ziele, Meldungen je Datei** (FA ab 2.28.142 meldet `do-rahmen-brief` sofort, mit `ziel`): eine Datei verlässt die Liste erst, wenn ALLE gewählten Ziele sie haben (`lieferung`/`zugestellt` in `src/app.tsx`, `abgelegtBei` in `mehrfachZiel`);
+  vorher genügte eines, auch wenn das andere abgelehnt hatte. Meldungen werden gesammelt (eine Sekunde, erst nach der Antwort der Hülle), nie je Datei Liste und Ordner.
+- Probe `tests/uebergabe-probe.mjs` (32), Gegenprobe gegen 0.4.59 ROT; ältere Proben sieben und bestätigen vor der Übergabe (`tests/_fertig.mjs`). Fotos `docs/vorschau/0.4.60/`. Am Gerät ungeprüft.
 
 ## Vorgemerkt für 0.4.61 oder später – nichts davon in 0.4.60
 

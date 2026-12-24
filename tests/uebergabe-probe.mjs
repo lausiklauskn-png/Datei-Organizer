@@ -4,6 +4,7 @@
 //  B  19 angehakt → genau 19, an beide Ziele, auch im Index; beide Seiten derselbe Knopf; Unbestätigtes bleibt
 //  C  Ordner antwortet nicht: die Zeile sagt, worauf gewartet wird; „Abbrechen“ wirkt sofort, nichts geht verloren
 //  D  Archivnummern zählen nach der Übergabe weiter
+//  E  die Hülle meldet jede Datei einzeln, auch vor ihrer Antwort; bei zwei Zielen bleibt, was eines abgelehnt hat
 //   node tests/uebergabe-probe.mjs                      → grün   (DO_FOTOS=<Ordner> legt Fotos ab)
 //   node tests/uebergabe-probe.mjs --wurzel <alter Stand> → Gegenprobe: muss ROT werden
 import { createServer } from "node:http";
@@ -51,7 +52,8 @@ async function seite(liste, o = {}) {
     localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, fertig: true, pruefen: true })); localStorage.setItem("do-ziele-v1", JSON.stringify(zwei ? { ids: ["familienakte", "private-akte"], bestaetigt: "familienakte|private-akte" } : { ids: ["familienakte"], bestaetigt: "familienakte" }));
     window.__doWartenAb = 2; window.__pakete = [];
     window.DO_RAHMEN = { name: "Familienakte", ziel: { name: "Familienakte", art: "akte" }, ziele: [{ id: "familienakte", name: "Familienakte" }, { id: "private-akte", name: "Private Akte", ueber: "pro-tresor" }], zielBereit: async () => ({ ok: true }),
-      uebergeben: async (p) => { window.__pakete.push({ ziel: p.ziel, pfade: p.dateien.map((d) => d.pfad), index: JSON.parse(p.index).dateien.map((d) => d.pfad), texte: await Promise.all(p.dateien.map((d) => d.datei.text())), fehlen: p.fehlen }); return { ok: true, je: p.dateien.map((d) => ({ pfad: d.pfad, stand: "abgelegt" })) }; } };
+      uebergeben: async (p) => { window.__pakete.push({ ziel: p.ziel, pfade: p.dateien.map((d) => d.pfad), index: JSON.parse(p.index).dateien.map((d) => d.pfad), texte: await Promise.all(p.dateien.map((d) => d.datei.text())), fehlen: p.fehlen });
+        if (window.__huelle) return window.__huelle(p); return { ok: true, je: p.dateien.map((d) => ({ pfad: d.pfad, stand: "abgelegt" })) }; } };
     const r = (op) => (a) => window.__ff(op, a || {});
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { FamilyFolders: { ordnerWaehlen: r("waehlen"), gemerkt: r("gemerkt"), wiederOeffnen: r("wieder"), ordnerListe: r("liste"), dateiLesen: r("lesen"), dateiBeginn: r("beginn"), dateiAnhaengen: r("x"), dateiFertig: r("x"), arbeitEntfernen: r("entfernen") } } };
   }, [stand, JSON.stringify(merker), !!o.zwei]);
@@ -118,6 +120,24 @@ await teil("D: Archivnummern zählen weiter", async () => {
   const liste = [D(1, { archivnummer: `A-${JAHR}-0007` }), D(2), D(3, { haken: false })], { k, p, zu, rest } = await seite(liste, { start: "ordner" });
   await p.locator(`[data-ordner-zeile="${liste[0].pfad}"] .zeilen-wahl`).check(); await zu("akte"); await knopf(p).click(); await fertig(p); const r = await rest(); soll("Nummer 0007 ist übergeben und nicht mehr in der Liste", r.length === 2 && !r.some((d) => d.archivnummer));
   await p.reload(); await p.waitForTimeout(1500); await p.locator("[data-nummern-vergeben]").click(); const n = (await rest()).map((d) => d.archivnummer).sort().join(", "); soll(`auch nach einem Neustart weiter mit 0008 (${n})`, n === `A-${JAHR}-0008, A-${JAHR}-0009`); await k.close();
+});
+// Wie die Familienakte ab 2.28.142: je Datei und Ziel sofort ein Ereignis, das erste schon vor der Antwort
+const HUELLE = (nein) => { window.__huelle = async (p) => { const z = p.ziel || "familienakte", je = p.dateien.map((d) => ({ d, schlecht: z === nein.ziel && nein.pfade.includes(d.pfad) }));
+  const melde = ({ d, schlecht }) => dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { pfad: d.pfad, stand: schlecht ? "fehler" : "abgelegt", text: schlecht ? "Tresor voll" : "ok", ziel: z } }));
+  if (z === "familienakte") { je.slice(0, 5).forEach(melde); setTimeout(() => je.slice(5).forEach(melde), 700); return { ok: true, je: p.dateien.map((d) => ({ pfad: d.pfad, stand: "angenommen" })) }; }
+  je.forEach(melde); return { ok: true, je: je.map(({ d, schlecht }) => ({ pfad: d.pfad, stand: schlecht ? "fehler" : "abgelegt", text: schlecht ? "Tresor voll" : "ok" })) }; }; };
+await teil("E: Meldungen je Datei, zwei Ziele, eines lehnt zwei ab", async () => {
+  for (const ziel of ["private-akte", "familienakte"]) {
+    const liste = Array.from({ length: 30 }, (_, i) => D(i)), nein = [liste[1].pfad, liste[20].pfad], { k, p, st, rest } = await seite(liste, { zwei: true }); await p.evaluate(HUELLE, { ziel, pfade: nein });
+    await knopf(p).click(); await fertig(p, 2); await p.waitForTimeout(3500); const r = (await rest()).map((d) => d.pfad);
+    soll(`${ziel} lehnt zwei ab: genau diese zwei bleiben, 28 gehen (${r.length} da, ${st.entfernt} entfernt)`, r.sort().join() === [...nein].sort().join() && st.entfernt === 28);
+    const zu = async () => { await p.evaluate(() => { location.hash = "sortieren"; }); await p.waitForTimeout(500); return p.locator("body").innerText(); }; const t = await zu(); soll("der Grund steht an der Zeile, nichts bleibt auf „wird abgelegt“", /Tresor voll/.test(t) && !/wird in die Familienakte abgelegt/i.test(t)); await k.close();
+  }
+});
+await teil("E2: 557 Meldungen", async () => {
+  const liste = Array.from({ length: 557 }, (_, i) => D(i)), { k, p, st, rest } = await seite(liste); await p.evaluate(HUELLE, { ziel: "", pfade: [] }); await knopf(p).click(); await fertig(p);
+  for (let i = 0; i < 100 && st.entfernt < 557; i++) await p.waitForTimeout(200);
+  soll(`Liste leer, Ordner zum Aufräumen nicht je Datei geöffnet (${st.wieder}-mal)`, (await rest()).length === 0 && st.entfernt === 557 && st.wieder <= 4); soll("keine Fehler in der Seite", !p.fehler.length, p.fehler[0]); await k.close();
 });
 await browser.close(); server.close();
 console.log(`Übergabe: ${gruen} grün, ${rot} rot`); process.exit(rot ? 1 : 0);
