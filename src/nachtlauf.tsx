@@ -162,6 +162,8 @@ export function briefeGespeichert(stapel: string, name: string, liste: { pfad: s
   for (const p of pfade) { const m = /^(\d+) von (\d+)(?:_\d+)?\.pdf$/i.exec(p.slice(vor.length)); if (!m) { fremd = true; continue; } nr.add(Number(m[1])); n = Math.max(n, Number(m[2])); }
   return { pfade, ganz: teilAlt() || fremd || (n > 0 && nr.size >= n) };
 }
+/** 0.4.62: wurde hier schon einmal ein Scan getrennt? Erst dann gibt es „Scan neu trennen“. */
+export const schonGetrenntes = () => Object.keys(briefeLesen()).length > 0;
 export function briefeVergessen() { try { localStorage.removeItem(BRIEFE_KEY); } catch { /* egal */ } }
 /** Stehen Briefe dieses Stapels schon in der Liste? Ohne Merker (Lauf aus 0.4.44 oder älter): ja, sobald überhaupt getrennte Briefe da sind –
  *  der Motor kennt den Inhalt als erledigt, also wurde er schon getrennt. */

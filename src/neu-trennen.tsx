@@ -11,7 +11,7 @@ import type { AppZustand } from "./app.tsx";
 import type { Quelle, QuellDatei } from "./quellen.ts";
 import { abgelegteTeile } from "./abgelegt.ts";
 import { leserWahl, leserWaehlen } from "./lesekern.ts";
-import { briefeMerken, einzelnSetzen, fuerNacht, laufAktiv, ordnungPdf, pruefGruendeSetzen } from "./nachtlauf.tsx";
+import { briefeMerken, einzelnSetzen, fuerNacht, laufAktiv, ordnungPdf, pruefGruendeSetzen, schonGetrenntes } from "./nachtlauf.tsx";
 import { rahmen } from "./rahmen.ts";
 import { stapelDiensteDo, wachGeteilt } from "./stapel-anschluss.tsx";
 import { alsQuellDatei, zAktuell } from "./stapel-fenster.tsx";
@@ -19,7 +19,7 @@ import { TEIL_ORDNER } from "./stapel-namen.ts";
 import { TippPunkte } from "./ui.tsx";
 
 const WIEDER = ["nativ", "ordner", "test"];
-export const neuTrennenMoeglich = (z: AppZustand) => !!z.ordnerName && WIEDER.includes(z.quelleArt) && !z.arbeitFehlt;
+export const neuTrennenMoeglich = (z: AppZustand) => !!z.ordnerName && WIEDER.includes(z.quelleArt) && !z.arbeitFehlt && (schonGetrenntes() || z.dateien.some((d) => d.herkunft));
 
 export type NeuTrennErgebnis = { neu: number; da: number; abgelegt: number; /** Briefe dieses Scans mit anderen Seiten, die noch in der Liste stehen */ andere?: number; angehalten?: boolean; fehler?: string };
 let motor: Nachtlauf | null = null;
