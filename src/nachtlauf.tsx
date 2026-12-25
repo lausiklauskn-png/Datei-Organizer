@@ -142,13 +142,13 @@ function motor(): Nachtlauf {
  *  NACHT_BIS – der Motor holt jede Datei erst, wenn sie dran ist, und liest sie Seite für Seite (Herzschlag je Seite). Die 30-MB-Grenze bleibt fürs
  *  Einlesen in einem Zug und das Stapel-Fenster. */
 export const NACHT_BIS = 200 * 1024 * 1024;
-const fuerNacht = (d: QuellDatei) => /\.pdf$/i.test(d.name) && !d.pfad.startsWith(`${TEIL_ORDNER}/`) && (d.groesse === undefined || d.groesse <= NACHT_BIS);
+export const fuerNacht = (d: QuellDatei) => /\.pdf$/i.test(d.name) && !d.pfad.startsWith(`${TEIL_ORDNER}/`) && (d.groesse === undefined || d.groesse <= NACHT_BIS);
 /** 2.28.124 (C, Klaus 17.12.): welcher Stapel welche Briefe ergab (Pfad → Brief-Pfade), auf dem Gerät gemerkt. Ein neuer Lauf über denselben Ordner
  *  legt einen schon getrennten Stapel nie noch einmal ungetrennt in die Liste, solange einer seiner Briefe dort steht. */
 const BRIEFE_KEY = "do-stapel-briefe-v1";
 const briefeLesen = (): Record<string, string[]> => { try { return JSON.parse(localStorage.getItem(BRIEFE_KEY) || "{}") || {}; } catch { return {}; } };
 // 2.28.131: ergänzen statt ersetzen – der Lauf meldet die Briefe eines großen Stapels einzeln; vorher blieb nur der letzte gemerkt
-function briefeMerken(stapel: string, briefe: string[]) { try { const m = briefeLesen(); m[stapel] = teilAlt() ? briefe.slice(0, 400) : [...new Set([...(m[stapel] || []), ...briefe])].slice(0, 400); localStorage.setItem(BRIEFE_KEY, JSON.stringify(m)); } catch { /* voll: dann gilt die Schätzung */ } }
+export function briefeMerken(stapel: string, briefe: string[]) { try { const m = briefeLesen(); m[stapel] = teilAlt() ? briefe.slice(0, 400) : [...new Set([...(m[stapel] || []), ...briefe])].slice(0, 400); localStorage.setItem(BRIEFE_KEY, JSON.stringify(m)); } catch { /* voll: dann gilt die Schätzung */ } }
 /** Nur die Gegenprobe: Stand bis 0.4.46 – ein teilweise gespeicherter Stapel gilt als ganz getrennt, schon gespeicherte Briefe werden noch einmal angelegt. */
 const teilAlt = () => !!(globalThis as { __teilFortsetzenAlt?: boolean }).__teilFortsetzenAlt;
 const halbAlt = () => !!(globalThis as { __halbeStapelAlt?: boolean }).__halbeStapelAlt;
@@ -173,7 +173,7 @@ export function briefeInListe(stapel: string, liste: { pfad: string }[]): boolea
 /** 0.4.44: Nummer je PDF (Name → Stelle in der sortierten Ordnerliste) und die erste gemeldete Seite je Datei (für „setzt bei Seite x fort“). */
 const nummerNach = new Map<string, number>();
 const ersteSeite = new Map<string, number>();
-const ordnungPdf = (a: QuellDatei, b: QuellDatei) => a.pfad.localeCompare(b.pfad, "de", { numeric: true });
+export const ordnungPdf = (a: QuellDatei, b: QuellDatei) => a.pfad.localeCompare(b.pfad, "de", { numeric: true });
 /** Teile eines Stapels in die Liste des Organizers (nie in eine Akte): ganz = das Original, sonst neue Dateien unter „Stapel/“. */
 async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean, teilFertig?: (k: number) => void, letzter = true): Promise<string[]> {
   const z = zAktuell(); if (!z || !schub) return [];
@@ -232,7 +232,7 @@ export function nachtMoeglich(z: AppZustand): boolean {
 
 /** Nachtlauf starten bzw. fortsetzen. Kein erneutes Ordnerwählen, wo die App die Quelle still wieder öffnen kann. */
 export async function nachtStarten(z: AppZustand, vorgabe?: Quelle): Promise<void> {
-  if (stand?.laeuft || startet) return; // nie zwei Läufe (HS2 C11)
+  if (stand?.laeuft || startet || einzeln) return; // nie zwei Läufe (HS2 C11)
   if (z.arbeitFehlt) { z.setMeldung({ text: "Automatisch geht gerade nicht: Der Arbeitsordner mit deiner Liste ist nicht erreichbar, die Briefe würden nicht gespeichert.", art: "fehler" }); return; } // 0.4.50
   startet = true; melden();
   const gew = !vorgabe ? z.gewaehlt?.q : undefined; // gewählt, noch nicht gelesen (HS2 C12)
@@ -240,7 +240,10 @@ export async function nachtStarten(z: AppZustand, vorgabe?: Quelle): Promise<voi
 }
 let startet = false;
 /** Ist gerade ein Lauf am Werk (automatisch oder der Hintergrund des Stapel-Fensters)? Dann sind Ordnerwahl, Chip und Stapel-Fenster gesperrt. */
-export const laufAktiv = () => !!stand?.laeuft || startet;
+export const laufAktiv = () => !!stand?.laeuft || startet || einzeln;
+/** 0.4.62: ein einzelner Scan wird neu getrennt (src/neu-trennen.tsx) – sperrt wie ein Lauf. */
+let einzeln = false;
+export function einzelnSetzen(an: boolean) { einzeln = an; hoerer.forEach((h) => h()); }
 /** Grund an gesperrten Knöpfen (Zustände-Regel: ein gesperrter Knopf nennt den Grund). */
 export const LAUF_GESPERRT = "Läuft gerade automatisch – erst „Anhalten“, dann geht das wieder.";
 /** Der Ordner war nicht erreichbar (Freigabe weg, Speicherkarte): roter Knopf „‚Name‘ neu wählen?“ in der Zeile (HS2 C10). */

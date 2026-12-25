@@ -921,3 +921,11 @@ button:not([disabled]):active, .button:not([disabled]):active, .chip-knopf:not([
 /* 0.4.60: warum die Übergabe nicht ging, steht ganz da (Ausnahme in docs/KNOPFMASS.md) – abgeschnitten fehlte am Handy gerade der Grund */
 .pruef-zeile:has([data-zeile-fehler]) { max-height: none; }
 .pruef-zeile .zeile-text > [data-zeile-fehler] { white-space: normal; overflow: visible; overflow-wrap: anywhere; text-align: left; }
+
+/* 0.4.62: „Lag schon da“ und „Scan neu trennen“ */
+.pruef-zeile.schon-zeile { background: #fff; border-color: var(--line); }
+.schon-knoepfe { display: inline-flex; gap: var(--knopf-luecke, 6px); }
+.neu-trennen { margin-top: .5rem; padding: .5rem .625rem; border: 1px solid var(--line); border-radius: 10px; }
+.neu-trennen-kopf { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .375rem; }
+.neu-trennen-suche { display: flex; align-items: center; gap: .375rem; margin-bottom: .375rem; }
+.neu-trennen-suche input { flex: 1 1 auto; min-width: 0; max-width: 20rem; height: 2rem; }
