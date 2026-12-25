@@ -23,7 +23,7 @@ import { arbeitAblegen, arbeitLesen } from "./arbeit-ablage.ts";
 import { laufAktiv, nachtStarten } from "./nachtlauf.tsx";
 import { TEIL_ORDNER } from "./stapel-namen.ts";
 import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
-import type { QuellDatei, Quelle } from "./quellen.ts";
+import { mitGroesse, type QuellDatei, type Quelle } from "./quellen.ts";
 import type { AppZustand, SeitenId } from "./app.tsx";
 import { rahmenVorgang } from "./rahmen.ts";
 import { pause } from "./pause.ts";
@@ -178,7 +178,7 @@ function StapelFensterOffen({ a }: { a: Auftrag }) {
       const pdfs = a.liste.filter(fuerStapel), quellen: StapelStand<File>["quellen"] = [];
       for (const [i, d] of pdfs.entries()) {
         if (aus) return; setHolen({ i: i + 1, n: pdfs.length, name: d.name }); rahmenVorgang("do-stapel-holen", { text: `PDFs werden geholt · ${i + 1} von ${pdfs.length}`, wert: i + 1, max: pdfs.length });
-        try { quellen.push({ key: d.pfad, name: d.name, datei: new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }), source: "Datei" }); } catch { /* geht ungetrennt weiter */ }
+        try { quellen.push({ key: d.pfad, name: d.name, datei: new File([await mitGroesse(d) as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }), source: "Datei" }); } catch { /* geht ungetrennt weiter */ }
       }
       rahmenVorgang("do-stapel-holen", null);
       const jetzt = new Date().toISOString();
