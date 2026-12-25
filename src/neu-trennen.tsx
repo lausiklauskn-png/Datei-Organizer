@@ -8,7 +8,7 @@ import { nachtlauf, type Nachtlauf } from "../stapel-werkzeug/nachtlauf.ts";
 import type { StapelQuelle, StapelTeil } from "../stapel-werkzeug/anschluss";
 import { laufText } from "../stapel-werkzeug/aktiv-text.ts";
 import type { AppZustand } from "./app.tsx";
-import type { Quelle, QuellDatei } from "./quellen.ts";
+import { mitGroesse, type Quelle, type QuellDatei } from "./quellen.ts";
 import { abgelegteTeile } from "./abgelegt.ts";
 import { leserWahl, leserWaehlen } from "./lesekern.ts";
 import { briefeMerken, einzelnSetzen, fuerNacht, laufAktiv, ordnungPdf, pruefGruendeSetzen, schonGetrenntes } from "./nachtlauf.tsx";
@@ -55,7 +55,7 @@ export async function scanNeuTrennen(z: AppZustand, q: Quelle, d: QuellDatei, o:
   });
   const ab = motor.hoeren((m) => { if (m?.aktuell) o.melde?.(laufText({ pdf: 1, pdfs: 1, seite: m.aktuell.seite, seiten: m.aktuell.seiten, speichern: m.aktuell.speichern, name: m.aktuell.name })); });
   try {
-    await motor.starten([{ key: d.pfad, itemId: d.pfad, name: d.name, datei: async () => new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }], q.name);
+    await motor.starten([{ key: d.pfad, itemId: d.pfad, name: d.name, datei: async () => new File([await mitGroesse(d) as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }], q.name);
     const s = motor.stand(); if (s?.fehler.length) e.fehler = s.fehler[0].grund; if (s?.angehalten) e.angehalten = true;
     // stand der Scan ungetrennt in der Liste, ersetzen ihn seine Briefe (wie beim automatischen Lauf; „Zurück“ holt ihn wieder)
     if (getrennt && neuePfade.length && !e.fehler && !e.angehalten && jetzt().dateien.some((x) => x.pfad === d.pfad)) { jetzt().entfernen([d.pfad], "Der getrennte Scan wurde"); await new Promise((ok) => setTimeout(ok, 120)); }

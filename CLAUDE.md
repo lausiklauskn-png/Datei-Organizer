@@ -28,7 +28,8 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - **Eine Person, ein Name:** Schreibweisen aus der Akte (`haushalt().personen[].auchAls`, FA 2.28.144) → `anzeigeName` in `lib/personen.ts`: Feld „Person“, Dateiname, Auswahl und „Finden“ zeigen immer den Anzeigenamen; für die KI wird jede
   Schreibweise verdeckt (`bekanntePersonen`). Von Hand Eingetragenes bleibt im Feld, nur der Dateiname nimmt den Anzeigenamen. Ohne Akte: im Feld „Person“ mit „/“ („Mara Testfeld / Mara Testfeldt“, `do-schreibweisen-v1`, auch im Backup).
   **Kern, die FA zieht nach** (`personen.ts`, `ich.ts`, `namen.ts`, `sichten.ts`, `siebe.ts`); `KERN_STAND` unverändert, weil sich ohne eingetragene Schreibweise kein Wert ändert. **Regel:** Personen nur über `anzeigeName` zeigen.
-- `tests/fa/` steht noch auf dem Stand vor FA #484 – nachziehen, sobald der auf main liegt.
+- **Abgleich mit FA 2.28.144** (`tests/fa/` @ f899907, dazu `schema-name.ts`): gleicher Name und ähnlicher Text gelten dort nie mehr als „schon da“, nur gleiche Prüfsumme oder gleiche `herkunft` samt Größe des Scans auf beiden Seiten.
+  Die Größe ging bei echten Ordnern schon immer mit, nur beim Testordner fehlte sie (`mitGroesse` in `src/quellen.ts`). **Regel:** wer Briefe trennt, gibt `herkunft.groesse` mit. `herkunft-probe` 8, Gegenprobe gegen 0.4.61 ROT.
 - Proben `tests/schon-da-probe.mjs` (23), `tests/neu-trennen-probe.mjs` (13), `scripts/run-schreibweisen-tests.mjs` (40, im Bau), Gegenproben gegen 0.4.61 ROT. Fotos `docs/vorschau/0.4.62/`. Am Gerät und mit den echten Akten ungeprüft.
 
 ## 0.4.61 (Code 101, Vorrat v82; HS-WPP/Klaus 24.12.2026, Gerätetest mit 557 Briefen an drei Ziele, Zweig `claude/do-0461`) – **veröffentlicht 24.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.61.json`), nicht erneut ausgeben

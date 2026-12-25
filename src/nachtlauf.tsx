@@ -18,7 +18,7 @@ import { stapelDiensteDo, wachGeteilt } from "./stapel-anschluss.tsx";
 import { STAPEL_SPEICHER, TEIL_ORDNER } from "./stapel-namen.ts";
 import { rahmen, rahmenVorgang } from "./rahmen.ts";
 import { leserWaehlen, leserWahl } from "./lesekern.ts";
-import { ausAuswahl, nativerOrdner, nativWaehlen } from "./quellen.ts";
+import { ausAuswahl, mitGroesse, nativerOrdner, nativWaehlen } from "./quellen.ts";
 import { ordnerInhaltWaehlen } from "./ordner-wahl.ts";
 import { kopienStand, mb } from "./datei-speicher.ts";
 import { arbeitMoeglich, haeppchenBytes, SPEICHER_PAUSE_AB, speicherAnteil } from "./arbeit-ablage.ts";
@@ -322,7 +322,7 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
     schub = { q, orig: new Map(rest.map((d) => [d.pfad, d])), basis: stand!.erledigt.length, erledigt: new Set() };
     const quellen: StapelQuelle[] = rest.map((d) => ({ key: d.pfad, itemId: d.pfad, name: d.name,
       // die Datei, deren Bytes gerade geholt werden, ist „aktuell“ – Zeile, Nummer und Knopf nennen dieselbe Datei
-      datei: async () => new File([await d.lesen() as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }));
+      datei: async () => new File([await mitGroesse(d) as BlobPart], d.name, { type: "application/pdf", lastModified: d.geaendert }) }));
     const getrenntJetzt = new Set<string>(); // in diesem Lauf gelesen und getrennt (für „inhaltsgleich mit …“)
     laufHaken = {
       vor: async (i) => {
