@@ -22,6 +22,7 @@ import { FASSUNG, heute, Ladebalken, type AppZustand, type FindenZiel, type Seit
 import { SammelBearbeiten, SammelErgebnis } from "./sammel.tsx";
 import { rahmen, aktePartner, AKTE_ADRESSE } from "./rahmen.ts";
 import { fuerDraussen } from "./weitergeben.ts";
+import { TresorZeile } from "./tresor-befund.tsx";
 import { tresorPlugin, tresorStand, tresorVerbinden, tresorZiel, TRESOR_ZIELE, TRESOR_ZIEL_LISTE, mitArtikel, type TresorZustand } from "./pro-tresor.ts";
 import { druckZielSetzen, druckZielWeg } from "./drucken.ts";
 import { kiKnopfText, KiSortierenKarte, kiNurSetzen, kiWahlSetzen } from "./ki-sortieren.tsx";
@@ -1555,9 +1556,10 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Pro-Tresor (Android): Endet eine App mitten im Schreiben, geht dort nichts mehr dauerhaft kaputt. Der Organizer nimmt das Inhaltsverzeichnis davor und sagt es dir in einem Fenster. Nach einem falschen Passwort kannst du es gleich noch einmal eingeben.</li>
         <li>Meldet die Familienakte „Lag schon da“, bleibt der Brief jetzt hier, bis du es unter „Sortieren“ bestätigst – einzeln oder alle auf einmal. Ist es doch ein anderer, geht er bei der nächsten Übergabe noch einmal mit.</li>
         <li>Fehler behoben: Endete die App mitten im automatischen Verarbeiten, konnten getrennte Briefe aus der Liste fehlen. Vermisst du einen, hol ihn mit „Scan neu trennen“ auf der Seite Ordner zurück – der Original-Scan ist noch da.</li>
-        <li>„Scan neu trennen“ auf der Seite Ordner trennt einen einzelnen Scan noch einmal. Die übrige Liste bleibt, und was du ab dieser Fassung abgelegt hast, kommt nicht doppelt.</li>
+        <li>„Scan neu trennen“ auf der Seite Ordner trennt einen einzelnen Scan noch einmal. Die übrige Liste bleibt, und was du ab 0.4.62 abgelegt hast, kommt nicht doppelt.</li>
         <li>Steht eine Person in Briefen mal anders geschrieben, zählt sie als eine: in der Auswahl, im Dateinamen und beim Verdecken für die KI. Die Schreibweisen kommen aus der Familienakte ab 2.28.144; ohne sie trägst du sie im Feld „Person“ mit „/“ ein.</li>
         <li>Übergabe: Solange abgelegt wird, zeigt oben auf jeder Seite eine Zeile je Ziel, wie weit es ist und wie lange es etwa noch dauert. So lange ist der Knopf gesperrt.</li>
         <li>„Alles automatisch verarbeiten“ erscheint nicht mehr für Briefe, die schon fertig sind. Die Ergebniszeile bleibt bei ihrer Zahl und verschwindet, sobald du übergibst.</li>
@@ -1681,5 +1683,6 @@ function TresorVerbindung({ neuLesen }: { neuLesen: string }) {
       {verbunden && <button type="button" className="text-link" disabled={laeuft} onClick={() => void los(true)} data-tresor-neu>Anderen Ort wählen</button>}
     </div>
     {text && <p className="hinweis" role="status" data-tresor-meldung style={{ margin: "6px 0 0" }}>{text}</p>}
+    <TresorZeile/>
   </div>;
 }

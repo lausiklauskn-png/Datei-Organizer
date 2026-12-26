@@ -1,4 +1,5 @@
 import { PdfWarnung } from "./pdf-warnung.tsx";
+import { TresorBefund } from "./tresor-befund.tsx";
 import { fuerDraussen, saubereKopie, vielleichtBereinigt } from "./weitergeben.ts";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { neuAuswertenAnwenden, type NeuFeld } from "../lib/neu-auswerten.ts";
@@ -80,7 +81,7 @@ import { eindeutigerName, kontoErgaenzen, namensEndung, namensFehlt, zeitraumLes
 import { namenNachziehen } from "./namen-ziehen.ts";
 import { NamenNeu } from "./namen-neu.tsx";
 
-export const FASSUNG = "0.4.62";
+export const FASSUNG = "0.4.63";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben" | "neu"; fertig: number; gesamt: number; name?: string; haelt?: boolean;
   /** 0.4.60: dauert eine Datei (oder die Antwort) länger als 10 s, steht hier, worauf gewartet wird – nie minutenlang stumm. */
@@ -1761,6 +1762,7 @@ export function App() {
       {z.alterOrdner && <p className="meldung alter-ordner" role="status" data-alter-ordner>Im alten Arbeitsordner „{arbeitAnzeige(z.alterOrdner.a)}“ {z.alterOrdner.neu.length === 1 ? "steht 1 Datei, die" : `stehen ${z.alterOrdner.neu.length} Dateien, die`} hier {z.alterOrdner.neu.length === 1 ? "fehlt" : "fehlen"}. <button type="button" className="button klein" onClick={() => void z.alterOrdnerFertig(true)} data-alter-ordner-ja>Dazulegen</button> <button type="button" className="text-link" onClick={() => void z.alterOrdnerFertig(false)} data-alter-ordner-nein>Nicht nötig</button>{" "}
         <Info titel="Alter Arbeitsordner" punkte={["Nach „In den Tresor umziehen“ schrieb die App bis 0.4.50 manchmal noch in den alten Ordner. Was dort steht und hier fehlt, kannst du jetzt dazulegen.", "Darunter kann auch sein, was du inzwischen übergeben oder selbst entfernt hast.", "Nichts wird überschrieben oder gelöscht. Das Original liest du bei Bedarf über seinen Ordner neu ein."]}/></p>}
       <PdfWarnung/>
+      <TresorBefund/>
       {z.speicherVoll && <p className="meldung fehler" role="alert" data-speicher-voll>Die Liste ließ sich nicht speichern (Speicher voll?). Nicht schließen: unter „Ordner“ Speicher freigeben oder ein Backup machen – sonst fehlt danach das Letzte.</p>}
       {z.arbeitFehlt && seite !== "einstellungen" && <p className="meldung fehler arbeit-fehlt" role="alert" data-arbeit-fehlt-leiste>{z.arbeitFehlt} <button type="button" className="text-link" onClick={() => { einstOeffnen("arbeit"); gehe("einstellungen"); }}>Arbeitsordner wählen ›</button></p>}
       {/* Erste Schritte (0.4.36, wie Familienakte und Private Akte): oben auf der Startseite, nur ohne Rahmen. */}
