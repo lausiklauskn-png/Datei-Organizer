@@ -2,6 +2,7 @@
 // Sortierung (organizer-index.json) gehen als Übergabe in das Eingangsfach der Akte. Die Akte holt sie von selbst ab; was hier bestätigt
 // ist, legt sie gleich ab. Nur in der Android-App (Plugin DoTresor); sonst gibt es den Weg nicht.
 import type { Rahmen, RahmenPaket } from "./rahmen.ts";
+import { melden } from "./tresor-befund.tsx";
 
 // 0.4.50 (HS5 21.12.2026): drittes Ziel „Private Brain Pro“ – Fach `eingang-private-brain`, Vertrag familienakte-uebergabe/1, ziel „private-brain“.
 export type TresorZiel = "familienakte" | "private-akte" | "private-brain";
@@ -19,7 +20,18 @@ type TresorPlugin = {
 type CapFenster = Window & { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { DoTresor?: TresorPlugin } } };
 export function tresorPlugin(): TresorPlugin | null {
   const c = typeof window !== "undefined" ? (window as CapFenster).Capacitor : undefined;
-  return c?.isNativePlatform?.() && typeof c.Plugins?.DoTresor?.senden === "function" ? c.Plugins.DoTresor : null;
+  return c?.isNativePlatform?.() && typeof c.Plugins?.DoTresor?.senden === "function" ? mitMeldung(c.Plugins.DoTresor) : null;
+}
+/** 0.4.63: jede Antwort, auch eine Ablehnung, läuft durch `melden` – kein Aufrufer kann einen Hinweis auf ein unlesbares Inhaltsverzeichnis verwerfen. */
+const umhuellt = new WeakMap<object, TresorPlugin>();
+function mitMeldung(p: TresorPlugin): TresorPlugin {
+  let u = umhuellt.get(p);
+  if (!u) {
+    const h = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => (...a: A) => f.apply(p, a).then((r) => { melden(r); return r; }, (e: unknown) => { melden((e as { data?: unknown } | null)?.data); throw e; });
+    u = { zustand: h(p.zustand), verbinden: h(p.verbinden), entsperren: h(p.entsperren), senden: h(p.senden), ...(typeof p.fingerabdruecke === "function" ? { fingerabdruecke: h(p.fingerabdruecke) } : {}) };
+    umhuellt.set(p, u);
+  }
+  return u;
 }
 export const MAX_UEBERGABE = 20 * 1024 * 1024;
 
