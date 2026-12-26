@@ -19,7 +19,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 ## 0.4.63 (Code 103, Vorrat v85; Auftrag HS-NEU 26.12.2026, Zweig `claude/do-0463`) – **vorbereitet, nicht veröffentlicht**, Merge und Ausgabe macht HS-NEU
 
 - **Anlass (Tresor-Paket, alle Pro-Apps):** endete eine App hart, während sie das Inhaltsverzeichnis schrieb, blieb eine halbe `v-….fpt` liegen; das Fach meldete danach dauerhaft `TRESOR_BESCHAEDIGT`, obwohl die Briefe da sind.
-- **Paket** `de/familyprojekt/tresor/` ganz und samt Paket-Proben byte-gleich (21 Dateien, Pin `android/tresor-herkunft.json` @ Workflow PDF Pro `52f7e3e1`, PR #159 – liegt **noch auf keinem main**, vor der Ausgabe auf den
+- **Paket** `de/familyprojekt/tresor/` ganz und samt Paket-Proben byte-gleich (21 Dateien, Pin `android/tresor-herkunft.json` @ Workflow PDF Pro `bcecc176`, PR #159 – liegt **noch auf keinem main**, vor der Ausgabe auf den
   main-Commit nachziehen: `node tools/tresor-nachziehen.mjs <WPP> --commit <sha>`). Neue Stände entstehen fertig unter einem Zwischennamen; Anleitung dort am Ende von `docs/TRESORORDNER.md`.
 - **Anschluss** `TresorAnschluss.java` (ohne Android): Heilen erlaubt nach jedem Öffnen (ein gemerktes Entsperren gibt es hier nicht); jede Antwort des `DoTresorPlugin` aus dem Arbeits-Thread, auch eine Ablehnung, trägt `tresorHinweise`.
   `src/pro-tresor.ts` umhüllt das Plugin, `src/tresor-befund.tsx` zeigt das Fenster (je Gerät einmal je Stand, `do-tresor-befund-v1`) und an der Tresor-Verbindung die ruhige Zeile zur anderen App. **Regeln:** das Plugin nur über
