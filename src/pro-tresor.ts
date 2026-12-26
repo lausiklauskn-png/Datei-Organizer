@@ -44,6 +44,8 @@ export const TRESOR_TEXTE: Record<string, string> = {
   DO_TRESOR_FREIGABE_FEHLT: "Android hat den Ordner nicht freigegeben. Bitte noch einmal wählen.",
   DO_TRESOR_FREMDE_KENNUNG: "Am gemerkten Ort liegt ein anderer Tresor. Bitte noch einmal übergeben und den richtigen Ordner wählen.",
   TRESOR_PASSWORT_FALSCH: "Das Passwort passt nicht zum Pro-Tresor. Bitte noch einmal versuchen.",
+  TRESOR_FACH_SCHLUESSEL_FEHLT: "Im Tresor fehlt die Schlüsseldatei eines Fachs, in dem schon etwas liegt. Es wurde nichts geschrieben. Bitte die Datei fach-….json im Ordner „Tresorordner“ aus einer Kopie des Tresors zurückholen.",
+  TRESOR_FACH_SCHLUESSEL_ANDERS: "Die Schlüsseldatei eines Fachs im Tresor wurde ausgetauscht. Es wurde nichts geschrieben. Bitte noch einmal übergeben; der Tresor wird dann neu geöffnet.",
 };
 export const tresorText = (e: unknown) => TRESOR_TEXTE[(e as { code?: string })?.code || ""] || "Der Pro-Tresor ist nicht erreichbar. Bitte den Speicher prüfen und noch einmal versuchen.";
 
@@ -97,13 +99,14 @@ export function tresorZiel(ziel: TresorZiel): Rahmen {
       if (z.status !== "offen") return { ok: false, text: TRESOR_TEXTE[z.code || ""] || "Der Pro-Tresor ist nicht erreichbar. Bitte den Speicher prüfen und noch einmal versuchen." };
       const { dateien, index } = flachePaket(p);
       if (index.length > MAX_UEBERGABE) return { ok: false, text: "Die Sortierung ist zu groß. Bitte ohne „Erkannten Text mitgeben“ übergeben." };
+      const senden = (a: Parameters<typeof t.senden>[0]) => t.senden(a).catch((e: unknown) => { const x = TRESOR_TEXTE[(e as { code?: string })?.code || ""]; throw x ? new Error(x) : e; });
       let gesendet = 0; const zuGross: string[] = [], fehler: Array<{ pfad: string; text: string }> = [];
       for (const { name, datei, pfad } of dateien) {
         if (datei.size > MAX_UEBERGABE) { zuGross.push(name); fehler.push({ pfad, text: "zu groß für den Tresor (über 20 MB)" }); continue; } // 0.4.60: als Fehler je Datei – sonst verließe sie die Liste, ohne angekommen zu sein
         const id = kennung(`do-${await hash(`${name}|${datei.size}|${datei.lastModified}`)}`);
-        await t.senden({ ziel, id, dokumentId: kennung(`organizer:${name}`), name, mime: datei.type || "application/octet-stream", data: await base64(datei) }); gesendet++;
+        await senden({ ziel, id, dokumentId: kennung(`organizer:${name}`), name, mime: datei.type || "application/octet-stream", data: await base64(datei) }); gesendet++;
       }
-      await t.senden({ ziel, id: kennung(`do-index-${await hash(index)}`), dokumentId: "organizer:index", name: "organizer-index.json", mime: "application/json", data: await base64(new Blob([index])) });
+      await senden({ ziel, id: kennung(`do-index-${await hash(index)}`), dokumentId: "organizer:index", name: "organizer-index.json", mime: "application/json", data: await base64(new Blob([index])) });
       const rest = [zuGross.length ? `${zuGross.length} zu groß für den Tresor (über 20 MB): ${zuGross.slice(0, 3).join(", ")}` : "", p.fehlen.length ? `${p.fehlen.length} nicht mehr erreichbar` : ""].filter(Boolean).join("; ");
       return { ok: gesendet > 0, ...(fehler.length ? { fehler } : {}), text: `${gesendet} Dateien und die Sortierung liegen im Pro-Tresor für ${mitArtikel(TRESOR_ZIELE[ziel])}. ${ziel === "private-brain" ? "Es holt" : "Sie holt"} sie beim nächsten Öffnen von selbst ab.${rest ? ` ${rest}.` : ""}` };
     },

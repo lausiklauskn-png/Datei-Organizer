@@ -57,5 +57,39 @@ public class TresorAnschlussTest {
         assertTrue(versuch().contains("Passwort-Platz unlesbar")); offen().schliessen(); // das richtige öffnet trotzdem
         assertNull("ein anderer Fehler ist kein falsches Passwort", TresorAnschluss.nochEinmal(new IOException("TRESOR_ORDNER_NICHT_ERREICHBAR")));
     }
+    private static File bestand() { File f = new File("src/test/bestand-0.4.62"); return f.isDirectory() ? f : new File("android/app/src/test/bestand-0.4.62"); }
+    private static void kopieren(File von, File nach) throws IOException {
+        if (von.isDirectory()) { nach.mkdirs(); for (File f : von.listFiles()) kopieren(f, new File(nach, f.getName())); } else Files.copy(von.toPath(), nach.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+    private static String code(TresorAnschluss a, String n) { try { senden(a, n); return "gesendet"; } catch (IOException e) { return e.getMessage(); } }
+    private static final String SCHLUESSEL = "Tresorordner/fach-eingang-familienakte.json";
+
+    /** Ein Tresor, den das Paket der veröffentlichten 0.4.62 (main f9a1c639) geschrieben hat, mit „eins“ und „zwei“. */
+    @Test public void bestandAusVeroeffentlichterFassungGehtWeiter() throws Exception {
+        kopieren(bestand(), ordner.getRoot());
+        TresorAnschluss a = offen(); assertTrue(a.hinweise().isEmpty());
+        try (TresorOrdner fa = TresorOrdner.oeffnen(ablage(), Fach.FAMILIENAKTE_APP, WORT)) {
+            Uebergaben u = new Uebergaben(fa); assertEquals(2, u.offen().size());
+            String drei = senden(a, "drei"), eins = senden(a, "eins");
+            assertEquals(drei, senden(a, "drei")); a.schliessen(); a = offen(); assertEquals(eins, senden(a, "eins")); assertEquals(drei, senden(a, "drei"));
+            assertEquals("nichts doppelt", 3, u.offen().size()); assertArrayEquals(b("Brief eins"), u.lesen(eins)); assertArrayEquals(b("Brief drei"), u.lesen(drei));
+        }
+        assertTrue(a.hinweise().isEmpty()); a.schliessen();
+    }
+    @Test public void fehlenderFachSchluesselWirdNieStillErsetzt() throws Exception {
+        kopieren(bestand(), ordner.getRoot()); File k = new File(ordner.getRoot(), SCHLUESSEL); assertTrue(k.delete());
+        TresorAnschluss a = offen(); assertEquals("TRESOR_FACH_SCHLUESSEL_FEHLT", code(a, "drei")); assertFalse(k.exists()); a.schliessen();
+    }
+    @Test public void ausgetauschterFachSchluesselSchliesstDenTresor() throws Exception {
+        TresorOrdner.anlegen(ablage(), Fach.FAMILIENAKTE_APP, WORT).close();
+        File zweite = new File(ordner.getRoot(), "../" + ordner.getRoot().getName() + "-zweite"); kopieren(ordner.getRoot(), zweite);
+        try {
+            TresorAnschluss a = offen(), b = new TresorAnschluss(); b.uebernehmen(TresorAnschluss.oeffnen(new DateiAblage(zweite), WORT));
+            senden(a, "eins"); senden(b, "zwei"); b.schliessen();
+            kopieren(new File(zweite, SCHLUESSEL), new File(ordner.getRoot(), SCHLUESSEL));
+            assertEquals("TRESOR_FACH_SCHLUESSEL_ANDERS", code(a, "drei")); assertFalse("der nächste Versuch öffnet neu", a.istOffen());
+        } finally { loeschen(zweite); }
+    }
+    private static void loeschen(File f) { File[] l = f.listFiles(); if (l != null) for (File x : l) loeschen(x); f.delete(); }
     private String versuch() { try { TresorAnschluss.oeffnen(ablage(), "Ganz falsches Wort"); return "offen"; } catch (IOException e) { return TresorAnschluss.nochEinmal(e); } }
 }

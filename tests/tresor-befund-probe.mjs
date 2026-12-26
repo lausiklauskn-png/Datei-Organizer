@@ -29,7 +29,7 @@ try {
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { DoTresor: {
       zustand: ruf("zustand", () => ({ status: window.__status, ort: "SD/Family_Projekt_de" })), verbinden: ruf("verbinden", () => ({ status: "offen" })),
       entsperren: ruf("entsperren", () => { window.__status = "offen"; return { status: "offen", ort: "SD/Family_Projekt_de" }; }),
-      senden: async (a) => { window.__rufe.push("senden"); if (a.name !== "organizer-index.json") localStorage.setItem("probe-ids", JSON.stringify([...JSON.parse(localStorage.getItem("probe-ids") || "[]"), a.id])); if (window.__ablehnen) window.__h.push(window.__ablehnen); if (window.__ablehnen) throw Object.assign(new Error("Übergabe nicht abgelegt."), { code: "TRESOR_BESCHAEDIGT", data: mit({}) }); return mit({ entryId: a.id }); },
+      senden: async (a) => { window.__rufe.push("senden"); if (a.name !== "organizer-index.json") localStorage.setItem("probe-ids", JSON.stringify([...JSON.parse(localStorage.getItem("probe-ids") || "[]"), a.id])); if (window.__ablehnen) window.__h.push(window.__ablehnen); if (window.__ablehnen) throw Object.assign(new Error("Übergabe nicht abgelegt."), { code: window.__code || "TRESOR_BESCHAEDIGT", data: mit({}) }); return mit({ entryId: a.id }); },
       fingerabdruecke: ruf("fingerabdruecke", () => ({ status: window.__status, listen: [] })) } } };
   }, OHNE);
   const p = await k.newPage(); p.setDefaultTimeout(G || OHNE ? 3000 : 15000); const fehler = []; p.on("pageerror", (e) => fehler.push(String(e))); p.on("dialog", (d) => void d.accept());
@@ -64,6 +64,8 @@ try {
   soll("andere App: beschädigt, ohne „noch einmal senden“", /geschrieben von Private Akte/.test(u) && /verändert oder ist beschädigt/.test(u) && !/noch einmal senden/.test(u), u.slice(0, 200));
   await zu(); await p.waitForTimeout(300);
   soll("danach eine ruhige Zeile: Private Akte aktualisieren und etwas weitergeben", /Private Akte aktualisieren/.test(await Z.first().innerText().catch(() => "")));
+  await p.evaluate(() => { window.__code = "TRESOR_FACH_SCHLUESSEL_FEHLT"; }); await p.locator('[data-uebergeben-tresor="familienakte"]').click().catch(() => {});
+  soll("fehlt die Schlüsseldatei eines Fachs, sagt die Meldung, was zu tun ist", await p.getByText(/Es wurde nichts geschrieben.*aus einer Kopie des Tresors zurückholen/).first().waitFor({ timeout: G || OHNE ? 2000 : 8000 }).then(() => true, () => false));
   if (FOTOS) { await Z.first().scrollIntoViewIfNeeded().catch(() => {}); await foto("tresor-zeile"); await p.setViewportSize({ width: 1280, height: 800 }); }
 
   console.log("Neustart, neuer Stand, erledigt");
@@ -72,7 +74,7 @@ try {
   soll("nach dem Neustart kein Fenster für Gelesenes, die Zeile steht", (await F.count()) === 0 && (await Z.count()) === 1);
   await p.locator('[data-uebergeben-tresor="familienakte"]').click().catch(() => {}); await p.waitForFunction(() => window.__rufe.filter((x) => x === "senden").length >= 2, null, { timeout: 8000 }).catch(() => {});
   const ids = await p.evaluate(() => JSON.parse(localStorage.getItem("probe-ids") || "[]"));
-  soll("noch einmal übergeben, auch nach dem Neustart: dieselbe Kennung, also kein Doppel", ids.length === 3 && new Set(ids).size === 1, ids.join(" "));
+  soll("noch einmal übergeben, auch nach dem Neustart: dieselbe Kennung, also kein Doppel", ids.length === 4 && new Set(ids).size === 1, ids.join(" "));
   await p.evaluate((h) => { window.__h = [h]; }, hinweis("private-akte", 12));
   await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = "akte"; });
   soll("ein neuer unlesbarer Stand öffnet es wieder", await da());

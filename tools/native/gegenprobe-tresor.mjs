@@ -14,6 +14,7 @@ const FAELLE = [
   ["ohne heilenErlauben", "t.heilenErlauben();", ""],
   ["halber Passwort-Platz nicht genannt", "TresorOrdner.PasswortFalsch.mitHalbemPlatz(e)", "false"],
   ["falsches Passwort ohne neuen Versuch", '"TRESOR_PASSWORT_FALSCH".equals', '"ANDERS".equals'],
+  ["ausgetauschter Fach-Schlüssel lässt den Tresor offen", '"TRESOR_FACH_SCHLUESSEL_ANDERS".equals(e.getMessage())', "false"],
 ];
 let rot = 0;
 for (const [name, alt, neu] of FAELLE) {
@@ -25,9 +26,9 @@ for (const [name, alt, neu] of FAELLE) {
     writeFileSync(path.join(d, "TresorAnschluss.java"), t);
     const quellen = [...readdirSync(path.join(d, "tresor")).map((n) => path.join(d, "tresor", n)), path.join(d, "TresorAnschluss.java"), path.join(root, test)];
     execFileSync("javac", ["-nowarn", "-encoding", "UTF-8", "-d", path.join(d, "aus"), "-cp", jars.join(trenn), ...quellen], { stdio: ["ignore", "ignore", "pipe"] });
-    const r = spawnSync("java", ["-cp", [path.join(d, "aus"), ...jars].join(trenn), "org.junit.runner.JUnitCore", "de.familyprojekt.dateiorganizer.TresorAnschlussTest"], { encoding: "utf8" });
-    // Nur ein vollständiger Lauf zählt: „OK (2 tests)“ bzw. „Tests run: 2,  Failures: n“ – ein Absturz beweist nichts.
-    const ok = /^OK \(2 tests\)/m.test(r.stdout), durch = /^Tests run: 2,/m.test(r.stdout), gut = alt ? durch && !ok : ok;
+    const r = spawnSync("java", ["-cp", [path.join(d, "aus"), ...jars].join(trenn), "org.junit.runner.JUnitCore", "de.familyprojekt.dateiorganizer.TresorAnschlussTest"], { encoding: "utf8", cwd: root });
+    // Nur ein vollständiger Lauf zählt: „OK (5 tests)“ bzw. „Tests run: 5,  Failures: n“ – ein Absturz beweist nichts.
+    const ok = /^OK \(5 tests\)/m.test(r.stdout), durch = /^Tests run: 5,/m.test(r.stdout), gut = alt ? durch && !ok : ok;
     console.log(`  ${gut ? "✓" : "✗ ROT:"} ${name}${alt ? " → Probe wird rot" : " → grün"}`);
     if (!gut) { rot++; console.log(r.stdout.slice(0, 2500), r.stderr.slice(-800)); }
   } finally { rmSync(d, { recursive: true, force: true }); }

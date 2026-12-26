@@ -19,14 +19,16 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 ## 0.4.63 (Code 103, Vorrat v85; Auftrag HS-NEU 26.12.2026, Zweig `claude/do-0463`) – **vorbereitet, nicht veröffentlicht**, Merge und Ausgabe macht HS-NEU
 
 - **Anlass (Tresor-Paket, alle Pro-Apps):** endete eine App hart, während sie das Inhaltsverzeichnis schrieb, blieb eine halbe `v-….fpt` liegen; das Fach meldete danach dauerhaft `TRESOR_BESCHAEDIGT`, obwohl die Briefe da sind.
-- **Paket** `de/familyprojekt/tresor/` ganz und samt Paket-Proben byte-gleich (21 Dateien, Pin `android/tresor-herkunft.json` @ Workflow PDF Pro `bcecc176`, PR #159 – liegt **noch auf keinem main**, vor der Ausgabe auf den
+- **Paket** `de/familyprojekt/tresor/` ganz und samt Paket-Proben byte-gleich (21 Dateien, Pin `android/tresor-herkunft.json` @ Workflow PDF Pro `962bac7d`, PR #159 – liegt **noch auf keinem main**, vor der Ausgabe auf den
   main-Commit nachziehen: `node tools/tresor-nachziehen.mjs <WPP> --commit <sha>`). Neue Stände entstehen fertig unter einem Zwischennamen; Anleitung dort am Ende von `docs/TRESORORDNER.md`.
 - **Anschluss** `TresorAnschluss.java` (ohne Android): Heilen erlaubt nach jedem Öffnen (ein gemerktes Entsperren gibt es hier nicht); jede Antwort des `DoTresorPlugin` aus dem Arbeits-Thread, auch eine Ablehnung, trägt `tresorHinweise`.
   `src/pro-tresor.ts` umhüllt das Plugin, `src/tresor-befund.tsx` zeigt das Fenster (je Gerät einmal je Stand, `do-tresor-befund-v1`) und an der Tresor-Verbindung die ruhige Zeile zur anderen App. **Regeln:** das Plugin nur über
   `tresorPlugin()` rufen; nie heilen, ohne die Hinweise zu zeigen; nie eine eigene Anfrage dafür; `anschluss` nur im `worker`.
 - **Falsches Passwort:** der Dialog kommt mit Grund wieder (vorher Abbruch der Übergabe), dazu ein Satz, wenn im Tresor ein Passwort-Platz unlesbar ist.
+- **Fach-Schlüssel:** fehlt `fach-….json` zu einem Fach mit Inhalt oder wurde sie ausgetauscht, schreibt das Paket nichts (`TRESOR_FACH_SCHLUESSEL_FEHLT`/`_ANDERS`, Texte in `TRESOR_TEXTE`); bei „ausgetauscht“ geht der Tresor
+  zu, der nächste Versuch öffnet neu. Der Organizer legt nur Übergabefächer an, nie ein eigenes. Bestand aus dem Paket der 0.4.62 liegt in `android/app/src/test/bestand-0.4.62` (erfunden): öffnen, senden, noch einmal senden.
 - Windows, Basic und der Rahmen der Akten haben keinen eigenen Tresor-Weg, dort ändert sich nichts. „Dateien ohne Eintrag suchen“ (Vorlage) ist nicht gebaut.
-- Proben `TresorAnschlussTest` mit Gegenproben `tools/native/gegenprobe-tresor.mjs` (5), `tests/tresor-befund-probe.mjs` (17, Gegenproben 0.4.62 und `--ohne-hinweise` ROT), `test-native` 127, Emulator-Lauf `TresorAnschlussGeraetTest`
+- Proben `TresorAnschlussTest` mit Gegenproben `tools/native/gegenprobe-tresor.mjs` (6), `tests/tresor-befund-probe.mjs` (18, Gegenproben 0.4.62 und `--ohne-hinweise` ROT), `test-native` 127, Emulator-Lauf `TresorAnschlussGeraetTest`
   (`android.yml`, `tresor-emulator`; Speicher-Anbieter nur in der Test-APK). Fotos `docs/vorschau/0.4.63/`. Am Gerät, auf SD-Karte und mit den echten Akten ungeprüft.
 
 ## 0.4.62 (Code 102, Vorrat v84; Auftrag HS-WPP 25.12.2026, #254 und #255) – **veröffentlicht 26.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.62.json`), nicht erneut ausgeben

@@ -31,7 +31,12 @@ final class TresorAnschluss {
     /** Alles, was die Oberfläche zeigen muss; leer, wenn nichts ist oder der Tresor zu ist. */
     List<Map<String, Object>> hinweise() { return offen == null ? Collections.emptyList() : offen.alleHinweise(); }
     Eintrag senden(String ziel, String id, String dokumentId, String name, String mime, byte[] daten) throws IOException {
-        return new Uebergaben(tresor()).senden(ziel, id, dokumentId, null, name, mime, new ByteArrayInputStream(daten));
+        try { return new Uebergaben(tresor()).senden(ziel, id, dokumentId, null, name, mime, new ByteArrayInputStream(daten)); }
+        catch (IOException e) {
+            // Schlüsseldatei des Fachs ausgetauscht: der gemerkte gilt nicht mehr. Zu machen, damit der nächste Versuch neu öffnet (einen Knopf „Sperren“ gibt es hier nicht).
+            if ("TRESOR_FACH_SCHLUESSEL_ANDERS".equals(e.getMessage())) schliessen();
+            throw e;
+        }
     }
     void schliessen() { if (offen != null) { try { offen.close(); } catch (Exception egal) { /* zu ist zu */ } offen = null; } }
 
