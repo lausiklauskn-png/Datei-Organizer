@@ -16,7 +16,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten, der Briefkasten
 `docs/fremdpruefung/` ruht. Ersetzt die Codex-Regeln weiter unten. **Nachtauftrag (Klaus 28.11. abends, Veröffentlichen freigegeben):** `docs/BRIEF_NACHT_2026-11-28_AUSGABE.md`. **Bauplan dazu (Klaus 28.11. abends: weiterbauen, keine weiteren Tests):** `docs/BRIEF_SITZUNG_2026-11-29_PRO-AUSGABE-KI-SORTIEREN.md` (Familienakte/Private Akte gleichziehen, Pro-Fassungen bauen, ein Lauf mit echten Daten). Nachlernen aus Lehrfällen später: `docs/BRIEF_SITZUNG_NACH-GERAETETEST_LEHRFAELLE.md`.
 
-## 0.4.62 (Code 102, Vorrat v83; Auftrag HS-WPP 25.12.2026, Zweig `claude/do-0462`) – **vorbereitet, nicht veröffentlicht**, Merge und Ausgabe macht HS-WPP
+## 0.4.62 (Code 102, Vorrat v84; Auftrag HS-WPP 25.12.2026, #254 und Zweig `claude/do-0462b`) – **vorbereitet, nicht veröffentlicht**, Merge und Ausgabe macht HS-NEU
 
 - **Anlass:** die Familienakte hielt von 2.28.132 bis 2.28.143 ähnliche Formularbriefe für schon vorhanden, legte sie nicht ab und meldete trotzdem „abgelegt“ („Lag schon …“). Der Organizer nahm sie daraufhin aus der Liste
   und löschte sie im Arbeitsordner. Die Original-Scans löscht er nie.
@@ -30,6 +30,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   **Kern, die FA zieht nach** (`personen.ts`, `ich.ts`, `namen.ts`, `sichten.ts`, `siebe.ts`); `KERN_STAND` unverändert, weil sich ohne eingetragene Schreibweise kein Wert ändert. **Regel:** Personen nur über `anzeigeName` zeigen.
 - **Abgleich mit FA 2.28.144** (`tests/fa/` @ f899907, dazu `schema-name.ts`): gleicher Name und ähnlicher Text gelten dort nie mehr als „schon da“, nur gleiche Prüfsumme oder gleiche `herkunft` samt Größe des Scans auf beiden Seiten.
   Die Größe ging bei echten Ordnern schon immer mit, nur beim Testordner fehlte sie (`mitGroesse` in `src/quellen.ts`). **Regel:** wer Briefe trennt, gibt `herkunft.groesse` mit. `herkunft-probe` 8, Gegenprobe gegen 0.4.61 ROT.
+- **Hartes Ende im automatischen Lauf (Fund 26.12.2026, mindestens seit 0.4.44, Liste im App-Speicher; auch im Rahmen der FA/PA):** der Lauf merkte „getrennt“/„erledigt“ sofort, die Liste kam erst nach 0,4 bis 5 s in den Speicher.
+  Endete die App dazwischen hart, fehlten die Briefe, der Scan galt als fertig, und das Aufräumen beim Start löschte ihre Dateien in `_Organizer-Arbeit`; der Original-Scan blieb („Scan neu trennen“ holt sie zurück). Jetzt `z.listeSichern()` vor jedem Merker.
+  **Regel:** erst die Liste sichern, dann etwas als erledigt merken. Mit Arbeitsordner auf der Karte war es dicht (Notstand). Probe `tests/hartes-ende-probe.mjs` (16), Gegenprobe gegen 0.4.61 ROT (2).
+- **`dazu-wege-probe` Teil A** (CI 25.12. rot auf main) war die Probe: sie legte den Brief von Hand in eine Liste, die die App noch nicht fertig gespeichert hatte. Wartet jetzt auf stand.json und leeren Notstand; `--stau` stellt eine langsame Karte.
 - Proben `tests/schon-da-probe.mjs` (23), `tests/neu-trennen-probe.mjs` (13), `scripts/run-schreibweisen-tests.mjs` (40, im Bau), Gegenproben gegen 0.4.61 ROT. Fotos `docs/vorschau/0.4.62/`. Am Gerät und mit den echten Akten ungeprüft.
 
 ## 0.4.61 (Code 101, Vorrat v82; HS-WPP/Klaus 24.12.2026, Gerätetest mit 557 Briefen an drei Ziele, Zweig `claude/do-0461`) – **veröffentlicht 24.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.61.json`), nicht erneut ausgeben

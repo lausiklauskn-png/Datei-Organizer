@@ -1555,6 +1555,7 @@ export function HilfeSeite({ gehe }: P) {
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Meldet die Familienakte „Lag schon da“, bleibt der Brief jetzt hier, bis du es unter „Sortieren“ bestätigst – einzeln oder alle auf einmal. Ist es doch ein anderer, geht er bei der nächsten Übergabe noch einmal mit.</li>
+        <li>Endet die App mitten im automatischen Verarbeiten, fehlt danach kein getrennter Brief mehr.</li>
         <li>„Scan neu trennen“ auf der Seite Ordner trennt einen einzelnen Scan noch einmal. Die übrige Liste bleibt, und was du ab dieser Fassung abgelegt hast, kommt nicht doppelt.</li>
         <li>Steht eine Person in Briefen mal anders geschrieben, zählt sie als eine: in der Auswahl, im Dateinamen und beim Verdecken für die KI. Die Schreibweisen kommen aus der Familienakte ab 2.28.144; ohne sie trägst du sie im Feld „Person“ mit „/“ ein.</li>
         <li>Übergabe: Solange abgelegt wird, zeigt oben auf jeder Seite eine Zeile je Ziel, wie weit es ist und wie lange es etwa noch dauert. So lange ist der Knopf gesperrt.</li>
