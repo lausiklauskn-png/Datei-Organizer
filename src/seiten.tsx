@@ -40,7 +40,7 @@ import { entwurfHolen, entwurfMerken, useFormular, useFormularId, formularSetzen
 import { Abschluss, ZielZeile, fuerUebergabe, zielGrund, gesiebt, hakenGilt, istFertig, offenFuerKi, istUnsicherFeld, zuBestaetigen, rahmenName, type AkteFeld } from "./ziel.tsx";
 import { anzeigeName } from "../lib/personen.ts";
 import { inWort } from "./zustellung.ts";
-import { NeuTrennen, neuTrennenMoeglich } from "./neu-trennen.tsx";
+import { NeuTrennen, neuTrennenMoeglich, VerwaisteBriefe } from "./neu-trennen.tsx";
 import { ungenau } from "../lib/ungenau.ts";
 import { istTabellenkopf, nieAbsender } from "../lib/erkennen.ts";
 import { istKontoauszug, zeitraumLesen, zeitraumText } from "../lib/namen.ts";
@@ -217,7 +217,7 @@ function ArbeitKarte({ z, laeuft, los }: { z: AppZustand; laeuft: boolean; los: 
 
 export function OrdnerSeite({ z, gehe }: P) {
   const [nurPruefen, setNurPruefen] = useState(false);
-  const nacht = useNacht(), [neuTrennen, setNeuTrennen] = useState(false);
+  const nacht = useNacht(), [neuTrennen, setNeuTrennen] = useState(false), [trennStart, setTrennStart] = useState<Parameters<typeof NeuTrennen>[0]["start"]>(null);
   const ordnerZahl = z.dateien.filter((d) => !d.pfad.includes(" › ")).length, dn = (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`; // Dateien im Ordner, ohne Mail-Anhänge (wie „101 Dateien“ danach)
   const startet = useStartet(); // 0.4.44: während des Starts kein Knopf, der Tipps schluckt – die Laufzeile zeigt „Startet …“
   const autoKnopf = !startet && !z.angefangen && !nacht?.laeuft && !z.fortschritt && !uebergabeLaeuft(z) && nachtMoeglich(z) && (!nacht || !nacht.fertig || !!nacht.geschlossen || !!z.gewaehlt);
@@ -302,9 +302,10 @@ export function OrdnerSeite({ z, gehe }: P) {
           else void los(async () => { const r = await ordnerInhaltWaehlen(); if (r) await z.einlesenAus(ausAuswahl(r.dateien, r.name)); }); }}><FolderTree size={15}/><span className="knopf-wort">Ordner hochladen</span></button>
         {testDa && <button type="button" className="text-link weg" disabled={laeuft} aria-disabled={sperre || undefined} title={sperrGrund} onClick={() => los(() => z.einlesenAus(testOrdner()))} data-testordner><Archive size={15}/><span className="knopf-wort">Testordner</span></button>}
         <button type="button" className="text-link weg" aria-disabled={sperre || undefined} title={sperrGrund} onClick={() => stapelPruefenOeffnen()} data-stapel-oeffnen><ScanLine size={15}/><span className="knopf-wort">Stapel prüfen</span></button>
-        {!z.gewaehlt && !z.angefangen && neuTrennenMoeglich(z) && <button type="button" className="text-link weg" aria-disabled={sperre || undefined} title={sperrGrund || "Einen einzelnen Scan noch einmal trennen – die übrige Liste bleibt"} aria-expanded={neuTrennen} onClick={() => setNeuTrennen(!neuTrennen)} data-neu-trennen><Scissors size={15}/><span className="knopf-wort">Scan neu trennen</span></button>}
+        {!z.gewaehlt && !z.angefangen && neuTrennenMoeglich(z) && <button type="button" className="text-link weg" aria-disabled={sperre || undefined} title={sperrGrund || "Einen einzelnen Scan noch einmal trennen – die übrige Liste bleibt"} aria-expanded={neuTrennen} onClick={() => { setTrennStart(null); setNeuTrennen(!neuTrennen); }} data-neu-trennen><Scissors size={15}/><span className="knopf-wort">Scan neu trennen</span></button>}
       </div>
-      {neuTrennen && <NeuTrennen z={z} zu={() => setNeuTrennen(false)}/>}
+      {!sperre && !z.gewaehlt && !z.angefangen && (!nacht || nacht.fertig) && !neuTrennen && <VerwaisteBriefe z={z} trennen={(s) => { setTrennStart(s); setNeuTrennen(true); }}/>}
+      {neuTrennen && <NeuTrennen z={z} start={trennStart} zu={() => setNeuTrennen(false)}/>}
       <KopienStand z={z}/>
       <LeseWahlZeile/>
       {gemerkt.some((g) => g.da && g.id !== z.arbeit?.id) && <div className="chips" data-gemerkt style={{ marginTop: 10 }}>
@@ -1555,7 +1556,7 @@ export function HilfeSeite({ gehe }: P) {
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
         <li>Meldet die Familienakte „Lag schon da“, bleibt der Brief jetzt hier, bis du es unter „Sortieren“ bestätigst – einzeln oder alle auf einmal. Ist es doch ein anderer, geht er bei der nächsten Übergabe noch einmal mit.</li>
-        <li>Endet die App mitten im automatischen Verarbeiten, fehlt danach kein getrennter Brief mehr.</li>
+        <li>Fehler behoben: Endete die App mitten im automatischen Verarbeiten, konnten getrennte Briefe aus der Liste fehlen. Vermisst du einen, hol ihn mit „Scan neu trennen“ auf der Seite Ordner zurück – der Original-Scan ist noch da.</li>
         <li>„Scan neu trennen“ auf der Seite Ordner trennt einen einzelnen Scan noch einmal. Die übrige Liste bleibt, und was du ab dieser Fassung abgelegt hast, kommt nicht doppelt.</li>
         <li>Steht eine Person in Briefen mal anders geschrieben, zählt sie als eine: in der Auswahl, im Dateinamen und beim Verdecken für die KI. Die Schreibweisen kommen aus der Familienakte ab 2.28.144; ohne sie trägst du sie im Feld „Person“ mit „/“ ein.</li>
         <li>Übergabe: Solange abgelegt wird, zeigt oben auf jeder Seite eine Zeile je Ziel, wie weit es ist und wie lange es etwa noch dauert. So lange ist der Knopf gesperrt.</li>

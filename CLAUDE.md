@@ -32,7 +32,10 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   Die Größe ging bei echten Ordnern schon immer mit, nur beim Testordner fehlte sie (`mitGroesse` in `src/quellen.ts`). **Regel:** wer Briefe trennt, gibt `herkunft.groesse` mit. `herkunft-probe` 8, Gegenprobe gegen 0.4.61 ROT.
 - **Hartes Ende im automatischen Lauf (Fund 26.12.2026, mindestens seit 0.4.44, Liste im App-Speicher; auch im Rahmen der FA/PA):** der Lauf merkte „getrennt“/„erledigt“ sofort, die Liste kam erst nach 0,4 bis 5 s in den Speicher.
   Endete die App dazwischen hart, fehlten die Briefe, der Scan galt als fertig, und das Aufräumen beim Start löschte ihre Dateien in `_Organizer-Arbeit`; der Original-Scan blieb („Scan neu trennen“ holt sie zurück). Jetzt `z.listeSichern()` vor jedem Merker.
-  **Regel:** erst die Liste sichern, dann etwas als erledigt merken. Mit Arbeitsordner auf der Karte war es dicht (Notstand). Probe `tests/hartes-ende-probe.mjs` (16), Gegenprobe gegen 0.4.61 ROT (2).
+  **Regel:** erst die Liste sichern, dann etwas als erledigt merken. Mit Arbeitsordner auf der Karte war es dicht (Notstand). 
+  **Bestand, bei dem es schon passiert ist** (Bitte HS-NEU): der Start räumt nur weg, was mit Absicht ging (`do-briefe-weg-v1`, `briefeWegMerken`: übergeben, bestätigt, entfernt, geleert). Alles andere bleibt liegen, die Ordner-Seite nennt den Scan (`VerwaisteBriefe`,
+  „Scan neu trennen“ im richtigen Ordner, „Nicht nötig“ räumt auf). **Regel:** wer Briefe aus der Liste nimmt, merkt sie so (über `entfernen` oder `arbeitRaeumen`). **Grenzen:** hat 0.4.61 danach schon einmal gestartet, sind die Briefdateien weg und nichts wird genannt; nach dem
+  Update kann einmal genannt werden, was du kurz vorher selbst entfernt hattest. Probe `tests/hartes-ende-probe.mjs --alt <0.4.61>` (23), Gegenprobe gegen 0.4.61 ROT.
 - **`dazu-wege-probe` Teil A** (CI 25.12. rot auf main) war die Probe: sie legte den Brief von Hand in eine Liste, die die App noch nicht fertig gespeichert hatte. Wartet jetzt auf stand.json und leeren Notstand; `--stau` stellt eine langsame Karte.
 - Proben `tests/schon-da-probe.mjs` (23), `tests/neu-trennen-probe.mjs` (13), `scripts/run-schreibweisen-tests.mjs` (40, im Bau), Gegenproben gegen 0.4.61 ROT. Fotos `docs/vorschau/0.4.62/`. Am Gerät und mit den echten Akten ungeprüft.
 

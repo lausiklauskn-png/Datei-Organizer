@@ -3,7 +3,9 @@
 //     Fund: Liste und Dateien der Briefe waren danach weg, der Scan galt als fertig (mindestens seit 0.4.44; das Original im Ordner blieb).
 //  K  Karte: Ende mitten im Speichern (Liste oder stand.json beginnt bzw. endet nicht), beim ersten Mal und bei einer späteren Änderung: nichts fehlt, kein Brief wird entfernt.
 // „Hart“ heißt: ab diesem Augenblick schreibt die Seite nichts mehr (weder App-Speicher noch Merker noch Karte). Nur erfundene Daten, Ordner in Node nachgestellt.
-//   node tests/hartes-ende-probe.mjs                        → grün
+//  B  Bestand aus 0.4.61, bei dem es schon passiert ist: der Lauf der ALTEN Fassung endet hart, dann startet die neue im selben Speicher (`--alt <0.4.61>`): nichts wird weggeräumt, die
+//     Ordner-Seite nennt den Scan, „Scan neu trennen“ holt alle Briefe zurück; mit Absicht Entferntes wird weiter weggeräumt und nicht genannt; „Nicht nötig“ räumt auf.
+//   node tests/hartes-ende-probe.mjs --alt <0.4.61>         → grün (ohne --alt entfällt Teil B)
 //   node tests/hartes-ende-probe.mjs --wurzel <alter Stand> → Gegenprobe gegen 0.4.61 (207ffbd): ROT
 import { createServer } from "node:http";
 import { readFile, stat, readdir } from "node:fs/promises";
@@ -14,8 +16,9 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const HIER = fileURLToPath(new URL("..", import.meta.url));
 const WURZEL = process.argv.includes("--wurzel") ? process.argv[process.argv.indexOf("--wurzel") + 1] : HIER;
+const ALT = process.argv.includes("--alt") ? process.argv[process.argv.indexOf("--alt") + 1] : ""; let wurzel = WURZEL;
 const TYP = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".wasm": "application/wasm", ".svg": "image/svg+xml" };
-const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(WURZEL, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end("leer"); } });
+const server = createServer(async (req, res) => { try { let p = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, ""); if (p.includes("..")) throw 0; let f = join(wurzel, p); if ((await stat(f)).isDirectory()) f = join(f, "index.html"); res.writeHead(200, { "content-type": TYP[extname(f)] || "application/octet-stream" }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end("leer"); } });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const basis = `http://127.0.0.1:${server.address().port}/app/`;
 let gruen = 0, rot = 0;
@@ -115,5 +118,34 @@ await versuch(lauf, "Scan gerade fertig, Liste auf der Karte", true, FERTIG);
 await versuch(lauf, "nach dem zweiten Brief, Liste auf der Karte", true, ZWEITER);
 for (const [wo, haken] of [["Liste beginnt nicht", ["beginn", /liste-/]], ["Liste endet nicht", ["fertig", /liste-/]], ["stand.json beginnt nicht", ["beginn", /stand\.json$/]], ["stand.json endet nicht", ["fertig", /stand\.json$/]]])
   for (const spaeter of [false, true]) await versuch(halb, `Karte, ${spaeter ? "spätere Änderung" : "erstes Speichern"}, ${wo}`, spaeter, haken);
+/** B: alte Fassung endet hart, neue startet im selben Speicher. */
+async function bestand(titel, rettung) {
+  const g = geraet({ Scans: { "Scan_007.pdf": scan } }), { k, p } = await app(g); wurzel = ALT;
+  try {
+    await k.route("**/sw.js", (r) => r.abort()); await p.goto(basis + "#ordner"); await dazu(p, "alt.txt", "Erfundene alte Notiz"); await warte(async () => (await lesen(p)).includes("alt.txt")); await p.waitForTimeout(1200);
+    g.wahl.push("Scans"); await p.locator("[data-ablage]").click(); await p.waitForSelector("[data-nachtlauf-starten]"); await p.evaluate((w) => { window.__wann = new Function("n", "v", w); }, FERTIG);
+    await p.locator("[data-nachtlauf-starten]").first().click(); await p.waitForFunction(() => window.__tot, null, { timeout: 90000 });
+    const dateien = () => Object.keys(g.ordner.Scans).filter((n) => /^_Organizer-Arbeit\//.test(n)).length, vorher = dateien();
+    wurzel = WURZEL; await hartNeu(p, g); await p.waitForSelector('[data-nachtlauf="fertig"]', { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(3000);
+    const zeile = p.locator("[data-verwaist]"), text = (await zeile.innerText().catch(() => "")).replace(/\s+/g, " ");
+    soll(`${titel}: erster Start räumt nichts weg (${vorher} → ${dateien()}) und nennt den Scan („${text.slice(0, 90)}“)`, vorher === 5 && dateien() === 5 && /5 getrennte Briefe aus „Scan_007“/.test(text), `entfernt: ${g.entfernt.join(", ")}`);
+    if (process.argv.includes("--fotos")) for (const [w, h] of [[1280, 800], [360, 740]]) { await p.setViewportSize({ width: w, height: h }); await zeile.scrollIntoViewIfNeeded(); await p.screenshot({ path: join(HIER, `docs/vorschau/0.4.62/verwaist-${w}.png`) }); }
+    await p.setViewportSize({ width: 360, height: 740 }); soll(`${titel}: 360 px ohne Überlauf`, await zeile.count() === 1 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await p.setViewportSize({ width: 1280, height: 900 });
+    if (rettung) {
+      await p.locator("[data-verwaist-trennen]").click(); await p.locator("[data-neu-trennen-los]").first().click(); await p.waitForSelector("[data-neu-trennen-ergebnis]", { timeout: 60000 });
+      const da = async () => (await lesen(p)).filter((n) => / – Brief \d+ von 5\.pdf$/.test(n)).length; await warte(async () => await da() === 5); await p.waitForTimeout(800);
+      soll(`${titel}: „Scan neu trennen“ holt alle zurück (${await da()} in der Liste, ${dateien()} Dateien, keine doppelt), die Zeile ist weg`, await da() === 5 && dateien() === 5 && !await zeile.count(), Object.keys(g.ordner.Scans).join(" | "));
+      // mit Absicht entfernt (Papierkorb): beim nächsten Start weggeräumt, nicht genannt
+      const vor = await lesen(p); await p.evaluate(() => { localStorage.setItem("do-liste-offen-v1", JSON.stringify({ ordner: true, pruefen: true, fertig: true, arbeit: true, finden: true })); }); await p.goto(basis + "version.json"); await p.goto(basis + "#ordner"); await p.waitForTimeout(1500);
+      await p.locator(`[data-ordner-zeile="${vor.find((n) => / – Brief 1 von 5/.test(n))}"] button[title^="Aus dem Organizer"]`).click(); await warte(async () => (await lesen(p)).length === vor.length - 1, 6000); const nach0 = await lesen(p); const fort = vor.find((n) => !nach0.includes(n));
+      const brief = / – Brief /.test(fort || ""); await p.waitForTimeout(600); await p.goto(basis + "version.json"); await p.goto(basis + "#ordner"); await warte(() => dateien() === 4, 8000); await p.waitForTimeout(500);
+      soll(`${titel}: von dir Entferntes („${fort}“) räumt der Start weiter weg und nennt es nicht (${dateien()} Dateien)`, brief && dateien() === 4 && !await zeile.count());
+    } else {
+      await p.locator("[data-verwaist-weg]").click(); await warte(() => dateien() === 0, 8000); await p.reload(); await p.waitForTimeout(2000);
+      soll(`${titel}: „Nicht nötig“ räumt sie weg, der Scan bleibt`, dateien() === 0 && !await zeile.count() && g.ordner.Scans["Scan_007.pdf"].equals(scan));
+    }
+  } finally { wurzel = WURZEL; await k.close(); }
+}
+if (ALT) { await versuch(bestand, "Bestand aus 0.4.61, neu trennen", true); await versuch(bestand, "Bestand aus 0.4.61, nicht nötig", false); }
 await browser.close(); server.close();
 console.log(`\nHartes Ende: ${gruen} grün · ${rot} rot`); process.exit(rot ? 1 : 0);
