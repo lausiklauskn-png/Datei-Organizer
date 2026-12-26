@@ -26,7 +26,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
   `tresorPlugin()` rufen; nie heilen, ohne die Hinweise zu zeigen; nie eine eigene Anfrage dafür; `anschluss` nur im `worker`.
 - **Falsches Passwort:** der Dialog kommt mit Grund wieder (vorher Abbruch der Übergabe), dazu ein Satz, wenn im Tresor ein Passwort-Platz unlesbar ist.
 - Windows, Basic und der Rahmen der Akten haben keinen eigenen Tresor-Weg, dort ändert sich nichts. „Dateien ohne Eintrag suchen“ (Vorlage) ist nicht gebaut.
-- Proben `TresorAnschlussTest` mit Gegenproben `tools/native/gegenprobe-tresor.mjs` (5), `tests/tresor-befund-probe.mjs` (15, Gegenproben 0.4.62 und `--ohne-hinweise` ROT), `test-native` 127, Emulator-Lauf `TresorAnschlussGeraetTest`
+- Proben `TresorAnschlussTest` mit Gegenproben `tools/native/gegenprobe-tresor.mjs` (5), `tests/tresor-befund-probe.mjs` (17, Gegenproben 0.4.62 und `--ohne-hinweise` ROT), `test-native` 127, Emulator-Lauf `TresorAnschlussGeraetTest`
   (`android.yml`, `tresor-emulator`; Speicher-Anbieter nur in der Test-APK). Fotos `docs/vorschau/0.4.63/`. Am Gerät, auf SD-Karte und mit den echten Akten ungeprüft.
 
 ## 0.4.62 (Code 102, Vorrat v84; Auftrag HS-WPP 25.12.2026, #254 und #255) – **veröffentlicht 26.12.** (Nachweis `docs/VEROEFFENTLICHUNG-0.4.62.json`), nicht erneut ausgeben

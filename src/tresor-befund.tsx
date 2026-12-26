@@ -27,10 +27,11 @@ export function melden(r: unknown): void {
   const offen = a.tresorOffen === false ? [] : alle.filter((h) => !h.beiseite && h.schreiber !== ICH);
   if (neu.length || JSON.stringify(offen) !== JSON.stringify(stand.offen)) setzen({ fenster: [...stand.fenster, ...neu], offen });
 }
-function schliessen() {
-  const k = stand.fenster.map((h) => h.schluessel); k.forEach((x) => zu.add(x));
+/** Nur was im Fenster stand, gilt als gelesen; ein Hinweis, der gerade erst eintrifft, öffnet es wieder. */
+function schliessen(gezeigt: TresorHinweis[]) {
+  const k = gezeigt.map((h) => h.schluessel); k.forEach((x) => zu.add(x));
   try { localStorage.setItem(MERK, JSON.stringify([...new Set([...gelesen(), ...k])].slice(-200))); } catch { /* ohne Merker kommt es beim nächsten Start noch einmal */ }
-  setzen({ ...stand, fenster: [] });
+  setzen({ ...stand, fenster: stand.fenster.filter((h) => !k.includes(h.schluessel)) });
 }
 
 export function TresorBefund() {
@@ -41,7 +42,7 @@ export function TresorBefund() {
     {fenster.map((h) => <p key={h.schluessel} data-tresor-hinweis={h.art}>„{wo(h)}“, geschrieben von {app(h)}: {h.art === "veraendert" ? "Das neueste Inhaltsverzeichnis wurde nachträglich verändert oder ist beschädigt." : "Das neueste Inhaltsverzeichnis ist abgeschnitten. Die App wurde wohl beim Schreiben beendet."}</p>)}
     <p>Benutzt wird der Stand davor. Die letzte Änderung kann darin fehlen. Es wurde nichts gelöscht.</p>
     {fenster.some((h) => h.schreiber === ICH) && <p data-tresor-noch-einmal>Bitte die letzte Übergabe noch einmal senden. Was schon angekommen ist, kommt nicht doppelt.</p>}
-    <div className="button-row"><button type="button" className="button primary haupt" autoFocus onClick={schliessen} data-tresor-befund-zu>Schließen</button></div>
+    <div className="button-row"><button type="button" className="button primary haupt" autoFocus onClick={() => schliessen(fenster)} data-tresor-befund-zu>Schließen</button></div>
   </div></div>;
 }
 /** Ruhige Zeile an der Tresor-Verbindung, bis die andere App ein neues Inhaltsverzeichnis geschrieben hat. */

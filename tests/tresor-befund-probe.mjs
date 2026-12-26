@@ -75,7 +75,12 @@ try {
   soll("noch einmal übergeben, auch nach dem Neustart: dieselbe Kennung, also kein Doppel", ids.length === 3 && new Set(ids).size === 1, ids.join(" "));
   await p.evaluate((h) => { window.__h = [h]; }, hinweis("private-akte", 12));
   await p.evaluate(() => { location.hash = "ordner"; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = "akte"; });
-  soll("ein neuer unlesbarer Stand öffnet es wieder", await da()); await zu();
+  soll("ein neuer unlesbarer Stand öffnet es wieder", await da());
+  await p.evaluate((h) => { window.__h = [h]; document.querySelector("[data-tresor-befund-zu]")?.click(); document.querySelector('[data-uebergeben-tresor="familienakte"]')?.click(); }, hinweis("private-akte", 13)); // schließen und im selben Augenblick neu melden
+  const n13 = await p.locator('[data-tresor-hinweis]').first().waitFor({ timeout: 3000 }).then(() => p.locator('[data-tresor-hinweis]').count(), () => 0);
+  soll("schließen und sofort neu melden: der neue Hinweis steht da, der alte nicht mehr", n13 === 1, `${n13}`); await zu(); await p.waitForTimeout(200);
+  const gemerkt = await p.evaluate(() => localStorage.getItem("do-tresor-befund-v1") || "");
+  soll("beide sind erst nach ihrem Schließen gemerkt", /0012-/.test(gemerkt) && /0013-/.test(gemerkt) && (await F.count()) === 0);
   await p.evaluate(() => { window.__h = []; location.hash = "ordner"; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = "akte"; }); await p.waitForTimeout(700);
   soll("hat die andere App neu geschrieben, geht die Zeile weg", (await Z.count()) === 0 && !!u);
   soll("keine Fehler in der Seite", fehler.length === 0, fehler.slice(0, 2).join(" | "));
