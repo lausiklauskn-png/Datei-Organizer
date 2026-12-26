@@ -203,6 +203,9 @@ async function motorUebergeben(q: StapelQuelle, teile: StapelTeil[], aufgeteilt:
   }
   if (neu.length) (zAktuell() || z).setMeldung(null);
   if (aufgeteilt && inListe(pfad)) { (zAktuell() || z).entfernen([pfad], "Der getrennte Stapel wurde"); await tick(); }
+  // Erst steht die Liste sicher, dann gilt etwas als getrennt bzw. erledigt (Merker hier und im Motor): endete die App dazwischen hart, fehlten die Briefe, der
+  // Scan galt als fertig, und das Aufräumen beim Start löschte ihre Dateien in „_Organizer-Arbeit“ (Fund 26.12.2026, mindestens seit 0.4.44). Schalter nur für die Gegenprobe.
+  if (!(globalThis as { __ohneSichernAlt?: boolean }).__ohneSichernAlt) await (zAktuell() || z).listeSichern();
   if (aufgeteilt && neu.length) briefeMerken(pfad, neu.map((x) => x.pfad));
   if (uebersprungen.length && !neu.length) { // schon gespeichert: zählt, nichts Neues
     teilFertig?.(teile.length);
@@ -287,7 +290,7 @@ async function nachtStartenInnen(z: AppZustand, vorgabe?: Quelle): Promise<void>
   // 2.28.131: nur ein GANZ gespeicherter Stapel gilt als getrennt; ein teilweise gespeicherter wird fortgesetzt (die fehlenden Briefe)
   // (übergebene/entfernte Briefe zählen für „ganz“ mit, „schon getrennt“ heißt es aber nur, solange Briefe in der Liste stehen – sonst „schon erledigt“ wie bisher)
   const schonGetrennt = (d: QuellDatei) => { const vor = `${TEIL_ORDNER}/${basis(d.name)} – Brief`; const da = jetztZ().dateien.some((x) => x.pfad.startsWith(vor)); return teilAlt() ? da : da && briefeGespeichert(d.pfad, d.name, jetztZ().dateien).ganz; };
-  const dazuLegen = async (neu: QuellDatei[]) => { if (!neu.length) return; await jetztZ().einlesenAus({ ...q!, dateien: async () => neu }, true, { direkt: true, still: true }); await tick(); jetztZ().setMeldung(null); }; // die eine Zeile sagt den Stand, keine Meldung je Stapel
+  const dazuLegen = async (neu: QuellDatei[]) => { if (!neu.length) return; await jetztZ().einlesenAus({ ...q!, dateien: async () => neu }, true, { direkt: true, still: true }); await tick(); await jetztZ().listeSichern(); jetztZ().setMeldung(null); }; // die eine Zeile sagt den Stand, keine Meldung je Stapel
   let angehalten = false, pause: NachtStand["pause"];
   const wachLauf = wachGeteilt(); await wachLauf?.start(`${rahmen()?.name || "Datei-Organizer"} verarbeitet`); // EIN Wachhalten für den ganzen Lauf (über alle Schübe)
   try {

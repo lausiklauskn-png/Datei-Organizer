@@ -139,6 +139,7 @@ async function sofortInDieListe(pfad: string, neu: QuellDatei[], ersetzt: boolea
   await z.einlesenAus(q ? { ...q, dateien: async () => neu } : { art: "auswahl", name: TEIL_ORDNER, dateien: async () => neu }, dazu, { direkt: true });
   await tick();
   if (ersetzt && zJetzt?.dateien.some((d) => d.pfad === pfad)) { zJetzt.entfernen([pfad], "Der getrennte Stapel wurde"); await tick(); }
+  await zJetzt?.listeSichern(); // erst sicher in der Liste, dann gilt der Stapel als fertig
 }
 
 /** Beim Start: PDFs, die beim letzten Mal noch auf den Hintergrund-Lauf warteten, kommen ungetrennt in die Liste. */

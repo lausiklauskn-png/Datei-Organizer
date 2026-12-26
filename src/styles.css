@@ -568,6 +568,7 @@ strong.mit-mitte { display: flex !important; align-items: center; min-width: 0; 
 /* Statusmeldungen als kleine Zeile (Klaus 14.12.2026, Testpunkt 4): 12–13 px, normale Schrift, kein fetter Kasten; Details hinter ⓘ. */
 .status-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0 0 8px; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--muted); }
 .status-zeile .text-link { font-size: 13px; }
+.status-zeile.verwaist { margin-top: 8px; color: var(--ink, inherit); font-weight: 600; }
 .status-zeile .status-weg { margin-left: auto; padding: 0 6px; text-decoration: none; }
 /* ① Ziel (A2', 0.4.42): eine schmale Zeile oben auf „Ordner“; ⑤ ein Abschluss-Knopf unten auf „Sortieren“. */
 .ziel-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 10px; font-size: 14px; }
