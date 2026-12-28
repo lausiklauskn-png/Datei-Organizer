@@ -113,6 +113,7 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 - **Nur Datenschutz:** Namen in Listen mit Überschrift und Trennzeichen („Name – Klasse⏎Zoraya Quendelin – 3a“, auch nur der Nachname unter „Name – Beitrag“) blieben ohne bekannten Vornamen lesbar, bevor Text an die KI ging. Maske nachgezogen aus der Familienakte @ a2f7917 (`listeMitTrenner`, nur `lib/maske/maske.ts` geändert).
 - Mit derselben Datei kommen: Namen und Nummern unter zwei Rollen („Käufer   Verkäufer“, 2.28.141; war hier vorgemerkt) und `auchAls` in `profilAusAkte` (benutzt der Organizer nicht).
+- Dazu in der eigenen Ergänzung (`listenNamen` in `lib/maske-breit.ts`): dieselbe Liste in einer zitierten Mail („> …“) oder mit „1. “ davor – die gepinnte Maske erkennt sie dort nicht (gemeldet für die Quelle).
 - Alle Wege zur KI (Sortier-Auftrag, getippte Antworten, eigener Auftrag, Pseudonymisierer, Co-Pilot) laufen über `lib/maske/maske.ts`; „Stapel prüfen“ hat hier keinen KI-Anschluss.
 - Proben `scripts/run-maske-listen-tests.mjs` (im Bau) und `tests/maske-listen-probe.mjs` (gebaute App, abgefangener Text), Gegenprobe je `--alt`. Grenze: „Nachname, Vorname“ ohne Anführungszeichen in einer Komma-Liste mit nur zwei Spalten. Nicht am Gerät.
 
