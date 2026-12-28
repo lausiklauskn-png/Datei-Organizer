@@ -1005,7 +1005,7 @@ function BetraegeZeile({ z, d }: { z: AppZustand; d: Datei }) {
           ? <form onSubmit={(e) => { e.preventDefault(); const c = centAus(wert); if (c) { z.betragSetzen(d.pfad, b.rolle, c); setBearb(null); } else { const el = e.currentTarget.querySelector("input"); el?.setCustomValidity("Bitte so eingeben: 1.234,56"); el?.reportValidity(); } }} style={{ display: "inline-flex", gap: 6 }}>
               <span>{rolleAnzeige(b.rolle)}</span><input className="feld-inline" value={wert} onChange={(e) => { e.target.setCustomValidity(""); setWert(e.target.value); }} aria-label={`${rolleAnzeige(b.rolle)} in Euro`} data-betrag-feld autoFocus/>
               <button type="submit" className="button klein" data-betrag-speichern>Übernehmen</button></form>
-          : <><span>{rolleAnzeige(b.rolle)}: <b>{centText(b.cent)}</b>{quelle(b.quelle) && <span className="leise"> · {quelle(b.quelle)}</span>}</span>
+          : <><span>{rolleAnzeige(b.rolle)}: <b>{centText(b.cent)}</b>{quelle(b.quelle) && <span className="leise"> · {quelle(b.quelle)}</span>}{!b.sicher && <span className="leise" title={b.grund} data-betrag-pruefen> · bitte prüfen</span>}</span>
               <button type="button" className="button klein nur-symbol" aria-label={`${rolleAnzeige(b.rolle)} ändern`} title={`${rolleAnzeige(b.rolle)} ändern`} onClick={() => { setWert(centText(b.cent).replace(/\s*€$/, "")); setBearb(b.rolle); }} data-betrag-stift><Pencil size={14}/></button></>}
       </div>)}
     </details></dd></>;
@@ -1556,6 +1556,9 @@ export function HilfeSeite({ gehe }: P) {
     <Seitentitel symbol={<HelpCircle size={24}/>} titel="Hilfe"/>
     <section className="card" data-was-neu>
       <details><summary><b>Was ist neu in {FASSUNG}?</b></summary><ul className="was-neu">
+        <li>Fehler behoben: Beträge ab 1.000 € verloren die Tausender, wenn eine KI sie ohne Punkt schrieb. Jetzt liest überall derselbe Teil der App die Beträge. Steht vor einer Zahl ein Strich, der eine 1 sein könnte, steht „bitte prüfen“ dabei.</li>
+        <li>Der Betrag eines Briefs ist jetzt die Endsumme: bei Rechnungen, was zu zahlen ist, bei Abrechnungen die Nachzahlung oder das Guthaben, bei Versicherungen der Beitrag. Eine Selbstbeteiligung zählt nie. Rechnet der Brief etwas vor und es geht nicht auf, sagt der Organizer es.</li>
+        <li>Nennt eine KI einen Betrag, der nicht im Brief steht, wird er nicht mehr still übernommen.</li>
         <li>Pro-Tresor (Android): Endet eine App mitten im Schreiben, geht dort nichts mehr dauerhaft kaputt. Der Organizer nimmt das Inhaltsverzeichnis davor und sagt es dir in einem Fenster. Nach einem falschen Passwort kannst du es gleich noch einmal eingeben.</li>
         <li>Meldet die Familienakte „Lag schon da“, bleibt der Brief jetzt hier, bis du es unter „Sortieren“ bestätigst – einzeln oder alle auf einmal. Ist es doch ein anderer, geht er bei der nächsten Übergabe noch einmal mit.</li>
         <li>Fehler behoben: Endete die App mitten im automatischen Verarbeiten, konnten getrennte Briefe aus der Liste fehlen. Vermisst du einen, hol ihn mit „Scan neu trennen“ auf der Seite Ordner zurück – der Original-Scan ist noch da.</li>

@@ -21,7 +21,7 @@ const DOPPELT_SCHLUESSEL = "datei-organizer-doppelt-wahl";
 const AKTE_BEHALTEN_SCHLUESSEL = "datei-organizer-akte-behalten";
 import { korrigieren as korrigiereDatei, lernen, regelnAufAlle, regelnOhneEigene } from "../lib/lernen.ts";
 import { lehrAnwenden } from "../lib/lehrmodell.ts";
-import { centAus, centText, hauptRolle, rolleAus, rolleAnzeige, type Betrag, type BetragRolle } from "../lib/betraege.ts";
+import { betraegeMitKi, centAus, centText, hauptRolle, rolleAnzeige, type Betrag, type BetragRolle } from "../lib/betraege.ts";
 import { gleicherName, istGesundheit, lehrModellGeraet } from "./ki-sortieren.tsx";
 import { archivnummernVergeben, hoechsteLesen, hoechsteNummern } from "../lib/archivnummer.ts";
 import { indexLesen, organizerIndex, INDEX_DATEI, TEXT_MAX as TEXT_JE_DATEI } from "../lib/index-format.ts";
@@ -81,7 +81,7 @@ import { eindeutigerName, kontoErgaenzen, namensEndung, namensFehlt, zeitraumLes
 import { namenNachziehen } from "./namen-ziehen.ts";
 import { NamenNeu } from "./namen-neu.tsx";
 
-export const FASSUNG = "0.4.63";
+export const FASSUNG = "0.4.64";
 // Ladeanzeige: „suchen“ = Ordner wird durchgesehen (Zahl noch unbekannt), „lesen“ = Datei für Datei, „stand“ = gemerkter Stand beim Start.
 export type Fortschritt = { phase: "stand" | "suchen" | "lesen" | "uebergeben" | "neu"; fertig: number; gesamt: number; name?: string; haelt?: boolean;
   /** 0.4.60: dauert eine Datei (oder die Antwort) länger als 10 s, steht hier, worauf gewartet wird – nie minutenlang stumm. */
@@ -1007,9 +1007,9 @@ function useOrganizer() {
       }
       if (hatteHaken && !widerspruch.length) n = { ...n, haken: true, hakenFp: hakenFp(n) };
       // 2.28.125: Beträge mit Rolle aus dem Plan (Quelle „ki“) ersetzen die gelesenen derselben Rolle; von dir geänderte bleiben
-      if (x.betraege?.length) { const ki: Betrag[] = x.betraege.flatMap((b) => { const c = centAus(b.betrag), r = rolleAus(b.rolle); return c && r ? [{ rolle: r, cent: c, quelle: "ki" as const, sicher: true, grund: "aus dem Plan der KI" }] : []; });
-        const du = (n.betraege || []).filter((b) => b.quelle === "du");
-        n = { ...n, betraege: [...du, ...ki.filter((b) => !du.some((d0) => d0.rolle === b.rolle)), ...(n.betraege || []).filter((b: Betrag) => b.quelle === "regel" && !ki.some((k) => k.rolle === b.rolle) && !du.some((d0: Betrag) => d0.rolle === b.rolle))] }; }
+      // 0.4.64: steht der Betrag der KI nicht im Text, ist er nicht sicher (lib/betraege.ts); das Feld `betrag` zieht mit dem Hauptbetrag mit
+      if (x.betraege?.length) { const betraege = betraegeMitKi(n.volltext || n.kopfText || "", n.betraege, x.betraege), hr = hauptRolle(n.felder.schriftstueck?.wert, betraege, !!n.gehalt), hb = betraege.find((b) => b.rolle === hr), f = n.felder.betrag;
+        n = { ...n, betraege, ...(hb && hb.quelle !== "du" && f?.quelle !== "du" && (centAus(f?.wert) !== hb.cent || !hb.sicher) ? { felder: { ...n.felder, betrag: { wert: centText(hb.cent), sicher: hb.sicher, grund: `${hb.sicher ? "" : "bitte prüfen: "}${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`, quelle: hb.quelle } } } : {}) }; }
       // 0.4.59: der Name entsteht aus den Feldern, nie aus dem Vorgang der KI; ein Name von Hand bleibt
       if (x.schriftstueck) n = kontoErgaenzen(n);
       const nv = n.titelVonHand ? "" : namensVorschlag(n);
