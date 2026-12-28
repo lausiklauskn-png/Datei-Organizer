@@ -1002,8 +1002,8 @@ function BetraegeZeile({ z, d }: { z: AppZustand; d: Datei }) {
       <summary data-betrag-haupt>{hb ? `${centText(hb.cent)} · ${rolleAnzeige(hb.rolle)}` : d.felder.betrag?.wert || `${liste.length} Beträge`}<span className="leise"> ({liste.length})</span></summary>
       {[...liste].sort((a, b) => (a.rolle === haupt ? -1 : b.rolle === haupt ? 1 : 0)).map((b) => <div key={b.rolle} className="betrag-zeile" data-betrag-rolle={b.rolle}>
         {bearb === b.rolle
-          ? <form onSubmit={(e) => { e.preventDefault(); const c = centAus(wert.includes(",") ? wert : `${wert},00`); if (c) { z.betragSetzen(d.pfad, b.rolle, c); setBearb(null); } }} style={{ display: "inline-flex", gap: 6 }}>
-              <span>{rolleAnzeige(b.rolle)}</span><input className="feld-inline" value={wert} onChange={(e) => setWert(e.target.value)} aria-label={`${rolleAnzeige(b.rolle)} in Euro`} data-betrag-feld autoFocus/>
+          ? <form onSubmit={(e) => { e.preventDefault(); const c = centAus(wert); if (c) { z.betragSetzen(d.pfad, b.rolle, c); setBearb(null); } else { const el = e.currentTarget.querySelector("input"); el?.setCustomValidity("Bitte so eingeben: 1.234,56"); el?.reportValidity(); } }} style={{ display: "inline-flex", gap: 6 }}>
+              <span>{rolleAnzeige(b.rolle)}</span><input className="feld-inline" value={wert} onChange={(e) => { e.target.setCustomValidity(""); setWert(e.target.value); }} aria-label={`${rolleAnzeige(b.rolle)} in Euro`} data-betrag-feld autoFocus/>
               <button type="submit" className="button klein" data-betrag-speichern>Übernehmen</button></form>
           : <><span>{rolleAnzeige(b.rolle)}: <b>{centText(b.cent)}</b>{quelle(b.quelle) && <span className="leise"> · {quelle(b.quelle)}</span>}</span>
               <button type="button" className="button klein nur-symbol" aria-label={`${rolleAnzeige(b.rolle)} ändern`} title={`${rolleAnzeige(b.rolle)} ändern`} onClick={() => { setWert(centText(b.cent).replace(/\s*€$/, "")); setBearb(b.rolle); }} data-betrag-stift><Pencil size={14}/></button></>}
