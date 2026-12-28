@@ -289,9 +289,15 @@ const spalte = (z: string): string | null => { const k = z.trim().replace(/^["']
 const TRENNER = [/\t/, /\|/, /;/, / {2,}/, /,/, / /];
 const DATUM_TAB = /(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})(?!\d)/g;
 const NAMENSZELLE = /^\p{Lu}[\p{L}'’.-]*(?:,? \p{L}[\p{L}'’.-]*){0,4}$/u, FIRMEN_ZELLE = new RegExp(`(?<![\\p{L}])${"(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\\.\\s?V|eG|KGaA|VVaG|GbR)"}(?![\\p{L}])`, "u");
-/** 0.4.66: Listen („Name – Klasse“) in zitierten Mails („> …“) und mit Nummern davor („1. …“). Die Maske liest den Zeilenanfang mit und erkannte sie nicht. */
-const LISTENANFANG = /^[ \t]*(?:>[ \t]*)+|^[ \t]*\d{1,3}[.)][ \t]+(?=\p{L})/gmu;
-export const listenNamen = (text: string): string[] => { const ohne = text.replace(LISTENANFANG, "").replace(LISTENANFANG, ""); return ohne === text ? [] : listeMitTrenner(ohne); };
+/** 0.4.66: Listen („Name – Klasse“) in zitierten Mails („> …“): die Maske liest das Zitatzeichen mit und erkennt sie dort nicht. Dazu jede Liste für sich:
+ *  folgt eine mit anderem Trennzeichen, las die Maske sie als Fortsetzung der ersten und fand darin keinen Namen. */
+const ZITATANFANG = /^[ \t]*(?:>[ \t]*)+/gm, LISTENKOPF = /^(?=.{0,200}$)(?=.*(?:name|kind|schüler|teilnehm|mitglied|spieler|leiter|trainer|betreuer|lehrer|erzieher|fahrer|bewohner|bewerber|mitarbeiter|patient|gast|gäste|anwesend|helfer|person|eltern|mutter|vater))(?=\D*$|.*liste)/imu;
+export const listenNamen = (text: string): string[] => {
+  const ohne = text.replace(ZITATANFANG, ""), teile: string[] = ohne === text ? [] : [ohne]; let block: string[] = [], koepfe = 0; const bloecke: string[] = [];
+  for (const z of ohne.split("\n")) { if (LISTENKOPF.test(z)) { koepfe++; bloecke.push(block.join("\n")); block = []; } block.push(z); }
+  if (koepfe > 1) teile.push(...bloecke, block.join("\n"));
+  return [...new Set(teile.flatMap((t) => listeMitTrenner(t)))];
+};
 /** Persönliche Angaben aus Tabellen mit Kopfzeile: `namen` gelten danach überall („immer verdecken“), `werte` bekommen einen Platzhalter ihrer Art. */
 export function tabellenWerte(text: string): { namen: string[]; werte: Array<{ art: string; wert: string }> } {
   const namen = new Set<string>(), werte = new Map<string, string>(), zeilen = text.split("\n");

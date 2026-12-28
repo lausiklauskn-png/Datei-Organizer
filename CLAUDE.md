@@ -111,11 +111,11 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 
 ## 0.4.66 (Code 106, Vorrat v88; Auftrag HS-NEU 28.12.2026, Zweig `claude/do-0466`) – **vorbereitet, nicht veröffentlicht**, Merge und Ausgabe macht HS-NEU
 
-- **Nur Datenschutz:** Namen in Listen mit Überschrift und Trennzeichen („Name – Klasse⏎Zoraya Quendelin – 3a“, auch nur der Nachname unter „Name – Beitrag“) blieben ohne bekannten Vornamen lesbar, bevor Text an die KI ging. Maske nachgezogen aus der Familienakte @ a2f7917 (`listeMitTrenner`, nur `lib/maske/maske.ts` geändert).
+- **Nur Datenschutz:** Namen in Listen mit Überschrift und Trennzeichen („Name – Klasse⏎Zoraya Quendelin – 3a“, auch nur der Nachname unter „Name – Beitrag“) blieben ohne bekannten Vornamen lesbar, bevor Text an die KI ging. Maske nachgezogen aus der Familienakte @ 20253f6 (`listeMitTrenner`, auch Komma-Listen, nummerierte Zeilen, fremde Spalten, nur ein Titel „Klassenliste 3a“; nur `lib/maske/maske.ts` geändert).
 - Mit derselben Datei kommen: Namen und Nummern unter zwei Rollen („Käufer   Verkäufer“, 2.28.141; war hier vorgemerkt) und `auchAls` in `profilAusAkte` (benutzt der Organizer nicht).
-- Dazu in der eigenen Ergänzung (`listenNamen` in `lib/maske-breit.ts`): dieselbe Liste in einer zitierten Mail („> …“) oder mit „1. “ davor – die gepinnte Maske erkennt sie dort nicht (gemeldet für die Quelle).
+- Dazu in der eigenen Ergänzung (`listenNamen` in `lib/maske-breit.ts`): dieselbe Liste in einer zitierten Mail („> …“) und eine zweite Liste mit anderem Trennzeichen direkt darunter – beides erkennt die gepinnte Maske nicht (gemeldet für die Quelle).
 - Alle Wege zur KI (Sortier-Auftrag, getippte Antworten, eigener Auftrag, Pseudonymisierer, Co-Pilot) laufen über `lib/maske/maske.ts`; „Stapel prüfen“ hat hier keinen KI-Anschluss.
-- Proben `scripts/run-maske-listen-tests.mjs` (im Bau) und `tests/maske-listen-probe.mjs` (gebaute App, abgefangener Text), Gegenprobe je `--alt`. Grenze: „Nachname, Vorname“ ohne Anführungszeichen in einer Komma-Liste mit nur zwei Spalten. Nicht am Gerät.
+- Proben `scripts/run-maske-listen-tests.mjs` (im Bau) und `tests/maske-listen-probe.mjs` (gebaute App, abgefangener Text), Gegenprobe je `--alt`. Grenze: eine Überschrift über zwei Zeilen. Nicht am Gerät.
 
 ## Vorgemerkt für später – nichts davon in 0.4.66 enthalten
 

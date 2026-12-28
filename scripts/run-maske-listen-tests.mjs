@@ -1,4 +1,4 @@
-// Namen in Listen mit Überschrift und Trennzeichen (0.4.66, Datenschutz; Maske der Familienakte @ a2f7917, `listeMitTrenner`): „Name – Klasse⏎Zoraya Quendelin – 3a“, auch nur der
+// Namen in Listen mit Überschrift und Trennzeichen (0.4.66, Datenschutz; Maske der Familienakte @ 20253f6, `listeMitTrenner`): „Name – Klasse⏎Zoraya Quendelin – 3a“, auch nur der
 // Nachname unter „Name – Beitrag“, blieb ohne bekannten Vornamen lesbar. Geprüft wird auf jedem Weg der Text, der hinausginge. Nur erfundene Daten, kein Netz.
 //   node scripts/run-maske-listen-tests.mjs         → grün
 //   node scripts/run-maske-listen-tests.mjs --alt   → Gegenprobe (Schalter `__strichListeAlt` und `__rollenAlt` = Stand 0.4.65): ROT (exit 1)
@@ -21,12 +21,15 @@ const TRENNER = [" – ", " - ", " / ", " | ", "\t", "; ", " : ", "   ", " · "]
 const SPALTEN = [["Klasse", "3a"], ["Alter", "9"], ["Gruppe", "Igel"], ["Beitrag", "12,00"], ["Betrag", "8,50 €"], ["Datum", "12.03.2026"], ["Status", "bezahlt"], ["Telefon", "0170 1234567"]];
 const NAMEN = ["Zoraya Quendelin", "Tjorven Ahlquist", "Ylvi-Marie Brömmelkamp", "Eike van der Quast", "Quendelin, Zoraya", "Quendelin", "Osterloh", "Demirkök", "Becker", "Koch"];
 const KLASSE = "Klassenliste 3a, Stand Montag\n\nName – Klasse\nZoraya Quendelin – 3a\nTjorven Ahlquist – 3a\nOsterloh – 3b\n\nBitte bis Freitag zurück.", GEHEIM = /Zoraya|Quendelin|Tjorven|Ahlquist|Osterloh/;
+/** Nachtrag der Quelle: Komma auch zwischen den Spalten, Nummern, fremde Spalten, nur ein Titel statt einer Überschrift */
+const FORMEN = [["zwei Listen mit verschiedenen Trennzeichen", "Name – Klasse\nOsterloh – 3b\n\nName | Beitrag\nQuendelin | 12,00\nAhlquist | 8,00"], ["Komma-Liste „Nachname, Vorname, Klasse“", "Nachname, Vorname, Klasse\nQuendelin, Zoraya, 3a\nAhlquist, Tjorven, 3a"], ["nummerierte Zeilen", "Name | Klasse\n1. Zoraya Quendelin | 3a\n2. Tjorven Ahlquist | 3a\n3. Osterloh | 3b"], ["fremde Spalte „Name | bezahlt“", "Name | bezahlt\nZoraya Quendelin | ja\nTjorven Ahlquist | nein\nOsterloh | ja"], ["nur ein Titel „Klassenliste 3a“", "Klassenliste 3a\nZoraya Quendelin\nTjorven Ahlquist"]];
 for (const [weg, f] of Object.entries(WEGE)) {
   const da = []; let n = 0;
   for (const t of TRENNER) for (const [k, v] of SPALTEN) for (const x of NAMEN) { n++; const r = f(`Liste vom Montag\nName${t}${k}\n${x}${t}${v}\nMara Testfeld${t}${v}`); if (!r || teile(x).some((y) => r.includes(y))) da.push(`„Name${t}${k}“: ${x}`); }
   soll(`${weg}: kein Name aus der Liste lesbar (${n} Fälle)`, !da.length, `${da.length} lesbar, z. B. ${da.slice(0, 3).join(" · ")}`);
   const r = f(KLASSE); soll(`${weg}: Klassenliste – Namen weg, der Rest bleibt`, !GEHEIM.test(r) && /Klassenliste 3a, Stand Montag/.test(r) && /– 3b/.test(r) && /Bitte bis Freitag zurück/.test(r), r.replace(/\n/g, "⏎"));
   for (const [art, um] of [["zitierte Mail („> “)", (t) => t.replace(/^/gm, "> ")], ["doppelt zitiert", (t) => t.replace(/^/gm, ">> ")], ["mit Nummern", (t) => t.replace(/\n(?=\p{L}+[^\n]* – 3)/gu, "\n1. ")], ["mit Strichen", (t) => t.replace(/\n(?=\p{L}+[^\n]* – 3)/gu, "\n- ")]]) { const q = f(um(KLASSE)); soll(`${weg}: Klassenliste, ${art}`, !GEHEIM.test(q) && /Bitte bis Freitag/.test(q), q.replace(/\n/g, "⏎")); }
+  for (const [art, t] of FORMEN) for (const [zitiert, um] of [["", (x) => x], [", zitiert", (x) => x.replace(/^/gm, "> ")]]) { const q = f(um(`Anbei die Liste.\n\n${t}\n\nBitte bis Freitag zurück.`)); soll(`${weg}: ${art}${zitiert}`, !GEHEIM.test(q) && /Bitte bis Freitag/.test(q), q.replace(/\n/g, "⏎")); }
   // Listen ohne Personen: die neue Regel nimmt nichts dazu (die breite Ergänzung des Organizers verdeckt „Regalbrett Eiche“ schon lange)
   const zu = ["Name – Preis\nRegalbrett Eiche – 12,00 €\nBlumentopf Terrakotta – 8,00 €", "Kurs – Raum\nSchwimmen – Halle\nTöpfern – Werkstatt", "Name – Verbrauch\nStrom – 1200\nWasser – 80", "Artikel | Menge\nBlaue Farbe | 2"].filter((t) => { const neu = f(t); alt(true); const vorher = f(t); alt(ALT); return neu !== vorher; }); soll(`${weg}: Waren, Kurse und Verbrauch wie vorher`, !zu.length, zu.join(" | "));
 }
