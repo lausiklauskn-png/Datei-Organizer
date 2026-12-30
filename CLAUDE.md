@@ -123,7 +123,12 @@ wird dort nur übernommen und automatisch zugeordnet (`organizer-index.json`). P
 - Maske aus der Familienakte @ 338b724: Tabellen mit Leerzeilen, mehrere Tabellen, Namenslisten, alle Diagnose-Codes einer Liste, Nummern in Spalten („Name | Kundennummer“), Spaltenwörter gelten nicht als Namen, Firma aus einem Wort hinter „Herr/Frau“ gilt als Mensch.
 - Probe in `scripts/run-ki-sortieren-tests.mjs`. Nicht am Gerät.
 
-## Vorgemerkt für später – nichts davon in 0.4.67 enthalten
+## 0.4.68 (Code 108, Vorrat v90; HS-NEU 30.12.2026, Zweig `claude/do-art-lohn`)
+
+- **Klaus' Gerätetest (Familienakte):** ein Darlehensvertrag stand als „Gehaltsabrechnung“ da, weil darin Bezüge, Auszahlung und Sozialversicherung vorkamen. `nieLohn` (`lib/gehalt.ts`): Überschrift eines Darlehens oder Bescheids geht vor; ohne Überschrift zählen Wörter, die nur in Darlehen stehen (Zins, Darlehensnehmer). Ein Arbeitgeberdarlehen auf der Abrechnung bleibt eine Abrechnung. Überschrift „…darlehensvertrag/…kreditvertrag/Kreditantrag“ → Vertrag, „Finanzen & Konten“; „Rentenbescheid“ → Bescheid; das Lernmodell macht daraus keine Abrechnung mehr.
+- Probe `scripts/run-art-lohn-tests.mjs` 8, Gegenprobe `--wurzel <alter Stand>` rot (5). `scripts/messen.mjs` mit und ohne die Regel (`__artLohnAlt`): bis auf das Schwanken der Texterkennung gleich, keine der 57 Abrechnungen verloren. Nur Erfundenes, nicht am Gerät.
+
+## Vorgemerkt für später – nichts davon in 0.4.68 enthalten
 
 - **Proben mit fertiger Liste:** Daten in die IndexedDB legen, ohne dass die App läuft (erst `app/version.json` öffnen, dann `#ordner`, wie `seite` in `tests/namen-probe.mjs`) – sonst schreibt die startende App auf langsamen Rechnern ihre leere Liste darüber (CI 24.12. einmal rot, nachgestellt). Rund 17 ältere Proben legen ähnlich an, noch nicht durchgesehen.
 - **KI-Modelle nach Updates (Wunsch Klaus, über HS5):** einmal geladenes Modell (Whisper, Lesekern) bleibt nach einem Update erhalten: Stufe merken, Vorhandenes erkennen, Ablage „KI-Modelle“ benutzen; Probe „Fassung hochgesetzt, Modell noch da“ mit Gegenprobe.
