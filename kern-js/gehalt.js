@@ -214,7 +214,7 @@ function zeitraumMonat(z) {
     return `${t1}.${m1 || m2}.${jahr} - ${t2}.${m2}.${j}`;
   });
   const t = tage(teil);
-  for (let i = 0; i + 1 < t.length; i++) if (/^\s*(?:-|–|—|~|bis(?:\s+zum)?|to|until|through)\s*$/i.test(teil.slice(t[i].bis, t[i + 1].von))) {
+  for (let i = 0; i + 1 < t.length; i++) if (/^\s*(?:-|–|—|~|bis(?:\s+zum)?|to|until|through):?\s*$/i.test(teil.slice(t[i].bis, t[i + 1].von))) {
     let a = t[i].iso, b = t[i + 1].iso;
     const us = (x) => gueltig(Number(x.slice(0, 4)), Number(x.slice(8)), Number(x.slice(5, 7)));
     if (a.slice(8) === "01" && b < a) continue;
@@ -250,11 +250,13 @@ function lohnDatum(text, o = {}) {
   return zuletzt.w;
 }
 let zuletzt = null;
+const nurErwaehnt = (text) => !globalThis.__lohnBriefAlt && (/sehr geehrte|guten tag|^\s*(?:hallo|liebe[rs]?)\b|mit freundlichen grüßen|viele grüße|^\s*(?:betreff|von|an|gesendet)\s*:(?!\s*\d)/im.test(text) || (text.match(/\d[.,]\d{2}(?![.\d])/g) || []).length < 2);
 function lohnDatumLesen(text, art) {
   const z = zeilenVon(text), kopf = z.slice(0, 25), ti = kopf.findIndex(titelZeile), artLohn = ART_LOHN.test(art.trim());
   const etikettDa = () => z.slice(0, 40).some((x) => MONAT_ETIKETT[0].test(x) || /abrechnungszeitraum/i.test(x));
   if (ti < 0 && !artLohn && !(etikettDa() && istGehaltsabrechnung(text))) return null;
   if (nieLohn(text) || istLohnsteuerBeleg(text) || istMeldebescheinigung(text) || hatRechnungsMerkmal(z.slice(0, 40).join("\n"))) return null;
+  if (!artLohn && nurErwaehnt(text)) return null;
   if (!artLohn && LOHN_WORTE.filter((r) => r.test(text)).length < 2) return null;
   const finden = () => {
     const aus = (i, kurz, ab = 0) => {
