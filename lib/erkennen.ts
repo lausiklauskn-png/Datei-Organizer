@@ -832,8 +832,8 @@ export function istWerbespruch(wert: string): boolean {
      SPRUCH_NEBENSATZ.test(s) || SPRUCH_FUERWORT.test(s) || /^\p{Ll}/u.test(s.slice(SPRUCH_ANFANG.exec(s)?.[0].length ?? s.length)) || SPRUCH_MEHR.test(s) || SATZ_WORT.test(s) || (SPRUCH_ENDE.test(s) && !KEIN_SPRUCH_ENDE.test(s));
 }
 /** Nie ein Absender: Tabellenkopf einer Abrechnung, Werbespruch, Satzstück. */
-/** 0.4.69: ein Papier aus einer Liste („Gehaltsabrechnungen“, „Personalausweis“, „Kontoauszüge“) ist nie ein Absender. */
-const PAPIER_ZEILE = /^\W*(?:(?:gehalts|lohn|entgelt|verdienst)abrechnung(?:en)?(?:\s+(?:der|des|für|von)\s.*)?|(?:personalausweis|reisepass|kontoauszüge|selbstauskunft|schufa-auskunft)(?![\p{L}]).*)$/iu;
+/** 0.4.69: ein Lohnpapier aus einer Liste („Gehaltsabrechnungen“, „Gehaltsabrechnung der letzten drei Monate“) ist nie ein Absender. Das Wort allein bleibt: es ist auch eine Art (lib/vorbild.ts fragt hier). */
+const PAPIER_ZEILE = /^\W*(?:gehalts|lohn|entgelt|verdienst)abrechnung(?:en(?![\p{L}]).*|\s+(?:der|des|für|von)\s.*)$/iu;
 export const nieAbsender = (s: string): boolean => istTabellenkopf(s) || istWerbespruch(s) || PAPIER_ZEILE.test(s);
 /** Rolle statt Name („Sehr geehrter Festnetz-Kunde“, „Liebes Mitglied“) – nie eine Person. */
 const ROLLE_STATT_NAME = /(?<!\p{L})(?:\p{L}+-?)?(?:kund(?:e|en|in|innen))$|^(?:mitglied(?:er)?|nutzer(?:in)?|teilnehmer(?:in)?|abonnent(?:in)?|interessent(?:in)?|versicherte[nr]?|verbraucher(?:in)?|vertragspartner(?:in)?)$|-(?:mitglied|nutzer(?:in)?|leser(?:in)?|partner(?:in)?|mieter(?:in)?|teilnehmer(?:in)?|abonnent(?:in)?)$/iu;

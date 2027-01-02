@@ -52,7 +52,7 @@ const ANFORDERN = /anlagen?\b|unterlagen|bitte|benötig|brauchen|(?:ein|nach|vor
 function inAufzaehlung(z: string[], i: number): boolean {
   if (/^\s*(?:[-–•*·☐□○▢✓xX]\s|\[\s?[xX]?\s?\]|\d{1,2}[.)]\s|[a-h]\)\s)/.test(z[i]) || ANFORDERN.test(z[i]) || ANDERES_PAPIER.test(z[i].replace(LOHN_PAPIER, " "))) return true;
   const betrag = (x?: string) => !!x && GELD.test(x);
-  for (let k = i - 1; k >= 0 && k >= i - 5; k--) { if (betrag(z[k])) break; if (/(?:anlagen?|unterlagen|nachweise|checkliste|folgende\w*|benötig\w*|ein(?:zu)?reichen|beifügen|vorlegen)\b[^.]{0,40}:?\s*$/iu.test(z[k])) return true; }
+  for (let k = i - 1; k >= 0 && k >= i - 5; k--) { if (betrag(z[k])) break; if (/(?:anlagen?|unterlagen|nachweise|checkliste|folgende\w*|benötig\w*|(?:ein|nach)(?:zu)?reichen|beifügen|vorlegen)\b[^.]{0,40}:?\s*$/iu.test(z[k])) return true; }
   if (/^\s*(?:fehl(?:t|en)|brauchen|benötigen|bitte|liegt|einreichen|vorlegen|nachreichen)\b/i.test(z[i + 1] || "")) return true;
   if (new RegExp(`(?<![\\p{L}])(?:nach|laut|gemäß|lt\\.?|ihrer|seiner|deiner|einer|jeder|nächsten)\\s+(?:\\p{L}+\\s+)?${LOHN_PAPIER.source}`, "iu").test(z[i])) return true; // „berechnet nach Ihrer Entgeltabrechnung April“
   return nebenPapier(z, i);
@@ -87,6 +87,8 @@ export function istEchteAbrechnung(text: string): boolean {
   const z = zeilenVon(text), an = lohnZeilen(z), n = an.filter(Boolean).length;
   if (RECHNUNG_TITEL.test(text)) return false; // das Lohnbüro stellt Lohnabrechnungen in Rechnung
   const brief = BRIEF_FORM.test(text), ti = lohnUeberschrift(z);
+  // „Entgeltabrechnung 08.2026“ als eigene Zeile, Personalnummer und ein Lohnbetrag: eine kurze Abrechnung, auch mit Anrede
+  if (ti >= 0 && n >= 1 && monate(z[ti]).length > 0 && z[ti].trim().length <= 70 && z.slice(0, 25).some((x) => /pers(?:onal)?[.\s-]*(?:nr|nummer)/i.test(x))) return true;
   if (ti >= 0) return n >= (/\bihre[rn]?\b/i.test(z[ti]) ? 4 : brief ? 3 : 2) || (n === 1 && !brief && z.slice(0, 40).some((x) => MONAT_ETIKETT.some((r) => r.test(x)) && monate(x, true).length > 0));
   if (n >= 3 && (an[2] || an[3]) && !brief && z.slice(0, 6).some((x) => /(?<![\p{L}])abrechnung\b/iu.test(x) && monate(x).length > 0)) return true; // „Abrechnung 04/2026“, das Lohnwort fehlt
   return n >= 4 && an[0] && (an[2] || an[3]) && !brief && !ERSATZ_LEISTUNG.test(z.slice(0, 12).join("\n"));
@@ -96,7 +98,7 @@ const lohnUeberschrift = (z: string[]) => z.slice(0, 25).findIndex((x, i) => (ti
 /** Nennt ein Brief, eine Liste oder ein Kreditpapier eine „Gehaltsabrechnung“ nur, fällt das Wort weg, damit es die Art nicht bestimmt. Steht es als eigene Überschrift da (auch ohne lesbare Beträge), bleibt alles. */
 export function lohnErwaehnungWeg(text: string, ganz = text): string {
   if (echtAlt() || !LOHN_PAPIER.test(text) || istEchteAbrechnung(ganz) || RECHNUNG_TITEL.test(ganz) || istLohnsteuerBeleg(ganz)) return text;
-  if (!nieLohn(ganz) && !BRIEF_FORM.test(ganz) && lohnUeberschrift(zeilenVon(ganz)) >= 0) return text;
+  const z = zeilenVon(ganz); if (!nieLohn(ganz) && lohnUeberschrift(z) >= 0 && (!BRIEF_FORM.test(ganz) || lohnZeilen(z).some(Boolean))) return text;
   return ohneListenpapiere(text).replace(new RegExp(LOHN_PAPIER.source, "giu"), " ");
 }
 /** In derselben Liste oder Bitte stehen oft Arbeitsvertrag, Kontoauszüge, Steuerbescheid: auch sie sind nicht die Art des Briefes. */
