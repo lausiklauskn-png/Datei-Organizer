@@ -1,4 +1,4 @@
-import { arbeitgeberZeile, darlehenTitel, nieLohn, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnDatum, lohnWoerter, meldeAbsender, monatsLetzter, rechnungIstLohn } from "./gehalt.ts";
+import { arbeitgeberZeile, darlehenTitel, nieLohn, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, kreditBrief, lohnDatum, lohnWoerter, meldeAbsender, monatsLetzter, rechnungIstLohn } from "./gehalt.ts";
 import { anzeigeName, personZuordnen, schreibweisenAkte, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
 import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istRolle, nieAbsender, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
@@ -80,6 +80,9 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     else if (istGehaltsabrechnung(voll) || /^Gehaltsabrechnung erkannt \(\d+ Lohnwörter/.test(d.felder.schriftstueck?.grund || "")) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
     else if (!d.email && nieLohn(voll) && /darlehen|kredit/i.test(darlehenTitel(voll) || "")) setze(d, "kategorie", { wert: "Finanzen & Konten", sicher: true, grund: `Überschrift „${darlehenTitel(voll)!.slice(0, 40)}“`, quelle: "regel" }); // 0.4.68
     else setze(d, "kategorie", bereichMitModell(erkenneKategorie(`${d.email?.betreff || ""}\n${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}\n${voll}`));
+    // 0.4.69: ein Brief über ein Darlehen nennt Gehalt, Lohnsteuer und Versicherung – er gehört trotzdem zu den Finanzen (Ratenschutz bleibt Versicherung)
+    { const k = d.felder.kategorie, kb = !d.email && (!k?.sicher || /^(?:Rente, Arbeit|Steuern)/.test(k.wert)) && !/versicherung/i.test(kopf.split("\n").slice(0, 8).join("\n")) ? kreditBrief(voll) : null;
+      if (kb && k?.wert !== "Finanzen & Konten") setze(d, "kategorie", { wert: "Finanzen & Konten", sicher: true, grund: `Brief über ein Darlehen („${kb}“, Rate, Laufzeit)`, quelle: "regel" }); }
     // 0.4.58 (Klaus 23.12.): ein Brief der Bundesagentur nennt oft Krankenkasse und Arzt – er gehört trotzdem nicht zu „Gesundheit & Pflege“
     if (d.felder.kategorie?.wert === "Gesundheit & Pflege" && istArbeitsagentur(kopf)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Briefkopf der Agentur für Arbeit bzw. des Jobcenters", quelle: "regel" });
     // 0.4.45 (HS4/Klaus 17.12.): ein Kfz-Kennzeichen im Text macht einen unsicheren Bereich zu „Auto & Mobilität“ (sicher); ein sicherer anderer Bereich bleibt
