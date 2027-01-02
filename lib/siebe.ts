@@ -58,7 +58,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 0.4.45 (Klaus 17.12.): Lohnsteuerbescheinigung/-karte und Lohnunterlagen mit Lücken der Texterkennung sind nie eine Rechnung
       const art = istLohnsteuerBeleg(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte erkannt", quelle: "regel" as const }
         : istMeldebescheinigung(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" as const }
-        : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abzüge)", quelle: "regel" as const } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}\n${voll}`);
+        : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abzüge)", quelle: "regel" as const } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff, voll), `${d.email?.betreff || ""}\n${voll}`);
       // Eine „Rechnung“ mit Lohnwörtern (Steuerklasse, Lohnsteuer, Entgelt …) ist eine Gehaltsabrechnung mit Lücken der Texterkennung
       setze(d, "schriftstueck", art?.wert === "Rechnung" && rechnungIstLohn(voll) ? { wert: "Abrechnung", sicher: true, grund: `Gehaltsabrechnung erkannt (${lohnWoerter(voll)} Lohnwörter wie Lohnsteuer, Steuerklasse, Entgelt – keine Rechnung)`, quelle: "regel" } : art);
       // 2.28.124 (Klaus): bei Gehaltsabrechnungen ist das Datum der Abrechnungsmonat aus der Überschrift („November 2002“) – vor dem Druckdatum;
@@ -199,12 +199,12 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
       if (!nieFrist(d.felder.schriftstueck?.wert, voll)) setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum)); // 0.4.61: Kontoauszug, Rechnungsabschluss, Gehaltsabrechnung nie
       setze(d, "betrag", erkenneBetrag(voll));
-      const g = gehaltLesen(voll);
+      const g = gehaltLesen(voll, true), eigene = istGehaltsabrechnung(voll); // 0.4.69: ein Krankengeld-Brief nennt dieselben Werte – Auszahlung ja, Gehalt nein
       // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
       const lohn0 = betragLohn(voll), lohn = lohn0?.wert ? lohn0 : undefined, ohneAuszahlung = lohn0 && !lohn0.wert ? lohn0.grund : "";
-      if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (ohneAuszahlung) delete g.auszahlung; else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
+      if (g) { if (eigene) d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (ohneAuszahlung) delete g.auszahlung; else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
       // 2.28.125 (für BookLedger): alle Beträge mit Rolle; bei Gehalt die Auszahlung aus der festen Regel; `betrag` = Hauptbetrag (solange nicht von dir)
-      { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g || istGehaltsabrechnung(voll);
+      { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g;
         const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
         if (ausz) { const ohne = liste.filter((b) => b.rolle !== "auszahlung"); ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" }); liste.splice(0, liste.length, ...ohne); }
         // 0.4.48 (HS5: Rollen wie BookLedgerPro `lohnbuchung.js` – brutto, lohnsteuer, soli, kirchensteuer, svAN, auszahlung): die Monatswerte der Abrechnung
